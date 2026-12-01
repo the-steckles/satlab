@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULTS, couple } from '../src/settings.js';
-import { ENBW, mulberry32, signalDbmAt, pointDbm } from '../src/engine.js';
+import { ENBW, mulberry32, noiseDbm, signalDbmAt, pointDbm } from '../src/engine.js';
 
 const N = 2001, CENTER = 1e9;
 const empty = { signals: [] };
@@ -30,9 +30,20 @@ test('VBW smooths noise without moving the average floor', () => {
 });
 
 test('log averaging reads noise 2.51 dB below power averaging', () => {
-  const p = avgDb(sweep({ spanHz: 1e9, rbwHz: 10e3, detector: 'average', avgType: 'power' }));
-  const l = avgDb(sweep({ spanHz: 1e9, rbwHz: 10e3, detector: 'average', avgType: 'log' }));
-  assert.ok(Math.abs(p - l - 2.51) <= 0.2, `${p - l}`);
+  // span 200 MHz: m = 10, real Exp(1) draws; span 1 GHz: m = 50, the normal shortcut
+  for (const spanHz of [200e6, 1e9]) {
+    const p = powerDb(sweep({ spanHz, rbwHz: 10e3, detector: 'average', avgType: 'power' }));
+    const l = avgDb(sweep({ spanHz, rbwHz: 10e3, detector: 'average', avgType: 'log', seed: 2 }));
+    assert.ok(Math.abs(p - l - 2.51) <= 0.2, `span ${spanHz}: ${p - l}`);
+  }
+});
+
+test('noise floor: -174 dBm/Hz + NF + attenuation + 10log10(ENBW·RBW)', () => {
+  const s = { ...DEFAULTS, preamp: false }, c = { rbwHz: 100e3, attenDb: 10 };
+  const off = noiseDbm(s, c);
+  assert.ok(Math.abs(off - (-174 + 24 + 10 + 10 * Math.log10(1.065e5))) <= 0.01, `${off}`);
+  assert.ok(Math.abs(off - noiseDbm({ ...s, preamp: true }, c) - 15) <= 0.01);
+  assert.ok(Math.abs(noiseDbm(s, c, -140) - off - 3.01) <= 0.01); // external noise equal to the analyzer's own
 });
 
 test('peak detector reads noise above the sample detector', () => {
