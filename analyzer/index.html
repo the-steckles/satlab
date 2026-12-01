@@ -28,7 +28,17 @@
   #screenBox { grid-column:1; grid-row:1; min-height:0; display:flex; background:#0a0f14; border:2px solid #2b323b; border-radius:4px; }
   #screen { flex:1; width:100%; min-width:0; min-height:0; display:block; }
   #softkeys { grid-column:2; grid-row:1; min-height:0; display:flex; flex-direction:column; gap:6px; }
-  #lessonRow { grid-column:1 / 3; grid-row:2; height:90px; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 14px; }
+  #lessonRow { grid-column:1 / 3; grid-row:2; height:90px; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:7px 14px; }
+  #genBox { height:100%; }
+  #learnBox { height:100%; display:flex; align-items:center; gap:14px; font-size:13px; line-height:1.3; }
+  body:not([data-tab=learn]) #learnBox { display:none; }
+  #lBody { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
+  #lText { margin:0; }
+  #lFoot { min-height:19px; display:flex; align-items:center; gap:8px; color:var(--accent); }
+  #lFoot button, #lFoot label { padding:0 8px; font-size:12px; color:var(--text); }
+  #lBtns { flex:none; display:flex; gap:6px; }
+  #lNext.ready { background:#1d6b4f; border-color:#2c9a73; }
+  button:disabled { opacity:.45; cursor:default; }
   #panel { grid-column:3; grid-row:1 / 3; min-height:0; background:#1c2026; border:1px solid #3a414b; border-radius:8px; padding:10px 12px; display:flex; flex-direction:column; gap:6px; }
   .gen { display:grid; grid-template-columns:1fr 1fr; gap:4px 16px; align-content:center; font-size:12px; }
   body:not([data-tab=bench]) .gen { display:none; }
@@ -41,8 +51,9 @@
   #hardkeys { flex:none; min-height:150px; }
   #knob { flex:none; width:78px; height:78px; margin:2px auto; border-radius:50%; background:radial-gradient(circle at 35% 30%,#5a6573,#262c34 70%); border:2px solid #4a5360; }
   #keypad { flex:1; min-height:0; }
-  #aboutDialog { width:min(560px, calc(100vw - 32px)); padding:14px; background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:6px; }
-  #aboutDialog::backdrop { background:rgba(0,0,0,.6); }
+  #aboutDialog, #damageDialog { width:min(560px, calc(100vw - 32px)); padding:14px; background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:6px; }
+  #aboutDialog::backdrop, #damageDialog::backdrop { background:rgba(0,0,0,.6); }
+  #damageDialog h2 { margin:0 0 8px; font-size:16px; color:var(--bad); }
   @media (max-width:720px) {
     html, body { height:auto; }
     main { display:flex; flex-direction:column; padding:10px 16px; }
@@ -68,7 +79,13 @@
   <div id="stationBar" aria-label="Station diagram"></div>
   <div id="screenBox"><canvas id="screen" aria-label="Analyzer screen"></canvas></div>
   <div id="softkeys" aria-label="Softkeys"></div>
-  <div id="lessonRow"></div>
+  <div id="lessonRow">
+    <div id="learnBox">
+      <div id="lBody"><b id="lTitle"></b><p id="lText" aria-live="polite"></p><div id="lFoot"></div></div>
+      <div id="lBtns"><button id="lBack">Back</button><button id="lNext">Next</button></div>
+    </div>
+    <div id="genBox"></div>
+  </div>
   <div id="panel">
     <div id="hardkeys" aria-label="Hard keys"></div>
     <div id="knob" role="slider" aria-label="Knob" tabindex="0"></div>
@@ -76,6 +93,12 @@
   </div>
 </main>
 <dialog id="aboutDialog" aria-label="About this analyzer"><button id="aboutClose">Close</button></dialog>
+<dialog id="damageDialog" aria-label="Analyzer damaged">
+  <h2>The analyzer would be damaged</h2>
+  <p id="damageText"></p>
+  <p>Nothing broke here. OK resets the analyzer so you can try the step again.</p>
+  <button id="damageOk">OK</button>
+</dialog>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

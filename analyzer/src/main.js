@@ -1,23 +1,27 @@
-import { mountSuite } from '../../lib/suite.js';
+import { mountSuite, parseLesson, writeLesson } from '../../lib/suite.js';
 import { attachPlotPointer, freqAt, boxView } from '../../lib/analyzer.js';
-import { DEFAULTS, couple, POINTS, FREQ_MIN_HZ, FREQ_MAX_HZ, MIN_SPAN_HZ, FFT_SEG_HZ, DISPLAY_CAP_S } from './settings.js';
-import { sweepRange, frontEnd, combine, mulberry32 } from './engine.js';
+import { DEFAULTS, couple, POINTS, FREQ_MIN_HZ, FREQ_MAX_HZ, MIN_SPAN_HZ, FFT_SEG_HZ, DISPLAY_CAP_S, DC_BLOCK_LOSS_DB } from './settings.js';
+import { sweepRange, frontEnd, combine, mulberry32, checkInput } from './engine.js';
 import { peakIndex, nextPeakIndex, freqOf, noiseMarkerDbmHz, channelPowerDbm } from './markers.js';
 import { BENCH_DEFAULTS, benchInput, mountGenerator } from './bench.js';
 import { mountPanel } from './panel.js';
+import { LESSONS, mergeGen } from './lessons.js';
 import { drawScreen, PLOT, fmtCenter, fmtHz, fmtTime } from './screen.js';
 
-mountSuite('analyzer');
+const suite = mountSuite('analyzer');
 const $ = (id) => document.getElementById(id);
 const TABS = ['learn', 'bench', 'station', 'watch'];
 const gen = structuredClone(BENCH_DEFAULTS);
 const benchSource = (t, w) => benchInput(gen, t, w);
+let lgen = mergeGen(BENCH_DEFAULTS); // Learn's own signals, so lessons never overwrite the Bench generator
+const learnSource = (t, w) => benchInput(lgen, t, w);
 const show = (tab) => {
   state.tab = tab;
   document.body.dataset.tab = tab;
   for (const t of TABS) $(`tab-${t}`).setAttribute('aria-selected', String(t === tab));
-  // Learn shares the bench source until Task 10; Station/Watch keep theirs until Tasks 12/13.
-  if (tab === 'bench' || tab === 'learn') setInputSource(benchSource);
+  // Station/Watch keep the current source until Tasks 12/13.
+  if (tab === 'bench' || tab === 'learn') setInputSource(tab === 'learn' ? learnSource : benchSource);
+  panel.highlight(tab === 'learn' ? LESSONS[learn.i].keys : []);
 };
 for (const t of TABS) $(`tab-${t}`).addEventListener('click', () => show(t));
 $('aboutBtn').addEventListener('click', () => $('aboutDialog').showModal());
@@ -25,7 +29,7 @@ $('aboutClose').addEventListener('click', () => $('aboutDialog').close());
 
 // Tasks 9–13 read and extend this. `seen` collects events for Learn mode.
 export const state = {
-  tab: 'learn', s: { ...DEFAULTS }, c: couple(DEFAULTS), source: benchSource, input: benchSource(0, 0),
+  tab: 'learn', s: { ...DEFAULTS }, c: couple(DEFAULTS), source: learnSource, input: learnSource(0, 0),
   connection: { dcBlock: false },
   sweep: { idx: 0, elapsed: 0, simTimeS: 0, done: 0, running: true, last: 0 },
   traces: [0, 1, 2].map(() => new Float32Array(POINTS)), ref: null, showRef: false,
@@ -60,7 +64,12 @@ function onAction(name, n = 0) {
   else if (name === 'showRef') state.showRef = !state.showRef;
   else if (name === 'clearRef') { state.ref = null; state.showRef = false; }
   else if (!m) return;
-  else if (name === 'peak') panel.commit({ ...s, markers: withIdx(peakIndex(clean(t))) });
+  else if (name === 'peak') {
+    const i = peakIndex(clean(t));
+    panel.commit({ ...s, markers: withIdx(i) });
+    state.seen.add('peak');
+    if (Number.isFinite(t[i])) learn.readings.push(t[i]);
+  }
   else if (name === 'nextPeak') { const i = nextPeakIndex(clean(t), m.idx); if (i >= 0) panel.commit({ ...s, markers: withIdx(i) }); }
   else if (name === 'mkrToCf') panel.commit({ ...s, centerHz: freqOf(m.idx, s), markers: withIdx((POINTS - 1) / 2) });
   else if (name === 'mkrToRef' && Number.isFinite(t[m.idx])) panel.commit({ ...s, refDbm: Math.round(t[m.idx] * 10) / 10 });
@@ -155,12 +164,91 @@ function draw() {
   });
 }
 
+// ---- Learn ---------------------------------------------------------------
+const learn = { i: 0, prev: -1, done: false, connected: false, readings: [], start: state.c };
+
+function openStep(i) {
+  const l = LESSONS[i];
+  // A jump (URL, Back, retry) applies the nearest earlier setup, so every step opens with its signals.
+  const setup = l.setup ?? (learn.prev === i - 1 ? null : LESSONS.slice(0, i).findLast((x) => x.setup)?.setup);
+  if (setup) {
+    const p = setup(state);
+    panel.commit({ ...DEFAULTS, ...p.s }); // through the panel, so UNDO and PRESET still work
+    lgen = mergeGen(BENCH_DEFAULTS, p.gen);
+    state.ref = null; state.showRef = false;
+  }
+  state.connection.dcBlock = false;
+  Object.assign(learn, { i, prev: i, done: false, connected: false, readings: [], start: state.c });
+  state.seen.clear();
+  if (state.tab === 'learn') { setInputSource(learnSource); panel.highlight(l.keys); }
+  writeLesson(i);
+  renderStep();
+}
+
+const tabButton = (tab) => Object.assign(document.createElement('button'), {
+  textContent: `Open the ${tab[0].toUpperCase()}${tab.slice(1)} tab`, onclick: () => show(tab),
+});
+
+function renderStep() {
+  const l = LESSONS[learn.i], last = learn.i === LESSONS.length - 1, foot = $('lFoot');
+  $('lTitle').textContent = `Step ${learn.i + 1} of ${LESSONS.length} · ${l.title}`;
+  suite.text($('lText'), l.text);
+  $('lBack').disabled = learn.i === 0;
+  $('lNext').disabled = !learn.done || last;
+  $('lNext').classList.toggle('ready', learn.done && !last);
+  foot.replaceChildren();
+  if (learn.done) {
+    const r = document.createElement('span');
+    suite.text(r, l.result);
+    foot.append(r);
+    if (l.tab) foot.append(tabButton(l.tab));
+  } else if (l.plug && !learn.connected) {
+    const block = Object.assign(document.createElement('input'), { type: 'checkbox' });
+    if (l.plug.block) { const lb = document.createElement('label'); lb.append(block, ' DC block fitted'); foot.append(lb); }
+    for (const [label, part] of l.plug.choices) {
+      foot.append(Object.assign(document.createElement('button'), { textContent: label, onclick: () => connect(part, block.checked) }));
+    }
+  }
+}
+
+function connect(part, dcBlock) {
+  const g = mergeGen(BENCH_DEFAULTS, part);
+  const harm = checkInput(benchInput(g, 0), { dcBlock });
+  if (harm) {
+    state.seen.add(`damage:${harm.cause}`);
+    $('damageText').textContent = harm.text;
+    $('damageDialog').showModal();
+    return;
+  }
+  if (dcBlock) g.tone1.dbm -= DC_BLOCK_LOSS_DB;
+  lgen = g; state.connection.dcBlock = dcBlock; learn.connected = true;
+  setInputSource(learnSource);
+  renderStep();
+}
+
+function checkStep() {
+  if (state.tab !== 'learn' || learn.done) return;
+  const view = {
+    s: state.s, c: state.c, traces: state.traces, gen: lgen, ref: state.ref, overload: state.overload,
+    connected: learn.connected, readings: learn.readings, start: learn.start,
+  };
+  if (LESSONS[learn.i].done(view, state.seen)) { learn.done = true; renderStep(); }
+}
+
+$('lBack').addEventListener('click', () => openStep(learn.i - 1));
+$('lNext').addEventListener('click', () => openStep(learn.i + 1));
+// Retry here, not on the dialog's async close event, which can land after a quick reconnect and undo it.
+// Esc just closes: nothing was connected, so the step is still as it was.
+$('damageOk').addEventListener('click', () => { $('damageDialog').close(); openStep(learn.i); });
+
 function frame(now) {
   advance(now);
   draw();
+  checkStep();
   requestAnimationFrame(frame);
 }
-mountGenerator($('lessonRow'), gen, () => setInputSource(benchSource));
+mountGenerator($('genBox'), gen, () => setInputSource(benchSource));
+openStep(parseLesson(location.search, LESSONS.length));
 restartSweep();
 state.sweep.last = performance.now();
 requestAnimationFrame(frame);

@@ -1,7 +1,7 @@
 import { autoRbwHz, nearestStep } from '../../lib/analyzer.js';
 
 export const FREQ_MIN_HZ = 9e3, FREQ_MAX_HZ = 26.5e9;
-export const MAX_INPUT_DBM = 30, MAX_DC_V = 0;
+export const MAX_INPUT_DBM = 30, MAX_DC_V = 0, DC_BLOCK_LOSS_DB = 0.5;
 export const NF_DB = 24, PREAMP_GAIN_DB = 20, PREAMP_NF_DB = 9;
 export const MIXER_TARGET_DBM = -10, MIXER_P1DB_DBM = -3, MIXER_IIP3_DBM = 10;
 export const ATTEN_MIN_AUTO_DB = 10, ATTEN_MAX_DB = 70, ATTEN_STEP_DB = 2;
