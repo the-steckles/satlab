@@ -20,8 +20,12 @@ export function parseEntry(text, unitKey, param) {
 }
 
 export function createUndo(limit = 50) {
-  const stack = [];
-  return { push(s) { stack.push(s); if (stack.length > limit) stack.shift(); }, pop: () => stack.pop() ?? null };
+  const stacks = new Map(); // one history per tab, so UNDO never loads another tab's settings
+  const of = (key) => stacks.get(key) ?? stacks.set(key, []).get(key);
+  return {
+    push(s, key) { const st = of(key); st.push(s); if (st.length > limit) st.shift(); },
+    pop: (key) => of(key).pop() ?? null,
+  };
 }
 
 // ---- parameters ------------------------------------------------------------
@@ -224,7 +228,7 @@ export function mountPanel({ getState, onChange, onAction }) {
     if (next === prev) return;
     const s = clampSettings(next, prev);
     if (s.spanHz !== prev.spanHz) ui.lastSpan = prev.spanHz;
-    undo.push(prev);
+    undo.push(prev, getState().tab);
     onChange(s);
     render();
   };
@@ -335,8 +339,8 @@ export function mountPanel({ getState, onChange, onAction }) {
 
   const pu = el('div'); pu.id = 'pu';
   const preset = el('button', null, 'PRESET'), un = el('button', null, 'UNDO');
-  preset.onclick = () => { const { s } = getState(); undo.push(s); ui.entry = ''; ui.lastSpan = 0; onChange({ ...DEFAULTS }); onAction('preset'); render(); };
-  un.onclick = () => { const p = undo.pop(); if (p) { ui.entry = ''; onChange(p); render(); } };
+  preset.onclick = () => { const { s, tab } = getState(); undo.push(s, tab); ui.entry = ''; ui.lastSpan = 0; onChange({ ...DEFAULTS }); onAction('preset'); render(); };
+  un.onclick = () => { const p = undo.pop(getState().tab); if (p) { ui.entry = ''; onChange(p); render(); } };
   pu.append(preset, un); $('panel').append(pu);
   $('panel').append(el('div', 'rfin', `RF IN 50 Ω · +${MAX_INPUT_DBM} dBm MAX · ${MAX_DC_V} V DC`)); // the front-panel marking by the connector
 

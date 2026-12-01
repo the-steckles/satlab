@@ -120,7 +120,9 @@ export const LESSONS = [
   L('markers', 'Delta and noise markers', ['MKR', 'PEAK'],
     'Press MKR, then Delta, to read one point against another. Then press Marker 2, then Noise, to read the floor.',
     'Delta shows the difference between two points. Noise reads the floor in dBm/Hz, so it stays the same when you change the RBW.',
-    (st) => st.s.markers.some((m) => m.mode === 'delta') && st.s.markers.some((m) => m.mode === 'noise')),
+    (st) => st.s.markers.some((m) => m.mode === 'delta') && st.s.markers.some((m) => m.mode === 'noise'),
+    // Its own setup, so the burst step's Max Hold doesn't carry over and lift the noise reading.
+    { setup: () => ({ s: { centerHz: F, spanHz: 1e6 }, gen: tone(F, -30) }) }),
   L('chpower', 'Channel power', ['MEAS'],
     'A 1 Msym/s carrier is on. Press MEAS, then Channel Power, then Channel BW, and type 1.2 MHz: its occupied width.',
     'Ch Pwr adds up all the power across the carrier’s width, about −30 dBm. A marker reads only one RBW’s slice of it.',

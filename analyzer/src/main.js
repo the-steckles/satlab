@@ -101,7 +101,7 @@ function onAction(name, n = 0) {
   else if (name === 'mkrToRef' && Number.isFinite(t[m.idx])) panel.commit({ ...s, refDbm: Math.round(t[m.idx] * 10) / 10 });
 }
 
-const panel = mountPanel({ getState: () => ({ s: state.s, c: state.c }), onChange, onAction });
+const panel = mountPanel({ getState: () => ({ s: state.s, c: state.c, tab: state.tab }), onChange, onAction });
 placeEntry();
 
 const station = mountStation({ state, panel, setInputSource, onAction });

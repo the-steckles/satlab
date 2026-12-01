@@ -142,6 +142,14 @@ test('the detector steps open with 10 or more RBWs per screen point, so the dete
   }
 });
 
+test('the markers step opens in Clear/Write with no burst, so Max Hold from the burst step cannot inflate the noise marker', () => {
+  const p = LESSONS.find((x) => x.id === 'markers').setup?.();
+  assert.ok(p, 'markers step has its own setup');
+  const s = { ...DEFAULTS, ...p.s };
+  assert.ok(s.traces.filter((t) => t.show).every((t) => t.mode !== 'max'));
+  assert.equal(mergeGen(BENCH_DEFAULTS, p.gen).burst.on, false);
+});
+
 test('steps 3 and 5 open with the tone centered', () => {
   for (const id of ['zoom', 'atten']) assert.equal(LESSONS.find((x) => x.id === id).setup().s.centerHz, 1.0312e9, id);
 });

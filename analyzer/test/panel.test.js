@@ -30,6 +30,14 @@ test('undo round trip of three changes', () => {
   assert.equal(small.pop(), c); assert.equal(small.pop(), b); assert.equal(small.pop(), null);
 });
 
+test('undo keeps one history per tab', () => {
+  const u = createUndo(); const a = { v: 1 }, b = { v: 2 };
+  u.push(a, 'bench'); u.push(b, 'learn');
+  assert.equal(u.pop('station'), null);
+  assert.equal(u.pop('bench'), a);
+  assert.equal(u.pop('learn'), b);
+});
+
 test('every menu key is a hard key in the page and every param key is a setting', () => {
   assert.deepEqual(Object.keys(MENUS).sort(), HARD_KEYS.flatMap(([, k]) => k).sort());
   for (const menu of Object.values(MENUS)) for (const k of menu) if (k.param) assert.ok(k.param.key in DEFAULTS, k.param.key);
