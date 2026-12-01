@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseEntry, createUndo, MENUS, PARAMS, HARD_KEYS } from '../src/panel.js';
-import { DEFAULTS, couple } from '../src/settings.js';
+import { DEFAULTS, couple, FREQ_MIN_HZ, FREQ_MAX_HZ } from '../src/settings.js';
 
 test('parseEntry applies units, default units and rejects out-of-range', () => {
   assert.equal(parseEntry('14.25', 'GHz', PARAMS.center), 14.25e9);
@@ -11,6 +11,15 @@ test('parseEntry applies units, default units and rejects out-of-range', () => {
   assert.equal(parseEntry('1.2.3', 'MHz', PARAMS.center), null);
   assert.equal(parseEntry('-20', null, PARAMS.ref), -20);
   assert.equal(parseEntry('500', 'ms', PARAMS.sweep), 0.5);
+});
+
+test('keypad: a bare sweep time is ms; center and span past the range clamp; a negative span or RBW is rejected', () => {
+  assert.equal(parseEntry('1', null, PARAMS.sweep), 1e-3);
+  assert.equal(parseEntry('30', 'GHz', PARAMS.center), FREQ_MAX_HZ);
+  assert.equal(parseEntry('1', 'Hz', PARAMS.center), FREQ_MIN_HZ);
+  assert.equal(parseEntry('30', 'GHz', PARAMS.span), FREQ_MAX_HZ - FREQ_MIN_HZ);
+  assert.equal(parseEntry('-3', 'MHz', PARAMS.span), null);
+  assert.equal(parseEntry('-10', 'kHz', PARAMS.rbw), null);
 });
 
 test('undo round trip of three changes', () => {

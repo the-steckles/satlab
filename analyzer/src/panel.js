@@ -1,6 +1,6 @@
 import { nearestStep } from '../../lib/analyzer.js';
 import {
-  DEFAULTS, clampSettings, FREQ_MIN_HZ, FREQ_MAX_HZ, MAX_INPUT_DBM, ATTEN_STEP_DB, ATTEN_MAX_DB,
+  DEFAULTS, clampSettings, FREQ_MIN_HZ, FREQ_MAX_HZ, MAX_INPUT_DBM, MAX_DC_V, ATTEN_STEP_DB, ATTEN_MAX_DB,
   MIN_SPAN_HZ, MIN_SWEEP_S, RBW_STEPS, VBW_STEPS, POINTS,
 } from './settings.js';
 import { fmtHz, fmtCenter, fmtTime } from './screen.js';
@@ -15,7 +15,8 @@ export function parseEntry(text, unitKey, param) {
   const u = unitKey ?? param.defaultUnit;
   if (u && !UNITS[param.unit].includes(u)) return null;
   const v = Number(text) * (u ? UNIT_X[u] : 1);
-  return Number.isFinite(v) && v >= param.min && v <= param.max ? v : null;
+  if (!Number.isFinite(v) || (v < 0 && param.min >= 0)) return null; // a negative span, RBW or time is a typing error
+  return Math.min(param.max, Math.max(param.min, v)); // past the range goes to the limit, as on a real analyzer
 }
 
 export function createUndo(limit = 50) {
@@ -69,7 +70,7 @@ export const PARAMS = {
   vbw: P('vbwHz', 'Video BW', 'Hz', 'kHz', 1, 8e6, { get: (s, c) => c.vbwHz, set: (s, v) => ({ ...s, vbwHz: v, vbwAuto: false }), next: stepsNext(VBW_STEPS) }),
   spanRbw: P('spanRbwRatio', 'Span:RBW', '', null, 1, 1e5, { next: stepsNext([10, 30, 100, 300, 1000]) }),
   vbwRbw: P('vbwRbwRatio', 'VBW:RBW', '', null, 0.001, 1000, { next: stepsNext([0.01, 0.03, 0.1, 0.3, 1, 3, 10]) }),
-  sweep: P('sweepS', 'Sweep Time', 's', 's', MIN_SWEEP_S, 4000, {
+  sweep: P('sweepS', 'Sweep Time', 's', 'ms', MIN_SWEEP_S, 4000, {
     get: (s, c) => c.sweepS, set: (s, v) => ({ ...s, sweepS: v, sweepAuto: false }), next: (v, dir) => (dir > 0 ? v * 1.5 : v / 1.5),
   }),
   avg: P('traces', 'Avg Count', '', null, 1, 1000, {
@@ -207,6 +208,7 @@ const STYLE = `
 #keypad button.unit{background:#1d6b4f;border-color:#2c9a73}
 #keypad button.unit:disabled{background:#2a313a;border-color:var(--line);color:#5d6b76;cursor:default}
 #pu{margin-top:auto;display:flex;gap:6px}#pu button{flex:1}
+.rfin{flex:none;padding:1px 4px;border:1px solid #6b7782;border-radius:2px;color:#c9d3da;font:600 10px/1.3 system-ui,sans-serif;letter-spacing:.04em;text-align:center;white-space:nowrap}
 `;
 
 export function mountPanel({ getState, onChange, onAction }) {
@@ -312,6 +314,7 @@ export function mountPanel({ getState, onChange, onAction }) {
         ui.active = MENUS[key].find((k) => k.param)?.param ?? ui.active;
         if (key === 'PEAK') {
           const { s } = getState();
+          if (!s.markers[ui.marker]) ui.marker = 0; // the selected marker was turned off: use marker 1
           if (!s.markers.length) commit(setMarker(s, 0, {}));
           onAction('peak', ui.marker);
         }
@@ -335,6 +338,7 @@ export function mountPanel({ getState, onChange, onAction }) {
   preset.onclick = () => { const { s } = getState(); undo.push(s); ui.entry = ''; ui.lastSpan = 0; onChange({ ...DEFAULTS }); onAction('preset'); render(); };
   un.onclick = () => { const p = undo.pop(); if (p) { ui.entry = ''; onChange(p); render(); } };
   pu.append(preset, un); $('panel').append(pu);
+  $('panel').append(el('div', 'rfin', `RF IN 50 Ω · +${MAX_INPUT_DBM} dBm MAX · ${MAX_DC_V} V DC`)); // the front-panel marking by the connector
 
   document.addEventListener('keydown', (e) => {
     if (document.querySelector('dialog[open]') || e.target.closest?.('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
