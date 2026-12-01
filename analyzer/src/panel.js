@@ -181,29 +181,32 @@ export const MENUS = {
 };
 
 export const HARD_KEYS = [
-  ['Frequency', ['FREQ', 'SPAN', 'AMPTD', 'BW', 'SWEEP']],
-  ['Setup', ['TRACE', 'DET', 'MEAS', 'SAVE']],
+  ['Frequency', ['FREQ', 'SPAN', 'AMPTD']],
+  ['Setup', ['BW', 'SWEEP', 'TRACE', 'DET', 'MEAS', 'SAVE']],
   ['Marker', ['MKR', 'PEAK', 'MKR→']],
 ];
 
 // ---- DOM -------------------------------------------------------------------
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const UNIT_SLOTS = ['GHz', 'MHz', 'kHz', 'Hz', 'dBm'];
 const STYLE = `
 #softkeys .entry{flex:none;min-height:34px;padding:4px 8px;background:#0a0f14;border:1px solid var(--line);border-radius:4px;font:12px ui-monospace,Consolas,monospace;color:var(--accent)}
 #softkeys .sk{flex:1;min-height:0;max-height:58px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:2px 8px;text-align:left;line-height:1.2}
 #softkeys .sk small{color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 #softkeys .sk[aria-pressed=true]{border-color:var(--accent)}
-#hardkeys{display:flex;flex-direction:column;gap:4px}
-#hardkeys .grp{display:flex;align-items:center;gap:4px}
-#hardkeys .grp>span{flex:none;width:50px;color:var(--muted);font-size:11px}
+#softkeys .sk[hidden]{display:none}
+#hardkeys{display:flex;flex-direction:column;gap:2px}
+#hardkeys .grp{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+#hardkeys .grp>span{grid-column:1/-1;color:var(--muted);font-size:10px;letter-spacing:.06em;text-transform:uppercase;margin-top:3px}
 #hardkeys button,#keypad button{padding:3px 4px;font-size:12px;background:#2a313a}
-#hardkeys button{flex:1}
+#hardkeys button{height:30px}
 #hardkeys button.spot{outline:2px solid #ffd35c;outline-offset:1px}
-#knob{touch-action:none;cursor:ns-resize}
-#keypad{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:minmax(26px,1fr);gap:4px}
+#hardkeys,#keypad,#pu{flex:none}
+#knob{touch-action:none;cursor:ns-resize;width:88px!important;height:88px!important;margin:6px auto!important}
+#keypad{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:32px;gap:4px}
 #keypad button.unit{background:#1d6b4f;border-color:#2c9a73}
-#keypad button.unit[hidden]{display:block!important;visibility:hidden}
-#pu{flex:none;display:flex;gap:6px}#pu button{flex:1}
+#keypad button.unit:disabled{background:#2a313a;border-color:var(--line);color:#5d6b76;cursor:default}
+#pu{margin-top:auto;display:flex;gap:6px}#pu button{flex:1}
 `;
 
 export function mountPanel({ getState, onChange, onAction }) {
@@ -234,7 +237,7 @@ export function mountPanel({ getState, onChange, onAction }) {
     while (skButtons.length < menu.length) { const b = el('button', 'sk'); b.append(el('span'), el('small')); skButtons.push(b); softkeys.append(b); }
     skButtons.forEach((b, i) => {
       const k = menu[i]; b.hidden = !k;
-      if (!k) return;
+      if (!k) { b.onclick = null; b.children[0].textContent = b.children[1].textContent = ''; return; }
       b.children[0].textContent = k.label; b.children[1].textContent = k.show(s, c, ui);
       b.setAttribute('aria-pressed', String(!!k.param && k.param === ui.active));
       b.onclick = () => press(k);
@@ -244,8 +247,12 @@ export function mountPanel({ getState, onChange, onAction }) {
     knob.setAttribute('aria-label', `Knob: ${p.label}`);
     knob.setAttribute('aria-valuenow', String(p.get(s, c, ui)));
     knob.setAttribute('aria-valuemin', String(p.min)); knob.setAttribute('aria-valuemax', String(p.max));
-    const units = UNITS[p.unit];
-    unitBtns.forEach((b, i) => { b.textContent = units[i] ?? ''; b.hidden = !units[i]; });
+    // fixed unit block; units that do not apply are greyed, time units take the GHz/MHz slots
+    const live = p.unit === 'Hz' ? UNIT_SLOTS.slice(0, 4) : p.unit === 's' ? ['s', 'ms'] : p.unit === 'dB' || p.unit === 'dBm' ? [null, null, null, null, p.unit] : [];
+    unitBtns.forEach((b, i) => {
+      const on = live[i] != null;
+      b.textContent = on ? live[i] : UNIT_SLOTS[i]; b.disabled = !on; b.setAttribute('aria-disabled', String(!on));
+    });
   }
 
   function press(k) {
@@ -256,7 +263,8 @@ export function mountPanel({ getState, onChange, onAction }) {
     if (k.act) k.act({ onAction, ui });
     render();
   }
-  const flash = (msg) => { ui.flash = msg; render(); setTimeout(() => { ui.flash = ''; render(); }, 1200); };
+  let flashTimer;
+  const flash = (msg) => { ui.flash = msg; render(); clearTimeout(flashTimer); flashTimer = setTimeout(() => { ui.flash = ''; render(); }, 1200); };
 
   // ---- entry
   const endEntry = (unit) => {
@@ -316,12 +324,10 @@ export function mountPanel({ getState, onChange, onAction }) {
 
   // ---- keypad
   const kb = (label, fn, cls) => { const b = el('button', cls, label); b.onclick = fn; keypad.append(b); return b; };
-  [['7', '8', '9'], ['4', '5', '6'], ['1', '2', '3'], ['0', '.', '-']].forEach((row, r) => {
-    row.forEach((ch) => kb(ch === '-' ? '−' : ch, () => typeKey(ch)));
-    unitBtns.push(kb('', () => endEntry(unitBtns[r].textContent), 'unit'));
-  });
+  [['7', '8', '9'], ['4', '5', '6'], ['1', '2', '3'], ['0', '.', '-']].forEach((row) => row.forEach((ch) => kb(ch === '-' ? '−' : ch, () => typeKey(ch))));
+  UNIT_SLOTS.forEach((u, i) => { unitBtns.push(kb(u, () => endEntry(unitBtns[i].textContent), 'unit')); });
+  kb('Bk Sp', () => { ui.entry = ui.entry.slice(0, -1); render(); }, 'unit');
   kb('Esc', () => { ui.entry = ''; render(); });
-  kb('Bk Sp', () => { ui.entry = ui.entry.slice(0, -1); render(); });
   kb('Enter', () => endEntry(null)).style.gridColumn = 'span 2';
 
   const pu = el('div'); pu.id = 'pu';
