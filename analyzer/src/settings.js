@@ -54,8 +54,13 @@ export function couple(s) {
   const sweepS = type === 'swept' && !s.sweepAuto ? s.sweepS : minSweepS;
   const swept = type === 'swept';
   const mu = swept ? span / (sweepS * rbwHz ** 2) : 0;
+  // Like a real analyzer, a noise marker or channel power reads the true power: Average detector, power averaging.
+  const detForcedBy = s.markers.some((m) => m.mode === 'noise') ? 'Noise Mkr' : s.meas ? 'Ch Pwr' : null;
   return {
     rbwHz, vbwHz, attenDb, type, sweepS, minSweepS,
+    detector: detForcedBy ? 'average' : s.detector,
+    avgType: detForcedBy ? 'power' : s.avgType,
+    detForcedBy,
     uncal: swept && sweepS < minSweepS,
     mu,
     peakLossDb: swept ? 5 * Math.log10(1 + (0.441 * mu) ** 2) : 0,

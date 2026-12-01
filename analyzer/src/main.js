@@ -49,6 +49,8 @@ export const state = {
   get markers() { return this.s.markers; },
 };
 
+const see = (e) => state.seen.add(e);
+
 export function restartSweep() {
   Object.assign(state.sweep, { idx: 0, elapsed: 0, done: 0, running: true });
   for (const t of state.traces) t.fill(NaN);
@@ -57,13 +59,14 @@ export function restartSweep() {
 export function setInputSource(fn) { state.source = fn; restartSweep(); }
 
 function onChange(next) {
-  const prev = state.s, prevType = state.c.type;
+  const prev = state.s, prevC = state.c;
   state.s = next; state.c = couple(next);
-  if (next.detector !== prev.detector) state.seen.add(`det:${next.detector}`);
-  if (next.avgType !== prev.avgType) state.seen.add(`avg:${next.avgType}`);
-  if (state.c.type !== prevType) state.seen.add(`type:${state.c.type}`);
-  // Moving a marker or the channel must not wipe a max hold or an average.
-  if (Object.keys(next).some((k) => k !== 'markers' && k !== 'meas' && next[k] !== prev[k])) restartSweep();
+  if (next.detector !== prev.detector) see(`det:${next.detector}`);
+  if (next.avgType !== prev.avgType) see(`avg:${next.avgType}`);
+  if (state.c.type !== prevC.type) see(`type:${state.c.type}`);
+  // Moving a marker or the channel must not wipe a max hold or an average; a detector they force does.
+  if (Object.keys(next).some((k) => k !== 'markers' && k !== 'meas' && next[k] !== prev[k])
+    || state.c.detector !== prevC.detector || state.c.avgType !== prevC.avgType) restartSweep();
 }
 
 const clean = (t) => Array.from(t, (v) => (Number.isNaN(v) ? -Infinity : v)); // unswept points never win a peak search
@@ -116,7 +119,7 @@ function write(i0, i1) {
   s.traces.forEach((tr, k) => {
     if (!tr.show) return;
     const t = traces[k], n = Math.min(sweep.done + 1, tr.count);
-    for (let i = i0; i < i1; i++) t[i] = combine(tr.mode, sweep.done ? t[i] : null, data[i - i0], n, s.avgType);
+    for (let i = i0; i < i1; i++) t[i] = combine(tr.mode, sweep.done ? t[i] : null, data[i - i0], n, c.avgType);
   });
   sweep.idx = i1;
 }
@@ -150,7 +153,7 @@ function readout() {
     if (m.mode === 'delta') {
       const r = m.refIdx ?? m.idx;
       lines.push(`ΔMkr${k + 1} ${signed(freqOf(m.idx, s) - freqOf(r, s))}  ${num(t[m.idx] - t[r])} dB`);
-    } else if (m.mode === 'noise') lines.push(`Mkr${k + 1} ${at}  ${num(noiseMarkerDbmHz(t, m.idx, s, c))} dBm/Hz`);
+    } else if (m.mode === 'noise') lines.push(`Mkr${k + 1} ${at}  ${num(noiseMarkerDbmHz(t, m.idx, c))} dBm/Hz`);
     else lines.push(`Mkr${k + 1} ${at}  ${num(t[m.idx])} dBm`);
   });
   if (s.meas) {

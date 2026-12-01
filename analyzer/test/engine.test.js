@@ -86,7 +86,7 @@ test('power averaging over many draws never goes below zero power', () => {
   let i = 0;
   const rand = () => seq[i++ % 2];
   const s = { ...DEFAULTS, detector: 'average', avgType: 'power' };
-  const p = pointDbm(CENTER, 500e3, s, { rbwHz: 10e3, vbwHz: 10e3, attenDb: 10 }, empty, rand);
+  const p = pointDbm(CENTER, 500e3, s, { rbwHz: 10e3, vbwHz: 10e3, attenDb: 10, detector: 'average', avgType: 'power' }, empty, rand);
   assert.ok(Number.isFinite(p), `${p}`);
 });
 
@@ -254,14 +254,40 @@ test('a too-fast manual sweep reads a CW peakLossDb low; auto sweep reads it tru
   assert.ok(Math.abs(auto.pts[i] + 20) <= 0.2, `auto ${auto.pts[i]}`);
 });
 
+test('a carrier is noise-like: it scatters with Sample/Clear-Write and averages to its true density with Average/power', () => {
+  const input = { signals: [{ kind: 'carrier', freqHz: CENTER, dbm: -30, symbolRateHz: 1e6, rolloff: 0.2 }] };
+  const set = { spanHz: 1e6, rbwAuto: false, rbwHz: 10e3, vbwAuto: false, vbwHz: 10e3 };
+  const flat = (r) => r.pts.filter((_, i) => Math.abs(i - idx(r.s, CENTER)) < 350); // inside the flat top
+  const density = -30 - 60 + 10 * Math.log10(ENBW * 10e3); // -90 dBm/Hz in the RBW's noise bandwidth
+  const sample = flat(run({ ...set, detector: 'sample' }, input));
+  assert.ok(sdDb(sample) > 4, `sample sd ${sdDb(sample)}`); // Exp(1) power in dB: 5.6 dB
+  const avg = flat(run({ ...set, detector: 'average', avgType: 'power' }, input, 2));
+  assert.ok(Math.abs(powerDb(avg) - density) <= 0.3, `average ${powerDb(avg)} want ${density}`);
+});
+
+test('a CW stays steady with Sample/Clear-Write', () => {
+  const r = run({ spanHz: 1e6, detector: 'sample' }, { signals: [tone(CENTER, -20)] });
+  const reads = Array.from({ length: 20 }, (_, k) => sweepRange(r.s, r.c, { signals: [tone(CENTER, -20)] }, 500, 501, mulberry32(k))[0]);
+  assert.ok(sdDb(reads) < 0.01, `${sdDb(reads)}`);
+});
+
+test('a noise marker or channel power forces the Average detector with power averaging', () => {
+  const noise = couple({ ...DEFAULTS, markers: [{ mode: 'noise', idx: 500, trace: 0 }] });
+  assert.deepEqual([noise.detector, noise.avgType, noise.detForcedBy], ['average', 'power', 'Noise Mkr']);
+  const ch = couple({ ...DEFAULTS, detector: 'sample', avgType: 'log', meas: { bwHz: 1e6 } });
+  assert.deepEqual([ch.detector, ch.avgType, ch.detForcedBy], ['average', 'power', 'Ch Pwr']);
+  const free = couple({ ...DEFAULTS, detector: 'sample', avgType: 'log' });
+  assert.deepEqual([free.detector, free.avgType, free.detForcedBy], ['sample', 'log', null]);
+});
+
 test('with points 10 RBWs wide, the Average detector still adds a carrier up to its power', () => {
   const input = { signals: [{ kind: 'carrier', freqHz: CENTER, dbm: -30, symbolRateHz: 1e6, rolloff: 0.2 }] };
   for (const rbwHz of [1e3, 300e3]) { // density path and sub-tone path
     const binHz = 10 * rbwHz, s = { ...DEFAULTS, rbwAuto: false, rbwHz, vbwAuto: false, vbwHz: rbwHz, detector: 'average' };
-    const c = couple(s), rand = mulberry32(9), n = Math.ceil(1.5e6 / binHz) + 2;
+    const c = couple(s), rand = mulberry32(9), n = Math.ceil(1.5e6 / binHz) + 2, REPS = 100; // the carrier is noise-like, so average 100 sweeps
     let mw = 0;
-    for (let k = -n; k <= n; k++) mw += 10 ** (pointDbm(CENTER + k * binHz + 0.37 * binHz, binHz, s, c, input, rand) / 10);
-    const total = 10 * Math.log10(mw * binHz / (ENBW * rbwHz));
+    for (let r = 0; r < REPS; r++) for (let k = -n; k <= n; k++) mw += 10 ** (pointDbm(CENTER + k * binHz + 0.37 * binHz, binHz, s, c, input, rand) / 10);
+    const total = 10 * Math.log10(mw / REPS * binHz / (ENBW * rbwHz));
     assert.ok(Math.abs(total - -30) <= 0.3, `rbw ${rbwHz}: ${total}`);
   }
 });

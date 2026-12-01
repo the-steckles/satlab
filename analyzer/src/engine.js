@@ -123,16 +123,17 @@ function bucketPeakDbm(f, binHz, signals, rbwHz) {
   return best;
 }
 
-// One displayed point covering the bucket fHz ± binHz/2. Signal S and noise N in mW; a raw sample is S + N·X with X ~ Exp(1).
-// Peak sees the bucket's highest response, Average its mean, Sample only the bucket centre (so it can miss a narrow tone).
+// One displayed point covering the bucket fHz ± binHz/2. Steady CW power S and noise-like power N in mW; a raw sample is S + N·X with X ~ Exp(1).
+// Modulated carriers are noise-like, so their power joins N. Peak sees the bucket's highest response, Average its mean,
+// Sample only the bucket centre (so it can miss a narrow tone). The detector and avg type are c's: a noise marker can force them.
 // floorDbm raises the noise (the FFT segment's ADC dynamic-range limit).
 export function pointDbm(fHz, binHz, s, c, input, rand, floorDbm = -Infinity) {
-  const sigs = input.signals;
-  const S = !sigs.length ? 0
-    : s.detector === 'peak' ? lin(bucketPeakDbm(fHz, binHz, sigs, c.rbwHz))
-      : s.detector === 'average' ? bucketAvgMw(fHz - binHz / 2, fHz + binHz / 2, sigs, c.rbwHz)
+  const inBucket = (sigs) => !sigs.length ? 0
+    : c.detector === 'peak' ? lin(bucketPeakDbm(fHz, binHz, sigs, c.rbwHz))
+      : c.detector === 'average' ? bucketAvgMw(fHz - binHz / 2, fHz + binHz / 2, sigs, c.rbwHz)
         : lin(signalDbmAt(fHz, sigs, c.rbwHz));
-  const N = lin(Math.max(floorDbm, noiseDbm(s, c, input.extNoiseDbmHz)));
+  const S = inBucket(input.signals.filter((x) => x.kind === 'cw'));
+  const N = lin(Math.max(floorDbm, noiseDbm(s, c, input.extNoiseDbmHz))) + inBucket(input.signals.filter((x) => x.kind !== 'cw'));
   const m = Math.max(1, Math.round(binHz / c.rbwHz));
   const k = c.vbwHz < c.rbwHz ? c.rbwHz / c.vbwHz : 1;
   const frac = N / (S + N);
@@ -140,15 +141,15 @@ export function pointDbm(fHz, binHz, s, c, input, rand, floorDbm = -Infinity) {
   const logMean = db(S + N * lin(-LOG_BIAS_DB));
   const sample = () => k > 1 ? logMean + LOG_SD_DB / Math.sqrt(k) * frac * normal(rand) : db(S + N * expo(rand));
 
-  if (s.detector === 'sample') return sample();
-  if (s.detector === 'peak') {
+  if (c.detector === 'sample') return sample();
+  if (c.detector === 'peak') {
     if (k === 1) return db(S + N * -Math.log(1 - rand() ** (1 / m)));
     let max = -Infinity;
     for (let i = Math.min(m, MAX_PEAK_DRAWS); i > 0; i--) max = Math.max(max, sample());
     return max;
   }
   // average: VBW is a log-domain filter, so power averaging ignores it.
-  if (s.avgType === 'log') {
+  if (c.avgType === 'log') {
     if (m > 30) return logMean + LOG_SD_DB / Math.sqrt(m) * frac * normal(rand);
     let sum = 0;
     for (let i = 0; i < m; i++) sum += sample();

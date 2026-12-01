@@ -82,7 +82,8 @@ export function drawScreen(canvas, view) {
   });
 
   // Annotation line above the graticule; shown trace modes only.
-  const top = [`Ref ${s.refDbm} dBm`, `Atten ${c.attenDb} dB`, `${s.dbPerDiv} dB/div`, `Det ${s.detector[0].toUpperCase() + s.detector.slice(1)}`];
+  const det = { peak: 'Peak', sample: 'Sample', average: 'Avg' }[c.detector] + (c.detForcedBy ? ` (${c.detForcedBy})` : '');
+  const top = [`Ref ${s.refDbm} dBm`, `Atten ${c.attenDb} dB`, `${s.dbPerDiv} dB/div`, `Det ${det}`];
   s.traces.forEach((t, k) => { if (t.show) top.push(`Tr${k + 1} ${t.mode}`); });
   text(top.join('   '), x0, 12, MUTED);
 

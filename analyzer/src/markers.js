@@ -2,7 +2,7 @@ import { POINTS } from './settings.js';
 import { ENBW } from './engine.js';
 
 const lin = (db) => 10 ** (db / 10);
-const SAMPLE_BIAS_DB = 2.51; // log-average / sample detectors read this far below the power mean
+const NOISE_HALF_W = 25; // the noise marker averages half a division (51 points) around itself
 
 export const peakIndex = (trace) => trace.reduce((b, v, i) => (v > trace[b] ? i : b), 0);
 
@@ -20,11 +20,11 @@ export function nextPeakIndex(trace, fromIdx, excursionDb = 6) {
   return best;
 }
 
-export function noiseMarkerDbmHz(trace, idx, s, c) {
-  const w = trace.slice(Math.max(0, idx - 5), idx + 6);
+// The trace holds Average-detector power readings (couple forces them while a noise marker is on), so no bias correction.
+export function noiseMarkerDbmHz(trace, idx, c) {
+  const w = trace.slice(Math.max(0, idx - NOISE_HALF_W), idx + NOISE_HALF_W + 1);
   const mean = w.reduce((x, v) => x + lin(v), 0) / w.length;
-  const bias = s.detector === 'sample' || s.avgType === 'log' ? SAMPLE_BIAS_DB : 0;
-  return 10 * Math.log10(mean) - 10 * Math.log10(ENBW * c.rbwHz) + bias;
+  return 10 * Math.log10(mean) - 10 * Math.log10(ENBW * c.rbwHz);
 }
 
 export function channelPowerDbm(trace, s, c, centerHz, bwHz) {
