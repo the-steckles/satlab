@@ -63,13 +63,23 @@ export function drawScreen(canvas, view) {
   if (sweepIdx != null) { g.strokeStyle = 'rgba(219,229,234,.55)'; g.beginPath(); g.moveTo(Math.round(xOf(sweepIdx)) + 0.5, y0); g.lineTo(Math.round(xOf(sweepIdx)) + 0.5, y1); g.stroke(); }
   g.restore();
 
-  for (const m of markers) {
-    const t = traces[m.trace ?? 0]; if (!t) continue;
-    const x = xOf(m.idx), y = Math.min(y1, Math.max(y0, yOf(t[m.idx])));
-    g.fillStyle = READOUT; g.beginPath();
-    g.moveTo(x, y - 6); g.lineTo(x + 5, y); g.lineTo(x, y + 6); g.lineTo(x - 5, y); g.closePath(); g.fill();
-    text(String(m.n), x, y - 13, READOUT, 'center');
-  }
+  const diamond = (x, y, fill) => {
+    g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x + 5, y); g.lineTo(x, y + 6); g.lineTo(x - 5, y); g.closePath();
+    if (fill) g.fill(); else g.stroke();
+  };
+  markers.forEach((m, k) => {
+    const t = traces[m.trace ?? 0]; if (!t) return;
+    const n = k + 1;
+    const at = (i) => [xOf(i), Math.min(y1, Math.max(y0, yOf(t[i])))];
+    g.fillStyle = g.strokeStyle = READOUT; g.lineWidth = 1.25;
+    if (m.mode === 'delta' && m.refIdx != null) {
+      const [rx, ry] = at(m.refIdx);
+      diamond(rx, ry, false); text(`${n}R`, rx, ry - 13, READOUT, 'center');
+    }
+    const [x, y] = at(m.idx);
+    if (m.mode === 'noise') g.fillRect(x - 4, y - 4, 8, 8); else diamond(x, y, true);
+    text(m.mode === 'delta' ? `Δ${n}` : String(n), x, y - 13, READOUT, 'center');
+  });
 
   // Annotation line above the graticule; shown trace modes only.
   const top = [`Ref ${s.refDbm} dBm`, `Atten ${c.attenDb} dB`, `${s.dbPerDiv} dB/div`, `Det ${s.detector[0].toUpperCase() + s.detector.slice(1)}`];
