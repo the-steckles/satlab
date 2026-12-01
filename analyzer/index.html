@@ -30,6 +30,11 @@
   #softkeys { grid-column:2; grid-row:1; min-height:0; display:flex; flex-direction:column; gap:6px; }
   #lessonRow { grid-column:1 / 3; grid-row:2; height:90px; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 14px; }
   #panel { grid-column:3; grid-row:1 / 3; min-height:0; background:#1c2026; border:1px solid #3a414b; border-radius:8px; padding:10px 12px; display:flex; flex-direction:column; gap:6px; }
+  .gen { display:grid; grid-template-columns:1fr 1fr; gap:4px 16px; align-content:center; font-size:12px; }
+  body:not([data-tab=bench]) .gen { display:none; }
+  .genRow { display:flex; align-items:center; gap:4px 10px; }
+  .genRow > label:first-child { width:78px; font-weight:600; }
+  .genRow input[type=number] { width:76px; padding:1px 4px; background:#0a0f14; color:var(--text); border:1px solid var(--line); border-radius:3px; font:inherit; }
   body[data-tab=station] #screenBox, body[data-tab=station] #softkeys { grid-row:2; }
   body[data-tab=station] #lessonRow { grid-row:3; }
   body[data-tab=station] #panel { grid-row:2 / 4; }

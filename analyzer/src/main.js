@@ -3,36 +3,38 @@ import { attachPlotPointer, freqAt, boxView } from '../../lib/analyzer.js';
 import { DEFAULTS, couple, POINTS, FREQ_MIN_HZ, FREQ_MAX_HZ, MIN_SPAN_HZ, FFT_SEG_HZ, DISPLAY_CAP_S } from './settings.js';
 import { sweepRange, frontEnd, combine, mulberry32 } from './engine.js';
 import { peakIndex, nextPeakIndex, freqOf, noiseMarkerDbmHz, channelPowerDbm } from './markers.js';
+import { BENCH_DEFAULTS, benchInput, mountGenerator } from './bench.js';
 import { mountPanel } from './panel.js';
 import { drawScreen, PLOT, fmtCenter, fmtHz, fmtTime } from './screen.js';
 
 mountSuite('analyzer');
 const $ = (id) => document.getElementById(id);
 const TABS = ['learn', 'bench', 'station', 'watch'];
+const gen = structuredClone(BENCH_DEFAULTS);
+const benchSource = (t, w) => benchInput(gen, t, w);
 const show = (tab) => {
   state.tab = tab;
   document.body.dataset.tab = tab;
   for (const t of TABS) $(`tab-${t}`).setAttribute('aria-selected', String(t === tab));
+  // Learn shares the bench source until Task 10; Station/Watch keep theirs until Tasks 12/13.
+  if (tab === 'bench' || tab === 'learn') setInputSource(benchSource);
 };
 for (const t of TABS) $(`tab-${t}`).addEventListener('click', () => show(t));
 $('aboutBtn').addEventListener('click', () => $('aboutDialog').showModal());
 $('aboutClose').addEventListener('click', () => $('aboutDialog').close());
 
-// Bench stub until Task 9: one −20 dBm CW at 1 GHz, no external noise.
-const benchSource = () => ({ signals: [{ kind: 'cw', freqHz: 1e9, dbm: -20 }], extNoiseDbmHz: -Infinity, dcVolts: 0 });
-
 // Tasks 9–13 read and extend this. `seen` collects events for Learn mode.
 export const state = {
   tab: 'learn', s: { ...DEFAULTS }, c: couple(DEFAULTS), source: benchSource, input: benchSource(0, 0),
   connection: { dcBlock: false },
-  sweep: { idx: 0, startedAt: 0, simTimeS: 0, done: 0, running: true, last: 0 },
+  sweep: { idx: 0, elapsed: 0, simTimeS: 0, done: 0, running: true, last: 0 },
   traces: [0, 1, 2].map(() => new Float32Array(POINTS)), ref: null, showRef: false,
   overload: false, box: null, log: [], seen: new Set(), rand: mulberry32(1),
   get markers() { return this.s.markers; },
 };
 
 export function restartSweep() {
-  Object.assign(state.sweep, { idx: 0, startedAt: performance.now(), done: 0, running: true });
+  Object.assign(state.sweep, { idx: 0, elapsed: 0, done: 0, running: true });
   for (const t of state.traces) t.fill(NaN);
 }
 
@@ -96,14 +98,14 @@ function advance(now) {
   if (!sweep.running) return;
   // shortcut: compresses scenario time during capped sweeps; upgrade if Watch timing needs to stay wall-clock
   sweep.simTimeS += (dt * c.sweepS) / c.displaySweepS;
-  const elapsed = (now - sweep.startedAt) / 1000;
+  const elapsed = (sweep.elapsed += dt); // clamped like the sim clock, so a hidden tab pauses the sweep
   const target = c.type === 'fft'
     ? segEdge(Math.floor(elapsed / (c.displaySweepS / c.segments)), s, c) // whole segments, one per capture
     : Math.min(POINTS, Math.floor((elapsed / c.displaySweepS) * POINTS));
   if (target > sweep.idx) write(sweep.idx, target);
   if (sweep.idx < POINTS) return;
   sweep.done++;
-  if (s.continuous) Object.assign(sweep, { idx: 0, startedAt: now });
+  if (s.continuous) Object.assign(sweep, { idx: 0, elapsed: 0 });
   else sweep.running = false;
 }
 
@@ -135,7 +137,7 @@ function notes() {
   if (c.capped) out.push(`Real sweep: ${fmtTime(c.sweepS)}. Shown in ${DISPLAY_CAP_S} s`);
   const segS = c.displaySweepS / c.segments;
   if (c.type === 'fft' && sweep.running && segS > 0.05) {
-    out.push(`FFT: capturing segment ${Math.min(c.segments, Math.floor((performance.now() - sweep.startedAt) / 1000 / segS) + 1)} of ${c.segments}`);
+    out.push(`FFT: capturing segment ${Math.min(c.segments, Math.floor(sweep.elapsed / segS) + 1)} of ${c.segments}`);
   }
   return out.slice(0, 2); // two lines at most, so they never reach the right-aligned readout
 }
@@ -158,6 +160,7 @@ function frame(now) {
   draw();
   requestAnimationFrame(frame);
 }
+mountGenerator($('lessonRow'), gen, () => setInputSource(benchSource));
 restartSweep();
 state.sweep.last = performance.now();
 requestAnimationFrame(frame);
