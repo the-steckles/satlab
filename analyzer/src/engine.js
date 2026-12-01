@@ -114,12 +114,19 @@ export const mixerDbm = (signals, s, c) => powerSum(...signals.map((x) => x.dbm)
 // Levels stay referred to the input; overload, compression and IM3 are decided at the mixer.
 export function frontEnd(signals, s, c) {
   const pm = mixerDbm(signals, s, c), g = gainDb(s, c);
-  const compressDb = pm > MIXER_P1DB_DBM ? 0.5 * (pm - MIXER_P1DB_DBM) : 0;
+  // Calibrated so the gain is exactly 1 dB low at the mixer P1dB.
+  const compressDb = Math.max(0, 0.5 * (pm - (MIXER_P1DB_DBM - 2)));
   const out = compressDb ? signals.map((x) => ({ ...x, dbm: x.dbm - compressDb })) : [...signals];
   const [a, b] = signals.filter((x) => x.kind === 'cw' || x.kind === 'carrier').sort((x, y) => y.dbm - x.dbm);
   if (b) {
-    const im = 3 * ((a.dbm + b.dbm) / 2 + g) - 2 * MIXER_IIP3_DBM - g;
-    out.push({ kind: 'cw', freqHz: 2 * a.freqHz - b.freqHz, dbm: im }, { kind: 'cw', freqHz: 2 * b.freqHz - a.freqHz, dbm: im });
+    // Textbook 2·P1 + P2 − 2·IIP3 at the mixer, back to the input, compressed like the tones and
+    // capped 6 dB under the weaker displayed tone (the cubic law fails deep in compression).
+    const cap = b.dbm - compressDb - 6;
+    const im = (p1, p2) => Math.min(cap, 2 * (p1 + g) + (p2 + g) - 2 * MIXER_IIP3_DBM - g - compressDb);
+    out.push(
+      { kind: 'cw', freqHz: 2 * a.freqHz - b.freqHz, dbm: im(a.dbm, b.dbm) },
+      { kind: 'cw', freqHz: 2 * b.freqHz - a.freqHz, dbm: im(b.dbm, a.dbm) },
+    );
   }
   return { signals: out, overload: pm > MIXER_P1DB_DBM - 10, compressDb };
 }

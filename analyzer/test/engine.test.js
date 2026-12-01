@@ -128,7 +128,7 @@ test('too little attenuation on two strong tones shows IM3 products and an overl
   assert.equal(fa.overload, true);
   for (const f of [lo, hi]) {
     const p = fa.signals.find((x) => x.freqHz === f);
-    assert.ok(p && Math.abs(p.dbm + 35) <= 0.01, `${p?.dbm}`);
+    assert.ok(p && Math.abs(p.dbm + 35 + fa.compressDb) <= 0.01, `${p?.dbm}`); // compressed like the tones
     assert.ok(a.pts[idx(a.s, f)] > noiseDbm(a.s, a.c) + 40, `${a.pts[idx(a.s, f)]}`);
   }
   // atten 30: Pm = -35 dBm at the mixer, products -125 there, -95 dBm at the input; floor about -80
@@ -138,6 +138,34 @@ test('too little attenuation on two strong tones shows IM3 products and an overl
     const p = fb.signals.find((x) => x.freqHz === f);
     assert.ok(Math.abs(p.dbm + 95) <= 0.01 && p.dbm < noiseDbm(b.s, b.c) - 10, `${p.dbm}`);
   }
+});
+
+test('unequal tones give the textbook products: 2·Pa + Pb − 2·IIP3 next to the stronger tone', () => {
+  const s = { ...DEFAULTS, ...manual, attenDb: 0 }, c = couple(s);
+  const fa = CENTER - 0.5e6, fb = CENTER + 0.5e6;
+  const f = frontEnd([tone(fa, -5), tone(fb, -25)], s, c);
+  const at = (hz) => f.signals.find((x) => x.freqHz === hz).dbm;
+  assert.ok(Math.abs(at(2 * fa - fb) + 55) <= 0.05, `${at(2 * fa - fb)}`); // 2·(-5) - 25 - 20
+  assert.ok(Math.abs(at(2 * fb - fa) + 75) <= 0.05, `${at(2 * fb - fa)}`); // -5 + 2·(-25) - 20
+});
+
+test('very strong tones compress, and their products never read above them', () => {
+  const s = { ...DEFAULTS, ...manual, attenDb: 0 }, c = couple(s);
+  const f = frontEnd([tone(CENTER - 0.5e6, 10), tone(CENTER + 0.5e6, 10)], s, c);
+  const tones = f.signals.slice(0, 2).map((x) => x.dbm), products = f.signals.slice(2).map((x) => x.dbm);
+  for (const p of products) assert.ok(p < Math.min(...tones), `products ${products} tones ${tones}`);
+});
+
+test('compression is exactly 1 dB at the mixer P1dB and none 2 dB below it', () => {
+  const s = { ...DEFAULTS, ...manual, attenDb: 10 }, c = couple(s);
+  const at = (dbm) => frontEnd([tone(CENTER, dbm)], s, c); // atten 10: input +7 puts -3 dBm on the mixer
+  const p1 = at(7), below = at(5);
+  assert.ok(Math.abs(p1.compressDb - 1) <= 0.01, `${p1.compressDb}`);
+  assert.ok(Math.abs(p1.signals[0].dbm - 6) <= 0.01, `${p1.signals[0].dbm}`);
+  assert.equal(below.compressDb, 0);
+  assert.equal(below.signals[0].dbm, 5);
+  const hot = at(17); // mixer +7: 1 + 0.5·10 = 6 dB low
+  assert.ok(Math.abs(hot.signals[0].dbm - (17 - 6)) <= 0.01, `${hot.signals[0].dbm}`);
 });
 
 test('in FFT a strong carrier hides a weak neighbor that swept mode shows', () => {
