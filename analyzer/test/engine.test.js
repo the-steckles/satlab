@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULTS, couple } from '../src/settings.js';
-import { ENBW, mulberry32, noiseDbm, signalDbmAt, pointDbm } from '../src/engine.js';
+import { DEFAULTS, POINTS, couple } from '../src/settings.js';
+import { ENBW, mulberry32, noiseDbm, signalDbmAt, pointDbm, mixerDbm, frontEnd, sweepRange, checkInput } from '../src/engine.js';
 
 const N = 2001, CENTER = 1e9;
 const empty = { signals: [] };
@@ -78,4 +78,110 @@ test('a carrier integrates to its total power across its width', () => {
     const total = 10 * Math.log10(sum * binHz / (ENBW * rbw));
     assert.ok(Math.abs(total + 30) <= 0.3, `rbw ${rbw}: ${total}`);
   }
+});
+
+test('power averaging over many draws never goes below zero power', () => {
+  // r1 near 1 and r2 = 0.5 give a normal draw of about -7.4; with m = 50 that would make 1 + Z/√m negative
+  const seq = [1 - 1e-12, 0.5];
+  let i = 0;
+  const rand = () => seq[i++ % 2];
+  const s = { ...DEFAULTS, detector: 'average', avgType: 'power' };
+  const p = pointDbm(CENTER, 500e3, s, { rbwHz: 10e3, vbwHz: 10e3, attenDb: 10 }, empty, rand);
+  assert.ok(Number.isFinite(p), `${p}`);
+});
+
+// One full sweepRange over POINTS points with the average detector unless overridden.
+function run(over, input = empty, seed = 1) {
+  const s = { ...DEFAULTS, detector: 'average', ...over }, c = couple(s);
+  return { s, c, pts: Array.from(sweepRange(s, c, input, 0, POINTS, mulberry32(seed))) };
+}
+const idx = (s, f) => Math.round((f - (s.centerHz - s.spanHz / 2)) / (s.spanHz / (POINTS - 1)));
+const manual = { spanHz: 10e6, rbwAuto: false, rbwHz: 100e3, vbwAuto: false, vbwHz: 100e3, attenAuto: false };
+const tone = (freqHz, dbm, extra) => ({ kind: 'cw', freqHz, dbm, ...extra });
+const away = (s, pts) => pts.filter((_, i) => Math.abs(i - idx(s, CENTER)) > 100); // noise-only points
+
+test('each 10 dB of attenuation raises the floor 10 dB and leaves a tone unchanged', () => {
+  const input = { signals: [tone(CENTER, -30)] };
+  const a = run({ ...manual, attenDb: 10 }, input), b = run({ ...manual, attenDb: 20 }, input, 2);
+  const rise = powerDb(away(b.s, b.pts)) - powerDb(away(a.s, a.pts));
+  assert.ok(Math.abs(rise - 10) <= 0.5, `${rise}`);
+  const i = idx(a.s, CENTER);
+  assert.ok(Math.abs(b.pts[i] - a.pts[i]) <= 0.1, `${a.pts[i]} ${b.pts[i]}`);
+});
+
+test('the preamp lowers the floor about 15 dB and overloads 20 dB sooner', () => {
+  const off = run({ ...manual, attenDb: 10 }), on = run({ ...manual, attenDb: 10, preamp: true }, empty, 2);
+  const drop = powerDb(off.pts) - powerDb(on.pts);
+  assert.ok(Math.abs(drop - 15) <= 0.5, `${drop}`);
+  const sig = [tone(CENTER, -10)]; // mixer -20 dBm without the preamp, 0 dBm with it; overload above -13
+  assert.equal(mixerDbm(sig, on.s, on.c) - mixerDbm(sig, off.s, off.c), 20);
+  assert.equal(frontEnd(sig, off.s, off.c).overload, false);
+  assert.equal(frontEnd(sig, on.s, on.c).overload, true);
+});
+
+test('too little attenuation on two strong tones shows IM3 products and an overload flag', () => {
+  const input = { signals: [tone(CENTER - 0.5e6, -5), tone(CENTER + 0.5e6, -5)] };
+  const set = { ...manual, spanHz: 5e6, rbwHz: 10e3, vbwHz: 10e3 };
+  const lo = CENTER - 1.5e6, hi = CENTER + 1.5e6;
+  // atten 0: Pm = -5 dBm, products at 3·(-5) - 2·10 = -35 dBm
+  const a = run({ ...set, attenDb: 0 }, input), fa = frontEnd(input.signals, a.s, a.c);
+  assert.equal(fa.overload, true);
+  for (const f of [lo, hi]) {
+    const p = fa.signals.find((x) => x.freqHz === f);
+    assert.ok(p && Math.abs(p.dbm + 35) <= 0.01, `${p?.dbm}`);
+    assert.ok(a.pts[idx(a.s, f)] > noiseDbm(a.s, a.c) + 40, `${a.pts[idx(a.s, f)]}`);
+  }
+  // atten 30: Pm = -35 dBm at the mixer, products -125 there, -95 dBm at the input; floor about -80
+  const b = run({ ...set, attenDb: 30 }, input), fb = frontEnd(input.signals, b.s, b.c);
+  assert.equal(fb.overload, false);
+  for (const f of [lo, hi]) {
+    const p = fb.signals.find((x) => x.freqHz === f);
+    assert.ok(Math.abs(p.dbm + 95) <= 0.01 && p.dbm < noiseDbm(b.s, b.c) - 10, `${p.dbm}`);
+  }
+});
+
+test('in FFT a strong carrier hides a weak neighbor that swept mode shows', () => {
+  const input = { signals: [
+    { kind: 'carrier', freqHz: CENTER, dbm: -20, symbolRateHz: 1e6, rolloff: 0.2 },
+    tone(1.003e9, -95),
+  ] };
+  const set = { spanHz: 10e6, rbwAuto: false, rbwHz: 1e3, vbwAuto: false, vbwHz: 1e3, refDbm: 0 };
+  const point = (sweepType) => { // power mean of 50 reads of the 1.003 GHz point
+    const s = { ...DEFAULTS, detector: 'average', ...set, sweepType }, c = couple(s), rand = mulberry32(3), i = idx(s, 1.003e9);
+    const reads = Array.from({ length: 50 }, () => sweepRange(s, c, input, i, i + 1, rand)[0]);
+    return { s, c, dbm: powerDb(reads) };
+  };
+  const fft = point('auto'), swept = point('swept');
+  assert.equal(fft.c.type, 'fft');
+  assert.equal(frontEnd(input.signals, fft.s, fft.c).overload, false);
+  assert.ok(Math.abs(fft.dbm - (-20 - 70)) <= 3, `fft ${fft.dbm}`); // floor raised to -90
+  assert.ok(swept.dbm >= noiseDbm(swept.s, swept.c) + 12, `swept ${swept.dbm} floor ${noiseDbm(swept.s, swept.c)}`);
+});
+
+test('in FFT a burst on for part of a capture reads low and wide', () => {
+  const set = { spanHz: 20e3, rbwAuto: false, rbwHz: 1e3, vbwAuto: false, vbwHz: 1e3 };
+  const q = 0.25, acqS = 2 / 1e3, binHz = 20e3 / (POINTS - 1);
+  const full = run(set, { signals: [tone(CENTER, -20)] }), burst = run(set, { signals: [tone(CENTER, -20, { q })] }, 2);
+  assert.equal(full.c.type, 'fft');
+  const i = idx(full.s, CENTER);
+  assert.ok(Math.abs(burst.pts[i] - full.pts[i] + 6.02) <= 0.1, `${burst.pts[i] - full.pts[i]}`);
+  // half-power width, edges interpolated between points
+  const pk = burst.pts[i], cut = pk - 3.01;
+  let l = i, r = i;
+  while (burst.pts[l - 1] >= cut) l--;
+  while (burst.pts[r + 1] >= cut) r++;
+  const edge = (a, b) => (burst.pts[a] - cut) / (burst.pts[a] - burst.pts[b]);
+  const width = (r - l + edge(l, l - 1) + edge(r, r + 1)) * binHz;
+  // 1 Hz allowance: the edge points sit right on the cut, so Float32 output can land a hair either side
+  assert.ok(width >= 1 / (q * acqS) - 1, `${width}`);
+});
+
+test('more than +30 dBm or DC without a block damages the input', () => {
+  const block = { dcBlock: true }, open = { dcBlock: false };
+  assert.equal(checkInput({ signals: [tone(CENTER, 29)] }, open), null);
+  const hot = checkInput({ signals: [tone(CENTER, 28), tone(2e9, 28)] }, block); // +31 dBm together
+  assert.equal(hot?.cause, 'power');
+  assert.match(hot.text, /\+31 dBm/);
+  assert.equal(checkInput({ signals: [], dcVolts: 5 }, open)?.cause, 'dc');
+  assert.equal(checkInput({ signals: [], dcVolts: 5 }, block), null);
 });

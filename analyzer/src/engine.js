@@ -1,4 +1,6 @@
-import { NF_DB, PREAMP_NF_DB } from './settings.js';
+import {
+  NF_DB, PREAMP_NF_DB, PREAMP_GAIN_DB, MIXER_P1DB_DBM, MIXER_IIP3_DBM, FFT_SEG_HZ, FFT_DR_DB, POINTS, MAX_INPUT_DBM, MAX_DC_V,
+} from './settings.js';
 
 // Gaussian filter noise bandwidth ÷ RBW (AN150 p. 67 gives 1.05–1.13; 1.065 is the ideal Gaussian).
 export const ENBW = 1.065;
@@ -38,27 +40,45 @@ function rcShape(df, rs, a) {
   return 0.5 * (1 + Math.cos(Math.PI / (a * rs) * (f - lo)));
 }
 
-const cwMw = (fHz, freqHz, dbm, rbwHz) => lin(Math.max(-400, dbm - 3.01 * ((fHz - freqHz) / (rbwHz / 2)) ** 2));
+// Beyond 10 half-widths the shape is 300 dB down; skipping it keeps per-frame sweeps cheap.
+const cwMw = (fHz, freqHz, dbm, rbwHz) => {
+  const x2 = ((fHz - freqHz) / (rbwHz / 2)) ** 2;
+  return x2 > 100 ? 0 : lin(Math.max(-400, dbm - 3.01 * x2));
+};
 
-function carrierMw(fHz, { freqHz, dbm, symbolRateHz: rs, rolloff: a = 0.2 }, rbwHz) {
+// widthHz is the filter shape's width: the RBW, or wider for a smeared FFT burst.
+function carrierMw(fHz, { freqHz, dbm, symbolRateHz: rs, rolloff: a = 0.2 }, rbwHz, widthHz) {
   const p = lin(dbm);
-  if (rbwHz <= rs / 10) return p / rs * rcShape(fHz - freqHz, rs, a) * ENBW * rbwHz;
+  if (widthHz <= rs / 10) return p / rs * rcShape(fHz - freqHz, rs, a) * ENBW * rbwHz;
   const width = (1 + a) * rs, step = width / SUBTONES;
-  const w = Array.from({ length: SUBTONES }, (_, i) => rcShape(-width / 2 + (i + 0.5) * step, rs, a));
-  const total = w.reduce((x, y) => x + y, 0);
-  return w.reduce((sum, wi, i) => sum + cwMw(fHz, freqHz - width / 2 + (i + 0.5) * step, dbm + db(wi / total), rbwHz), 0);
+  return subtoneDb(a).reduce((sum, wDb, i) => sum + cwMw(fHz, freqHz - width / 2 + (i + 0.5) * step, dbm + wDb, widthHz), 0);
+}
+
+// Sub-tone weights (dB of total power) depend only on the rolloff, so build them once per rolloff.
+const weights = new Map();
+function subtoneDb(a) {
+  if (!weights.has(a)) {
+    const w = Array.from({ length: SUBTONES }, (_, i) => rcShape((-(1 + a) / 2 + (i + 0.5) * (1 + a) / SUBTONES), 1, a));
+    const total = w.reduce((x, y) => x + y, 0);
+    weights.set(a, w.map((wi) => db(wi / total)));
+  }
+  return weights.get(a);
 }
 
 export function signalDbmAt(fHz, signals, rbwHz) {
   let mw = 0;
-  for (const sig of signals) mw += sig.kind === 'cw' ? cwMw(fHz, sig.freqHz, sig.dbm, rbwHz) : carrierMw(fHz, sig, rbwHz);
+  for (const sig of signals) {
+    const w = sig.widthHz ?? rbwHz;
+    mw += sig.kind === 'cw' ? cwMw(fHz, sig.freqHz, sig.dbm, w) : carrierMw(fHz, sig, rbwHz, w);
+  }
   return mw > 0 ? db(mw) : -400;
 }
 
 // One displayed point. Signal S and noise N in mW; a raw sample is S + N·X with X ~ Exp(1).
-export function pointDbm(fHz, binHz, s, c, input, rand) {
+// floorDbm raises the noise (the FFT segment's ADC dynamic-range limit).
+export function pointDbm(fHz, binHz, s, c, input, rand, floorDbm = -Infinity) {
   const S = input.signals.length ? lin(signalDbmAt(fHz, input.signals, c.rbwHz)) : 0;
-  const N = lin(noiseDbm(s, c, input.extNoiseDbmHz));
+  const N = lin(Math.max(floorDbm, noiseDbm(s, c, input.extNoiseDbmHz)));
   const m = Math.max(1, Math.round(binHz / c.rbwHz));
   const k = c.vbwHz < c.rbwHz ? c.rbwHz / c.vbwHz : 1;
   const frac = N / (S + N);
@@ -80,8 +100,56 @@ export function pointDbm(fHz, binHz, s, c, input, rand) {
     for (let i = 0; i < m; i++) sum += sample();
     return sum / m;
   }
-  if (m > 30) return db(S + N * (1 + normal(rand) / Math.sqrt(m)));
+  // The normal shortcut can dip below zero power on a rare deep draw; clamp it 60 dB down.
+  if (m > 30) return db(S + N * Math.max(1e-6, 1 + normal(rand) / Math.sqrt(m)));
   let sum = 0;
   for (let i = 0; i < m; i++) sum += S + N * expo(rand);
   return db(sum / m);
+}
+
+const gainDb = (s, c) => (s.preamp ? PREAMP_GAIN_DB : 0) - c.attenDb;
+
+export const mixerDbm = (signals, s, c) => powerSum(...signals.map((x) => x.dbm)) + gainDb(s, c);
+
+// Levels stay referred to the input; overload, compression and IM3 are decided at the mixer.
+export function frontEnd(signals, s, c) {
+  const pm = mixerDbm(signals, s, c), g = gainDb(s, c);
+  const compressDb = pm > MIXER_P1DB_DBM ? 0.5 * (pm - MIXER_P1DB_DBM) : 0;
+  const out = compressDb ? signals.map((x) => ({ ...x, dbm: x.dbm - compressDb })) : [...signals];
+  const [a, b] = signals.filter((x) => x.kind === 'cw' || x.kind === 'carrier').sort((x, y) => y.dbm - x.dbm);
+  if (b) {
+    const im = 3 * ((a.dbm + b.dbm) / 2 + g) - 2 * MIXER_IIP3_DBM - g;
+    out.push({ kind: 'cw', freqHz: 2 * a.freqHz - b.freqHz, dbm: im }, { kind: 'cw', freqHz: 2 * b.freqHz - a.freqHz, dbm: im });
+  }
+  return { signals: out, overload: pm > MIXER_P1DB_DBM - 10, compressDb };
+}
+
+// Points i0..i1-1. Signal timing is the source's job: it sets q (FFT) or presence (swept) per call.
+export function sweepRange(s, c, input, i0, i1, rand) {
+  const fft = c.type === 'fft', start = s.centerHz - s.spanHz / 2, binHz = s.spanHz / (POINTS - 1);
+  const fe = frontEnd(fft ? input.signals.filter((x) => (x.q ?? 1) > 0) : input.signals, s, c).signals;
+  const acqS = 2 / c.rbwHz;
+  const shown = fft
+    ? fe.map((x) => ((x.q ?? 1) < 1 ? { ...x, dbm: x.dbm + db(x.q), widthHz: Math.max(c.rbwHz, 1 / (x.q * acqS)) } : x))
+    : fe;
+  const seg = (f) => Math.min(c.segments - 1, Math.floor((f - start) / FFT_SEG_HZ));
+  const top = new Array(c.segments).fill(-Infinity); // strongest signal per FFT segment
+  if (fft) for (const x of fe) if (x.freqHz >= start && x.freqHz <= start + s.spanHz) top[seg(x.freqHz)] = Math.max(top[seg(x.freqHz)], x.dbm);
+  const inp = { ...input, signals: shown }, out = new Float32Array(i1 - i0);
+  for (let i = i0; i < i1; i++) {
+    const f = start + i * binHz;
+    out[i - i0] = pointDbm(f, binHz, s, c, inp, rand, fft ? top[seg(f)] - FFT_DR_DB : -Infinity);
+  }
+  return out;
+}
+
+export function checkInput(input, connection) {
+  const p = powerSum(...input.signals.map((x) => x.dbm));
+  if (p > MAX_INPUT_DBM) {
+    return { cause: 'power', text: `The input saw +${Math.round(p)} dBm, above its +${MAX_INPUT_DBM} dBm limit, and the input mixer burned out.` };
+  }
+  if (input.dcVolts > MAX_DC_V && !connection.dcBlock) {
+    return { cause: 'dc', text: `The input saw ${input.dcVolts} V DC with no DC block in the line, and the input mixer burned out.` };
+  }
+  return null;
 }
