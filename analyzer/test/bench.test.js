@@ -22,3 +22,8 @@ test('burst q is the on-fraction of a window that half-overlaps the on-window', 
   assert.ok(Math.abs(b.q - 0.5) < 1e-9);
   assert.equal(benchInput(g, 1, 0.05).signals.some((x) => x.freqHz === 0.99e9), false);
 });
+
+test('burst q never exceeds 1, even with an on-time longer than the period', () => {
+  const g = gen({ burst: { ...BENCH_DEFAULTS.burst, on: true, periodS: 1, onS: 3 } });
+  for (const t of [0, 0.5, 0.9, 2.2]) assert.ok(benchInput(g, t, 0.2).signals.find((x) => x.freqHz === 0.99e9).q <= 1, `t ${t}`);
+});

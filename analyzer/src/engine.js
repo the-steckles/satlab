@@ -199,6 +199,7 @@ export function sweepRange(s, c, input, i0, i1, rand) {
     : c.uncal ? fe.map(chirp) : fe; // at or above the auto sweep time the analyzer is calibrated (loss < 0.1 dB)
   const seg = (f) => Math.min(c.segments - 1, Math.floor((f - start) / FFT_SEG_HZ));
   const top = new Array(c.segments).fill(-Infinity); // strongest signal per FFT segment
+  // shortcut: a wide carrier straddling a segment boundary counts only in its centre's segment; upgrade by splitting its power across segments.
   if (fft) for (const x of fe) if (x.freqHz >= start && x.freqHz <= start + s.spanHz) top[seg(x.freqHz)] = Math.max(top[seg(x.freqHz)], x.dbm);
   const inp = { ...input, signals: shown }, out = new Float32Array(i1 - i0);
   for (let i = i0; i < i1; i++) {

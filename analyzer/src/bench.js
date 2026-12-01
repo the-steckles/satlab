@@ -19,7 +19,8 @@ export function benchInput(gen, simTimeS, windowS = 0) {
   if (burst.on) {
     const { periodS: P, onS } = burst, sig = { kind: 'cw', freqHz: burst.freqHz, dbm: burst.dbm };
     if (windowS > 0) {
-      const q = (onTime(simTimeS + windowS, P, onS) - onTime(simTimeS, P, onS)) / windowS;
+      // capped: an on-time longer than the period just means always on
+      const q = Math.min(1, (onTime(simTimeS + windowS, P, onS) - onTime(simTimeS, P, onS)) / windowS);
       if (q > 0) signals.push({ ...sig, q });
     } else if (simTimeS % P < onS) signals.push(sig);
   }
