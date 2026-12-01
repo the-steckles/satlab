@@ -1,6 +1,6 @@
 import { mulberry32 } from './engine.js';
-import { DEFAULTS, FREQ_MIN_HZ, FREQ_MAX_HZ, DC_BLOCK_LOSS_DB } from './settings.js';
-import { CHAIN, TEST_POINTS, PICKS, CASES, expectedLevels, makeCase, connect, checkAnswer } from './station.js';
+import { DEFAULTS, FREQ_MIN_HZ, FREQ_MAX_HZ, DC_BLOCK_LOSS_DB, POINTS } from './settings.js';
+import { CHAIN, TEST_POINTS, PICKS, CASES, expectedLevels, makeCase, connect, checkAnswer, freshSweep } from './station.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const $ = (id) => document.getElementById(id);
@@ -124,13 +124,11 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
   function logReading() {
     const msg = (t) => { $('stMsg').textContent = t; };
     if (!st.point) return msg('Connect a test point first.');
-    if (!state.sweep.done) return msg('Wait for one full sweep.');
-    if (!state.markers.length) {
-      panel.commit({ ...state.s, markers: [{ mode: 'normal', idx: 500, trace: 0 }] });
-      onAction('peak', 0);
-    }
+    // setInputSource restarts the sweep, so done counts only sweeps of this connection.
+    if (!freshSweep(state.sweep.done)) return msg('Wait for the sweep to finish.');
+    if (!state.markers.length) panel.commit({ ...state.s, markers: [{ mode: 'normal', idx: (POINTS - 1) / 2, trace: 0 }] });
+    onAction('peak', 0); // marker 1 may sit on noise; always read the CW
     const m = state.markers[0], v = state.traces[m.trace ?? 0][m.idx];
-    if (!Number.isFinite(v)) return msg('Wait for one full sweep.');
     msg('');
     const i = state.log.findIndex((r) => r.id === st.point);
     state.log[i < 0 ? state.log.length : i] = { id: st.point, dbm: v };

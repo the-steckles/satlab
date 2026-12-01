@@ -86,6 +86,9 @@ export function connect(c, pointId, { dcBlock }, t) {
   return { input, damage: checkInput(input, { dcBlock }) };
 }
 
+// A reading is only trustworthy after at least one whole sweep since the last restart (connect, retune, setting change).
+export const freshSweep = (sweepsDone) => sweepsDone > 0;
+
 export function makeCase(template, rand) {
   const pool = [...template.faults];
   const faults = [];

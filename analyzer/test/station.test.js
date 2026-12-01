@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mulberry32 } from '../src/engine.js';
-import { CHAIN, TEST_POINTS, PICKS, CASES, expectedLevels, makeCase, connect, checkAnswer } from '../src/station.js';
+import { CHAIN, TEST_POINTS, PICKS, CASES, expectedLevels, makeCase, connect, checkAnswer, freshSweep } from '../src/station.js';
 
 const base = (extra = {}) => ({ id: 0, faults: [], lnaType: 'separate', showExpected: true, seed: 1, ...extra });
 const level = (c, id, t = 0) => connect(c, id, { dcBlock: true }, t).input.signals[0].dbm + 0.5;
@@ -101,4 +101,9 @@ test('the downconverter input is the same connection as the Rx cable end, so it 
   const dc = base({ lnaType: 'dcOverCoax' });
   assert.equal(connect(dc, 'dnc:in', { dcBlock: false }, 0).damage.cause, 'dc');
   assert.equal(connect(dc, 'dnc:in', { dcBlock: true }, 0).damage, null);
+});
+
+test('a reading needs a whole sweep since the restart', () => {
+  assert.equal(freshSweep(0), false);
+  assert.equal(freshSweep(1), true);
 });
