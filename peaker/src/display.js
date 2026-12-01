@@ -3,6 +3,19 @@ import { envelopeDbi, envelopeStartDeg, gainDbi, peakGainDbi } from './antenna.j
 const M = { l: 62, r: 14, t: 12, b: 26 };
 const C = { bg: '#0a0f14', grid: '#1e2a33', axis: '#8fa3b0', trace: '#4fe0c0', hold: '#e8a33d', marker: '#ffffff', env: '#e8a33d' };
 const FONT = '11px ui-monospace, Consolas, monospace';
+export const PLOT_MARGIN = M;
+
+// The zoom box while a drag is in progress, drawn over the plot area.
+function drawBox(p, box) {
+  if (!box) return;
+  const { ctx, pw, ph } = p;
+  const x0 = M.l + Math.min(box.fromFrac, box.toFrac) * pw, w = Math.abs(box.toFrac - box.fromFrac) * pw;
+  ctx.fillStyle = 'rgba(79,224,192,.15)';
+  ctx.fillRect(x0, M.t, w, ph);
+  ctx.strokeStyle = '#4fe0c0';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(Math.round(x0) + 0.5, M.t + 0.5, Math.round(w), ph - 1);
+}
 
 function prepare(canvas) {
   const dpr = window.devicePixelRatio || 1;
@@ -37,7 +50,7 @@ function freqAxis(p, centerHz, spanHz) {
   }
 }
 
-export function drawSpectrum(canvas, { trace, hold, centerHz, spanHz, topDbm, bottomDbm, marker }) {
+export function drawSpectrum(canvas, { trace, hold, centerHz, spanHz, topDbm, bottomDbm, marker, box = null }) {
   const p = prepare(canvas);
   const { ctx, pw, ph } = p;
   const y = (db) => M.t + ((topDbm - db) / (topDbm - bottomDbm)) * ph;
@@ -79,6 +92,7 @@ export function drawSpectrum(canvas, { trace, hold, centerHz, spanHz, topDbm, bo
   if (hold) line(hold, C.hold);
   if (trace) line(trace, C.trace);
   ctx.restore();
+  drawBox(p, box);
 
   if (marker && Number.isFinite(marker.dbm)) {
     const mx = M.l + ((marker.freqHz - (centerHz - spanHz / 2)) / spanHz) * pw;
@@ -121,7 +135,7 @@ export function createWaterfall(canvas, bins, rows = 320) {
       octx.putImageData(line, 0, 0);
     },
     clear() { octx.fillStyle = `rgb(${LUT[0]})`; octx.fillRect(0, 0, bins, rows); },
-    draw(centerHz, spanHz, { lowDbm, highDbm, rowS }) {
+    draw(centerHz, spanHz, { lowDbm, highDbm, rowS, box = null }) {
       const p = prepare(canvas);
       p.ctx.imageSmoothingEnabled = false;
       p.ctx.drawImage(off, M.l, M.t, p.pw, p.ph);
@@ -154,6 +168,7 @@ export function createWaterfall(canvas, bins, rows = 320) {
       p.ctx.fillText(`${lowDbm}`, barX - 4, barY + 8);
       p.ctx.textAlign = 'left';
       p.ctx.fillText(`${highDbm} dBm`, barX + barW + 4, barY + 8);
+      drawBox(p, box);
     },
   };
 }

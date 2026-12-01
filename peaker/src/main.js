@@ -1,13 +1,13 @@
 import { beamwidthDeg, firstSideLobe, gainDbi, isModelReliable, offAxisDeg, peakGainDbi } from './antenna.js';
 import { BANDS, bandOf, bandsFor, resolveBeacons } from './frequencies.js';
-import { createWaterfall, drawExplainer, drawHistory, drawMotion, drawPattern, drawSpectrum } from './display.js';
+import { PLOT_MARGIN, createWaterfall, drawExplainer, drawHistory, drawMotion, drawPattern, drawSpectrum } from './display.js';
 import { describeController, describeRecord, fitsSettled, recordView } from './explain.js';
 import { findChip, nextGroup, prevGroup } from './timeline.js';
 import { TRANSPONDER_EIRP_DBW, atmosphericLossDb, beaconEirpDbw, computeTrace, dopplerHz, fsplDb, noiseDbm, peakNear, receivedDbm, systemTempK } from './link.js';
 import { dailyMotion, isGeostationary, isInclinedGeo, look, makeSatrec, nextPass, orbitName } from './orbit.js';
 import { controlTicks, createAutoPeak, createStepTrack, dwellTicks } from './track.js';
 import { mountSuite } from '../../lib/suite.js';
-import { autoRbwHz } from '../../lib/analyzer.js';
+import { attachPlotPointer, autoRbwHz, boxView, freqAt } from '../../lib/analyzer.js';
 import { GUIDE, GUIDE_DONE, guideProgress, lobeCheck, trackingAdvice } from './guide.js';
 
 const suite = mountSuite('peaker');
@@ -155,6 +155,7 @@ function selectBeacon(i) {
 
 // A span from a drag box is any value, as on a real analyzer, so it gets its own Span entry.
 function setSpan(hz) {
+  hz = SPANS.find((s) => Math.abs(s - hz) / s < 1e-6) ?? hz; // Box math can land a hair off a standard span.
   S.spanHz = hz;
   const sel = $('span');
   let custom = sel.querySelector('option[data-custom]');
@@ -572,8 +573,8 @@ function renderGuide(cnDb, levelDbm, expected) {
 function render() {
   const d = S.frameData;
   if (!d) return;
-  drawSpectrum($('spectrum'), { trace: d.shown, hold: S.holdTrace, centerHz: S.centerHz, spanHz: S.spanHz, topDbm: S.topDbm, bottomDbm: S.bottomDbm, marker: d.marker });
-  waterfall.draw(S.centerHz, S.spanHz, { lowDbm: S.bottomDbm, highDbm: S.topDbm - 10, rowS: SWEEP_S * S.timeRate });
+  drawSpectrum($('spectrum'), { trace: d.shown, hold: S.holdTrace, centerHz: S.centerHz, spanHz: S.spanHz, topDbm: S.topDbm, bottomDbm: S.bottomDbm, marker: d.marker, box: S.dragBox });
+  waterfall.draw(S.centerHz, S.spanHz, { lowDbm: S.bottomDbm, highDbm: S.topDbm - 10, rowS: SWEEP_S * S.timeRate, box: S.dragBox });
   drawPattern($('patternPlot'), { diameterM: S.diameterM, freqHz: freqHz(), beamwidth: S.beamwidth, offAxis: S.reveal ? d.off : null });
   renderExplainer();
   const histNote = `${S.reveal ? "Dashed on az and el: the satellite's true position." : "Reveal the offset to overlay the satellite's true position."}${S.fixedRef ? ' Dashed on Beacon: a dish left fixed at your last peak.' : ''}`;
@@ -718,6 +719,19 @@ function wire() {
   $('avg').addEventListener('change', (e) => { S.avgN = +e.target.value; S.avgTrace = null; });
   $('clearHold').addEventListener('click', () => { S.holdTrace = null; });
   $('recenter').addEventListener('click', () => { S.centerHz = freqHz() + (S.frameData?.shift ?? 0); $('center').value = (S.centerHz / 1e6).toFixed(3); resetTraces(); });
+  // Click a frequency to center it, or drag a box to zoom to it, on either plot.
+  for (const id of ['spectrum', 'waterfall']) {
+    attachPlotPointer($(id), { left: PLOT_MARGIN.l, right: PLOT_MARGIN.r }, {
+      click: (f) => { S.centerHz = freqAt(f, S.centerHz, S.spanHz); $('center').value = (S.centerHz / 1e6).toFixed(3); resetTraces(); S.dirty = true; },
+      drag: (a, b) => { S.dragBox = b === null ? null : { fromFrac: a, toFrac: b }; S.dirty = true; },
+      box: (a, b) => {
+        const v = boxView(a, b, S.centerHz, S.spanHz, SPANS[0], SPANS.at(-1));
+        S.centerHz = v.centerHz;
+        setSpan(v.spanHz);
+        rescale();
+      },
+    });
+  }
   for (const [id, dir] of Object.entries({ up: [0, 1], down: [0, -1], left: [-1, 0], right: [1, 0] })) {
     const b = $(id);
     b.style.touchAction = 'none';
