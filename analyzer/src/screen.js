@@ -21,7 +21,7 @@ export function drawScreen(canvas, view) {
   const { s, c, traces, ref, sweepIdx, markers = [], readout = [], notes = [], segments, box } = view;
   const dpr = window.devicePixelRatio || 1;
   const W = canvas.clientWidth, H = canvas.clientHeight;
-  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
   const g = canvas.getContext('2d');
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, W, H);
@@ -85,10 +85,15 @@ export function drawScreen(canvas, view) {
   const det = { peak: 'Peak', sample: 'Sample', average: 'Avg' }[c.detector] + (c.detForcedBy ? ` (${c.detForcedBy})` : '');
   const top = [`Ref ${s.refDbm} dBm`, `Atten ${c.attenDb} dB`, `${s.dbPerDiv} dB/div`, `Det ${det}`];
   s.traces.forEach((t, k) => { if (t.show) top.push(`Tr${k + 1} ${t.mode}`); });
-  text(top.join('   '), x0, 12, MUTED);
+  // A narrow screen (phone) wraps the annotation onto two lines above the graticule.
+  if (g.measureText(top.join('   ')).width <= pw) text(top.join('   '), x0, 12, MUTED);
+  else { text(top.slice(0, 3).join('  '), x0, 6, MUTED); text(top.slice(3).join('  '), x0, 18, MUTED); }
 
   // Right-aligned top-right readout and amber notes, one per line, inside the graticule.
-  readout.forEach((r, i) => text(r, x1 - 6, y0 + 12 + i * 15, READOUT, 'right'));
+  // When a note and a readout line would meet (a narrow screen), the readout moves below the notes.
+  const widest = (lines) => Math.max(0, ...lines.map((l) => g.measureText(l).width));
+  const skip = widest(notes) + widest(readout) + 24 > pw ? notes.length : 0;
+  readout.forEach((r, i) => text(r, x1 - 6, y0 + 12 + (i + skip) * 15, READOUT, 'right'));
   notes.forEach((n, i) => text(n, x0 + 6, y0 + 12 + i * 15, AMBER));
 
   const hash = (auto) => (auto ? '' : '#');
