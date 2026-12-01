@@ -74,10 +74,64 @@ export function signalDbmAt(fHz, signals, rbwHz) {
   return mw > 0 ? db(mw) : -400;
 }
 
-// One displayed point. Signal S and noise N in mW; a raw sample is S + N·X with X ~ Exp(1).
+// erf by Abramowitz–Stegun 7.1.26 (error < 1.5e-7).
+function erf(x) {
+  const a = Math.abs(x), t = 1 / (1 + 0.3275911 * a);
+  const y = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-a * a);
+  return Math.sign(x) * y;
+}
+
+// Mean of a CW's response over [lo, hi]. cwMw is P·2^(−x²) with x = df/(w/2), so this is a Gaussian integral.
+function cwAvgMw(lo, hi, f0, dbm, w) {
+  const r = Math.sqrt(Math.LN2) / (w / 2);
+  return lin(dbm) * (Math.sqrt(Math.PI) / (2 * r)) * (erf(r * (hi - f0)) - erf(r * (lo - f0))) / (hi - lo);
+}
+
+// ∫ rcShape from 0 to x (odd in x); it reaches rs/2 at the band edge.
+function rcCum(x, rs, a) {
+  const f = Math.abs(x), lo = (1 - a) * rs / 2, hi = (1 + a) * rs / 2;
+  const v = f <= lo ? f : f >= hi ? rs / 2 : lo + (f - lo) / 2 + (a * rs / (2 * Math.PI)) * Math.sin(Math.PI / (a * rs) * (f - lo));
+  return Math.sign(x) * v;
+}
+
+// Average detector: the mean response across the whole bucket [lo, hi].
+function bucketAvgMw(lo, hi, signals, rbwHz) {
+  let mw = 0;
+  for (const sig of signals) {
+    const w = sig.widthHz ?? rbwHz;
+    if (sig.kind === 'cw') { mw += cwAvgMw(lo, hi, sig.freqHz, sig.dbm, w); continue; }
+    const { freqHz: fc, dbm, symbolRateHz: rs, rolloff: a = 0.2 } = sig;
+    if (w <= rs / 10) mw += lin(dbm) / rs * ENBW * rbwHz * (rcCum(hi - fc, rs, a) - rcCum(lo - fc, rs, a)) / (hi - lo);
+    else {
+      const width = (1 + a) * rs, step = width / SUBTONES;
+      subtoneDb(a).forEach((wDb, i) => { mw += cwAvgMw(lo, hi, fc - width / 2 + (i + 0.5) * step, dbm + wDb, w); });
+    }
+  }
+  return mw;
+}
+
+// Peak detector: the highest response anywhere in the bucket. It peaks at the point nearest a signal's centre,
+// so those points are the candidates; signals too far away to matter there are skipped.
+function bucketPeakDbm(f, binHz, signals, rbwHz) {
+  const lo = f - binHz / 2, hi = f + binHz / 2;
+  let best = signalDbmAt(f, signals, rbwHz);
+  for (const sig of signals) {
+    const x = Math.min(hi, Math.max(lo, sig.freqHz));
+    const reach = 5 * (sig.widthHz ?? rbwHz) + (sig.kind === 'cw' ? 0 : (1 + (sig.rolloff ?? 0.2)) * sig.symbolRateHz / 2);
+    if (x !== f && Math.abs(x - sig.freqHz) <= reach) best = Math.max(best, signalDbmAt(x, signals, rbwHz));
+  }
+  return best;
+}
+
+// One displayed point covering the bucket fHz ± binHz/2. Signal S and noise N in mW; a raw sample is S + N·X with X ~ Exp(1).
+// Peak sees the bucket's highest response, Average its mean, Sample only the bucket centre (so it can miss a narrow tone).
 // floorDbm raises the noise (the FFT segment's ADC dynamic-range limit).
 export function pointDbm(fHz, binHz, s, c, input, rand, floorDbm = -Infinity) {
-  const S = input.signals.length ? lin(signalDbmAt(fHz, input.signals, c.rbwHz)) : 0;
+  const sigs = input.signals;
+  const S = !sigs.length ? 0
+    : s.detector === 'peak' ? lin(bucketPeakDbm(fHz, binHz, sigs, c.rbwHz))
+      : s.detector === 'average' ? bucketAvgMw(fHz - binHz / 2, fHz + binHz / 2, sigs, c.rbwHz)
+        : lin(signalDbmAt(fHz, sigs, c.rbwHz));
   const N = lin(Math.max(floorDbm, noiseDbm(s, c, input.extNoiseDbmHz)));
   const m = Math.max(1, Math.round(binHz / c.rbwHz));
   const k = c.vbwHz < c.rbwHz ? c.rbwHz / c.vbwHz : 1;

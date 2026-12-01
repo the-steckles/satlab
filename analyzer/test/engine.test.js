@@ -174,16 +174,18 @@ test('in FFT a strong carrier hides a weak neighbor that swept mode shows', () =
     tone(1.003e9, -95),
   ] };
   const set = { spanHz: 10e6, rbwAuto: false, rbwHz: 1e3, vbwAuto: false, vbwHz: 1e3, refDbm: 0 };
-  const point = (sweepType) => { // power mean of 50 reads of the 1.003 GHz point
-    const s = { ...DEFAULTS, detector: 'average', ...set, sweepType }, c = couple(s), rand = mulberry32(3), i = idx(s, 1.003e9);
+  const point = (sweepType, detector, f = 1.003e9) => { // power mean of 50 reads of one point
+    const s = { ...DEFAULTS, detector, ...set, sweepType }, c = couple(s), rand = mulberry32(3), i = idx(s, f);
     const reads = Array.from({ length: 50 }, () => sweepRange(s, c, input, i, i + 1, rand)[0]);
     return { s, c, dbm: powerDb(reads) };
   };
-  const fft = point('auto'), swept = point('swept');
+  const fft = point('auto', 'average');
   assert.equal(fft.c.type, 'fft');
   assert.equal(frontEnd(input.signals, fft.s, fft.c).overload, false);
   assert.ok(Math.abs(fft.dbm - (-20 - 70)) <= 3, `fft ${fft.dbm}`); // floor raised to -90
-  assert.ok(swept.dbm >= noiseDbm(swept.s, swept.c) + 12, `swept ${swept.dbm} floor ${noiseDbm(swept.s, swept.c)}`);
+  // Each point spans 10 RBWs, so the Average detector would spread the tone 10 dB down; Peak shows it.
+  const swept = point('swept', 'peak'), beside = point('swept', 'peak', 1.0035e9);
+  assert.ok(swept.dbm >= beside.dbm + 8, `swept ${swept.dbm} noise beside ${beside.dbm}`);
 });
 
 test('in FFT a burst on for part of a capture reads low and wide', () => {
@@ -222,4 +224,33 @@ test('combine: prev = null starts fresh for every mode; then max, min and the ru
   // Second sweep of a power average: mean of 1 mW and 0 mW-ish → about −3 dB.
   assert.ok(Math.abs(combine('avg', 0, -100, 2, 'power') - -3.01) < 0.01);
   assert.equal(combine('avg', 0, -100, 2, 'log'), -50);
+});
+
+test('a point wider than the RBW: Peak catches a CW between point centres, Average spreads it, Sample misses it', () => {
+  const rbwHz = 1e3, binHz = 10 * rbwHz, f0 = CENTER + 0.3 * binHz, P = -30; // tone inside the bucket of CENTER, off its centre
+  const s0 = { ...DEFAULTS, spanHz: 1000 * binHz, rbwAuto: false, rbwHz, vbwAuto: false, vbwHz: rbwHz, preamp: true };
+  const input = { signals: [tone(f0, P)] };
+  const read = (detector, n = 1) => {
+    const s = { ...s0, detector }, c = couple(s), rand = mulberry32(5);
+    return Array.from({ length: n }, () => pointDbm(CENTER, binHz, s, c, input, rand));
+  };
+  const peak = read('peak')[0];
+  assert.ok(Math.abs(peak - P) <= 0.1, `peak ${peak}`);
+  const avg = powerDb(read('average', 50));
+  const want = P + 10 * Math.log10(ENBW * rbwHz / binHz);
+  assert.ok(Math.abs(avg - want) <= 0.5, `average ${avg} want ${want}`);
+  const sample = read('sample')[0];
+  assert.ok(sample < P - 20, `sample ${sample}`);
+});
+
+test('with points 10 RBWs wide, the Average detector still adds a carrier up to its power', () => {
+  const input = { signals: [{ kind: 'carrier', freqHz: CENTER, dbm: -30, symbolRateHz: 1e6, rolloff: 0.2 }] };
+  for (const rbwHz of [1e3, 300e3]) { // density path and sub-tone path
+    const binHz = 10 * rbwHz, s = { ...DEFAULTS, rbwAuto: false, rbwHz, vbwAuto: false, vbwHz: rbwHz, detector: 'average' };
+    const c = couple(s), rand = mulberry32(9), n = Math.ceil(1.5e6 / binHz) + 2;
+    let mw = 0;
+    for (let k = -n; k <= n; k++) mw += 10 ** (pointDbm(CENTER + k * binHz + 0.37 * binHz, binHz, s, c, input, rand) / 10);
+    const total = 10 * Math.log10(mw * binHz / (ENBW * rbwHz));
+    assert.ok(Math.abs(total - -30) <= 0.3, `rbw ${rbwHz}: ${total}`);
+  }
 });

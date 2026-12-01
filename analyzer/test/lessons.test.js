@@ -83,8 +83,9 @@ const CASES = {
     return [[v(50e3), set()], [v(200e3), set()]];
   },
   cw: () => {
-    const v = () => put(make({ gen: tone(1.2345e9, -37.3), s: { centerHz: 1.2345e9, spanHz: 1e6 }, readings: [-36, -37.3, -37.1, -37.4] }), 1.2345e9, -37.3);
-    return [[v(), set('peak')], [v(), set('peak', 'uncal')]];
+    const R = (dbm, hz = 1.2345e9) => ({ dbm, hz, binHz: 1e3 });
+    const v = (readings) => put(make({ gen: tone(1.2345e9, -37.3), s: { centerHz: 1.2345e9, spanHz: 1e6 }, readings }), 1.2345e9, -37.3);
+    return [[v([R(-36), R(-37.3), R(-37.1), R(-37.4)]), set('peak')], [v([R(-37.3), R(-37.1), R(-80, 1.2345e9 + 300e3)]), set('peak')]];
   },
   watch: () => {
     const v = (ref) => make({ ref, s: { traces: [{ ...DEFAULTS.traces[0], mode: 'max' }, ...DEFAULTS.traces.slice(1)] } });
@@ -117,12 +118,30 @@ test('lesson keys are hard keys, and texts fit two lines', () => {
 test('the cw job needs three readings within 0.5 dB', () => {
   const l = LESSONS.find((x) => x.id === 'cw');
   const [[st, seen]] = CASES.cw();
-  assert.equal(l.done({ ...st, readings: [-37, -37.6, -37.2] }, seen), false);
+  const R = (dbm) => ({ dbm, hz: 1.2345e9, binHz: 1e3 });
+  assert.equal(l.done({ ...st, readings: [R(-37), R(-37.6), R(-37.2)] }, seen), false);
+  assert.ok(l.hint, 'cw has the readings-restart hint');
 });
 
 test('setups give the step its signals and the first step has one', () => {
   assert.ok(LESSONS[0].setup);
-  const s21 = LESSONS.find((x) => x.id === 'search').setup();
-  const f = mergeGen(BENCH_DEFAULTS, s21.gen).tone1.freqHz;
-  assert.ok(f >= 0.1e9 && f <= 3e9, `${f}`);
+});
+
+test('the wide search tone is seeded per visit: -75 dBm in 0.5-2.5 GHz', () => {
+  const l = LESSONS.find((x) => x.id === 'search');
+  const at = (seed) => mergeGen(BENCH_DEFAULTS, l.setup(null, seed).gen).tone1;
+  assert.deepEqual(at(7), at(7));
+  assert.notEqual(at(7).freqHz, at(8).freqHz);
+  for (let k = 1; k <= 50; k++) { const t = at(k); assert.equal(t.dbm, -75); assert.ok(t.freqHz >= 0.5e9 && t.freqHz <= 2.5e9, `${t.freqHz}`); }
+});
+
+test('the detector steps open with 10 or more RBWs per screen point, so the detectors differ', () => {
+  for (const id of ['detectors', 'avgtype']) {
+    const { s } = LESSONS.find((x) => x.id === id).setup();
+    assert.ok(s.spanHz / (POINTS - 1) / s.rbwHz >= 10 && s.rbwAuto === false && s.vbwAuto === undefined, id);
+  }
+});
+
+test('steps 3 and 5 open with the tone centered', () => {
+  for (const id of ['zoom', 'atten']) assert.equal(LESSONS.find((x) => x.id === id).setup().s.centerHz, 1.0312e9, id);
 });

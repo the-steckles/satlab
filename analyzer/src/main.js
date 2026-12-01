@@ -68,7 +68,11 @@ function onAction(name, n = 0) {
     const i = peakIndex(clean(t));
     panel.commit({ ...s, markers: withIdx(i) });
     state.seen.add('peak');
-    if (Number.isFinite(t[i])) learn.readings.push(t[i]);
+    if (state.overload || state.c.uncal) { learn.readings = []; learn.hint = true; renderStep(); } // a dirty reading spoils the set
+    else if (Number.isFinite(t[i])) {
+      learn.readings.push({ dbm: t[i], hz: freqOf(i, s), binHz: s.spanHz / (POINTS - 1) });
+      if (learn.hint) { learn.hint = false; renderStep(); }
+    }
   }
   else if (name === 'nextPeak') { const i = nextPeakIndex(clean(t), m.idx); if (i >= 0) panel.commit({ ...s, markers: withIdx(i) }); }
   else if (name === 'mkrToCf') panel.commit({ ...s, centerHz: freqOf(m.idx, s), markers: withIdx((POINTS - 1) / 2) });
@@ -165,20 +169,20 @@ function draw() {
 }
 
 // ---- Learn ---------------------------------------------------------------
-const learn = { i: 0, prev: -1, done: false, connected: false, readings: [], start: state.c };
+const learn = { i: 0, prev: -1, visits: 0, done: false, connected: false, readings: [], hint: false, start: state.c };
 
 function openStep(i) {
   const l = LESSONS[i];
   // A jump (URL, Back, retry) applies the nearest earlier setup, so every step opens with its signals.
   const setup = l.setup ?? (learn.prev === i - 1 ? null : LESSONS.slice(0, i).findLast((x) => x.setup)?.setup);
   if (setup) {
-    const p = setup(state);
+    const p = setup(state, ++learn.visits); // the visit number seeds any random placement
     panel.commit({ ...DEFAULTS, ...p.s }); // through the panel, so UNDO and PRESET still work
     lgen = mergeGen(BENCH_DEFAULTS, p.gen);
     state.ref = null; state.showRef = false;
   }
   state.connection.dcBlock = false;
-  Object.assign(learn, { i, prev: i, done: false, connected: false, readings: [], start: state.c });
+  Object.assign(learn, { i, prev: i, done: false, connected: false, readings: [], hint: false, start: state.c });
   state.seen.clear();
   if (state.tab === 'learn') { setInputSource(learnSource); panel.highlight(l.keys); }
   writeLesson(i);
@@ -202,6 +206,8 @@ function renderStep() {
     suite.text(r, l.result);
     foot.append(r);
     if (l.tab) foot.append(tabButton(l.tab));
+  } else if (learn.hint && l.hint) {
+    foot.textContent = l.hint;
   } else if (l.plug && !learn.connected) {
     const block = Object.assign(document.createElement('input'), { type: 'checkbox' });
     if (l.plug.block) { const lb = document.createElement('label'); lb.append(block, ' DC block fitted'); foot.append(lb); }

@@ -1,10 +1,14 @@
 // Learn mode: each step sets up a scene, names the keys, and waits until the learner has done it.
 import { POINTS, FREQ_MIN_HZ, FREQ_MAX_HZ } from './settings.js';
 import { freqOf } from './markers.js';
+import { mulberry32 } from './engine.js';
 
 const F = 1.0312e9; // the practice tone sits off center so finding and centering it are real tasks
 const tone = (freqHz, dbm) => ({ tone1: { on: true, freqHz, dbm } });
 const off = { tone1: { on: false } };
+// 100 MHz over 1001 points with a 10 kHz RBW: each point holds 10 RBWs, so Peak, Sample and Average differ.
+// Ref −30 dBm keeps the whole noise spread on screen.
+const WIDE_POINTS = { centerHz: F, spanHz: 100e6, rbwAuto: false, rbwHz: 10e3, refDbm: -30 };
 
 // One level deep, like BENCH_DEFAULTS.
 export const mergeGen = (base, part = {}) =>
@@ -23,7 +27,7 @@ export function levelAt(t, s, f, w = 2) {
   return m;
 }
 
-export const floorDb = (t) => { const v = t.filter(Number.isFinite).sort(); return v.length ? v[v.length >> 1] : NaN; };
+export const floorDb = (t) => { const v = t.filter(Number.isFinite).sort((a, b) => a - b); return v.length ? v[v.length >> 1] : NaN; };
 
 const markerNear = (st, f, tol) => st.s.markers.some((m) => Math.abs(freqOf(m.idx, st.s) - f) <= tol);
 const toneAbove = (st, f) => levelAt(st.traces[0], st.s, f) - floorDb(st.traces[0]);
@@ -52,9 +56,10 @@ export const LESSONS = [
     'The center frequency is now the tone’s, so the tone sits on the middle line of the screen.',
     (st) => Math.abs(st.s.centerHz - t1(st)) < st.s.spanHz / 20),
   L('zoom', 'Zoom in', ['SPAN'],
-    'Press SPAN, then Span, and turn the knob down to 1 MHz or less. The tone stays in the middle.',
+    'Press SPAN, then Span, and turn the knob down to 1 MHz or less. The span shrinks around the center, so the centered tone stays in view.',
     'The screen now covers 1 MHz instead of 100 MHz. The RBW followed the span down (bottom of the screen), which lowered the noise too.',
-    (st) => st.s.spanHz <= 1e6 && inView(t1(st), st.s)),
+    (st) => st.s.spanHz <= 1e6 && inView(t1(st), st.s),
+    { setup: () => ({ s: { centerHz: F }, gen: tone(F, -30) }) }),
   L('ref', 'Reference level', ['AMPTD'],
     'A strong tone now runs off the top of the screen. Press AMPTD, then Ref Level, and raise it (about +10 dBm) until the tip shows and IF OVERLOAD clears.',
     'The top line is the Ref Level, so the tip is back. Auto attenuation rose with it, which took the input mixer out of overload.',
@@ -63,7 +68,8 @@ export const LESSONS = [
   L('atten', 'Attenuation raises the floor', ['AMPTD'],
     'Press AMPTD, then Atten, and turn it up to 30 dB or more. Watch the noise floor, not the tone.',
     'The floor rose dB for dB while the tone held still. Attenuation comes before the analyzer’s own noise, so it costs sensitivity.',
-    (st) => !st.s.attenAuto && st.s.attenDb >= 30),
+    (st) => !st.s.attenAuto && st.s.attenDb >= 30,
+    { setup: () => ({ s: { centerHz: F, spanHz: 1e6, refDbm: -10 }, gen: tone(F, -20) }) }),
   L('overload', 'Overload', ['AMPTD'],
     'Two strong tones overload the input mixer, and small false tones appear beside them. Press AMPTD, then Atten, and raise it until IF OVERLOAD clears.',
     'The false tones shrank and the warning cleared. The mixer made them itself (intermodulation), so they fall 2 dB for each 1 dB of attenuation.',
@@ -94,14 +100,15 @@ export const LESSONS = [
     (st) => st.c.vbwHz <= st.c.rbwHz / 30,
     { setup: () => ({ s: { centerHz: F, spanHz: 1e6 }, gen: tone(F, -20) }) }),
   L('detectors', 'Detectors', ['DET'],
-    'Each screen point covers many measurements; the detector picks which one to draw. Press DET, then try Sample, then Average.',
-    'Peak draws the highest, Sample one raw value, Average their mean. The tone stays put; only how the noise is drawn changes.',
-    (st, seen) => seen.has('det:sample') && seen.has('det:average')),
+    'Each screen point now covers 10 RBWs of spectrum, so many readings; the detector picks which one to draw. Press DET, then try Sample, then Average.',
+    'Peak draws the highest reading, Sample one raw reading, Average their mean. Average also spreads the narrow tone across the whole point, so the tone reads lower.',
+    (st, seen) => seen.has('det:sample') && seen.has('det:average'),
+    { setup: () => ({ s: WIDE_POINTS, gen: tone(F, -40) }) }),
   L('avgtype', 'Log versus power averaging', ['DET'],
     'The Average detector is on. Press DET, then Avg Type twice: to Log, then back to Power. Watch the noise floor.',
     'Log averaging reads noise about 2.5 dB low; power averaging gives its true power. The tone reads the same in both.',
     (st, seen) => seen.has('avg:log') && seen.has('avg:power'),
-    { setup: () => ({ s: { centerHz: F, spanHz: 1e6, detector: 'average' }, gen: tone(F, -20) }) }),
+    { setup: () => ({ s: { ...WIDE_POINTS, detector: 'average' }, gen: tone(F, -40) }) }),
   L('burst', 'Catch a burst', ['TRACE'],
     'A 50 ms burst flashes near 990 MHz every 4 s, too quick to see. Press TRACE, then Max Hold, and wait for it.',
     'Max Hold keeps the highest value each point has ever seen, so the brief burst stays on screen.',
@@ -145,20 +152,22 @@ export const LESSONS = [
       setup: () => ({ s: { centerHz: 14.25e9, spanHz: 10e6, refDbm: 10 }, gen: off }),
       plug: { choices: [['HPA output', tone(14.25e9, 46)], ['Coupler sample port (−40 dB)', tone(14.25e9, 6)]] },
     }),
-  L('search', 'Job: wide search', ['FREQ', 'SPAN', 'BW', 'AMPTD'],
-    'Job: a −90 dBm signal is somewhere from 100 MHz to 3 GHz. Find it and put a marker on it. Narrow the span, lower the RBW, try the preamp.',
-    'Found it. A wide span brings a wide RBW and a high floor, so you trade span for RBW to dig weak signals out.',
-    (st) => markerNear(st, t1(st), 100e3),
-    // shortcut: Math.random gives a new place on each visit; seed it if a step ever needs to be repeatable
-    { setup: () => ({ s: { spanHz: FREQ_MAX_HZ - FREQ_MIN_HZ }, gen: tone(Math.round(0.1e9 + Math.random() * 2.9e9), -90) }) }),
+  L('search', 'Job: wide search', ['FREQ', 'BW', 'PEAK'],
+    'Job: a −75 dBm tone hides between 0.5 and 2.5 GHz. Press FREQ, set Start 0.5 GHz and Stop 2.5 GHz, then lower Res BW (to about 30 kHz) until it stands out. Then press PEAK.',
+    'Found it. Each step down in RBW lowered the floor but slowed the sweep: you trade sweep time for sensitivity to dig out weak signals.',
+    // within 100 kHz, or on the tone's own point when a point is wider than that
+    (st) => markerNear(st, t1(st), Math.max(100e3, binHz(st.s))),
+    // A new place on each visit; main passes the visit number as the seed, so tests can pin it.
+    { setup: (st, seed = 1) => ({ s: { spanHz: FREQ_MAX_HZ - FREQ_MIN_HZ }, gen: tone(Math.round(0.5e9 + mulberry32(seed)() * 2e9), -75) }) }),
   L('cw', 'Job: CW power measurement', ['FREQ', 'SPAN', 'PEAK'],
-    'Job: measure the tone at 1234.5 MHz. Center it, zoom in, then press PEAK three times. The readings must agree within 0.5 dB, with no UNCAL or OVERLOAD.',
+    'Job: measure the tone at 1234.5 MHz. Center it, zoom in, then press PEAK three times. The readings must agree within 0.5 dB, with no UNCAL or OVERLOAD showing.',
     'Three steady readings with clean settings: that is a number you can write down. This tone is −37.3 dBm.',
-    (st, seen) => {
-      const r = st.readings.slice(-3);
-      return r.length === 3 && Math.max(...r) - Math.min(...r) <= 0.5 && toneAbove(st, t1(st)) >= 20 && !seen.has('uncal') && !seen.has('overload');
+    // main.js discards all readings when one is taken with UNCAL or OVERLOAD showing, then shows the hint.
+    (st) => {
+      const r = st.readings.slice(-3), dbm = r.map((x) => x.dbm);
+      return r.length === 3 && r.every((x) => Math.abs(x.hz - t1(st)) <= x.binHz) && Math.max(...dbm) - Math.min(...dbm) <= 0.5 && toneAbove(st, t1(st)) >= 20;
     },
-    { setup: () => ({ s: {}, gen: tone(1.2345e9, -37.3) }) }),
+    { setup: () => ({ s: {}, gen: tone(1.2345e9, -37.3) }), hint: 'Readings restart: clear the UNCAL or OVERLOAD warning first.' }),
   L('watch', 'Job: transponder watch', ['SAVE', 'TRACE'],
     'Job: watch this carrier for changes. Press SAVE, then Save Ref Trace, to keep today’s normal. Then press TRACE, then Max Hold, to catch anything brief.',
     'The gray line is normal and Max Hold keeps every peak, so a change stands out. Watch a whole transponder on the Watch tab.',
