@@ -190,9 +190,12 @@ export function sweepRange(s, c, input, i0, i1, rand) {
   const fft = c.type === 'fft', start = s.centerHz - s.spanHz / 2, binHz = s.spanHz / (POINTS - 1);
   const fe = frontEnd(fft ? input.signals.filter((x) => (x.q ?? 1) > 0) : input.signals, s, c).signals;
   const acqS = 2 / c.rbwHz;
+  // Too fast a sweep: a CW's response drops peakLossDb and widens to keep its power, as an ideal Gaussian chirp does.
+  // Noise-like signals (carriers, noise) are not swept tones, so they keep their density.
+  const chirp = (x) => (x.kind === 'cw' ? { ...x, dbm: x.dbm - c.peakLossDb, widthHz: c.rbwHz * lin(c.peakLossDb) } : x);
   const shown = fft
     ? fe.map((x) => ((x.q ?? 1) < 1 ? { ...x, dbm: x.dbm + db(x.q), widthHz: Math.max(c.rbwHz, 1 / (x.q * acqS)) } : x))
-    : fe;
+    : c.uncal ? fe.map(chirp) : fe; // at or above the auto sweep time the analyzer is calibrated (loss < 0.1 dB)
   const seg = (f) => Math.min(c.segments - 1, Math.floor((f - start) / FFT_SEG_HZ));
   const top = new Array(c.segments).fill(-Infinity); // strongest signal per FFT segment
   if (fft) for (const x of fe) if (x.freqHz >= start && x.freqHz <= start + s.spanHz) top[seg(x.freqHz)] = Math.max(top[seg(x.freqHz)], x.dbm);

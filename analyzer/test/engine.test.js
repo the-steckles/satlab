@@ -245,6 +245,15 @@ test('a point wider than the RBW: Peak catches a CW between point centres, Avera
   assert.ok(sample < P - 20, `sample ${sample}`);
 });
 
+test('a too-fast manual sweep reads a CW peakLossDb low; auto sweep reads it true', () => {
+  const set = { spanHz: 1e6, detector: 'peak' }, input = { signals: [tone(CENTER, -20)] };
+  const fast = run({ ...set, sweepAuto: false, sweepS: 1e-3 }, input), auto = run(set, input, 2);
+  assert.ok(fast.c.uncal && fast.c.peakLossDb > 6, `${fast.c.peakLossDb}`); // mu = 10: about 6.5 dB
+  const i = idx(fast.s, CENTER);
+  assert.ok(Math.abs(fast.pts[i] - (-20 - fast.c.peakLossDb)) <= 0.2, `fast ${fast.pts[i]}`);
+  assert.ok(Math.abs(auto.pts[i] + 20) <= 0.2, `auto ${auto.pts[i]}`);
+});
+
 test('with points 10 RBWs wide, the Average detector still adds a carrier up to its power', () => {
   const input = { signals: [{ kind: 'carrier', freqHz: CENTER, dbm: -30, symbolRateHz: 1e6, rolloff: 0.2 }] };
   for (const rbwHz of [1e3, 300e3]) { // density path and sub-tone path
