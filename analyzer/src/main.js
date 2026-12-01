@@ -6,6 +6,7 @@ import { peakIndex, nextPeakIndex, freqOf, noiseMarkerDbmHz, channelPowerDbm } f
 import { BENCH_DEFAULTS, benchInput, mountGenerator } from './bench.js';
 import { mountPanel } from './panel.js';
 import { LESSONS, mergeGen } from './lessons.js';
+import { mountStation } from './stationui.js';
 import { drawScreen, PLOT, fmtCenter, fmtHz, fmtTime } from './screen.js';
 
 const suite = mountSuite('analyzer');
@@ -19,7 +20,8 @@ const show = (tab) => {
   state.tab = tab;
   document.body.dataset.tab = tab;
   for (const t of TABS) $(`tab-${t}`).setAttribute('aria-selected', String(t === tab));
-  // Station/Watch keep the current source until Tasks 12/13.
+  // Watch keeps the current source until Task 13.
+  if (tab === 'station') station.enter();
   if (tab === 'bench' || tab === 'learn') setInputSource(tab === 'learn' ? learnSource : benchSource);
   panel.highlight(tab === 'learn' ? LESSONS[learn.i].keys : []);
 };
@@ -80,6 +82,9 @@ function onAction(name, n = 0) {
 }
 
 const panel = mountPanel({ getState: () => ({ s: state.s, c: state.c }), onChange, onAction });
+
+const station = mountStation({ state, panel, setInputSource, onAction });
+station.init();
 
 attachPlotPointer($('screen'), { left: PLOT.left, right: PLOT.right }, {
   click: (f) => panel.commit({ ...state.s, centerHz: freqAt(f, state.s.centerHz, state.s.spanHz) }),
@@ -223,6 +228,7 @@ function connect(part, dcBlock) {
   if (harm) {
     state.seen.add(`damage:${harm.cause}`);
     $('damageText').textContent = harm.text;
+    $('damageNote').textContent = ' so you can try the step again';
     $('damageDialog').showModal();
     return;
   }
@@ -245,7 +251,7 @@ $('lBack').addEventListener('click', () => openStep(learn.i - 1));
 $('lNext').addEventListener('click', () => openStep(learn.i + 1));
 // Retry here, not on the dialog's async close event, which can land after a quick reconnect and undo it.
 // Esc just closes: nothing was connected, so the step is still as it was.
-$('damageOk').addEventListener('click', () => { $('damageDialog').close(); openStep(learn.i); });
+$('damageOk').addEventListener('click', () => { $('damageDialog').close(); if (state.tab === 'station') station.reset(); else openStep(learn.i); });
 
 function frame(now) {
   advance(now);

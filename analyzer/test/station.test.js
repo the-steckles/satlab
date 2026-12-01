@@ -96,3 +96,9 @@ test('cases: six templates, deterministic from the random source', () => {
   assert.equal(makeCase(CASES[0], mulberry32(5)).showExpected, true);
   assert.equal(makeCase(CASES[4], mulberry32(5)).showExpected, false);
 });
+
+test('the downconverter input is the same connection as the Rx cable end, so it carries the DC too', () => {
+  const dc = base({ lnaType: 'dcOverCoax' });
+  assert.equal(connect(dc, 'dnc:in', { dcBlock: false }, 0).damage.cause, 'dc');
+  assert.equal(connect(dc, 'dnc:in', { dcBlock: true }, 0).damage, null);
+});

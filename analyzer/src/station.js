@@ -24,7 +24,7 @@ export const CHAIN = [
   part('modem', 'component', 'modem IF input', 0, 1.2 * G, 1.2 * G, 'IF in'),
 ];
 
-const LNA_NOISE_DBM_HZ = -118, DC_VOLTS = 15, DC_POINTS = ['lna:out', 'rxc:end'];
+const LNA_NOISE_DBM_HZ = -118, DC_VOLTS = 15, DC_POINTS = ['lna:out', 'rxc:end', 'dnc:in'];
 
 // Every point in chain order, with its healthy level. The coupler's sample port is a branch, but the path is linear after it.
 const POINTS = [];
@@ -104,12 +104,18 @@ const RX_CABLE = { kind: 'cableLoss', itemId: 'rxc', dbMin: 6, dbMax: 10 };
 const LNA_GAIN = { kind: 'lowGain', itemId: 'lna', dbMin: 8, dbMax: 12 };
 
 export const CASES = [
-  { id: 1, showExpected: true, faults: [IF_CABLE] },
-  { id: 2, showExpected: true, faults: [UPC_GAIN] },
-  { id: 3, showExpected: true, faults: [XLT_CONN] },
-  { id: 4, showExpected: false, faults: [RX_CABLE], lnaType: 'dcOverCoax' },
-  { id: 5, showExpected: false, faults: [LNA_GAIN], lnaType: 'separate' },
-  { id: 6, showExpected: false, faults: [IF_CABLE, UPC_GAIN, XLT_CONN, RX_CABLE, LNA_GAIN], pick: 2, lnaType: 'random' },
+  { id: 1, name: 'Weak signal', showExpected: true, faults: [IF_CABLE],
+    text: 'The loopback signal comes back too weak. Probe along the path, log each level and compare it with Expected. The level drops where the fault is. Coupler ports read low by their coupling: add it back.' },
+  { id: 2, name: 'Weak signal again', showExpected: true, faults: [UPC_GAIN],
+    text: 'Weak again, with a different fault. Probe, log and compare. Remember to add the coupling back at a coupler port.' },
+  { id: 3, name: 'Level jumps', showExpected: true, faults: [XLT_CONN],
+    text: 'The level keeps jumping. Watch the trace live at each point and log what you see. Where does it start?' },
+  { id: 4, name: 'No Expected column', showExpected: false, faults: [RX_CABLE], lnaType: 'dcOverCoax',
+    text: 'Work the levels out from the part specs (hover over a part). Some cables carry power: hover the LNA before probing near it.' },
+  { id: 5, name: 'Specs only', showExpected: false, faults: [LNA_GAIN], lnaType: 'separate',
+    text: 'No Expected column. Find the fault from the part specs: hover over the parts.' },
+  { id: 6, name: 'Two faults', showExpected: false, faults: [IF_CABLE, UPC_GAIN, XLT_CONN, RX_CABLE, LNA_GAIN], pick: 2, lnaType: 'random',
+    text: 'Two faults at once, and the LNA may be powered over its cable. Find both and tick both.' },
 ];
 
 const nameOf = (id) => CHAIN.find((it) => it.id === id).name;
