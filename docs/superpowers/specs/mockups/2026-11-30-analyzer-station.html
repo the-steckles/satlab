@@ -1,0 +1,154 @@
+<style>
+  .vp-wrap { width:calc(1536px * .6); height:calc(740px * .6); overflow:hidden; border:2px dashed #4fe0c0; border-radius:4px; margin-top:8px; }
+  .vp { width:1536px; height:740px; transform:scale(.6); transform-origin:0 0; background:#0d1319; color:#dbe5ea; font:14px system-ui,sans-serif; display:flex; flex-direction:column; }
+  .hdr { height:40px; flex:none; display:flex; align-items:center; gap:14px; padding:0 16px; border-bottom:1px solid #26333e; background:#141c24; }
+  .hdr b { font-size:17px; } .hdr span { color:#8fa3b0; font-size:13px; } .hdr .r { margin-left:auto; display:flex; gap:8px; }
+  .tab { padding:3px 10px; border:1px solid #26333e; border-radius:4px; font-size:13px; } .tab.on { border-color:#4fe0c0; color:#4fe0c0; }
+  .body { flex:1; min-height:0; display:grid; grid-template-columns:1fr 120px 300px; gap:10px; padding:10px 16px; }
+  .scr { background:#0a0f14; border:2px solid #2b323b; border-radius:4px; display:flex; flex-direction:column; min-height:0; position:relative; }
+  .ann { display:flex; gap:18px; padding:5px 8px; font:13px ui-monospace,monospace; color:#9fb3c2; border-bottom:1px solid #222a33; } .ann b { color:#e6edf3; }
+  .mk { position:absolute; right:12px; top:34px; font:13px ui-monospace,monospace; color:#ffd35c; text-align:right; }
+  .scr svg { flex:1; min-height:0; width:100%; }
+  .foot { display:flex; justify-content:space-between; padding:3px 8px; font:13px ui-monospace,monospace; color:#9fb3c2; border-top:1px solid #222a33; } .foot b { color:#e6edf3; }
+  .soft { display:flex; flex-direction:column; gap:6px; }
+  .soft div { flex:1; background:#26303a; border:1px solid #3b4652; border-radius:4px; padding:6px; font-size:13px; line-height:1.3; }
+  .soft div.on { border-color:#4fe0c0; color:#4fe0c0; } .soft .ttl { flex:none; background:none; border:none; color:#4fe0c0; font-weight:700; }
+  .panel { background:#1c2026; border:1px solid #3a414b; border-radius:8px; padding:10px 12px; display:flex; flex-direction:column; gap:6px; }
+  .grp { font-size:11px; color:#8fa3b0; text-transform:uppercase; letter-spacing:.08em; }
+  .keys { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; }
+  .k { background:#e9edf1; color:#1b2028; border-radius:4px; padding:8px 2px; text-align:center; font-weight:700; font-size:13px; box-shadow:0 2px 0 #8d96a1; }
+  .k.o { background:#d9822b; color:#fff; box-shadow:0 2px 0 #8a4f17; } .k.g { background:#2f8f6f; color:#fff; box-shadow:0 2px 0 #1c5a45; } .k.d { background:#3a4350; color:#e6edf3; box-shadow:0 2px 0 #1e242b; padding:6px 2px; }
+  .k.p { background:#2f6fb0; color:#fff; box-shadow:0 2px 0 #1c4570; }
+  .knob { width:70px; height:70px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#5a6573,#262c34 70%); border:2px solid #4a5360; margin:0 auto; flex:none; }
+  .station { background:#141c24; border:1px solid #26333e; border-radius:6px; padding:8px 10px; }
+  .station h4 { margin:0 0 2px; color:#4fe0c0; font-size:15px; }
+  .lesson { font-size:14px; line-height:1.4; }
+  .log { width:100%; border-collapse:collapse; font:13px ui-monospace,monospace; }
+  .log td, .log th { padding:2px 6px; border-bottom:1px solid #222a33; text-align:right; } .log th { color:#8fa3b0; font-weight:600; } .log td:first-child, .log th:first-child { text-align:left; }
+  .bad { color:#ff6b6b; } .warn { color:#e8a33d; }
+  .note { color:#8fa3b0; font-size:13px; margin:6px 0 0; }
+</style>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+  <g id="trace">
+    <rect width="400" height="240" fill="#0a0f14"/>
+    <g stroke="#1f2a33" stroke-width=".6"><path d="M40 0V240M80 0V240M120 0V240M160 0V240M240 0V240M280 0V240M320 0V240M360 0V240M0 24H400M0 48H400M0 72H400M0 96H400M0 120H400M0 144H400M0 168H400M0 192H400M0 216H400"/></g>
+    <polyline fill="none" stroke="#ffd35c" stroke-width="1" vector-effect="non-scaling-stroke" points="0,206 20,204 40,207 60,203 80,206 100,204 120,207 140,203 160,200 175,190 185,150 192,100 197,78 200,74 203,78 208,100 215,150 225,190 240,200 260,205 280,203 300,207 320,204 340,206 360,203 380,207 400,204"/>
+  </g>
+  <!-- Station diagram, 1180 x 200. Dots: grey = test point, cyan ring = probe connected, red = danger. -->
+  <g id="flow" font-family="system-ui" font-size="13" fill="#dbe5ea">
+    <g stroke="#56697a" stroke-width="2" fill="none">
+      <path d="M96 40H176M276 40H356M436 40H500M560 40H600"/>
+      <path d="M560 40H600" stroke="#ff6b6b"/>
+      <path d="M640 40H700V80"/>
+      <path d="M700 80V120"/>
+      <path d="M640 160H700"/>
+    </g>
+    <!-- Tx row -->
+    <rect x="16" y="22" width="80" height="36" rx="4" fill="#1b2732" stroke="#3b4652"/><text x="56" y="45" text-anchor="middle">Modem</text>
+    <rect x="196" y="22" width="80" height="36" rx="4" fill="#1b2732" stroke="#3b4652"/><text x="236" y="45" text-anchor="middle">Upconv</text>
+    <rect x="456" y="22" width="80" height="36" rx="4" fill="#1b2732" stroke="#3b4652"/><text x="496" y="45" text-anchor="middle">HPA</text>
+    <rect x="600" y="28" width="40" height="24" rx="3" fill="#1b2732" stroke="#3b4652"/><text x="620" y="44" text-anchor="middle" font-size="11">Cplr</text>
+    <text x="580" y="20" text-anchor="middle" fill="#ff6b6b" font-size="11">⚠ HPA out</text>
+    <text x="760" y="36" fill="#8fa3b0" font-size="12">to antenna</text>
+    <path d="M640 40H730" stroke="#56697a" stroke-width="2" stroke-dasharray="4 4"/>
+    <!-- Loop translator -->
+    <rect x="660" y="84" width="80" height="36" rx="4" fill="#1b2732" stroke="#3b4652"/><text x="700" y="100" text-anchor="middle" font-size="12">Loop</text><text x="700" y="114" text-anchor="middle" font-size="12">translator</text>
+    <text x="712" y="74" fill="#8fa3b0" font-size="11">sample −40 dB</text>
+    <!-- Rx row, right to left -->
+    <rect x="600" y="148" width="40" height="24" rx="3" fill="#1b2732" stroke="#3b4652"/><text x="620" y="164" text-anchor="middle" font-size="11">Inj</text>
+    <rect x="520" y="142" width="60" height="36" rx="4" fill="#1b2732" stroke="#3b4652"/><text x="550" y="165" text-anchor="middle">LNA</text>
+    <rect x="276" y="142" width="80" height="36" rx="4" fill="#1b2732" stroke="#3b4652"/><text x="316" y="165" text-anchor="middle">Downconv</text>
+    <rect x="16" y="142" width="80" height="36" rx="4" fill="#1b2732" stroke="#3b4652"/><text x="56" y="165" text-anchor="middle">Modem</text>
+    <g stroke="#56697a" stroke-width="2" fill="none"><path d="M700 120V160H640M600 160H580M520 160H356M276 160H96"/></g>
+    <text x="650" y="196" fill="#8fa3b0" font-size="11">from antenna</text>
+    <path d="M640 172V190" stroke="#56697a" stroke-width="2" stroke-dasharray="4 4"/>
+    <!-- arrows -->
+    <g fill="#56697a"><path d="M176 40l-8-5v10zM356 40l-8-5v10zM456 40l-8-5v10zM700 84l-5-8h10zM600 160l8-5v10zM276 160l8-5v10zM96 160l8-5v10z"/></g>
+    <!-- test points: out, cable end, in -->
+    <g fill="#8fa3b0" stroke="#0a0f14" stroke-width="2">
+      <circle cx="104" cy="40" r="6"/><circle cx="186" cy="40" r="6"/>
+      <circle cx="284" cy="40" r="6"/><circle cx="346" cy="40" r="6"/><circle cx="446" cy="40" r="6"/>
+      <circle cx="700" cy="66" r="6"/>
+      <circle cx="700" cy="130" r="6"/><circle cx="660" cy="160" r="6"/>
+      <circle cx="510" cy="160" r="6"/><circle cx="366" cy="160" r="6"/>
+      <circle cx="266" cy="160" r="6"/><circle cx="106" cy="160" r="6"/>
+    </g>
+    <circle cx="568" cy="40" r="7" fill="#ff6b6b" stroke="#0a0f14" stroke-width="2"/>
+    <circle cx="446" cy="40" r="10" fill="none" stroke="#4fe0c0" stroke-width="3"/>
+    <text x="400" y="78" fill="#4fe0c0" font-size="12">probe here</text>
+    <text x="104" y="76" fill="#8fa3b0" font-size="11" text-anchor="middle">IF out</text>
+    <text x="146" y="28" fill="#8fa3b0" font-size="11" text-anchor="middle">L-band</text>
+    <text x="400" y="28" fill="#8fa3b0" font-size="11" text-anchor="middle">Ku 14 GHz</text>
+    <text x="440" y="196" fill="#8fa3b0" font-size="11" text-anchor="middle">Ku 11.7 GHz</text>
+    <text x="186" y="196" fill="#8fa3b0" font-size="11" text-anchor="middle">L-band</text>
+    <text x="106" y="134" fill="#8fa3b0" font-size="11" text-anchor="middle">IF in</text>
+  </g>
+</defs></svg>
+
+<h2>How the Station tab could look</h2>
+<p class="subtitle">Both fit a 1080p laptop at 125% (dashed box, drawn at 60%), with Preset and Undo now under the keypad. Grey dots are test points at each input, output and cable end. The cyan ring shows where the analyzer is connected. The red dot is the HPA's direct output, which damages the analyzer if you connect there. Click the one you prefer.</p>
+
+<div class="options">
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>Diagram across the top</h3>
+      <p>The station diagram runs the full width above the analyzer, so the whole signal path stays in view. The screen is shorter, and the case text and your reading log sit in one row underneath.</p>
+      <div class="vp-wrap"><div class="vp">
+        <div class="hdr"><b>SatLab</b><span>1 · Spectrum Analyzer Lab</span><div class="r"><span class="tab">Learn</span><span class="tab">Bench</span><span class="tab on">Station</span><span class="tab">Glossary</span><span class="tab">Report an issue</span></div></div>
+        <div style="padding:8px 16px 0"><div class="station" style="padding:4px 10px"><svg viewBox="0 0 830 204" style="width:100%; height:196px"><use href="#flow"/></svg></div></div>
+        <div class="body" style="grid-template-rows:1fr auto; padding-top:8px">
+          <div class="scr">
+            <div class="ann"><span>Ref <b>-10.0 dBm</b></span><span>Atten <b>10 dB</b></span><span>Det <b>Peak</b></span><span>Probe <b>HPA in</b></span></div>
+            <div class="mk">Mkr1 14.2500 GHz<br>-18.6 dBm</div>
+            <svg viewBox="0 0 400 240" preserveAspectRatio="none"><use href="#trace"/></svg>
+            <div class="foot"><span>Center <b>14.2500 GHz</b> · Span <b>1 MHz</b></span><span>RBW <b>10 kHz</b> · Sweep <b>25 ms</b></span></div>
+          </div>
+          <div class="soft"><div class="ttl">MKR</div><div class="on">Marker 1<br>Normal</div><div>Delta</div><div>Noise</div><div>Mkr→CF</div><div>More</div></div>
+          <div class="panel" style="grid-row:1 / 3; grid-column:3">
+            <div class="keys"><div class="k">FREQ</div><div class="k">SPAN</div><div class="k">AMPTD</div><div class="k">BW</div><div class="k">SWEEP</div><div class="k">TRACE</div><div class="k">DET</div><div class="k">MEAS</div><div class="k">SAVE</div><div class="k">MKR</div><div class="k o">PEAK</div><div class="k">MKR→</div></div>
+            <div class="knob" style="width:56px;height:56px"></div>
+            <div class="keys"><div class="k d">7</div><div class="k d">8</div><div class="k d">9</div><div class="k d">4</div><div class="k d">5</div><div class="k d">6</div><div class="k d">1</div><div class="k d">2</div><div class="k d">3</div><div class="k d">0</div><div class="k d">.</div><div class="k d">−</div><div class="k g">GHz</div><div class="k g">MHz</div><div class="k g">dBm</div></div>
+            <div class="keys" style="grid-template-columns:1fr 1fr; margin-top:auto"><div class="k p">PRESET</div><div class="k d">UNDO</div></div>
+          </div>
+          <div class="station" style="grid-column:1 / 3; display:flex; gap:16px">
+            <div class="lesson" style="flex:1"><h4>Case 2 · Weak at the modem</h4>The CW leaves the modem at −25 dBm, but the far end reads 12 dB low. Probe each point and log it. Where does the level go wrong?</div>
+            <table class="log" style="width:430px; flex:none"><tr><th>Point</th><th>Read</th><th>Expected</th></tr><tr><td>Upconv out</td><td>−14.2</td><td>−14.0</td></tr><tr><td>Cable end</td><td class="bad">−27.8</td><td>−16.5</td></tr></table>
+          </div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>Diagram in the lesson row, screen keeps its size</h3>
+      <p>The screen stays as tall as on the Learn tab. The diagram sits under it, sharing the row with a narrow case-and-log column. The diagram is smaller, and its labels are tighter.</p>
+      <div class="vp-wrap"><div class="vp">
+        <div class="hdr"><b>SatLab</b><span>1 · Spectrum Analyzer Lab</span><div class="r"><span class="tab">Learn</span><span class="tab">Bench</span><span class="tab on">Station</span><span class="tab">Glossary</span><span class="tab">Report an issue</span></div></div>
+        <div class="body" style="grid-template-rows:1fr auto">
+          <div class="scr">
+            <div class="ann"><span>Ref <b>-10.0 dBm</b></span><span>Atten <b>10 dB</b></span><span>Det <b>Peak</b></span><span>Probe <b>HPA in</b></span></div>
+            <div class="mk">Mkr1 14.2500 GHz<br>-18.6 dBm</div>
+            <svg viewBox="0 0 400 240" preserveAspectRatio="none"><use href="#trace"/></svg>
+            <div class="foot"><span>Center <b>14.2500 GHz</b> · Span <b>1 MHz</b></span><span>RBW <b>10 kHz</b> · Sweep <b>25 ms</b></span></div>
+          </div>
+          <div class="soft"><div class="ttl">MKR</div><div class="on">Marker 1<br>Normal</div><div>Delta</div><div>Noise</div><div>Mkr→CF</div><div>More</div></div>
+          <div class="panel" style="grid-row:1 / 3; grid-column:3">
+            <div class="keys"><div class="k">FREQ</div><div class="k">SPAN</div><div class="k">AMPTD</div><div class="k">BW</div><div class="k">SWEEP</div><div class="k">TRACE</div><div class="k">DET</div><div class="k">MEAS</div><div class="k">SAVE</div><div class="k">MKR</div><div class="k o">PEAK</div><div class="k">MKR→</div></div>
+            <div class="knob"></div>
+            <div class="keys"><div class="k d">7</div><div class="k d">8</div><div class="k d">9</div><div class="k d">4</div><div class="k d">5</div><div class="k d">6</div><div class="k d">1</div><div class="k d">2</div><div class="k d">3</div><div class="k d">0</div><div class="k d">.</div><div class="k d">−</div><div class="k g">GHz</div><div class="k g">MHz</div><div class="k g">kHz</div><div class="k g">Hz</div><div class="k g">dBm</div><div class="k d">Bk Sp</div></div>
+            <div class="keys" style="grid-template-columns:1fr 1fr; margin-top:auto"><div class="k p">PRESET</div><div class="k d">UNDO</div></div>
+          </div>
+          <div style="grid-column:1 / 3; display:flex; gap:10px; height:200px">
+            <div class="station" style="flex:1; padding:2px 6px"><svg viewBox="0 0 830 204" style="width:100%; height:100%"><use href="#flow"/></svg></div>
+            <div class="station" style="width:300px; flex:none; font-size:13px"><h4>Case 2 · Weak at the modem</h4><div class="lesson" style="font-size:13px">Far end reads 12 dB low. Probe and log each point.</div><table class="log" style="margin-top:4px"><tr><th>Point</th><th>Read</th><th>Exp</th></tr><tr><td>Upconv out</td><td>−14.2</td><td>−14.0</td></tr><tr><td>Cable end</td><td class="bad">−27.8</td><td>−16.5</td></tr></table></div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</div>
+<p class="note">The Expected column shows only in early cases, when the station comes with a level diagram. In later cases it is blank, and you work out expected levels from the component specs, which appear when you hover over or tap a component.</p>

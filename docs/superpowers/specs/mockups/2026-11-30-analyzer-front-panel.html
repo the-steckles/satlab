@@ -1,0 +1,58 @@
+<style>
+  .vp-wrap { width:calc(1536px * .6); height:calc(740px * .6); overflow:hidden; border:2px dashed #4fe0c0; border-radius:4px; }
+  .vp { width:1536px; height:740px; transform:scale(.6); transform-origin:0 0; background:#0d1319; color:#dbe5ea; font:14px system-ui,sans-serif; display:flex; flex-direction:column; }
+  .hdr { height:40px; flex:none; display:flex; align-items:center; gap:14px; padding:0 16px; border-bottom:1px solid #26333e; background:#141c24; }
+  .hdr b { font-size:17px; } .hdr span { color:#8fa3b0; font-size:13px; } .hdr .r { margin-left:auto; display:flex; gap:8px; }
+  .tab { padding:3px 10px; border:1px solid #26333e; border-radius:4px; font-size:13px; } .tab.on { border-color:#4fe0c0; color:#4fe0c0; }
+  .body { flex:1; min-height:0; display:grid; grid-template-columns:1fr 120px 300px; grid-template-rows:1fr auto; gap:10px; padding:10px 16px; }
+  .scr { grid-column:1; grid-row:1; background:#0a0f14; border:2px solid #2b323b; border-radius:4px; display:flex; flex-direction:column; min-height:0; position:relative; }
+  .ann { display:flex; gap:18px; padding:5px 8px; font:13px ui-monospace,monospace; color:#9fb3c2; border-bottom:1px solid #222a33; } .ann b { color:#e6edf3; }
+  .mk { position:absolute; right:12px; top:36px; font:13px ui-monospace,monospace; color:#ffd35c; text-align:right; }
+  .scr svg { flex:1; min-height:0; width:100%; }
+  .foot { display:flex; justify-content:space-between; padding:4px 8px; font:13px ui-monospace,monospace; color:#9fb3c2; border-top:1px solid #222a33; } .foot b { color:#e6edf3; }
+  .soft { grid-column:2; grid-row:1; display:flex; flex-direction:column; gap:6px; }
+  .soft div { flex:1; background:#26303a; border:1px solid #3b4652; border-radius:4px; padding:6px; font-size:13px; line-height:1.3; }
+  .soft div.on { border-color:#4fe0c0; color:#4fe0c0; } .soft .ttl { flex:none; background:none; border:none; color:#4fe0c0; font-weight:700; letter-spacing:.06em; }
+  .lesson { grid-column:1 / 3; grid-row:2; background:#141c24; border:1px solid #26333e; border-radius:6px; padding:10px 14px; font-size:15px; line-height:1.45; display:flex; gap:16px; align-items:flex-start; }
+  .lesson h4 { margin:0 0 4px; color:#4fe0c0; font-size:15px; } .lesson .nav { margin-left:auto; display:flex; gap:8px; flex:none; }
+  .btn { padding:5px 12px; border:1px solid #3b4652; border-radius:4px; background:#1b2732; font-size:13px; }
+  .panel { grid-column:3; grid-row:1 / 3; background:#1c2026; border:1px solid #3a414b; border-radius:8px; padding:10px 12px; display:flex; flex-direction:column; gap:6px; }
+  .grp { font-size:11px; color:#8fa3b0; text-transform:uppercase; letter-spacing:.08em; }
+  .keys { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; }
+  .k { background:#e9edf1; color:#1b2028; border-radius:4px; padding:8px 2px; text-align:center; font-weight:700; font-size:13px; box-shadow:0 2px 0 #8d96a1; }
+  .k.o { background:#d9822b; color:#fff; box-shadow:0 2px 0 #8a4f17; } .k.g { background:#2f8f6f; color:#fff; box-shadow:0 2px 0 #1c5a45; } .k.d { background:#3a4350; color:#e6edf3; box-shadow:0 2px 0 #1e242b; padding:6px 2px; }
+  .hl { outline:3px solid #ffd35c; outline-offset:2px; }
+  .knob { width:78px; height:78px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#5a6573,#262c34 70%); border:2px solid #4a5360; margin:2px auto; flex:none; }
+  .note { color:#8fa3b0; font-size:13px; margin:8px 0 0; }
+</style>
+
+<h2>Layout A, revised: lesson under the screen</h2>
+<p class="subtitle">The dashed box is a 1080p laptop window at 125% scaling (1536 × 740 page pixels), drawn at 60% size. Everything fits without scrolling. The lesson spans the screen and softkeys, and the hard keys run the full height on the right.</p>
+
+<div class="vp-wrap"><div class="vp">
+  <div class="hdr"><b>SatLab</b><span>1 · Spectrum Analyzer Lab</span><div class="r"><span class="tab on">Learn</span><span class="tab">Bench</span><span class="tab">Station</span><span class="tab">Glossary</span><span class="tab">Report an issue</span></div></div>
+  <div class="body">
+    <div class="scr">
+      <div class="ann"><span>Ref <b>-20.0 dBm</b></span><span>Atten <b>10 dB</b></span><span>10 dB/div</span><span>Det <b>Peak</b></span><span>Trace 1 <b>Clear/Write</b></span></div>
+      <div class="mk">Mkr1 14.2500 GHz<br>-31.4 dBm</div>
+      <svg viewBox="0 0 400 240" preserveAspectRatio="none">
+        <rect width="400" height="240" fill="#0a0f14"/>
+        <g stroke="#1f2a33" stroke-width=".6"><path d="M40 0V240M80 0V240M120 0V240M160 0V240M240 0V240M280 0V240M320 0V240M360 0V240M0 24H400M0 48H400M0 72H400M0 96H400M0 120H400M0 144H400M0 168H400M0 192H400M0 216H400"/></g>
+        <path d="M200 0V240" stroke="#2c3a46" stroke-width=".8"/>
+        <polyline fill="none" stroke="#ffd35c" stroke-width="1" vector-effect="non-scaling-stroke" points="0,196 10,199 20,194 30,198 40,195 50,200 60,193 70,197 80,196 90,199 100,194 110,197 120,195 130,198 140,192 150,196 160,190 170,183 178,160 184,120 190,70 194,46 198,38 200,36 202,38 206,46 210,70 216,120 222,160 230,183 240,190 250,196 260,194 270,199 280,195 290,197 300,193 310,198 320,196 330,199 340,194 350,197 360,195 370,198 380,194 390,197 400,195"/>
+      </svg>
+      <div class="foot"><span>Center <b>14.2500 GHz</b></span><span>Span <b>10.00 MHz</b></span></div>
+      <div class="foot" style="border-top:none"><span>Res BW <b>100 kHz</b> &nbsp; VBW <b>100 kHz</b></span><span>Sweep <b>2.50 ms</b></span></div>
+    </div>
+    <div class="soft"><div class="ttl">BW</div><div class="on">Res BW<br>100 kHz<br>Auto</div><div>Video BW<br>100 kHz<br>Auto</div><div>VBW:RBW<br>1.0</div><div>Span:RBW<br>100</div><div>Filter<br>Gaussian</div><div>More<br>1 of 2</div></div>
+    <div class="lesson"><div><h4>Step 4 of 14 · Resolution bandwidth</h4>Press <b>BW</b>, then the <b>Res BW</b> softkey. Turn the knob toward 1 kHz and watch two things: the noise floor drops, and the sweep time under the screen grows.</div><div class="nav"><span class="btn">◀ Back</span><span class="btn">Next ▶</span></div></div>
+    <div class="panel">
+      <div class="grp">Frequency</div><div class="keys"><div class="k">FREQ</div><div class="k">SPAN</div><div class="k">AMPTD</div></div>
+      <div class="grp">Setup</div><div class="keys"><div class="k hl">BW</div><div class="k">SWEEP</div><div class="k">TRACE</div><div class="k">DET</div><div class="k">MEAS</div><div class="k">SAVE</div></div>
+      <div class="grp">Marker</div><div class="keys"><div class="k">MKR</div><div class="k o">PEAK</div><div class="k">MKR→</div></div>
+      <div class="knob"></div>
+      <div class="keys"><div class="k d">7</div><div class="k d">8</div><div class="k d">9</div><div class="k d">4</div><div class="k d">5</div><div class="k d">6</div><div class="k d">1</div><div class="k d">2</div><div class="k d">3</div><div class="k d">0</div><div class="k d">.</div><div class="k d">−</div><div class="k g">GHz</div><div class="k g">MHz</div><div class="k g">kHz</div><div class="k g">Hz</div><div class="k g">dBm</div><div class="k d">Bk Sp</div></div>
+    </div>
+  </div>
+</div></div>
+<p class="note">On a phone the lesson moves to a collapsible bar at the top, the softkeys become a row under the screen, and the hard keys and keypad follow below. On the Station tab, the station diagram replaces the top of the lesson row.</p>
