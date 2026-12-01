@@ -23,6 +23,8 @@ Other commands:
 
 **Orbit.** SGP4 via `satellite.js`, using CelesTrak elements. The app ships a catalog snapshot and fetches fresh elements for the selected satellite, cached for two hours.
 
+**Analyzer.** Click the spectrum or waterfall to center that frequency, or drag a box to zoom to it. RBW defaults to Auto, which follows Span ÷ 100 like a real analyzer. The display stays fast at any RBW, and a note says how long a real swept analyzer would take.
+
 **Beacon.** The app looks in this order and always shows which source it used:
 
 1. Frequency Plan Satellites beacon and telemetry tables.

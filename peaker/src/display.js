@@ -461,9 +461,17 @@ export function drawMotion(canvas, { rows, beamDeg, antenna, sat }) {
   ctx.stroke();
   ctx.textAlign = 'center';
   ctx.fillText('Cross-elevation from average (°)', cx, h - 5);
-  ctx.fillText(`−${tick}`, X(-tick), cy + reach * scale + 12);
-  ctx.fillText('0', X(0), cy + reach * scale + 12);
-  ctx.fillText(`+${tick}`, X(tick), cy + reach * scale + 12);
+  const tickY = cy + reach * scale + 12;
+  // The tick labels give way to the Az labels if they would touch.
+  const fits = X(tick) + ctx.measureText(`+${tick}`).width / 2 + 4 < cx + reach * scale - ctx.measureText('Az +').width;
+  // Without direction labels the plot reads as mirrored: + is clockwise, seen from behind the dish.
+  if (fits) { ctx.fillText(`−${tick}`, X(-tick), tickY); ctx.fillText(`+${tick}`, X(tick), tickY); }
+  ctx.fillText('0', X(0), tickY);
+  ctx.textAlign = 'left';
+  ctx.fillText('Az −', cx - reach * scale, tickY);
+  ctx.textAlign = 'right';
+  ctx.fillText('Az +', cx + reach * scale, tickY);
+  ctx.textAlign = 'center';
   ctx.textAlign = 'right';
   ctx.fillText(`+${tick}`, cx - reach * scale - 4, Y(tick) + 4);
   ctx.fillText('0', cx - reach * scale - 4, Y(0) + 4);
