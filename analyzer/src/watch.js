@@ -93,7 +93,8 @@ export function mountWatch({ state, panel, setInputSource }) {
   }
 
   function start() {
-    Object.assign(w, { timeline: makeTimeline(mulberry32(1000 + ++w.seed)), runStart: state.sweep.simTimeS, picks: [] });
+    // The seed is deliberate (1000 + run) so everyone gets the same first scenario.
+    Object.assign(w, { timeline: makeTimeline(mulberry32(1000 + ++w.seed)), runStart: state.sweep.simTimeS, picks: [], typed: false });
     $('wStart').textContent = 'Restart';
     $('wResult').replaceChildren();
     msg(''); renderPicks();
@@ -119,13 +120,14 @@ export function mountWatch({ state, panel, setInputSource }) {
     if (w.runStart == null) return msg('Press Start first.');
     const approxS = parseTime($('wTime').value);
     if (Number.isNaN(approxS)) return msg('Time as mm:ss, for example 01:30.');
-    msg('');
+    msg(''); w.typed = false; // the box follows the clock again for the next entry
     const carrierId = Number($('wCarrier').value) || undefined;
     w.picks.push({ type: $('wType').value, approxS, ...(carrierId && { carrierId }) });
     renderPicks();
   });
   $('wCheck').addEventListener('click', check);
   $('wTime').value = '00:00';
+  $('wTime').addEventListener('input', () => { w.typed = true; });
 
   return {
     enter() {
@@ -140,7 +142,7 @@ export function mountWatch({ state, panel, setInputSource }) {
       if (t === shown) return;
       shown = t;
       $('wClock').textContent = t;
-      if (document.activeElement !== $('wTime') && w.runStart != null) $('wTime').value = t; // follows the clock unless the learner is typing
+      if (!w.typed && w.runStart != null) $('wTime').value = t; // follows the clock until the learner types a time
     },
   };
 }

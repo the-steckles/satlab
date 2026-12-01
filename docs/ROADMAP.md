@@ -8,16 +8,17 @@ Bugs and inaccuracies are tracked as [GitHub issues](https://github.com/the-stec
 
 ## Labs
 
-Each lab sets up the next.
+Each lab sets up the next. Next is part 3: reworking all the labs for the broader audience.
 
 | # | Lab | Status | What it adds |
 |---|-----|--------|--------------|
-| 1 | Peaker | Live | Pointing, peaking, side lobes, auto-peak, step-track, daily satellite motion |
-| 2 | Mixer Lab | Live | Mixing products, images, spurs, compression and intermodulation through a full link |
-| 3 | Link Budget Lab | Live | Where Es/N0 comes from before anything disturbs it, and choosing backoff and MODCOD |
-| 4 | Interference Lab | Live | Interference types, power robbing, ALC, rain, mispointing, cross-pol, adjacent satellites and the operator's response |
-| 5 | DVB-S2 Overlay Lab | Live | Receiver lock states, capture by a stronger signal, monitoring and content authentication |
-| 6 | Field Troubleshooter | Live, still in work | Applies every earlier lab to a modem that will not lock and to an interference report |
+| 1 | Spectrum Analyzer Lab | Live | What every analyzer setting does: RBW, VBW, detectors, attenuation, preamp, swept and FFT, with a bench, a station to troubleshoot and a transponder to watch |
+| 2 | Peaker | Live | Pointing, peaking, side lobes, auto-peak, step-track, daily satellite motion |
+| 3 | Mixer Lab | Live | Mixing products, images, spurs, compression and intermodulation through a full link |
+| 4 | Link Budget Lab | Live | Where Es/N0 comes from before anything disturbs it, and choosing backoff and MODCOD |
+| 5 | Interference Lab | Live | Interference types, power robbing, ALC, rain, mispointing, cross-pol, adjacent satellites and the operator's response |
+| 6 | DVB-S2 Overlay Lab | Live | Receiver lock states, capture by a stronger signal, monitoring and content authentication |
+| 7 | Field Troubleshooter | Live, still in work | Applies every earlier lab to a modem that will not lock and to an interference report |
 
 Field Troubleshooter is marked "Still in work" on the site because it has known bugs. The flag is `inWork` in `lib/suite.js`, with a matching badge in the root `index.html`.
 

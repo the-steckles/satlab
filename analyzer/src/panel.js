@@ -190,7 +190,7 @@ export const HARD_KEYS = [
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const UNIT_SLOTS = ['GHz', 'MHz', 'kHz', 'Hz', 'dBm'];
 const STYLE = `
-#softkeys .entry{flex:none;min-height:34px;padding:4px 8px;background:#0a0f14;border:1px solid var(--line);border-radius:4px;font:12px ui-monospace,Consolas,monospace;color:var(--accent)}
+.entry{flex:none;min-height:34px;padding:4px 8px;background:#0a0f14;border:1px solid var(--line);border-radius:4px;font:12px ui-monospace,Consolas,monospace;color:var(--accent)}
 #softkeys .sk{flex:1;min-height:0;max-height:58px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:2px 8px;text-align:left;line-height:1.2}
 #softkeys .sk small{color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 #softkeys .sk[aria-pressed=true]{border-color:var(--accent)}
@@ -337,7 +337,7 @@ export function mountPanel({ getState, onChange, onAction }) {
   pu.append(preset, un); $('panel').append(pu);
 
   document.addEventListener('keydown', (e) => {
-    if (e.target.closest?.('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (document.querySelector('dialog[open]') || e.target.closest?.('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
     if (/^[0-9.]$/.test(e.key) || e.key === '-') typeKey(e.key);
     else if (e.key === 'Backspace') { ui.entry = ui.entry.slice(0, -1); render(); }
     else if (e.key === 'Enter' && ui.entry) endEntry(null);
