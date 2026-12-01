@@ -13,7 +13,7 @@ export const RBW_STEPS = [1, 3, 10, 30, 100, 300, 1e3, 3e3, 10e3, 30e3, 100e3, 3
 export const VBW_STEPS = RBW_STEPS;
 
 export const DEFAULTS = Object.freeze({
-  centerHz: 1e9, spanHz: 100e6,
+  centerHz: 1e9, spanHz: 100e6, cfStepHz: 0,
   refDbm: 0, dbPerDiv: 10, attenAuto: true, attenDb: 10, preamp: false,
   rbwAuto: true, rbwHz: 1e6, vbwAuto: true, vbwHz: 1e6, spanRbwRatio: 100, vbwRbwRatio: 1,
   sweepAuto: true, sweepS: 0, sweepType: 'auto', continuous: true,

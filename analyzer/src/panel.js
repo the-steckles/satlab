@@ -1,0 +1,355 @@
+import { nearestStep } from '../../lib/analyzer.js';
+import {
+  DEFAULTS, clampSettings, FREQ_MIN_HZ, FREQ_MAX_HZ, MAX_INPUT_DBM, ATTEN_STEP_DB, ATTEN_MAX_DB,
+  MIN_SPAN_HZ, MIN_SWEEP_S, RBW_STEPS, VBW_STEPS, POINTS,
+} from './settings.js';
+import { fmtHz, fmtCenter, fmtTime } from './screen.js';
+import { freqOf } from './markers.js';
+
+// ---- units and entry -------------------------------------------------------
+const UNIT_X = { GHz: 1e9, MHz: 1e6, kHz: 1e3, Hz: 1, dBm: 1, dB: 1, s: 1, ms: 1e-3 };
+export const UNITS = { Hz: ['GHz', 'MHz', 'kHz', 'Hz'], dBm: ['dBm', 'dB'], dB: ['dB', 'dBm'], s: ['s', 'ms'], '': [] };
+
+export function parseEntry(text, unitKey, param) {
+  if (!/^-?(\d+\.?\d*|\.\d+)$/.test(text.trim())) return null;
+  const u = unitKey ?? param.defaultUnit;
+  if (u && !UNITS[param.unit].includes(u)) return null;
+  const v = Number(text) * (u ? UNIT_X[u] : 1);
+  return Number.isFinite(v) && v >= param.min && v <= param.max ? v : null;
+}
+
+export function createUndo(limit = 50) {
+  const stack = [];
+  return { push(s) { stack.push(s); if (stack.length > limit) stack.shift(); }, pop: () => stack.pop() ?? null };
+}
+
+// ---- parameters ------------------------------------------------------------
+// get/set take (s, c|v, ui). Linear params give knobStep(s); the others give next(v, dir) instead.
+const P = (key, label, unit, defaultUnit, min, max, extra = {}) => ({
+  key, label, unit, defaultUnit, min, max,
+  get: (s) => s[key], set: (s, v) => ({ ...s, [key]: v }), ...extra,
+});
+const stepsNext = (steps) => (v, dir) => {
+  const i = steps.indexOf(nearestStep(v, steps));
+  return steps[Math.min(steps.length - 1, Math.max(0, i + dir))];
+};
+const next125 = (v, dir) => {
+  const e = Math.floor(Math.log10(v) + 1e-9);
+  const ladder = [-1, 0, 1].flatMap((d) => [1, 2, 5].map((m) => m * 10 ** (e + d)));
+  return dir > 0 ? ladder.find((x) => x > v * 1.0001) : [...ladder].reverse().find((x) => x < v * 0.9999);
+};
+const mk = (s, ui) => s.markers[ui.marker ?? 0];
+const setMarker = (s, n, patch) => {
+  const arr = [...s.markers];
+  while (arr.length <= n) arr.push({ mode: 'normal', idx: (POINTS - 1) / 2, trace: 0 });
+  arr[n] = { ...arr[n], ...patch };
+  return { ...s, markers: arr };
+};
+const setTrace = (s, n, patch) => ({ ...s, traces: s.traces.map((t, i) => (i === n ? { ...t, ...patch } : t)) });
+
+export const PARAMS = {
+  center: P('centerHz', 'Center Freq', 'Hz', 'MHz', FREQ_MIN_HZ, FREQ_MAX_HZ, { knobStep: (s) => s.cfStepHz || s.spanHz / 10 }),
+  start: P('centerHz', 'Start Freq', 'Hz', 'MHz', FREQ_MIN_HZ, FREQ_MAX_HZ, {
+    get: (s) => s.centerHz - s.spanHz / 2, knobStep: (s) => s.spanHz / 10,
+    // an inverted range is ignored rather than guessed at
+    set: (s, v) => { const stop = s.centerHz + s.spanHz / 2; return stop > v ? { ...s, centerHz: (v + stop) / 2, spanHz: stop - v } : s; },
+  }),
+  stop: P('centerHz', 'Stop Freq', 'Hz', 'MHz', FREQ_MIN_HZ, FREQ_MAX_HZ, {
+    get: (s) => s.centerHz + s.spanHz / 2, knobStep: (s) => s.spanHz / 10,
+    set: (s, v) => { const a = s.centerHz - s.spanHz / 2; return v > a ? { ...s, centerHz: (a + v) / 2, spanHz: v - a } : s; },
+  }),
+  cfStep: P('cfStepHz', 'CF Step', 'Hz', 'MHz', 0, FREQ_MAX_HZ, { get: (s) => s.cfStepHz || s.spanHz / 10, knobStep: (s) => (s.cfStepHz || s.spanHz / 10) / 10 }),
+  span: P('spanHz', 'Span', 'Hz', 'MHz', MIN_SPAN_HZ, FREQ_MAX_HZ - FREQ_MIN_HZ, { next: next125 }),
+  ref: P('refDbm', 'Ref Level', 'dBm', 'dBm', -150, MAX_INPUT_DBM, { knobStep: () => 1 }),
+  dbDiv: P('dbPerDiv', 'dB/div', 'dB', 'dB', 1, 20, { next: stepsNext([1, 2, 5, 10]) }),
+  atten: P('attenDb', 'Atten', 'dB', 'dB', 0, ATTEN_MAX_DB, {
+    get: (s, c) => c.attenDb, set: (s, v) => ({ ...s, attenDb: v, attenAuto: false }), knobStep: () => ATTEN_STEP_DB,
+  }),
+  rbw: P('rbwHz', 'Res BW', 'Hz', 'kHz', 1, 8e6, { get: (s, c) => c.rbwHz, set: (s, v) => ({ ...s, rbwHz: v, rbwAuto: false }), next: stepsNext(RBW_STEPS) }),
+  vbw: P('vbwHz', 'Video BW', 'Hz', 'kHz', 1, 8e6, { get: (s, c) => c.vbwHz, set: (s, v) => ({ ...s, vbwHz: v, vbwAuto: false }), next: stepsNext(VBW_STEPS) }),
+  spanRbw: P('spanRbwRatio', 'Span:RBW', '', null, 1, 1e5, { next: stepsNext([10, 30, 100, 300, 1000]) }),
+  vbwRbw: P('vbwRbwRatio', 'VBW:RBW', '', null, 0.001, 1000, { next: stepsNext([0.01, 0.03, 0.1, 0.3, 1, 3, 10]) }),
+  sweep: P('sweepS', 'Sweep Time', 's', 's', MIN_SWEEP_S, 4000, {
+    get: (s, c) => c.sweepS, set: (s, v) => ({ ...s, sweepS: v, sweepAuto: false }), next: (v, dir) => (dir > 0 ? v * 1.5 : v / 1.5),
+  }),
+  avg: P('traces', 'Avg Count', '', null, 1, 1000, {
+    get: (s, c, ui) => s.traces[ui.trace ?? 0].count, set: (s, v, ui) => setTrace(s, ui.trace ?? 0, { count: v }), knobStep: () => 1,
+  }),
+  chanBw: P('meas', 'Chan BW', 'Hz', 'MHz', 1, FREQ_MAX_HZ, {
+    get: (s) => s.meas?.bwHz ?? s.spanHz / 10, set: (s, v) => ({ ...s, meas: { ...s.meas, bwHz: v } }), knobStep: (s) => s.spanHz / 100,
+  }),
+  mkrFreq: P('markers', 'Mkr Freq', 'Hz', 'MHz', FREQ_MIN_HZ, FREQ_MAX_HZ, {
+    get: (s, c, ui) => (mk(s, ui) ? freqOf(mk(s, ui).idx, s) : s.centerHz),
+    set: (s, v, ui) => setMarker(s, ui.marker ?? 0, { idx: Math.min(POINTS - 1, Math.max(0, Math.round(((v - (s.centerHz - s.spanHz / 2)) / s.spanHz) * (POINTS - 1)))) }),
+    knobStep: (s) => s.spanHz / 100,
+  }),
+};
+
+// ---- menus -----------------------------------------------------------------
+const K = (label, show, extra = {}) => ({ label, show, ...extra });
+const val = (p, fmt) => (s, c, ui = {}) => fmt(p.get(s, c, ui));
+const on = (b) => (b ? 'On' : 'Off');
+const autoMan = (label, p, autoKey, cKey, fmt) => K(label, (s, c) => `${s[autoKey] ? 'Auto' : 'Man'} ${fmt(c[cKey])}`, {
+  // Man is seeded from the coupled value: DEFAULTS.sweepS is 0 and a manual sweep of 0 would be invalid.
+  toggle: (s, c) => (s[autoKey] ? { ...s, [autoKey]: false, [p.key]: c[cKey] } : { ...s, [autoKey]: true }),
+});
+const dB = (v) => `${+v.toFixed(2)} dB`;
+const trk = (n) => K(`Trace ${n + 1}`, (s, c, ui = {}) => ((ui.trace ?? 0) === n ? 'selected' : ''), { act: ({ ui }) => { ui.trace = n; } });
+const mode = (label, m) => K(label, (s, c, ui = {}) => (s.traces[ui.trace ?? 0].mode === m ? 'on' : ''), { toggle: (s, c, ui = {}) => setTrace(s, ui.trace ?? 0, { mode: m }) });
+const det = (label, d) => K(label, (s) => (s.detector === d ? 'on' : ''), { toggle: (s) => ({ ...s, detector: d }) });
+const mkn = (n) => K(`Marker ${n + 1}`, (s, c, ui = {}) => `${s.markers[n]?.mode ?? 'off'}${(ui.marker ?? 0) === n ? ' *' : ''}`, {
+  toggle: (s, c, ui) => { ui.marker = n; return s.markers[n] ? s : setMarker(s, n, {}); },
+});
+const mkm = (label, m) => K(label, (s, c, ui = {}) => (mk(s, ui)?.mode === m ? 'on' : ''), {
+  toggle: (s, c, ui = {}) => {
+    const n = ui.marker ?? 0, cur = mk(s, ui);
+    const patch = m === 'delta' ? { mode: m, refIdx: cur?.idx ?? (POINTS - 1) / 2, idx: Math.min(POINTS - 1, (cur?.idx ?? 500) + 50) } : { mode: m };
+    return setMarker(s, n, patch);
+  },
+});
+
+export const MENUS = {
+  FREQ: [
+    K('Center', (s) => fmtCenter(s.centerHz, s.spanHz), { param: PARAMS.center }),
+    K('Start', val(PARAMS.start, fmtHz), { param: PARAMS.start }),
+    K('Stop', val(PARAMS.stop, fmtHz), { param: PARAMS.stop }),
+    K('CF Step', (s) => `${s.cfStepHz ? '' : 'Auto '}${fmtHz(s.cfStepHz || s.spanHz / 10)}`, { param: PARAMS.cfStep }),
+  ],
+  SPAN: [
+    K('Span', (s) => fmtHz(s.spanHz), { param: PARAMS.span }),
+    K('Full Span', () => '', { toggle: (s) => ({ ...s, spanHz: FREQ_MAX_HZ - FREQ_MIN_HZ }) }),
+    K('Last Span', (s, c, ui = {}) => (ui.lastSpan ? fmtHz(ui.lastSpan) : ''), { toggle: (s, c, ui = {}) => (ui.lastSpan ? { ...s, spanHz: ui.lastSpan } : s) }),
+  ],
+  AMPTD: [
+    K('Ref Level', val(PARAMS.ref, (v) => `${v} dBm`), { param: PARAMS.ref }),
+    K('dB/div', (s) => `${s.dbPerDiv} dB`, { param: PARAMS.dbDiv }),
+    K('Atten', val(PARAMS.atten, dB), { param: PARAMS.atten }),
+    autoMan('Atten Auto/Man', PARAMS.atten, 'attenAuto', 'attenDb', dB),
+    K('Preamp', (s) => on(s.preamp), { toggle: (s) => ({ ...s, preamp: !s.preamp }) }),
+  ],
+  BW: [
+    K('Res BW', val(PARAMS.rbw, fmtHz), { param: PARAMS.rbw }),
+    autoMan('Res BW Auto/Man', PARAMS.rbw, 'rbwAuto', 'rbwHz', fmtHz),
+    K('Video BW', val(PARAMS.vbw, fmtHz), { param: PARAMS.vbw }),
+    autoMan('Video BW Auto/Man', PARAMS.vbw, 'vbwAuto', 'vbwHz', fmtHz),
+    K('Span:RBW', (s) => String(s.spanRbwRatio), { param: PARAMS.spanRbw }),
+    K('VBW:RBW', (s) => String(s.vbwRbwRatio), { param: PARAMS.vbwRbw }),
+  ],
+  SWEEP: [
+    K('Sweep Time', val(PARAMS.sweep, fmtTime), { param: PARAMS.sweep }),
+    autoMan('Sweep Time Auto/Man', PARAMS.sweep, 'sweepAuto', 'sweepS', fmtTime),
+    K('Sweep Type', (s) => ({ auto: 'Auto', swept: 'Swept', fft: 'FFT' })[s.sweepType], {
+      toggle: (s) => ({ ...s, sweepType: { auto: 'swept', swept: 'fft', fft: 'auto' }[s.sweepType] }),
+    }),
+    K('Single', (s) => (s.continuous ? '' : 'on'), { toggle: (s) => ({ ...s, continuous: false }), act: ({ onAction }) => onAction('single') }),
+    K('Continuous', (s) => (s.continuous ? 'on' : ''), { toggle: (s) => ({ ...s, continuous: true }), act: ({ onAction }) => onAction('continuous') }),
+  ],
+  TRACE: [
+    trk(0), trk(1), trk(2),
+    mode('Clear/Write', 'write'), mode('Max Hold', 'max'), mode('Min Hold', 'min'), mode('Average', 'avg'),
+    K('Avg Count', val(PARAMS.avg, String), { param: PARAMS.avg }),
+    K('Show/Hide', (s, c, ui = {}) => (s.traces[ui.trace ?? 0].show ? 'Show' : 'Hide'), {
+      toggle: (s, c, ui = {}) => setTrace(s, ui.trace ?? 0, { show: !s.traces[ui.trace ?? 0].show }),
+    }),
+  ],
+  DET: [
+    det('Peak', 'peak'), det('Sample', 'sample'), det('Average', 'average'),
+    K('Avg Type', (s) => (s.avgType === 'log' ? 'Log' : 'Power'), { toggle: (s) => ({ ...s, avgType: s.avgType === 'log' ? 'power' : 'log' }) }),
+  ],
+  MEAS: [
+    K('Channel Power', (s) => on(s.meas), { toggle: (s) => ({ ...s, meas: s.meas ?? { bwHz: s.spanHz / 10 } }) }),
+    K('Channel BW', val(PARAMS.chanBw, fmtHz), { param: PARAMS.chanBw }),
+    K('Off', () => '', { toggle: (s) => ({ ...s, meas: null }) }),
+  ],
+  SAVE: [
+    K('Save Ref Trace', () => '', { act: ({ onAction }) => onAction('saveRef') }),
+    K('Show Ref', () => '', { act: ({ onAction }) => onAction('showRef') }),
+    K('Clear Ref', () => '', { act: ({ onAction }) => onAction('clearRef') }),
+  ],
+  MKR: [
+    mkn(0), mkn(1), mkn(2), mkn(3),
+    mkm('Normal', 'normal'), mkm('Delta', 'delta'), mkm('Noise', 'noise'),
+    // shortcut: Off renumbers the markers after it, because markers are an array; upgrade if markers need stable ids.
+    K('Off', () => '', { toggle: (s, c, ui = {}) => ({ ...s, markers: s.markers.filter((_, i) => i !== (ui.marker ?? 0)) }) }),
+    K('Mkr Freq', val(PARAMS.mkrFreq, fmtHz), { param: PARAMS.mkrFreq }),
+  ],
+  PEAK: [K('Next Peak', () => '', { act: ({ onAction, ui }) => onAction('nextPeak', ui.marker ?? 0) })],
+  'MKR→': [
+    K('Mkr→CF', () => '', { act: ({ onAction, ui }) => onAction('mkrToCf', ui.marker ?? 0) }),
+    K('Mkr→Ref Lvl', () => '', { act: ({ onAction, ui }) => onAction('mkrToRef', ui.marker ?? 0) }),
+  ],
+};
+
+export const HARD_KEYS = [
+  ['Frequency', ['FREQ', 'SPAN', 'AMPTD', 'BW', 'SWEEP']],
+  ['Setup', ['TRACE', 'DET', 'MEAS', 'SAVE']],
+  ['Marker', ['MKR', 'PEAK', 'MKR→']],
+];
+
+// ---- DOM -------------------------------------------------------------------
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const STYLE = `
+#softkeys .entry{flex:none;min-height:34px;padding:4px 8px;background:#0a0f14;border:1px solid var(--line);border-radius:4px;font:12px ui-monospace,Consolas,monospace;color:var(--accent)}
+#softkeys .sk{flex:1;min-height:0;max-height:58px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:2px 8px;text-align:left;line-height:1.2}
+#softkeys .sk small{color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+#softkeys .sk[aria-pressed=true]{border-color:var(--accent)}
+#hardkeys{display:flex;flex-direction:column;gap:4px}
+#hardkeys .grp{display:flex;align-items:center;gap:4px}
+#hardkeys .grp>span{flex:none;width:50px;color:var(--muted);font-size:11px}
+#hardkeys button,#keypad button{padding:3px 4px;font-size:12px;background:#2a313a}
+#hardkeys button{flex:1}
+#hardkeys button.spot{outline:2px solid #ffd35c;outline-offset:1px}
+#knob{touch-action:none;cursor:ns-resize}
+#keypad{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:minmax(26px,1fr);gap:4px}
+#keypad button.unit{background:#1d6b4f;border-color:#2c9a73}
+#keypad button.unit[hidden]{display:block!important;visibility:hidden}
+#pu{flex:none;display:flex;gap:6px}#pu button{flex:1}
+`;
+
+export function mountPanel({ getState, onChange, onAction }) {
+  document.head.append(Object.assign(el('style'), { textContent: STYLE }));
+  const $ = (id) => document.getElementById(id);
+  const undo = createUndo();
+  const ui = { menu: 'FREQ', active: PARAMS.center, entry: '', trace: 0, marker: 0, lastSpan: 0, flash: '' };
+  const softkeys = $('softkeys'), knob = $('knob'), keypad = $('keypad'), hard = $('hardkeys');
+  const unitBtns = [];
+
+  const commit = (next) => {
+    const { s: prev } = getState();
+    if (next === prev) return;
+    const s = clampSettings(next, prev);
+    if (s.spanHz !== prev.spanHz) ui.lastSpan = prev.spanHz;
+    undo.push(prev);
+    onChange(s);
+    render();
+  };
+
+  // ---- softkeys
+  const entry = el('div', 'entry'); const skButtons = [];
+  softkeys.replaceChildren(entry);
+  const fmtVal = (p, v) => (p.unit === 'Hz' ? fmtHz(v) : p.unit === 's' ? fmtTime(v) : `${+v.toFixed(3)}${p.unit ? ' ' + p.unit : ''}`);
+  function render() {
+    const { s, c } = getState();
+    const menu = MENUS[ui.menu];
+    while (skButtons.length < menu.length) { const b = el('button', 'sk'); b.append(el('span'), el('small')); skButtons.push(b); softkeys.append(b); }
+    skButtons.forEach((b, i) => {
+      const k = menu[i]; b.hidden = !k;
+      if (!k) return;
+      b.children[0].textContent = k.label; b.children[1].textContent = k.show(s, c, ui);
+      b.setAttribute('aria-pressed', String(!!k.param && k.param === ui.active));
+      b.onclick = () => press(k);
+    });
+    const p = ui.active;
+    entry.textContent = ui.flash || (ui.entry ? `${p.label} ${ui.entry}` : `${p.label}: ${fmtVal(p, p.get(s, c, ui))}`);
+    knob.setAttribute('aria-label', `Knob: ${p.label}`);
+    knob.setAttribute('aria-valuenow', String(p.get(s, c, ui)));
+    knob.setAttribute('aria-valuemin', String(p.min)); knob.setAttribute('aria-valuemax', String(p.max));
+    const units = UNITS[p.unit];
+    unitBtns.forEach((b, i) => { b.textContent = units[i] ?? ''; b.hidden = !units[i]; });
+  }
+
+  function press(k) {
+    ui.entry = '';
+    if (k.param) ui.active = k.param;
+    const { s, c } = getState();
+    if (k.toggle) commit(k.toggle(s, c, ui));
+    if (k.act) k.act({ onAction, ui });
+    render();
+  }
+  const flash = (msg) => { ui.flash = msg; render(); setTimeout(() => { ui.flash = ''; render(); }, 1200); };
+
+  // ---- entry
+  const endEntry = (unit) => {
+    if (!ui.entry) return;
+    const { s, c } = getState(), p = ui.active, text = ui.entry;
+    ui.entry = '';
+    const v = parseEntry(text, unit, p);
+    if (v == null) return flash('Invalid');
+    commit(p.set(s, v, ui, c));
+  };
+  const typeKey = (ch) => {
+    if (ch === '-') ui.entry = ui.entry.startsWith('-') ? ui.entry.slice(1) : '-' + ui.entry;
+    else ui.entry += ch;
+    render();
+  };
+
+  // ---- knob
+  const turn = (dir) => {
+    const p = ui.active;
+    const { s, c } = getState();
+    const v = p.get(s, c, ui);
+    const n = p.next ? p.next(v, dir) : v + dir * p.knobStep(s);
+    if (n == null) return;
+    ui.entry = '';
+    commit(p.set(s, Math.min(p.max, Math.max(p.min, n)), ui, c));
+  };
+  knob.addEventListener('wheel', (e) => { e.preventDefault(); turn(e.deltaY < 0 ? 1 : -1); }, { passive: false });
+  let dragY = null;
+  knob.addEventListener('pointerdown', (e) => { dragY = e.clientY; knob.setPointerCapture(e.pointerId); knob.focus(); });
+  knob.addEventListener('pointermove', (e) => {
+    if (dragY == null) return;
+    while (Math.abs(e.clientY - dragY) >= 8) { const up = e.clientY < dragY; turn(up ? 1 : -1); dragY += up ? -8 : 8; }
+  });
+  const stopDrag = () => { dragY = null; };
+  knob.addEventListener('pointerup', stopDrag); knob.addEventListener('pointercancel', stopDrag);
+
+  // ---- hard keys
+  const hardBtns = {};
+  for (const [name, keys] of HARD_KEYS) {
+    const g = el('div', 'grp'); g.append(el('span', null, name));
+    for (const key of keys) {
+      const b = el('button', null, key); b.dataset.key = key; hardBtns[key] = b;
+      b.onclick = () => {
+        ui.menu = key; ui.entry = '';
+        ui.active = MENUS[key].find((k) => k.param)?.param ?? ui.active;
+        if (key === 'PEAK') {
+          const { s } = getState();
+          if (!s.markers.length) commit(setMarker(s, 0, {}));
+          onAction('peak', ui.marker);
+        }
+        render();
+      };
+      g.append(b);
+    }
+    hard.append(g);
+  }
+
+  // ---- keypad
+  const kb = (label, fn, cls) => { const b = el('button', cls, label); b.onclick = fn; keypad.append(b); return b; };
+  [['7', '8', '9'], ['4', '5', '6'], ['1', '2', '3'], ['0', '.', '-']].forEach((row, r) => {
+    row.forEach((ch) => kb(ch === '-' ? '−' : ch, () => typeKey(ch)));
+    unitBtns.push(kb('', () => endEntry(unitBtns[r].textContent), 'unit'));
+  });
+  kb('Esc', () => { ui.entry = ''; render(); });
+  kb('Bk Sp', () => { ui.entry = ui.entry.slice(0, -1); render(); });
+  kb('Enter', () => endEntry(null)).style.gridColumn = 'span 2';
+
+  const pu = el('div'); pu.id = 'pu';
+  const preset = el('button', null, 'PRESET'), un = el('button', null, 'UNDO');
+  preset.onclick = () => { const { s } = getState(); undo.push(s); ui.entry = ''; ui.lastSpan = 0; onChange({ ...DEFAULTS }); onAction('preset'); render(); };
+  un.onclick = () => { const p = undo.pop(); if (p) { ui.entry = ''; onChange(p); render(); } };
+  pu.append(preset, un); $('panel').append(pu);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.target.closest?.('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/^[0-9.]$/.test(e.key) || e.key === '-') typeKey(e.key);
+    else if (e.key === 'Backspace') { ui.entry = ui.entry.slice(0, -1); render(); }
+    else if (e.key === 'Enter' && ui.entry) endEntry(null);
+    else if (e.key === 'Escape') { ui.entry = ''; render(); }
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') turn(e.key === 'ArrowUp' ? 1 : -1);
+    else return;
+    e.preventDefault();
+  });
+
+  render();
+  return {
+    setActive(key) {
+      ui.active = Object.values(PARAMS).find((p) => p.key === key) ?? ui.active;
+      const m = Object.keys(MENUS).find((n) => MENUS[n].some((k) => k.param === ui.active));
+      if (m) ui.menu = m;
+      render();
+    },
+    highlight(names) { for (const [k, b] of Object.entries(hardBtns)) b.classList.toggle('spot', names.includes(k)); },
+    refresh: render,
+  };
+}
