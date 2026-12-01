@@ -207,9 +207,9 @@ export function sweepRange(s, c, input, i0, i1, rand) {
 export function checkInput(input, connection) {
   const p = powerSum(...input.signals.map((x) => x.dbm));
   if (p > MAX_INPUT_DBM) {
-    return { cause: 'power', text: `The input saw +${Math.round(p)} dBm, above its +${MAX_INPUT_DBM} dBm limit, and the input mixer burned out.` };
+    return { cause: 'power', text: `The input saw +${p.toFixed(1)} dBm, above its +${MAX_INPUT_DBM} dBm limit, and the input mixer burned out.` };
   }
-  if (input.dcVolts > MAX_DC_V && !connection.dcBlock) {
+  if (Math.abs(input.dcVolts) > MAX_DC_V && !connection.dcBlock) {
     return { cause: 'dc', text: `The input saw ${input.dcVolts} V DC with no DC block in the line, and the input mixer burned out.` };
   }
   return null;

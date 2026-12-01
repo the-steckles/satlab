@@ -211,9 +211,11 @@ test('more than +30 dBm or DC without a block damages the input', () => {
   assert.equal(checkInput({ signals: [tone(CENTER, 29)] }, open), null);
   const hot = checkInput({ signals: [tone(CENTER, 28), tone(2e9, 28)] }, block); // +31 dBm together
   assert.equal(hot?.cause, 'power');
-  assert.match(hot.text, /\+31 dBm/);
+  assert.match(hot.text, /\+31\.0 dBm/);
   assert.equal(checkInput({ signals: [], dcVolts: 5 }, open)?.cause, 'dc');
   assert.equal(checkInput({ signals: [], dcVolts: 5 }, block), null);
+  assert.equal(checkInput({ signals: [], dcVolts: -5 }, open)?.cause, 'dc');
+  assert.equal(checkInput({ signals: [tone(CENTER, 35)], dcVolts: 5 }, open)?.cause, 'power'); // power is reported first
 });
 
 test('combine: prev = null starts fresh for every mode; then max, min and the running average', () => {
