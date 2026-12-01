@@ -1,4 +1,5 @@
 import { mulberry32 } from './engine.js';
+import { DEFAULTS } from './settings.js';
 
 const MHz = 1e6;
 // Carriers are numbered 1-5 left to right. Offsets are from the center, chosen so the 1.2x-wide spectra never touch.
@@ -131,9 +132,9 @@ export function mountWatch({ state, panel, setInputSource }) {
 
   return {
     enter() {
-      if (!w.opened) { // whole transponder in view once; after that the learner's settings stay
+      if (!w.opened) { // the first visit opens on the whole transponder; after that main keeps Watch's own settings
         w.opened = true;
-        panel.commit({ ...state.s, centerHz: TRANSPONDER.centerHz, spanHz: 50 * MHz, rbwAuto: true, vbwAuto: true });
+        panel.commit({ ...DEFAULTS, centerHz: TRANSPONDER.centerHz, spanHz: 50 * MHz });
       }
       setInputSource(source);
     },

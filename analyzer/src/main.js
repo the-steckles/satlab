@@ -17,7 +17,12 @@ const gen = structuredClone(BENCH_DEFAULTS);
 const benchSource = (t, w) => benchInput(gen, t, w);
 let lgen = mergeGen(BENCH_DEFAULTS); // Learn's own signals, so lessons never overwrite the Bench generator
 const learnSource = (t, w) => benchInput(lgen, t, w);
+const saved = {}; // each tab keeps its own analyzer settings; a tab's first visit starts from its own view
 const show = (tab) => {
+  if (tab === state.tab) return;
+  saved[state.tab] = state.s;
+  state.tab = null; // restoring is not the learner's doing, so no tab sees its events
+  if (saved[tab]) { onChange(saved[tab]); panel.refresh(); } // onChange restarts the sweep; no UNDO entry
   state.tab = tab;
   document.body.dataset.tab = tab;
   for (const t of TABS) $(`tab-${t}`).setAttribute('aria-pressed', String(t === tab));
@@ -49,7 +54,8 @@ export const state = {
   get markers() { return this.s.markers; },
 };
 
-const see = (e) => state.seen.add(e);
+// Only what the learner does on the Learn tab completes a Learn step.
+const see = (e) => { if (state.tab === 'learn') state.seen.add(e); };
 
 export function restartSweep() {
   Object.assign(state.sweep, { idx: 0, elapsed: 0, done: 0, running: true });
@@ -82,7 +88,8 @@ function onAction(name, n = 0) {
   else if (name === 'peak') {
     const i = peakIndex(clean(t));
     panel.commit({ ...s, markers: withIdx(i) });
-    state.seen.add('peak');
+    see('peak');
+    if (state.tab !== 'learn') return;
     if (state.overload || state.c.uncal) { learn.readings = []; learn.hint = true; renderStep(); } // a dirty reading spoils the set
     else if (Number.isFinite(t[i])) {
       learn.readings.push({ dbm: t[i], hz: freqOf(i, s), binHz: s.spanHz / (POINTS - 1) });
@@ -128,7 +135,8 @@ function advance(now) {
   const { s, c, sweep } = state;
   const dt = Math.min(0.1, (now - sweep.last) / 1000);
   sweep.last = now;
-  if (!sweep.running) return;
+  // An idle Single sweep still lets scenario time run (the Watch clock, intermittent connectors), at real time.
+  if (!sweep.running) { sweep.simTimeS += dt; return; }
   // shortcut: compresses scenario time during capped sweeps; upgrade if Watch timing needs to stay wall-clock
   sweep.simTimeS += (dt * c.sweepS) / c.displaySweepS;
   const elapsed = (sweep.elapsed += dt); // clamped like the sim clock, so a hidden tab pauses the sweep
@@ -164,9 +172,9 @@ function readout() {
 }
 
 function notes() {
-  const { c, sweep, seen } = state, out = [];
-  if (state.overload) { out.push('IF OVERLOAD: raise the attenuation'); seen.add('overload'); }
-  if (c.uncal) { out.push('MEAS UNCAL: sweeping faster than the RBW allows'); seen.add('uncal'); }
+  const { c, sweep } = state, out = [];
+  if (state.overload) { out.push('IF OVERLOAD: raise the attenuation'); see('overload'); }
+  if (c.uncal) { out.push('MEAS UNCAL: sweeping faster than the RBW allows'); see('uncal'); }
   if (c.capped) out.push(`Real sweep: ${fmtTime(c.sweepS)}. Shown in ${DISPLAY_CAP_S} s`);
   const segS = c.displaySweepS / c.segments;
   if (c.type === 'fft' && sweep.running && segS > 0.05) {
@@ -265,8 +273,10 @@ function checkStep() {
 $('lBack').addEventListener('click', () => openStep(learn.i - 1));
 $('lNext').addEventListener('click', () => openStep(learn.i + 1));
 // Retry here, not on the dialog's async close event, which can land after a quick reconnect and undo it.
-// Esc just closes: nothing was connected, so the step is still as it was.
-$('damageOk').addEventListener('click', () => { $('damageDialog').close(); if (state.tab === 'station') station.reset(); else openStep(learn.i); });
+// Esc fires the dialog's cancel event (synchronously, then it closes), so it resets the same way as OK.
+const afterDamage = () => { if (state.tab === 'station') station.reset(); else openStep(learn.i); };
+$('damageOk').addEventListener('click', () => { $('damageDialog').close(); afterDamage(); });
+$('damageDialog').addEventListener('cancel', afterDamage);
 
 function frame(now) {
   advance(now);
