@@ -179,7 +179,41 @@
     <div id="keypad" aria-label="Keypad"></div>
   </div>
 </main>
-<dialog id="aboutDialog" aria-label="About this analyzer"><button id="aboutClose">Close</button></dialog>
+<dialog id="aboutDialog" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle">About this analyzer</h2>
+  <p>This analyzer is a simulation. It works out each point from equations, so some real behaviour is simplified.</p>
+  <h3>Modeled</h3>
+  <ul>
+    <li>The RBW filter shape and the noise it lets through.</li>
+    <li>VBW and the detectors.</li>
+    <li>Attenuation, the preamp and overload.</li>
+    <li>Swept and FFT timing.</li>
+    <li>The limited dynamic range of an FFT capture.</li>
+    <li>Damage from too much power at the input.</li>
+  </ul>
+  <h3>Simplified</h3>
+  <ul>
+    <li>The trace is drawn from equations, not from real signal processing.</li>
+    <li>It is computed one sweep step per screen update, so a very short burst can be missed if the display runs slowly.</li>
+    <li>Every RBW filter has the same Gaussian shape.</li>
+    <li>The screen never takes longer than 10 s to sweep. When a real sweep would, scenario time runs faster instead.</li>
+    <li>Sweeping too fast gives a low reading but no frequency shift.</li>
+    <li>No internal spurs, residual responses or phase noise.</li>
+    <li>No drift with temperature.</li>
+    <li>FFT smearing of a changing signal is only approximated.</li>
+    <li>The Watch transponder noise is a flat band 36 MHz wide. Real transponder noise has sloped edges.</li>
+    <li>Auto switches to FFT at RBW of 3 kHz or less. That is this lab&rsquo;s own rule; real analyzers use their own.</li>
+    <li>Input ratings vary by instrument. Always check the label next to the input connector.</li>
+  </ul>
+  <h3>Real analyzers also have</h3>
+  <ul>
+    <li>Other detectors: normal, negative peak and quasi-peak.</li>
+    <li>Real-time and zero-span modes.</li>
+    <li>Tracking generators.</li>
+    <li>Demodulation.</li>
+  </ul>
+  <button id="aboutClose">Close</button>
+</dialog>
 <dialog id="damageDialog" aria-label="Analyzer damaged">
   <h2>The analyzer would be damaged</h2>
   <p id="damageText"></p>

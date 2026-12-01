@@ -18,7 +18,7 @@ Each lab has guided steps that highlight what they talk about, a glossary of ter
 
 ## Spectrum Analyzer Lab limits
 
-The analyzer is a teaching model. It models the RBW filter shape and noise, VBW and detectors, attenuation, preamp and overload, swept and FFT timing, FFT dynamic range, and input damage. It simplifies the rest:
+This analyzer is a simulation. It works out each point from equations, so some real behaviour is simplified. It models the RBW filter shape and noise, VBW and detectors, attenuation, preamp and overload, swept and FFT timing, FFT dynamic range, and input damage. It simplifies the rest:
 
 - The trace comes from equations, not real signal processing, with one sweep step per screen update, so a very short burst can be missed if the display runs slowly.
 - Every RBW filter has one Gaussian shape.

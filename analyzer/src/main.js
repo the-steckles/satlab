@@ -20,7 +20,7 @@ const learnSource = (t, w) => benchInput(lgen, t, w);
 const show = (tab) => {
   state.tab = tab;
   document.body.dataset.tab = tab;
-  for (const t of TABS) $(`tab-${t}`).setAttribute('aria-pressed',String(t === tab));
+  for (const t of TABS) $(`tab-${t}`).setAttribute('aria-pressed', String(t === tab));
   if (tab === 'watch') watch.enter();
   if (tab === 'station') station.enter();
   if (tab === 'bench' || tab === 'learn') setInputSource(tab === 'learn' ? learnSource : benchSource);
