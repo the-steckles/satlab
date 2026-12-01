@@ -7,6 +7,7 @@ import { BENCH_DEFAULTS, benchInput, mountGenerator } from './bench.js';
 import { mountPanel } from './panel.js';
 import { LESSONS, mergeGen } from './lessons.js';
 import { mountStation } from './stationui.js';
+import { mountWatch } from './watch.js';
 import { drawScreen, PLOT, fmtCenter, fmtHz, fmtTime } from './screen.js';
 
 const suite = mountSuite('analyzer');
@@ -20,7 +21,7 @@ const show = (tab) => {
   state.tab = tab;
   document.body.dataset.tab = tab;
   for (const t of TABS) $(`tab-${t}`).setAttribute('aria-selected', String(t === tab));
-  // Watch keeps the current source until Task 13.
+  if (tab === 'watch') watch.enter();
   if (tab === 'station') station.enter();
   if (tab === 'bench' || tab === 'learn') setInputSource(tab === 'learn' ? learnSource : benchSource);
   panel.highlight(tab === 'learn' ? LESSONS[learn.i].keys : []);
@@ -85,6 +86,7 @@ const panel = mountPanel({ getState: () => ({ s: state.s, c: state.c }), onChang
 
 const station = mountStation({ state, panel, setInputSource, onAction });
 station.init();
+const watch = mountWatch({ state, panel, setInputSource });
 
 attachPlotPointer($('screen'), { left: PLOT.left, right: PLOT.right }, {
   click: (f) => panel.commit({ ...state.s, centerHz: freqAt(f, state.s.centerHz, state.s.spanHz) }),
@@ -255,6 +257,7 @@ $('damageOk').addEventListener('click', () => { $('damageDialog').close(); if (s
 
 function frame(now) {
   advance(now);
+  watch.tick();
   draw();
   checkStep();
   requestAnimationFrame(frame);
