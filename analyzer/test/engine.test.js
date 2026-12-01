@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULTS, POINTS, couple } from '../src/settings.js';
-import { ENBW, mulberry32, noiseDbm, signalDbmAt, pointDbm, mixerDbm, frontEnd, sweepRange, checkInput } from '../src/engine.js';
+import { ENBW, mulberry32, noiseDbm, signalDbmAt, pointDbm, mixerDbm, frontEnd, sweepRange, checkInput, combine } from '../src/engine.js';
 
 const N = 2001, CENTER = 1e9;
 const empty = { signals: [] };
@@ -212,4 +212,14 @@ test('more than +30 dBm or DC without a block damages the input', () => {
   assert.match(hot.text, /\+31 dBm/);
   assert.equal(checkInput({ signals: [], dcVolts: 5 }, open)?.cause, 'dc');
   assert.equal(checkInput({ signals: [], dcVolts: 5 }, block), null);
+});
+
+test('combine: prev = null starts fresh for every mode; then max, min and the running average', () => {
+  for (const mode of ['write', 'max', 'min', 'avg']) assert.equal(combine(mode, null, -50, 1, 'power'), -50);
+  assert.equal(combine('write', -10, -50, 3, 'power'), -50);
+  assert.equal(combine('max', -10, -50, 3, 'power'), -10);
+  assert.equal(combine('min', -10, -50, 3, 'power'), -50);
+  // Second sweep of a power average: mean of 1 mW and 0 mW-ish → about −3 dB.
+  assert.ok(Math.abs(combine('avg', 0, -100, 2, 'power') - -3.01) < 0.01);
+  assert.equal(combine('avg', 0, -100, 2, 'log'), -50);
 });

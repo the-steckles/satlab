@@ -1,13 +1,16 @@
 import { mountSuite } from '../../lib/suite.js';
-import { DEFAULTS, couple, POINTS } from './settings.js';
-import { freqOf } from './markers.js';
+import { attachPlotPointer, freqAt, boxView } from '../../lib/analyzer.js';
+import { DEFAULTS, couple, POINTS, FREQ_MIN_HZ, FREQ_MAX_HZ, MIN_SPAN_HZ, FFT_SEG_HZ, DISPLAY_CAP_S } from './settings.js';
+import { sweepRange, frontEnd, combine, mulberry32 } from './engine.js';
+import { peakIndex, nextPeakIndex, freqOf, noiseMarkerDbmHz, channelPowerDbm } from './markers.js';
 import { mountPanel } from './panel.js';
-import { drawScreen, fmtCenter, fmtHz } from './screen.js';
+import { drawScreen, PLOT, fmtCenter, fmtHz, fmtTime } from './screen.js';
 
 mountSuite('analyzer');
 const $ = (id) => document.getElementById(id);
 const TABS = ['learn', 'bench', 'station', 'watch'];
 const show = (tab) => {
+  state.tab = tab;
   document.body.dataset.tab = tab;
   for (const t of TABS) $(`tab-${t}`).setAttribute('aria-selected', String(t === tab));
 };
@@ -15,25 +18,146 @@ for (const t of TABS) $(`tab-${t}`).addEventListener('click', () => show(t));
 $('aboutBtn').addEventListener('click', () => $('aboutDialog').showModal());
 $('aboutClose').addEventListener('click', () => $('aboutDialog').close());
 
-if (new URLSearchParams(location.search).get('demo') === 'screen') {
-  const s = { ...DEFAULTS, centerHz: Number(new URLSearchParams(location.search).get('center')) || 14.25e9, spanHz: 10e6, refDbm: -20 };
-  const c = couple(s);
-  const tr = Float32Array.from({ length: POINTS }, (_, i) => -90 + 55 * Math.exp(-(((i - 500) / 40) ** 2)) + Math.sin(i * 1.7) * 1.2);
-  const draw = () => drawScreen($('screen'), {
-    s, c, traces: [tr, null, null], ref: null, sweepIdx: null, segments: null, box: null,
-    markers: [{ idx: 600, mode: 'delta', refIdx: 500 }, { idx: 200, mode: 'noise' }],
-    readout: [`ΔMkr1 +${fmtHz(freqOf(600, s) - freqOf(500, s))}  ${(tr[600] - tr[500]).toFixed(1)} dB`],
-    notes: ['Real sweep: 16 min. Shown in 10 s'],
-  });
-  new ResizeObserver(draw).observe($('screenBox'));
+// Bench stub until Task 9: one −20 dBm CW at 1 GHz, no external noise.
+const benchSource = () => ({ signals: [{ kind: 'cw', freqHz: 1e9, dbm: -20 }], extNoiseDbmHz: -Infinity, dcVolts: 0 });
+
+// Tasks 9–13 read and extend this. `seen` collects events for Learn mode.
+export const state = {
+  tab: 'learn', s: { ...DEFAULTS }, c: couple(DEFAULTS), source: benchSource, input: benchSource(0, 0),
+  connection: { dcBlock: false },
+  sweep: { idx: 0, startedAt: 0, simTimeS: 0, done: 0, running: true, last: 0 },
+  traces: [0, 1, 2].map(() => new Float32Array(POINTS)), ref: null, showRef: false,
+  overload: false, box: null, log: [], seen: new Set(), rand: mulberry32(1),
+  get markers() { return this.s.markers; },
+};
+
+export function restartSweep() {
+  Object.assign(state.sweep, { idx: 0, startedAt: performance.now(), done: 0, running: true });
+  for (const t of state.traces) t.fill(NaN);
 }
 
-// Local wiring until Task 8 replaces it: panel edits a plain settings object and the demo screen redraws.
-if (new URLSearchParams(location.search).get('panel') === '1') {
-  let s = { ...DEFAULTS };
-  const tr = Float32Array.from({ length: POINTS }, (_, i) => -90 + 55 * Math.exp(-(((i - 500) / 40) ** 2)));
-  const draw = () => { const c = couple(s); drawScreen($('screen'), { s, c, traces: [tr, null, null], ref: null, sweepIdx: null, segments: null, box: null, markers: s.markers, readout: [], notes: [] }); };
-  const panel = mountPanel({ getState: () => ({ s, c: couple(s) }), onChange: (n) => { s = n; draw(); }, onAction: (n, a) => console.log('action', n, a) });
-  window.__panel = panel;
-  new ResizeObserver(draw).observe($('screenBox'));
+export function setInputSource(fn) { state.source = fn; restartSweep(); }
+
+function onChange(next) {
+  const prev = state.s, prevType = state.c.type;
+  state.s = next; state.c = couple(next);
+  if (next.detector !== prev.detector) state.seen.add(`det:${next.detector}`);
+  if (next.avgType !== prev.avgType) state.seen.add(`avg:${next.avgType}`);
+  if (state.c.type !== prevType) state.seen.add(`type:${state.c.type}`);
+  // Moving a marker or the channel must not wipe a max hold or an average.
+  if (Object.keys(next).some((k) => k !== 'markers' && k !== 'meas' && next[k] !== prev[k])) restartSweep();
 }
+
+const clean = (t) => Array.from(t, (v) => (Number.isNaN(v) ? -Infinity : v)); // unswept points never win a peak search
+
+function onAction(name, n = 0) {
+  const { s } = state, m = s.markers[n], t = m && state.traces[m.trace ?? 0];
+  const withIdx = (idx) => s.markers.map((x, i) => (i === n ? { ...x, idx } : x));
+  if (name === 'single' || name === 'continuous') restartSweep();
+  else if (name === 'saveRef') { state.ref = Float32Array.from(state.traces[0]); state.showRef = true; }
+  else if (name === 'showRef') state.showRef = !state.showRef;
+  else if (name === 'clearRef') { state.ref = null; state.showRef = false; }
+  else if (!m) return;
+  else if (name === 'peak') panel.commit({ ...s, markers: withIdx(peakIndex(clean(t))) });
+  else if (name === 'nextPeak') { const i = nextPeakIndex(clean(t), m.idx); if (i >= 0) panel.commit({ ...s, markers: withIdx(i) }); }
+  else if (name === 'mkrToCf') panel.commit({ ...s, centerHz: freqOf(m.idx, s), markers: withIdx((POINTS - 1) / 2) });
+  else if (name === 'mkrToRef' && Number.isFinite(t[m.idx])) panel.commit({ ...s, refDbm: Math.round(t[m.idx] * 10) / 10 });
+}
+
+const panel = mountPanel({ getState: () => ({ s: state.s, c: state.c }), onChange, onAction });
+
+attachPlotPointer($('screen'), { left: PLOT.left, right: PLOT.right }, {
+  click: (f) => panel.commit({ ...state.s, centerHz: freqAt(f, state.s.centerHz, state.s.spanHz) }),
+  box: (a, b) => panel.commit({ ...state.s, ...boxView(a, b, state.s.centerHz, state.s.spanHz, MIN_SPAN_HZ, FREQ_MAX_HZ - FREQ_MIN_HZ) }),
+  drag: (a, b) => { state.box = b == null ? null : { fromFrac: a, toFrac: b }; },
+});
+
+// First point of FFT segment k (segment k holds the points whose frequency falls in its 10 MHz).
+const segEdge = (k, s, c) => (k >= c.segments ? POINTS : Math.ceil((k * FFT_SEG_HZ * (POINTS - 1)) / s.spanHz - 1e-9));
+
+function write(i0, i1) {
+  const { s, c, sweep, traces } = state, fft = c.type === 'fft';
+  const input = state.input = state.source(sweep.simTimeS, fft ? 2 / c.rbwHz : 0);
+  // Same q-filtered list sweepRange uses, so the overload note agrees with the trace.
+  state.overload = frontEnd(fft ? input.signals.filter((x) => (x.q ?? 1) > 0) : input.signals, s, c).overload;
+  const data = sweepRange(s, c, input, i0, i1, state.rand);
+  s.traces.forEach((tr, k) => {
+    if (!tr.show) return;
+    const t = traces[k], n = Math.min(sweep.done + 1, tr.count);
+    for (let i = i0; i < i1; i++) t[i] = combine(tr.mode, sweep.done ? t[i] : null, data[i - i0], n, s.avgType);
+  });
+  sweep.idx = i1;
+}
+
+function advance(now) {
+  const { s, c, sweep } = state;
+  const dt = Math.min(0.1, (now - sweep.last) / 1000);
+  sweep.last = now;
+  if (!sweep.running) return;
+  // shortcut: compresses scenario time during capped sweeps; upgrade if Watch timing needs to stay wall-clock
+  sweep.simTimeS += (dt * c.sweepS) / c.displaySweepS;
+  const elapsed = (now - sweep.startedAt) / 1000;
+  const target = c.type === 'fft'
+    ? segEdge(Math.floor(elapsed / (c.displaySweepS / c.segments)), s, c) // whole segments, one per capture
+    : Math.min(POINTS, Math.floor((elapsed / c.displaySweepS) * POINTS));
+  if (target > sweep.idx) write(sweep.idx, target);
+  if (sweep.idx < POINTS) return;
+  sweep.done++;
+  if (s.continuous) Object.assign(sweep, { idx: 0, startedAt: now });
+  else sweep.running = false;
+}
+
+const num = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d).replace('-', '−') : '—');
+const signed = (hz) => (hz < 0 ? `−${fmtHz(-hz)}` : `+${fmtHz(hz)}`);
+
+function readout() {
+  const { s, c, traces } = state, lines = [];
+  s.markers.forEach((m, k) => {
+    if (!s.traces[m.trace ?? 0].show) return;
+    const t = traces[m.trace ?? 0], at = fmtCenter(freqOf(m.idx, s), s.spanHz);
+    if (m.mode === 'delta') {
+      const r = m.refIdx ?? m.idx;
+      lines.push(`ΔMkr${k + 1} ${signed(freqOf(m.idx, s) - freqOf(r, s))}  ${num(t[m.idx] - t[r])} dB`);
+    } else if (m.mode === 'noise') lines.push(`Mkr${k + 1} ${at}  ${num(noiseMarkerDbmHz(t, m.idx, s, c))} dBm/Hz`);
+    else lines.push(`Mkr${k + 1} ${at}  ${num(t[m.idx])} dBm`);
+  });
+  if (s.meas) {
+    const p = channelPowerDbm(clean(traces[0]), s, c, s.centerHz, s.meas.bwHz);
+    lines.push(p === -Infinity ? 'Ch Pwr: widen the channel' : `Ch Pwr ${num(p)} dBm / ${fmtHz(s.meas.bwHz)}`);
+  }
+  return lines;
+}
+
+function notes() {
+  const { c, sweep, seen } = state, out = [];
+  if (state.overload) { out.push('IF OVERLOAD: raise the attenuation'); seen.add('overload'); }
+  if (c.uncal) { out.push('MEAS UNCAL: sweeping faster than the RBW allows'); seen.add('uncal'); }
+  if (c.capped) out.push(`Real sweep: ${fmtTime(c.sweepS)}. Shown in ${DISPLAY_CAP_S} s`);
+  const segS = c.displaySweepS / c.segments;
+  if (c.type === 'fft' && sweep.running && segS > 0.05) {
+    out.push(`FFT: capturing segment ${Math.min(c.segments, Math.floor((performance.now() - sweep.startedAt) / 1000 / segS) + 1)} of ${c.segments}`);
+  }
+  return out.slice(0, 2); // two lines at most, so they never reach the right-aligned readout
+}
+
+function draw() {
+  const { s, c, sweep } = state, fft = c.type === 'fft';
+  drawScreen($('screen'), {
+    s, c,
+    traces: state.traces.map((t, k) => (s.traces[k].show ? t : null)),
+    ref: state.showRef ? state.ref : null,
+    // a sweep line only where the eye can follow it
+    sweepIdx: sweep.running && !fft && c.displaySweepS > 0.1 ? sweep.idx : null,
+    segments: fft && c.segments > 1 ? Array.from({ length: c.segments - 1 }, (_, k) => segEdge(k + 1, s, c)) : null,
+    box: state.box, markers: s.markers, readout: readout(), notes: notes(),
+  });
+}
+
+function frame(now) {
+  advance(now);
+  draw();
+  requestAnimationFrame(frame);
+}
+restartSweep();
+state.sweep.last = performance.now();
+requestAnimationFrame(frame);

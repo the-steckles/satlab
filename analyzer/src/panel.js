@@ -357,5 +357,6 @@ export function mountPanel({ getState, onChange, onAction }) {
     },
     highlight(names) { for (const [k, b] of Object.entries(hardBtns)) b.classList.toggle('spot', names.includes(k)); },
     refresh: render,
+    commit, // the one path for settings changes, so screen clicks and marker moves are undoable too
   };
 }
