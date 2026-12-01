@@ -17,8 +17,8 @@ function sweep({ spanHz, rbwHz, vbwHz = rbwHz, detector, avgType = 'power', inpu
 }
 
 test('noise moves 10 dB per decade of RBW', () => {
-  const a = powerDb(sweep({ spanHz: 20e6, rbwHz: 10e3, detector: 'average' }));
-  const b = powerDb(sweep({ spanHz: 20e6, rbwHz: 100e3, detector: 'average', seed: 2 }));
+  const a = powerDb(sweep({ spanHz: 1e9, rbwHz: 10e3, detector: 'average' }));
+  const b = powerDb(sweep({ spanHz: 1e9, rbwHz: 100e3, detector: 'average', seed: 2 }));
   assert.ok(Math.abs(b - a - 10) <= 0.3, `${b - a}`);
 });
 
