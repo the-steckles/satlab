@@ -1,0 +1,134 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { PRE_FILTERS, blockLossDb, block, dbmToMw, mwToDbm, overlapFraction } from '../src/site/blocks.js';
+import { DEFAULT_SITE, PRESETS, stateNames } from '../src/site/sources.js';
+import { runSite } from '../src/site/cascade.js';
+import { siteVerdict, rejectionNeeded } from '../src/site/verdict.js';
+
+const near = (a, b, tol) => assert.ok(Math.abs(a - b) <= tol, `expected ${b} ± ${tol}, got ${a}`);
+const full = (name, over = {}) => ({
+  ...PRESETS[name], id: name, preset: name, distanceM: 2000, bearingDeg: 90, heightM: 30, extraLossDb: 0, polLossDb: 3, ...over,
+});
+const site = (over = {}) => ({ ...DEFAULT_SITE, ...over });
+const lna = (r) => r.stages.find((s) => s.id === 'lna');
+const cn = (r) => r.carriers.map((c) => c.cDbm - c.nDbm);
+// Total power of 'self' blocks at a node that overlap lo..hi MHz.
+const selfIn = (node, lo, hi) => mwToDbm(node.blocks.filter((b) => b.kind === 'self' && overlapFraction(b, lo * 1e6, hi * 1e6) > 0)
+  .reduce((t, b) => t + dbmToMw(b.avgDbm), 0));
+
+test('clean default site: every carrier is locked with a 2 to 8 dB margin', () => {
+  const r = runSite(DEFAULT_SITE, 'clear');
+  assert.equal(r.carriers.length, 3);
+  for (const c of r.carriers) {
+    assert.equal(c.state, 'locked', `${c.fMHz}`);
+    assert.ok(c.marginDb >= 2 && c.marginDb <= 8, `${c.fMHz} margin ${c.marginDb}`);
+  }
+});
+
+test('Friis anchor: tsysK is antenna + feed/filter loss + LNA + later stages / gain', () => {
+  const r = runSite(DEFAULT_SITE, 'clear');
+  const later = 290 * (10 ** 0.3 - 1) + 10 ** 0.3 * 290 * (10 ** 0.05 - 1) + 10 ** 0.35 * 290 * (10 ** 1.2 - 1);
+  near(r.tsysK, 45 + 0 + 35 + later / 1e6, 1);
+  // With the 3400-4200 MHz filter, its in-band loss adds 290·(L − 1) at the feed.
+  const L = 10 ** (PRE_FILTERS.band34.lossAtDb(4100e6) / 10);
+  near(runSite(site({ preFilter: 'band34' }), 'clear').tsysK, 45 + 290 * (L - 1) + L * 35, 1);
+});
+
+// Spec call 1: a 5G macro cell in the side lobes. 300 m drives the LNA about 25 dB past P1dB, so the
+// cell is moved to 4 km (bearing 90 deg, 30 m high), which puts the LNA input at -49.6 dBm against -49 dBm input P1dB.
+const macro = full('macro5g', { distanceM: 4000 });
+test('step 2: a nearby 5G macro cell brings the LNA near P1dB, and compression alone barely moves C/N', () => {
+  const clean = runSite(DEFAULT_SITE, 'clear');
+  const s = site({ interferers: [macro] });
+  const r = runSite(s, 'clear', { noProducts: true });
+  const st = lna(r);
+  assert.ok(Math.abs(st.inDbm - st.p1dbInDbm) <= 3, `LNA in ${st.inDbm} vs P1dB ${st.p1dbInDbm}`);
+  assert.ok(st.smallGainDropDb > 0.1, `gain drop ${st.smallGainDropDb}`);
+  cn(r).forEach((x, k) => assert.ok(Math.abs(x - cn(clean)[k]) < 1, `C/N ${x} vs ${cn(clean)[k]}`));
+  // With products on, the carriers are no better off than with compression alone.
+  runSite(s, 'clear').carriers.forEach((c, k) => assert.ok(c.esN0Db <= r.carriers[k].esN0Db + 1e-9));
+});
+
+test('step 3: the 4.0-4.2 GHz filter cuts the LNA drive by 40 dB or more', () => {
+  const without = lna(runSite(site({ interferers: [macro] }), 'clear')).inDbm;
+  const withF = lna(runSite(site({ interferers: [macro], preFilter: 'band40' }), 'clear')).inDbm;
+  assert.ok(without - withF >= 40, `${without} -> ${withF}`);
+});
+
+test('step 3: self-regrowth from 5G at 3900-3980 MHz near 4000-4040 MHz shrinks by at least 3x the filter rejection', () => {
+  const g = full('macro5g', { fMHz: 3940, bwMHz: 80, distanceM: 6000 });
+  const rej = blockLossDb(PRE_FILTERS.band40.lossAtDb, block({ fHz: 3940e6, bwHz: 80e6 }));
+  const a = selfIn(runSite(site({ interferers: [g] }), 'clear').nodes.lnaOut, 4000, 4040);
+  const b = selfIn(runSite(site({ interferers: [g], preFilter: 'band40' }), 'clear').nodes.lnaOut, 4000, 4040);
+  assert.ok(Number.isFinite(a), 'unfiltered regrowth present');
+  // Cubic regrowth: 3 dB per dB of rejection, within 1 dB per dB. With 60 dB rejection the filtered
+  // product falls below the -200 dBm product floor, which counts as an infinite shrink.
+  assert.ok(a - b >= (3 - 1) * rej, `shrink ${a - b} vs rejection ${rej}`);
+});
+
+test('step 4: a 5G cell at 200 m with a high out-of-band emission fails a carrier that no site filter can fix', () => {
+  // OOBE raised from -13 to +10 dBm/MHz so the emission alone sinks a carrier.
+  const g = full('macro5g', { distanceM: 200, oobeDbmPerMHz: 10 });
+  const s = site({ interferers: [g] });
+  const failing = runSite(s, 'clear').carriers.filter((c) => c.state !== 'locked');
+  assert.ok(failing.length >= 1);
+  const entry = rejectionNeeded(s, failing[0].id).find((e) => e.interfererId === 'macro5g');
+  assert.deepEqual({ dB: entry.dB, reason: entry.reason }, { dB: null, reason: 'oobe' });
+});
+
+test('step 5: ASR-9 at 1 km has three states, main pulse < side pulse < clear, and the main beam is an outage only', () => {
+  // ASR-9 at 2800 MHz moved from 2 km to 1 km: at 2 km the main-beam pulse still leaves every carrier locked.
+  const s = site({ interferers: [full('asr9', { distanceM: 1000 })] });
+  assert.deepEqual(stateNames(s), ['clear', 'sidePulse', 'mainPulse']);
+  const m = Object.fromEntries(stateNames(s).map((st) => [st, runSite(s, st).carriers]));
+  m.clear.forEach((c, k) => {
+    assert.ok(m.mainPulse[k].esN0Db < m.sidePulse[k].esN0Db, `main ${m.mainPulse[k].esN0Db} side ${m.sidePulse[k].esN0Db}`);
+    assert.ok(m.sidePulse[k].esN0Db < c.esN0Db, `side ${m.sidePulse[k].esN0Db} clear ${c.esN0Db}`);
+  });
+  const v = siteVerdict(s);
+  for (const c of v.carriers) {
+    assert.equal(c.pass, c.byState.clear === 'locked' && c.byState.sidePulse === 'locked');
+    assert.ok(c.outage, 'main beam gives an outage');
+    near(c.outage.dwellMs, 18.7, 0.1);
+  }
+});
+
+test('step 6: two CW signals make an im3 at 4020 MHz that costs the carrier there margin', () => {
+  // Carrier 1 moved from 4040 to 4020 MHz to sit on 2·3960 − 3900. Feed levels typed at -60 dBm each.
+  const carriers = DEFAULT_SITE.carriers.map((c, k) => (k === 0 ? { ...c, fMHz: 4020 } : c));
+  const cw = (id, fMHz) => ({ id, type: 'cw', fMHz, bwMHz: 0, feedDbm: -60, distanceM: 2000, bearingDeg: 90, heightM: 30 });
+  const clean = runSite(site({ carriers }), 'clear');
+  const r = runSite(site({ carriers, interferers: [cw('cwA', 3900), cw('cwB', 3960)] }), 'clear');
+  assert.ok(r.nodes.lnaOut.blocks.some((b) => b.kind === 'im3' && Math.abs(b.fHz - 4020e6) < 1));
+  assert.ok(r.carriers[0].marginDb < clean.carriers[0].marginDb - 1, `${r.carriers[0].marginDb} vs ${clean.carriers[0].marginDb}`);
+});
+
+test('review focus 1: an empty site gives empty rows and no NaN anywhere', () => {
+  const s = site({ carriers: [], interferers: [] });
+  const r = runSite(s, 'clear');
+  assert.deepEqual(r.carriers, []);
+  const walk = (v, path) => {
+    if (typeof v === 'number') assert.ok(!Number.isNaN(v), path);
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, `${path}.${k}`);
+  };
+  walk(r, 'r');
+  walk(siteVerdict(s), 'v');
+  assert.equal(siteVerdict(s).pass, true);
+});
+
+test('review focus 5: with the OOBE limiting a carrier, reason is oobe and not a dB value', () => {
+  const s = site({ interferers: [full('macro5g', { distanceM: 200, oobeDbmPerMHz: 10 })] });
+  const id = runSite(s, 'clear').carriers.find((c) => c.state !== 'locked').id;
+  for (const e of rejectionNeeded(s, id)) {
+    assert.equal(e.reason, 'oobe');
+    assert.equal(e.dB, null);
+  }
+});
+
+test('rejection needed finds a dB value for a filterable interferer', () => {
+  const s = site({ interferers: [full('macro5g', { distanceM: 300, oobeDbmPerMHz: -60 })] });
+  const id = runSite(s, 'clear').carriers.find((c) => c.state !== 'locked').id;
+  const [e] = rejectionNeeded(s, id);
+  assert.ok(e.dB > 0 && e.dB <= 120, `${e.dB}`);
+  assert.equal(e.reason, null);
+});
