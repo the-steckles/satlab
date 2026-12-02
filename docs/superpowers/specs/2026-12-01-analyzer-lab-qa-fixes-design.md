@@ -195,6 +195,27 @@ Add the following:
 - The damage threshold is a hard +30 dBm whatever the attenuation.
 - The Watch clock can slow on a very slow display.
 
+## F. Round 2 QA (owner, 2026-12-02): Learn writing rules and on-screen pointers
+
+The owner's QA of the round-1 preview found that the Learn text still reads like a slide. It refers to things on the analyzer screen without saying where they are, and it uses words a beginner can't tie to anything on screen. These rules apply to every Learn step, and to Station and Watch text too.
+
+1. **Say where every on-screen element is, and point at it.**
+   - Whenever text names a label or readout on the analyzer screen, it says where that label is, in plain words. For example: "the Res BW value, at the bottom-left of the analyzer screen", or "the Atten value, in the line of labels at the top-left of the analyzer screen".
+   - The step also highlights that element on the screen with an accent outline, the same way hard keys are highlighted today.
+   - Never write "above the grid", "below the grid" or "the middle line". Write "the top-left of the analyzer screen", "the bottom-right of the analyzer screen", "the center of the analyzer screen", and so on.
+   - Softkeys are named as softkeys, with their place: "the Res BW Auto/Man softkey, in the column of softkeys right of the screen".
+2. **Clarity over concision.**
+   - No semicolons in learner text.
+   - Repeat the term instead of using "it" or "they" when a new learner could lose track of what it refers to.
+   - Write in plain, connected sentences, not slide fragments.
+3. **Use exact terms.** Always write "the noise floor", never "the floor", "the noise" or "the noise band", when that is what is meant.
+4. **Tie "What's happening" to the screen.** The "What's happening" part describes what the learner can see right now and where to look, not a general paragraph. Every concept it names is either visible and pointed at, or not mentioned yet.
+5. **Explain a value as a value.** For example, the noise figure is a number for how much noise a piece of equipment adds, and the analyzer adds about 24 dB. Never write it as if it were a readout the learner should find.
+6. **Two actions, two parts.** A step that teaches two separate things (for example Delta marker, then Noise marker) labels them as Part 1 and Part 2 in "Do", so they don't read as two steps toward one goal.
+7. **Never state something the screen doesn't show.** For example, a step must not say "a steady tone reads the same in both" unless a steady tone is visible. Name detector settings as settings ("the Peak detector, set in the DET menu") so they can't be confused with the PEAK key, which runs a peak search.
+8. **Next Pk Left and Next Pk Right.** The PEAK menu gains Next Pk Left and Next Pk Right next to Next Peak, as on Keysight analyzers. The two-tone step teaches moving between peaks in both directions.
+9. **Link to the Mixer Lab.** The overload step's "What happened" part points to the Mixer Lab (`/mixers/`) for more on mixers and intermodulation.
+
 ## My calls (correct me)
 
 - The multimeter reads DC volts only.
