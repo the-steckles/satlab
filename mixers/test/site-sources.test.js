@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { gainDbi } from '../../lib/antenna.js';
+import {
+  DEFAULT_SITE, PRESETS, carrierFeedDbm, carrierOutOfBand, interfererFeed, oobeBlock, radarOutage, stateNames,
+} from '../src/site/sources.js';
+
+const full = (name, over = {}) => ({
+  ...PRESETS[name], id: name, preset: name, distanceM: 2000, bearingDeg: 90, heightM: 30, extraLossDb: 0, polLossDb: 3, ...over,
+});
+const REQUIRED = {
+  '5g': ['fMHz', 'bwMHz', 'peakEirpDbm', 'crestDb', 'oobeDbmPerMHz', 'towardSiteDb'],
+  radar: ['fMHz', 'bwMHz', 'peakEirpDbm', 'pulseUs', 'prfHz', 'scanPeriodS', 'beamwidthDeg', 'sidelobeDb', 'towardSiteDb'],
+};
+
+test('every preset has all required finite fields', () => {
+  assert.deepEqual(Object.keys(PRESETS).sort(), ['asr11', 'asr9', 'macro5g', 'small5g', 'wsr88d']);
+  for (const p of Object.values(PRESETS)) for (const k of REQUIRED[p.type]) assert.ok(Number.isFinite(p[k]), `${p.type} ${k}`);
+});
+
+test('ASR-11 peak minus average matches 25 kW over 2.1 kW', () => {
+  const f = interfererFeed(full('asr11'), DEFAULT_SITE, 'mainPulse');
+  assert.ok(Math.abs(f.peakDbm - f.avgDbm - 10 * Math.log10(25 / 2.1)) < 1);
+});
+
+test('radar states', () => {
+  const r = full('asr9');
+  assert.equal(interfererFeed(r, DEFAULT_SITE, 'clear').avgDbm, -Infinity);
+  const side = interfererFeed(r, DEFAULT_SITE, 'sidePulse').peakDbm, main = interfererFeed(r, DEFAULT_SITE, 'mainPulse').peakDbm;
+  assert.ok(Math.abs(main - side - 25) < 1e-9);
+  assert.deepEqual(stateNames(DEFAULT_SITE), ['clear']);
+  assert.deepEqual(stateNames({ ...DEFAULT_SITE, interferers: [r] }), ['clear', 'sidePulse', 'mainPulse']);
+});
+
+test('ASR-9 outage dwell is about 18.7 ms', () => {
+  assert.ok(Math.abs(radarOutage(PRESETS.asr9).dwellMs - 18.67) < 0.5);
+  assert.equal(radarOutage(PRESETS.asr9).everyS, 4.8);
+});
+
+test('doubling distance lowers the feed level by 6.02 dB', () => {
+  const a = interfererFeed(full('macro5g'), DEFAULT_SITE, 'clear').avgDbm;
+  const b = interfererFeed(full('macro5g', { distanceM: 4000 }), DEFAULT_SITE, 'clear').avgDbm;
+  assert.ok(Math.abs(a - b - 6.02) < 0.05);
+});
+
+test('on-axis source gets the dish peak gain and a typed feed level overrides', () => {
+  const on = full('small5g', { bearingDeg: 180, heightM: 5 + 2000 * Math.tan(Math.PI / 6) });
+  const f = interfererFeed(on, DEFAULT_SITE, 'clear');
+  assert.ok(f.offAxisDeg < 1e-6);
+  assert.ok(Math.abs(f.dishGainDbi - gainDbi(0, 3.7, PRESETS.small5g.fMHz * 1e6)) < 1e-6);
+  assert.equal(interfererFeed({ ...on, feedDbm: -42 }, DEFAULT_SITE, 'clear').avgDbm, -42);
+});
+
+test('default carriers are in band with feed levels between -120 and -80 dBm', () => {
+  assert.equal(DEFAULT_SITE.carriers.length, 3);
+  for (const c of DEFAULT_SITE.carriers) {
+    const p = carrierFeedDbm(c, DEFAULT_SITE);
+    assert.ok(p > -120 && p < -80, `${c.fMHz} ${p}`);
+    assert.equal(carrierOutOfBand(c), false);
+  }
+  assert.equal(carrierFeedDbm({ feedDbm: -95 }, DEFAULT_SITE), -95);
+});
+
+test('oobeBlock exists for 5G and not for radar', () => {
+  const b = oobeBlock(full('macro5g'), DEFAULT_SITE);
+  assert.equal(b.bwHz, 200e6);
+  assert.equal(b.fHz, 4100e6);
+  assert.equal(oobeBlock(full('asr9'), DEFAULT_SITE), null);
+});
+
+test('extreme distances stay finite and out-of-band carriers are flagged', () => {
+  for (const distanceM of [1, 1e6]) assert.ok(Number.isFinite(interfererFeed(full('macro5g', { distanceM }), DEFAULT_SITE, 'clear').avgDbm));
+  assert.equal(carrierOutOfBand({ fMHz: 3000 }), true);
+});

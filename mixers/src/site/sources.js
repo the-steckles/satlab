@@ -1,0 +1,99 @@
+import { gainDbi, offAxisDeg } from '../../../lib/antenna.js';
+import { fsplDb, atmosphericLossDb, slantRangeKm } from '../../../lib/path.js';
+import { block } from './blocks.js';
+
+const dbw = (w) => 10 * Math.log10(w);
+const dbmW = (w) => dbw(w) + 30;
+
+// Carrier EIRPs from a hand estimate for the clean default site, aiming 5 dB above each MODCOD threshold.
+// Tsys = 45 K antenna + 3.5 K feed + 35 K LNA = 83.5 K. Dish gain 42.3 dBi, path loss 196.5 dB at 4100 MHz and 30 deg.
+// N = k*Tsys*Rs, k = -228.6 dBW/Hz/K: 10 Msps -109.4, 20 Msps -106.4, 5 Msps -112.4 dBm. Task 5 may retune.
+export const DEFAULT_SITE = {
+  // assumption: 45 K is a typical clear-sky C-band antenna temperature at 30 deg elevation, 5 m is a typical dish height.
+  dish: { diameterM: 3.7, azDeg: 180, elDeg: 30, heightM: 5, antTempK: 45 },
+  preFilter: 'none',
+  // Gain, noise, P1dB and OIP3 are typical of the CPI LC-4000 and Advantech ALNA-C datasheets (spec, Chain 3).
+  // assumption: OIP2 +40 dBm and the 20 dB/GHz skirt are typical, no datasheet gives them.
+  lna: { gainDb: 60, tempK: 35, p1dbDbm: 10, oip3Dbm: 20, oip2Dbm: 40, oobSlopeDbPerGHz: 20 },
+  // assumption: 3 dB is a typical L-band run to the downconverter.
+  cableLossDb: 3,
+  // assumption: typical block downconverter values, none are pinned by the spec.
+  dc: { imageFilter: true, convGainDb: 10, nfDb: 12, p1dbDbm: 10, iip3Dbm: 15 },
+  carriers: [
+    { fMHz: 4040, rsMsps: 10, rolloff: 0.2, modcod: 'QPSK 3/4', eirpDbw: 24.0 },
+    { fMHz: 4100, rsMsps: 20, rolloff: 0.2, modcod: '8PSK 2/3', eirpDbw: 29.5 },
+    { fMHz: 4160, rsMsps: 5, rolloff: 0.2, modcod: '16APSK 3/4', eirpDbw: 27.0 },
+  ],
+  interferers: [],
+};
+
+// Radar peakEirpDbm = transmit peak power + antenna gain. Radar bwMHz is about 1 / pulse width, rounded up to 1 MHz.
+// assumption (all radar antenna gains and bwMHz): not re-checked against the cited sources.
+// 5G peakEirpDbm is the average EIRP over the block, and peak = average + crestDb (assumption: 8 dB OFDM crest factor).
+// 5G oobeDbmPerMHz is the 47 CFR 27.53(l)(1) cap of -13 dBm/MHz on emissions outside the licensee's band, which the
+// rule states as conducted power. assumption: used as EIRP, since the rule gives no EIRP limit into 4000-4200 MHz
+// (its only EIRP limit, -28.4 dBm/MHz, is for 4200-4400 MHz).
+export const PRESETS = {
+  // 47 CFR 27.50(j)(2): 1640 W/MHz EIRP for a base station in 3700-4140 MHz outside low-density counties, over 100 MHz.
+  macro5g: { type: '5g', fMHz: 3750, bwMHz: 100, peakEirpDbm: dbmW(1640) + 20, crestDb: 8, oobeDbmPerMHz: -13, towardSiteDb: 0 },
+  // assumption: 3GPP TS 38.104 Local Area BS class, 24 dBm per connector (from memory, not re-fetched), plus 6 dBi antenna.
+  small5g: { type: '5g', fMHz: 3750, bwMHz: 100, peakEirpDbm: 30, crestDb: 8, oobeDbmPerMHz: -13, towardSiteDb: 0 },
+  // 1.1 MW, 1 us, about 1 kHz PRF, 12.5 rpm (4.8 s), 1.4 deg: MIT Lincoln Laboratory ATC reports. assumption: 34 dBi gain.
+  asr9: { type: 'radar', fMHz: 2800, bwMHz: 1, peakEirpDbm: dbmW(1.1e6) + 34, pulseUs: 1, prfHz: 1000, scanPeriodS: 4.8, beamwidthDeg: 1.4, sidelobeDb: -25, towardSiteDb: 0 },
+  // 25 kW, 1 us + 80 us pulses (81 us used) at 1000 Hz gives 8.1% duty, near 2.1 kW average (8.4%): FAA ASR-11 page,
+  // Kratos datasheet. 12.5 rpm, 1.4 deg. assumption: 34 dBi gain.
+  asr11: { type: 'radar', fMHz: 2800, bwMHz: 1, peakEirpDbm: dbmW(25e3) + 34, pulseUs: 81, prfHz: 1000, scanPeriodS: 4.8, beamwidthDeg: 1.4, sidelobeDb: -25, towardSiteDb: 0 },
+  // 700 kW (650-750), 1.57 us, 45.5 dBi, 0.925 deg: NOAA ROC NEXRAD Technical Information.
+  // assumption: PRF 1000 Hz (middle of 318-1304) and 20 s per rotation (volume scans vary).
+  wsr88d: { type: 'radar', fMHz: 2850, bwMHz: 1, peakEirpDbm: dbmW(700e3) + 45.5, pulseUs: 1.57, prfHz: 1000, scanPeriodS: 20, beamwidthDeg: 0.925, sidelobeDb: -25, towardSiteDb: 0 },
+};
+// assumption (sidelobeDb -25): a typical first-sidelobe level relative to the main beam, not read from a source.
+// assumption (full interferer defaults): 2 km, bearing 90 deg, 30 m, no extra loss, 3 dB polarization loss are typical.
+// The caller adds { id, preset, distanceM: 2000, bearingDeg: 90, heightM: 30, extraLossDb: 0, polLossDb: 3 }.
+
+export const carrierOutOfBand = (c) => c.fMHz < 4000 || c.fMHz > 4200;
+
+export function carrierFeedDbm(c, site) {
+  if (c.feedDbm !== undefined) return c.feedDbm;
+  const { diameterM, elDeg } = site.dish;
+  return c.eirpDbw + 30 - fsplDb(slantRangeKm(elDeg), c.fMHz) - atmosphericLossDb(c.fMHz, elDeg) + gainDbi(0, diameterM, c.fMHz * 1e6);
+}
+
+const dutyOf = (i) => i.pulseUs * 1e-6 * i.prfHz;
+
+// Geometry and path shared by the main signal and the 5G out-of-band block.
+function geometry(i, site, fMHz) {
+  const { diameterM, azDeg, elDeg, heightM } = site.dish;
+  const dh = i.heightM - heightM, d = Math.max(i.distanceM, 1); // clamped so FSPL stays finite at 0 m
+  const arrivalEl = (Math.atan2(dh, d) * 180) / Math.PI;
+  const off = offAxisDeg(azDeg, elDeg, i.bearingDeg, arrivalEl);
+  const dishGainDbi = gainDbi(off, diameterM, fMHz * 1e6);
+  const pathDb = fsplDb(Math.hypot(d, dh) / 1000, fMHz) + i.extraLossDb + i.polLossDb;
+  return { offAxisDeg: off, dishGainDbi, pathDb };
+}
+
+export function interfererFeed(i, site, state) {
+  const g = geometry(i, site, i.fMHz);
+  const out = (avgDbm, peakDbm) => ({ avgDbm, peakDbm, ...g });
+  if (i.feedDbm !== undefined) return out(i.feedDbm, i.feedDbm);
+  const gain = g.dishGainDbi - g.pathDb;
+  if (i.type !== 'radar') {
+    const avg = i.peakEirpDbm + (i.towardSiteDb ?? 0) + gain;
+    return out(avg, avg + (i.crestDb ?? 0));
+  }
+  if (state === 'clear') return out(-Infinity, -Infinity);
+  const peak = i.peakEirpDbm + (state === 'sidePulse' ? i.sidelobeDb : 0) + gain;
+  return out(peak + 10 * Math.log10(dutyOf(i)), peak);
+}
+
+export function oobeBlock(i, site) {
+  if (i.type !== '5g') return null;
+  const g = geometry(i, site, 4100);
+  const avgDbm = i.oobeDbmPerMHz + 10 * Math.log10(200) + (i.towardSiteDb ?? 0) + g.dishGainDbi - g.pathDb;
+  return block({ id: `oobe:${i.id}`, kind: 'oobe', label: `${i.id} out-of-band emission`, fHz: 4100e6, bwHz: 200e6, avgDbm, noiseLike: true, origin: i.id });
+}
+
+export const radarOutage = (i) => ({ dwellMs: (i.beamwidthDeg / 360) * i.scanPeriodS * 1000, everyS: i.scanPeriodS });
+
+// shortcut: all radars pulse together in a pulse state, which is pessimistic, split the states per radar if that matters.
+export const stateNames = (site) => (site.interferers.some((i) => i.type === 'radar') ? ['clear', 'sidePulse', 'mainPulse'] : ['clear']);
