@@ -2,7 +2,7 @@
 import { RECEIVER_NAMES } from '../../../lib/receiver.js';
 import { runSite } from './cascade.js';
 import { preFilterOf } from './blocks.js';
-import { oobeBlock, radarOutage, stateNames } from './sources.js';
+import { dutyOf, oobeBlock, radarOutage, stateNames } from './sources.js';
 import { decodeSite, interfererDefault } from './url.js';
 import { rejectionNeeded, siteVerdict } from './verdict.js';
 
@@ -89,7 +89,7 @@ export const SITE_LESSONS = [
     text: ({ site, results }) => {
       const g = site.interferers.find((i) => i.type === '5g'), L = results.runs.clear.stages[0], w = worst(results);
       return `The 5G macro cell is now ${fmt(g.distanceM, 0)} m away, on a nearby rooftop. The filter still keeps the main 5G block weak, and the LNA input is only ${fmt(L.inDbm)} dBm. `
-        + `But a 5G transmitter also leaks a little power outside the transmitter's own block. The model puts ${fmt(g.oobeDbmPerMHz)} dBm per MHz, the FCC limit, across 4000 to 4200 MHz, right on the carriers. `
+        + `But a 5G transmitter also leaks a little power outside the transmitter's own block. The model puts ${fmt(g.oobeDbmPerMHz)} dBm per MHz, the FCC limit for conducted power used here as if the limit were EIRP, across 4000 to 4200 MHz, right on the carriers. `
         + `The 5G card in the Interferers section shows ${fmt(oobeBlock(g, site).avgDbm)} dBm of out-of-band emission at the feed. Carrier ${w.id} now has ${fmt(w.iDbm)} dBm of interference and ${fmt(w.marginDb)} dB of margin, so ${w.id} is ${RECEIVER_NAMES[w.state]}. `
         + `A filter at the site can't fix this. The emission sits on the same frequencies as the carriers, so any filter that passes the carriers passes the emission too, and the Rejection needed list says so. `
         + `The emission must be reduced at the 5G transmitter, or the site needs more distance or a barrier such as a building between the 5G antenna and the dish.`;
@@ -102,7 +102,7 @@ export const SITE_LESSONS = [
     set: (site) => add(site, 'asr9', 1, { distanceM: 1000 }),
     text: ({ site, results }) => {
       const r9 = site.interferers.find((i) => i.type === 'radar'), out = results.verdict.carriers.find((c) => c.outage)?.outage;
-      const side = results.runs.sidePulse.stages[0], main = results.runs.mainPulse.stages[0], o = radarOutage(r9), duty = (i) => i.pulseUs * 1e-6 * i.prfHz;
+      const side = results.runs.sidePulse.stages[0], main = results.runs.mainPulse.stages[0], o = radarOutage(r9), duty = dutyOf;
       const alt = { ...site, interferers: site.interferers.map((i) => (i === r9 ? { ...interfererDefault('asr11', 1), distanceM: r9.distanceM, bearingDeg: r9.bearingDeg, heightM: r9.heightM } : i)) };
       const r11 = alt.interferers.find((i) => i.preset === 'asr11'), altRes = siteResults(alt), altMain = worst(altRes, 'mainPulse');
       return `An ASR-9 airport radar ${fmt(r9.distanceM, 0)} m away sweeps the radar beam past the site once every ${r9.scanPeriodS} s. The Radar time state tabs above the spectrum split each sweep into three states. Click each tab to see the chain and the Carriers table in that state. `

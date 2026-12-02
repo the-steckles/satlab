@@ -5,7 +5,7 @@ import { RECEIVER_NAMES } from '../../../lib/receiver.js';
 import { PRE_FILTERS, blockLossDb, dbmToMw, lnaOutOfBandDb, mwToDbm, overlapFraction, preFilterOf } from './blocks.js';
 import { runSite } from './cascade.js';
 import { SITE_KINDS, drawRadarTimeline, drawSiteSpectrum } from './plots.js';
-import { CUSTOM_TYPES, DEFAULT_SITE, PRESETS, carrierFeedDbm, interfererFeed, oobeBlock, radarOutage, stateNames } from './sources.js';
+import { CUSTOM_TYPES, DEFAULT_SITE, PRESETS, carrierFeedDbm, dutyOf, interfererFeed, oobeBlock, radarOutage, stateNames } from './sources.js';
 import { SITE_LESSONS, lessonSite } from './lessons.js';
 import { MAX_CARRIERS, MAX_INTERFERERS, RANGES, decodeSite, encodeSite } from './url.js';
 import { rejectionNeeded, siteVerdict } from './verdict.js';
@@ -190,7 +190,7 @@ export function mountSite({ suite, onLessonChange }) {
     $('siteTabsBox').hidden = !radar;
     if (!radar) return;
     // shortcut: fractions use the first radar, because every radar pulses together in this model (see stateNames).
-    const duty = radar.pulseUs * 1e-6 * radar.prfHz, main = duty * (radar.beamwidthDeg / 360);
+    const duty = dutyOf(radar), main = duty * (radar.beamwidthDeg / 360);
     const share = { clear: 1 - duty, sidePulse: duty - main, mainPulse: main };
     drawRadarTimeline($('siteTimeline'), { name: names.get(radar.id), dwellMs: radarOutage(radar).dwellMs, scanPeriodS: radar.scanPeriodS, pulseUs: radar.pulseUs, prfHz: radar.prfHz, share });
     $('siteTabs').replaceChildren(...states.map((s) => {

@@ -35,7 +35,7 @@ export const DEFAULT_SITE = {
 // rule states as conducted power. assumption: used as EIRP, since the rule gives no EIRP limit into 4000-4200 MHz
 // (its only EIRP limit, -28.4 dBm/MHz, is for 4200-4400 MHz).
 export const PRESETS = {
-  // 47 CFR 27.50(j)(2): 1640 W/MHz EIRP for a base station in 3700-4140 MHz outside low-density counties, over 100 MHz.
+  // 47 CFR 27.50(j)(2): 1640 W/MHz EIRP for a base station in 3700-3980 MHz outside low-density counties, over 100 MHz.
   macro5g: { type: '5g', fMHz: 3750, bwMHz: 100, peakEirpDbm: dbmW(1640) + 20, crestDb: 8, oobeDbmPerMHz: -13, towardSiteDb: 0 },
   // assumption: 3GPP TS 38.104 Local Area BS class, 24 dBm per connector (from memory, not re-fetched), plus 6 dBi antenna.
   small5g: { type: '5g', fMHz: 3750, bwMHz: 100, peakEirpDbm: 30, crestDb: 8, oobeDbmPerMHz: -13, towardSiteDb: 0 },
@@ -67,7 +67,8 @@ export function carrierFeedDbm(c, site) {
   return c.eirpDbw + 30 - fsplDb(slantRangeKm(elDeg), c.fMHz) - atmosphericLossDb(c.fMHz, elDeg) + gainDbi(0, diameterM, c.fMHz * 1e6);
 }
 
-const dutyOf = (i) => i.pulseUs * 1e-6 * i.prfHz;
+// Capped at 1, because the editable ranges allow a pulse longer than the pulse period, which is then a steady signal.
+export const dutyOf = (i) => Math.min(1, i.pulseUs * 1e-6 * i.prfHz);
 
 // Geometry and path shared by the main signal and the 5G out-of-band block.
 function geometry(i, site, fMHz) {

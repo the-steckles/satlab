@@ -96,9 +96,9 @@ export function drawRadarTimeline(canvas, { name, dwellMs, scanPeriodS, pulseUs,
   ctx.textAlign = 'left';
   ctx.fillText(`${name}: one ${scanPeriodS} s scan`, l, 12);
   ctx.textAlign = 'center';
-  ctx.fillText(`Main beam ${Math.round(dwellMs)} ms, ${pct(share.mainPulse)}`, Math.max(l + 90, Math.min(l + pw - 90, l + pw / 2)), top + bar + 14);
+  ctx.fillText(`Main beam passes for ${Math.round(dwellMs)} ms every ${scanPeriodS} s`, Math.max(l + 90, Math.min(l + pw - 90, l + pw / 2)), top + bar + 14);
   ctx.fillStyle = C.axis;
   ctx.textAlign = 'left';
   ctx.fillText(`Side-lobe pulses ${pulseUs} µs every ${+(1000 / prfHz).toFixed(3)} ms, ${pct(share.sidePulse)}`, l, top + bar + 28);
-  ctx.fillText(`Between pulses ${pct(share.clear)}`, l, top + bar + 42);
+  ctx.fillText(`Main-beam pulses ${pct(share.mainPulse)}, between pulses ${pct(share.clear)}`, l, top + bar + 42);
 }

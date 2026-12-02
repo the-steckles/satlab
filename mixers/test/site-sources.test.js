@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gainDbi } from '../../lib/antenna.js';
 import {
-  DEFAULT_SITE, PRESETS, carrierFeedDbm, carrierOutOfBand, interfererFeed, oobeBlock, radarOutage, stateNames,
+  DEFAULT_SITE, PRESETS, carrierFeedDbm, carrierOutOfBand, dutyOf, interfererFeed, oobeBlock, radarOutage, stateNames,
 } from '../src/site/sources.js';
 
 const full = (name, over = {}) => ({
@@ -107,4 +107,12 @@ test('a custom CW interferer is a steady tone: average equals peak, and no out-o
   assert.ok(Number.isFinite(f.avgDbm));
   assert.equal(f.peakDbm, f.avgDbm);
   assert.equal(oobeBlock(i, DEFAULT_SITE), null);
+});
+
+test('radar duty is capped at 1, so a pulse longer than the pulse period counts as a steady signal', () => {
+  const r = full('asr9', { pulseUs: 10000, prfHz: 100000 });
+  assert.equal(dutyOf(r), 1);
+  assert.ok(Math.abs(dutyOf(PRESETS.asr11) - 0.081) < 1e-12);
+  const f = interfererFeed(r, DEFAULT_SITE, 'sidePulse');
+  assert.equal(f.avgDbm, f.peakDbm);
 });

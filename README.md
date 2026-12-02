@@ -56,6 +56,7 @@ The C-band site works out average power in blocks of spectrum, not waveforms. It
 - The mixer spur table uses typical values for a double-balanced mixer, not a specific part.
 - The path is free-space loss plus an extra loss you set. There is no terrain model.
 - The 5G out-of-band emission level uses the FCC conducted limit as if it were EIRP. That is an assumption, because the rule gives no EIRP limit inside 4000 to 4200 MHz.
+- LNA damage from strong pulses is not modeled. The ASR-9 main beam at 1 km puts a peak of about +7 dBm on the LNA input connector, near or above the damage rating of a real C-band LNA. The LNA input on the panel reads lower, because the model applies the LNA out-of-band roll-off before that reading.
 
 ## Report a problem
 
