@@ -6,14 +6,37 @@ Interactive browser simulators for learning satellite communications, written fo
 
 The labs build on each other, so work through them in order:
 
-1. [Peaker](https://satlab.steckley.xyz/peaker/) (`peaker/`): point and peak a ground antenna on a real satellite. Find its beacon on a spectrum analyzer and waterfall, check for side lobes, and step through how auto-peak and step-track work. See [peaker/README.md](peaker/README.md).
-2. [Mixer Lab](https://satlab.steckley.xyz/mixers/) (`mixers/`): follow signals through a bench mixer and a full satellite link. See images, spurs, spectral inversion, compression and third-order products on a movable spectrum analyzer.
-3. [Link Budget Lab](https://satlab.steckley.xyz/linkbudget/) (`linkbudget/`): follow one carrier from the HPA to the demodulator. See where Es/N0 comes from, how the noise terms add, and how to choose backoff, margin and MODCOD.
-4. [Interference Lab](https://satlab.steckley.xyz/interference/) (`interference/`): see how CW, modulated, swept, partial-band and wideband interference affect a fictional satellite link, and how rain, mispointing, cross-pol, adjacent satellites and power robbing differ. Guided experiments, diagnose-it trouble tickets and a sandbox.
-5. [DVB-S2 Overlay Lab](https://satlab.steckley.xyz/dvbs2/) (`dvbs2/`): follow video through a full broadcast chain, then watch a second signal degrade the receiver, break lock and capture it, and see how operators detect and defend against it. Simulated signals only.
-6. [Field Troubleshooter](https://satlab.steckley.xyz/troubleshoot/) (`troubleshoot/`): work tickets on a modem that will not lock, then write a clear interference report and learn who to call. This lab is still in work and has known bugs.
+1. [Spectrum Analyzer Lab](https://satlab.steckley.xyz/analyzer/) (`analyzer/`): learn what every setting on a spectrum analyzer does by using one. Guided steps, a bench with signal generators, a satellite station to troubleshoot, and a transponder to watch for changes.
+2. [Peaker](https://satlab.steckley.xyz/peaker/) (`peaker/`): point and peak a ground antenna on a real satellite. Find its beacon on a spectrum analyzer and waterfall, check for side lobes, and step through how auto-peak and step-track work. See [peaker/README.md](peaker/README.md).
+3. [Mixer Lab](https://satlab.steckley.xyz/mixers/) (`mixers/`): follow signals through a bench mixer and a full satellite link. See images, spurs, spectral inversion, compression and third-order products on a movable spectrum analyzer.
+4. [Link Budget Lab](https://satlab.steckley.xyz/linkbudget/) (`linkbudget/`): follow one carrier from the HPA to the demodulator. See where Es/N0 comes from, how the noise terms add, and how to choose backoff, margin and MODCOD.
+5. [Interference Lab](https://satlab.steckley.xyz/interference/) (`interference/`): see how CW, modulated, swept, partial-band and wideband interference affect a fictional satellite link, and how rain, mispointing, cross-pol, adjacent satellites and power robbing differ. Guided experiments, diagnose-it trouble tickets and a sandbox.
+6. [DVB-S2 Overlay Lab](https://satlab.steckley.xyz/dvbs2/) (`dvbs2/`): follow video through a full broadcast chain, then watch a second signal degrade the receiver, break lock and capture it, and see how operators detect and defend against it. Simulated signals only.
+7. [Field Troubleshooter](https://satlab.steckley.xyz/troubleshoot/) (`troubleshoot/`): work tickets on a modem that will not lock, then write a clear interference report and learn who to call. This lab is still in work and has known bugs.
 
 Each lab has guided steps that highlight what they talk about, a glossary of terms, and links to related steps in other labs. The Interference and DVB-S2 labs list their sources.
+
+## Spectrum Analyzer Lab limits
+
+This analyzer is a simulation. It works out each point from equations, so some real behaviour is simplified. It models the RBW filter shape and noise, VBW and the detectors (with noise adding in voltage and samples counted by dwell time, so a VBW-limited too-fast sweep reads low), attenuation, preamp, mixer compression, third-order intermod and IF OVERLOAD, Ref Lvl Offset, trace View, Save State + Traces and Recall State + Traces (per tab, this session only, no files), Channel Power, swept and FFT timing, FFT dynamic range, and input damage. It simplifies the rest:
+
+- The trace comes from equations, not real signal processing, with one sweep step per screen update, so a very short burst can be missed if the display runs slowly.
+- Every RBW filter has one Gaussian shape.
+- The display never takes more than 10 s to sweep. When a real sweep would, scenario time runs faster.
+- Sweeping too fast gives a low reading but no frequency shift.
+- There are no internal spurs, residuals, phase noise or temperature drift, and FFT smearing of a changing signal is approximated.
+- The Watch transponder noise is a flat band 36 MHz wide. Real transponder noise has sloped edges.
+- Auto switches to FFT at RBW of 3 kHz or less. That is this lab's own rule.
+- The noise floor rises at microwave frequencies: the noise figure steps up by 4 dB above 3.6 GHz and 8 dB above 13.6 GHz, a simplified version of a real analyzer's rising floor.
+- Auto RBW tops out at 3 MHz; 4 and 8 MHz are manual only.
+- The Station uses ideal parts with exact gains and wanted products only (no LO leakage, images or spurs).
+- Channel Power and the noise marker force the Average detector with power averaging. Avg Type Auto picks Log otherwise (Power when you force it).
+- In the Station, Log reading runs a peak search for you.
+- In the Station, a DC-over-coax LNA is fed 15 V by the downconverter's bias tee. Opening the Rx line to connect the analyzer unpowers the LNA, so measure through the inline test tees (one at each end of the Rx cable) with a DC block.
+- The input is DC-coupled at 0 V (real analyzers may offer AC coupling), and damage is a hard +30 dBm whatever the attenuation.
+- The Watch clock can slow on a very slow display.
+- Real analyzers also have negative-peak and quasi-peak detectors, real-time and zero-span modes, tracking generators and demodulation.
+- Input ratings vary by instrument, so check the label next to the input connector.
 
 ## Report a problem
 
@@ -52,4 +75,4 @@ npx wrangler@4 deploy
 
 ## Data sources
 
-Peaker uses orbital elements from [CelesTrak](https://celestrak.org), beacon and transponder plans from [Frequency Plan Satellites](http://frequencyplansatellites.altervista.org/), and transmitters from [SatNOGS DB](https://db.satnogs.org). The other labs use fictional satellites.
+Peaker uses orbital elements from [CelesTrak](https://celestrak.org), beacon and transponder plans from [Frequency Plan Satellites](http://frequencyplansatellites.altervista.org/), and transmitters from [SatNOGS DB](https://db.satnogs.org). The Spectrum Analyzer Lab's formulas follow Keysight (Agilent) Application Note 150, "Spectrum Analysis Basics". The other labs use fictional satellites.

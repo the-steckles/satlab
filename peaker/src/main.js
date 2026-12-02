@@ -1,12 +1,13 @@
 import { beamwidthDeg, firstSideLobe, gainDbi, isModelReliable, offAxisDeg, peakGainDbi } from './antenna.js';
 import { BANDS, bandOf, bandsFor, resolveBeacons } from './frequencies.js';
-import { createWaterfall, drawExplainer, drawHistory, drawMotion, drawPattern, drawSpectrum } from './display.js';
+import { PLOT_MARGIN, createWaterfall, drawExplainer, drawHistory, drawMotion, drawPattern, drawSpectrum } from './display.js';
 import { describeController, describeRecord, fitsSettled, recordView } from './explain.js';
 import { findChip, nextGroup, prevGroup } from './timeline.js';
 import { TRANSPONDER_EIRP_DBW, atmosphericLossDb, beaconEirpDbw, computeTrace, dopplerHz, fsplDb, noiseDbm, peakNear, receivedDbm, systemTempK } from './link.js';
 import { dailyMotion, isGeostationary, isInclinedGeo, look, makeSatrec, nextPass, orbitName } from './orbit.js';
 import { controlTicks, createAutoPeak, createStepTrack, dwellTicks } from './track.js';
 import { mountSuite } from '../../lib/suite.js';
+import { attachPlotPointer, autoRbwHz, boxView, freqAt } from '../../lib/analyzer.js';
 import { GUIDE, GUIDE_DONE, guideProgress, lobeCheck, trackingAdvice } from './guide.js';
 
 const suite = mountSuite('peaker');
@@ -30,7 +31,7 @@ const S = {
   sats: [], data: { plans: {}, transmitters: {}, transponders: {} }, omm: null, satrec: null, isGeo: false,
   station: { lat: CITIES[0][1], lon: CITIES[0][2], altM: CITIES[0][3] }, band: 'Ku', beacons: [], beacon: null, diameterM: 2.4,
   az: 0, el: 0, target: { az: 0, el: 0 }, frame: { az: 0, el: 0 }, lastLook: null, timeOffsetMs: 0,
-  centerHz: 11.7e9, spanHz: 1e6, rbwHz: 3e3, avgN: 4, avgTrace: null, holdTrace: null, topDbm: -40, bottomDbm: -130,
+  centerHz: 11.7e9, spanHz: 1e6, rbwHz: 10e3, rbwAuto: true, avgN: 4, avgTrace: null, holdTrace: null, topDbm: -40, bottomDbm: -130,
   jogMode: 'hold', jogSpeed: 0.2, held: new Map(), trackIntervalS: 20, trackDwellS: 1.5, scanPattern: 'spiral',
   history: [], historyWindowS: 30, hoverX: null, explainInfo: null, sweepCount: 0, stepsKey: null,
   timeRate: 1, fixedRef: null, fixedDb: null, guideDone: 0, guideShown: -1,
@@ -53,8 +54,10 @@ function option(parent, value, text, selected = false) {
   const o = document.createElement('option');
   o.value = value; o.textContent = text; o.selected = selected;
   parent.append(o);
+  return o;
 }
-const hzLabel = (h) => (h >= 1e6 ? `${h / 1e6} MHz` : h >= 1e3 ? `${h / 1e3} kHz` : `${h} Hz`);
+// toPrecision keeps a boxed span such as 3.7512 MHz readable.
+const hzLabel = (h) => (h >= 1e6 ? `${+(h / 1e6).toPrecision(5)} MHz` : h >= 1e3 ? `${+(h / 1e3).toPrecision(5)} kHz` : `${+h.toPrecision(5)} Hz`);
 
 async function loadJson(name) {
   const res = await fetch(`${import.meta.env.BASE_URL}data/${name}`);
@@ -146,21 +149,34 @@ function selectBeacon(i) {
   if (S.beacon.source === 'Estimated') box.append('. No published beacon found for this band, so this frequency is made up.');
   S.centerHz = S.beacon.freqMHz * 1e6;
   // A LEO's Doppler reaches about 25 ppm each way, so the span must hold the beacon at any point in a pass.
-  S.spanHz = S.isGeo ? 1e6 : SPANS.find((s) => s >= Math.max(100e3, S.beacon.freqMHz * 1e6 * 6e-5));
-  syncAnalyzer();
+  setSpan(S.isGeo ? 1e6 : SPANS.find((s) => s >= Math.max(100e3, S.beacon.freqMHz * 1e6 * 6e-5)));
   updateSignalSetup();
 }
 
-function autoRbw() {
-  const want = S.spanHz / 300;
-  return RBWS.reduce((a, b) => (Math.abs(Math.log(b / want)) < Math.abs(Math.log(a / want)) ? b : a));
+// A span from a drag box is any value, as on a real analyzer, so it gets its own Span entry.
+function setSpan(hz) {
+  hz = SPANS.find((s) => Math.abs(s - hz) / s < 1e-6) ?? hz; // Box math can land a hair off a standard span.
+  S.spanHz = hz;
+  const sel = $('span');
+  let custom = sel.querySelector('option[data-custom]');
+  if (SPANS.includes(hz)) custom?.remove();
+  else {
+    custom ??= option(sel, hz, '');
+    custom.dataset.custom = '';
+    custom.value = hz;
+    custom.textContent = `${hzLabel(hz)} (custom)`;
+  }
+  sel.value = hz;
+  syncAnalyzer();
 }
 
+// Manual RBW stays put when the span changes, as on a real analyzer. Auto follows Span / 100.
 function syncAnalyzer() {
-  S.rbwHz = autoRbw();
+  const auto = autoRbwHz(S.spanHz, RBWS);
+  if (S.rbwAuto) S.rbwHz = auto;
+  $('rbw').options[0].textContent = `Auto (${hzLabel(auto)})`;
+  $('rbw').value = S.rbwAuto ? 'auto' : S.rbwHz;
   $('center').value = (S.centerHz / 1e6).toFixed(3);
-  $('span').value = S.spanHz;
-  $('rbw').value = S.rbwHz;
   resetTraces();
 }
 
@@ -557,8 +573,8 @@ function renderGuide(cnDb, levelDbm, expected) {
 function render() {
   const d = S.frameData;
   if (!d) return;
-  drawSpectrum($('spectrum'), { trace: d.shown, hold: S.holdTrace, centerHz: S.centerHz, spanHz: S.spanHz, topDbm: S.topDbm, bottomDbm: S.bottomDbm, marker: d.marker });
-  waterfall.draw(S.centerHz, S.spanHz, { lowDbm: S.bottomDbm, highDbm: S.topDbm - 10, rowS: SWEEP_S * S.timeRate });
+  drawSpectrum($('spectrum'), { trace: d.shown, hold: S.holdTrace, centerHz: S.centerHz, spanHz: S.spanHz, topDbm: S.topDbm, bottomDbm: S.bottomDbm, marker: d.marker, box: S.dragBox });
+  waterfall.draw(S.centerHz, S.spanHz, { lowDbm: S.bottomDbm, highDbm: S.topDbm - 10, rowS: SWEEP_S * S.timeRate, box: S.dragBox });
   drawPattern($('patternPlot'), { diameterM: S.diameterM, freqHz: freqHz(), beamwidth: S.beamwidth, offAxis: S.reveal ? d.off : null });
   renderExplainer();
   const histNote = `${S.reveal ? "Dashed on az and el: the satellite's true position." : "Reveal the offset to overlay the satellite's true position."}${S.fixedRef ? ' Dashed on Beacon: a dish left fixed at your last peak.' : ''}`;
@@ -658,6 +674,7 @@ function wire() {
   CITIES.forEach((c, i) => option($('city'), i, c[0]));
   option($('city'), 'custom', 'Custom');
   SPANS.forEach((s) => option($('span'), s, hzLabel(s)));
+  option($('rbw'), 'auto', 'Auto');
   RBWS.forEach((r) => option($('rbw'), r, hzLabel(r)));
   showStation();
 
@@ -692,11 +709,29 @@ function wire() {
     S.centerHz = v * 1e6;
     resetTraces();
   });
-  $('span').addEventListener('change', (e) => { S.spanHz = +e.target.value; syncAnalyzer(); rescale(); });
-  $('rbw').addEventListener('change', (e) => { S.rbwHz = +e.target.value; resetTraces(); rescale(); });
+  $('span').addEventListener('change', (e) => { setSpan(+e.target.value); rescale(); });
+  $('rbw').addEventListener('change', (e) => {
+    S.rbwAuto = e.target.value === 'auto';
+    if (!S.rbwAuto) S.rbwHz = +e.target.value;
+    syncAnalyzer();
+    rescale();
+  });
   $('avg').addEventListener('change', (e) => { S.avgN = +e.target.value; S.avgTrace = null; });
   $('clearHold').addEventListener('click', () => { S.holdTrace = null; });
   $('recenter').addEventListener('click', () => { S.centerHz = freqHz() + (S.frameData?.shift ?? 0); $('center').value = (S.centerHz / 1e6).toFixed(3); resetTraces(); });
+  // Click a frequency to center it, or drag a box to zoom to it, on either plot.
+  for (const id of ['spectrum', 'waterfall']) {
+    attachPlotPointer($(id), { left: PLOT_MARGIN.l, right: PLOT_MARGIN.r }, {
+      click: (f) => { S.centerHz = freqAt(f, S.centerHz, S.spanHz); $('center').value = (S.centerHz / 1e6).toFixed(3); resetTraces(); S.dirty = true; },
+      drag: (a, b) => { S.dragBox = b === null ? null : { fromFrac: a, toFrac: b }; S.dirty = true; },
+      box: (a, b) => {
+        const v = boxView(a, b, S.centerHz, S.spanHz, SPANS[0], SPANS.at(-1));
+        S.centerHz = v.centerHz;
+        setSpan(v.spanHz);
+        rescale();
+      },
+    });
+  }
   for (const [id, dir] of Object.entries({ up: [0, 1], down: [0, -1], left: [-1, 0], right: [1, 0] })) {
     const b = $(id);
     b.style.touchAction = 'none';

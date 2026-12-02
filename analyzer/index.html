@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Spectrum Analyzer Lab</title>
+<meta name="description" content="Learn what every setting on a spectrum analyzer does by using one." />
+<link rel="icon" href="data:," />
+<style>
+  :root { --bg:#0d1319; --panel:#141c24; --line:#26333e; --text:#dbe5ea; --muted:#8fa3b0; --accent:#4fe0c0; --warn:#e8a33d; --bad:#ff7a6b; --good:#5fd38a; color-scheme:dark; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html, body { height:100%; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 system-ui, "Segoe UI", sans-serif; display:flex; flex-direction:column; }
+  header { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px; min-height:40px; padding:4px 16px; border-bottom:1px solid var(--line); background:var(--panel); }
+  h1 { font-size:17px; margin:0; }
+  a { color:var(--accent); }
+  .home { font-size:13px; text-decoration:none; } /* the same SatLab home link every lab has */
+  #tabs { display:flex; gap:6px; }
+  button { padding:3px 10px; background:#1b2732; color:var(--text); border:1px solid var(--line); border-radius:4px; font:inherit; font-size:13px; cursor:pointer; }
+  @media (hover:hover) { button:hover { border-color:var(--accent); } }
+  button[aria-pressed=true] { border-color:var(--accent); color:var(--accent); }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  main { flex:1; min-height:0; display:grid; grid-template-columns:1fr 120px 300px; grid-template-rows:1fr auto; gap:10px; padding:10px 16px; }
+  body[data-tab=station] main { grid-template-rows:200px 1fr auto; }
+  #stationBar { display:none; grid-column:1 / 4; grid-row:1; min-height:0; background:var(--panel); border:1px solid var(--line); border-radius:6px; }
+  body[data-tab=station] #stationBar { display:flex; flex-direction:column; overflow:hidden; }
+  #stSvg { flex:1; min-height:0; width:100%; }
+  #stSvg .wire { fill:none; stroke:var(--line); stroke-width:2; }
+  #stSvg .ln { fill:none; stroke:var(--text); stroke-width:2; }
+  #stSvg .part rect.hit { fill:transparent; stroke:none; }
+  #stSvg .part rect.body { fill:none; stroke:var(--muted); }
+  #stSvg .joint { fill:var(--text); }
+  #stSvg .part text.small { fill:var(--muted); font-size:10px; }
+  #stSvg .part rect { fill:#1b2732; stroke:var(--line); }
+  #stSvg .cable rect { fill:none; stroke-dasharray:4 3; }
+  #stSvg .part text { fill:var(--text); font-size:12px; }
+  #stSvg .tp { cursor:pointer; outline:none; }
+  #stSvg .tp .dot { fill:var(--panel); stroke:var(--muted); stroke-width:2; }
+  #stSvg .tp.danger .dot { fill:var(--bad); stroke:var(--bad); }
+  #stSvg .tp .ring { fill:none; stroke:var(--accent); stroke-width:3; display:none; }
+  #stSvg .tp.on .ring, #stSvg .tp:focus-visible .ring { display:block; }
+  #stSvg .tp:focus-visible .ring { stroke:var(--text); stroke-dasharray:3 2; }
+  #stSvg .tp.on .dot { stroke:var(--accent); }
+  #stSvg .tp.logged .dot { fill:var(--good); stroke:var(--good); }
+  #stSvg .part.faulty > rect { stroke:var(--bad); stroke-width:3; stroke-dasharray:none; }
+  #stSvg .tp.faulty .dot { stroke:var(--bad); stroke-width:4; }
+  #stSvg .part[role=button] { outline:none; } #stSvg .part:focus-visible > rect { stroke:var(--text); stroke-width:2; stroke-dasharray:3 2; } #stSvg .part.faulty:focus-visible > rect { stroke:var(--bad); stroke-width:3; }
+  #stMark[aria-pressed=true], #stMeter[aria-pressed=true] { border-color:var(--accent); color:var(--accent); }
+  @media (hover:hover) { #stSvg .tp:hover .dot { stroke:var(--accent); } }
+  #stSvg .part text.warn { fill:var(--bad); font-size:13px; }
+  #stSvg .dangerNote { fill:var(--bad); font-size:12px; }
+  #stFoot { flex:none; height:28px; display:flex; align-items:center; gap:10px; padding:0 12px; font-size:12px; color:var(--muted); border-top:1px solid var(--line); }
+  #stFoot label { color:var(--text); white-space:nowrap; }
+  #stHook { flex:none; width:130px; height:22px; }
+  #stHook .rf { fill:var(--muted); font-size:10px; }
+  #stHook .lead { fill:none; stroke:var(--accent); stroke-width:2; }
+  #stHook .lead.off { stroke:var(--muted); stroke-dasharray:3 3; }
+  #stHook .end { fill:none; stroke:var(--muted); stroke-width:2; }
+  #stHook .end.on { fill:var(--accent); stroke:var(--accent); }
+  #stFoot button { padding:0 8px; font-size:12px; }
+  #stDcNote { white-space:nowrap; }
+  #stSpec { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text); }
+  #stStatus { color:var(--accent); white-space:nowrap; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  #screenBox { grid-column:1; grid-row:1; min-height:0; display:flex; background:#0a0f14; border:2px solid #2b323b; border-radius:4px; }
+  #screen { flex:1; width:100%; min-width:0; min-height:0; display:block; }
+  #softkeys { grid-column:2; grid-row:1; min-height:0; display:flex; flex-direction:column; gap:6px; }
+  #lessonRow { grid-column:1 / 3; grid-row:2; height:90px; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:7px 14px; }
+  #genBox { height:100%; }
+  #stationBox { height:100%; display:none; gap:14px; font-size:12px; line-height:1.3; }
+  body[data-tab=station] #stationBox { display:flex; }
+  body[data-tab=station] #genBox, body[data-tab=station] #learnBox { display:none; }
+  #stationBox > div { min-width:0; min-height:0; display:flex; flex-direction:column; gap:3px; }
+  #stCaseCol { flex:0 0 440px; position:relative; } #stLogCol { flex:1; flex-direction:row !important; gap:6px !important; }  #stationBox button, #stationBox select { padding:1px 8px; font-size:12px; }
+  #stationBox select { background:#1b2732; color:var(--text); border:1px solid var(--line); border-radius:4px; }
+  .stRow { display:flex; gap:6px; align-items:center; }
+  #stText { margin:0; overflow-y:auto; min-height:0; flex:1; }
+  #stHow { flex:none; } #stHow summary { cursor:pointer; color:var(--accent); } /* the open how-to floats over the bottom of the screen, so the case text keeps its room */
+  #stHow p { position:absolute; left:-8px; bottom:calc(100% + 16px); z-index:5; width:100%; margin:0; padding:8px 10px; background:var(--panel); border:1px solid var(--accent); border-radius:6px; }
+  #stHpaRow { flex-wrap:wrap; row-gap:0; } #stHpaRow[hidden] { display:none; }
+  #stHpa { width:64px; padding:1px 4px; background:#0a0f14; color:var(--text); border:1px solid var(--line); border-radius:3px; font:inherit; }
+  #stHpaRes { min-width:0; color:var(--accent); }
+  #stMsg { color:var(--warn); min-height:15px; }
+  #stLogRow { flex:0 0 214px; min-height:0; display:flex; flex-direction:column; gap:3px; } /* the message sits over the table only, so the plot gets the full height */
+  #stLogBox { flex:1; overflow-x:hidden; min-height:0; overflow-y:auto; border:1px solid var(--line); border-radius:4px; }
+  #stLog input { width:44px; padding:0 3px; background:#0a0f14; color:var(--text); border:1px solid var(--line); border-radius:3px; font:inherit; }
+  #stPlot { flex:1; min-width:0; height:100%; border:1px solid var(--line); border-radius:4px; }
+  #stPlot .cap { fill:var(--muted); font-size:9px; } #stPlot .grid { stroke:var(--line); }
+  #stPlot .exp { fill:none; stroke:var(--muted); stroke-width:1.5; }
+  #stPlot .meas { fill:var(--accent); stroke:var(--accent); stroke-width:5; stroke-linecap:round; } #stPlot .meas circle { stroke:none; }
+  #stPlot .off { fill:var(--muted); font-size:8px; }
+  #stPlot .meas.low { fill:var(--warn); stroke:var(--warn); }
+  #stList { display:none; }
+  #stLog { width:100%; border-collapse:collapse; font-size:11px; }
+  #stLog th { position:sticky; top:0; background:var(--panel); color:var(--muted); text-align:left; font-weight:600; }
+  #stLog th, #stLog td { padding:0 6px; white-space:nowrap; }
+  #stLog td:nth-child(2) { white-space:normal; } /* an intermittent min … max wraps instead of widening the table */
+  #stLog td:first-child { max-width:100px; overflow:hidden; text-overflow:ellipsis; } /* the full name is in its title */
+  #stResult { flex:none; margin:0; color:var(--accent); max-height:32px; overflow-y:auto; }
+  #stResult:empty { display:none; }
+  #watchBox { height:100%; display:none; gap:14px; font-size:12px; line-height:1.3; }
+  body[data-tab=watch] #watchBox { display:flex; }
+  body[data-tab=watch] #lessonRow { height:126px; }
+  body[data-tab=watch] #genBox { display:none; }
+  #watchBox > div { min-width:0; min-height:0; display:flex; flex-direction:column; gap:3px; }
+  #wCaseCol { flex:0 0 520px; overflow:auto; } #wListCol { flex:0 0 400px; } #wResCol { flex:1; }
+  #watchBox button, #watchBox select, #watchBox input { padding:1px 6px; font-size:12px; }
+  #watchBox select, #watchBox input { background:#1b2732; color:var(--text); border:1px solid var(--line); border-radius:4px; font:inherit; font-size:12px; }
+  #wTime { width:52px; } #wClock { font:600 15px ui-monospace, Consolas, monospace; color:var(--accent); }
+  #wMsg { color:var(--warn); min-height:15px; }
+  #wListBox { flex:1; min-height:0; overflow-y:auto; border:1px solid var(--line); border-radius:4px; }
+  #wList { margin:0; padding:0 6px; list-style:none; }
+  #wList button { padding:0 5px; margin-left:6px; }
+  #wResult { flex:1; min-height:0; overflow-y:auto; }
+  #wResult .ok { color:var(--accent); } #wResult .bad { color:var(--bad); } #wResult .hd { color:var(--muted); margin-top:2px; }
+  #learnBox { height:100%; display:flex; align-items:flex-start; gap:14px; font-size:13px; line-height:1.3; }
+  body[data-tab=watch] #learnBox, body:not([data-tab=learn]) #learnBox { display:none; }
+  #lBody { flex:1; min-width:0; max-height:100%; overflow-y:auto; display:flex; flex-direction:column; gap:1px; }
+  body[data-tab=learn] #lessonRow { height:230px; } /* the longest step (ref, three 4-line blocks) fits without a scrollbar */
+  #lBody > p { margin:0; }
+  #lAfterBox { color:var(--accent); }
+  #lFoot { min-height:19px; display:flex; align-items:center; gap:8px; color:var(--accent); }
+  #lFoot > button, #lFoot > label { padding:0 8px; font-size:12px; color:var(--text); }
+  #lBtns { flex:none; display:flex; gap:6px; }
+  #lNext.ready { background:#1d6b4f; border-color:#2c9a73; }
+  button:disabled { opacity:.45; cursor:default; }
+  #panel { grid-column:3; grid-row:1 / 3; min-height:0; background:#1c2026; border:1px solid #3a414b; border-radius:8px; padding:10px 12px; display:flex; flex-direction:column; gap:6px; }
+  .gen { display:grid; grid-template-columns:1fr 1fr; gap:4px 16px; align-content:center; font-size:12px; }
+  body:not([data-tab=bench]) .gen { display:none; }
+  .genTry { grid-column:1 / -1; color:var(--muted); } .genTry a { color:var(--accent); }
+  .genRow { display:flex; align-items:center; gap:4px 10px; }
+  .genRow > label:first-child { width:78px; font-weight:600; }
+  .genRow input[type=number] { width:76px; padding:1px 4px; background:#0a0f14; color:var(--text); border:1px solid var(--line); border-radius:3px; font:inherit; }
+  body[data-tab=station] #screenBox, body[data-tab=station] #softkeys { grid-row:2; }
+  body[data-tab=station] #lessonRow { grid-row:3; height:128px; }
+  body[data-tab=station] #panel { grid-row:2 / 4; }
+  /* the key panel is shorter here, under the 200 px diagram */
+  body[data-tab=station] #hardkeys { min-height:0; }
+  body[data-tab=station] #hardkeys button { height:23px; }
+  body[data-tab=station] #knob { width:46px !important; height:46px !important; margin:0 auto !important; }
+  body[data-tab=station] #keypad { grid-auto-rows:23px; }
+  #hardkeys { flex:none; min-height:150px; }
+  #knob { flex:none; width:78px; height:78px; margin:2px auto; border-radius:50%; background:radial-gradient(circle at 35% 30%,#5a6573,#262c34 70%); border:2px solid #4a5360; }
+  #keypad { flex:1; min-height:0; }
+  #aboutDialog, #damageDialog { width:min(560px, calc(100vw - 32px)); max-height:calc(100vh - 32px); overflow-y:auto; padding:14px; background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:6px; }
+  #aboutDialog::backdrop, #damageDialog::backdrop { background:rgba(0,0,0,.6); }
+  #aboutDialog h2 { margin:0 0 6px; font-size:16px; } #aboutDialog h3 { margin:10px 0 2px; font-size:13px; color:var(--accent); } #aboutDialog ul { margin:0; padding-left:20px; } #aboutDialog p { margin:0; } #aboutClose { margin-top:12px; }
+  #lessonToggle { display:none; }
+  #damageDialog h2 { margin:0 0 8px; font-size:16px; color:var(--bad); }
+  @media (max-width:720px) {
+    html, body { height:auto; }
+    main { display:flex; flex-direction:column; padding:10px 16px; }
+    #stationBar { height:auto; } body[data-tab=station] #stationBar { overflow:visible; }
+    #stSvg { display:none; }
+    #stList { display:block; padding:4px 8px; }
+    #stList > div { display:flex; flex-wrap:wrap; align-items:center; gap:4px; padding:3px 0 3px 108px; /* wrapped buttons line up under the first one */ border-bottom:1px solid var(--line); }
+    #stList button { min-height:34px; padding:0 8px; font-size:13px; }
+    #stList .stPart { flex:0 0 104px; margin-left:-108px; padding:0 4px 0 0; text-align:left; background:none; border:0; color:var(--text); font-weight:600; }
+    #stList .stTp.logged { color:var(--good); border-color:var(--good); }
+    #stList .faulty { color:var(--bad); border:2px solid var(--bad); }
+    #stList .stTp.on { border-color:var(--accent); color:var(--accent); }
+    #stList .stTp.danger { color:var(--bad); border-color:var(--bad); }
+    /* the foot rides the bottom of the screen while the list scrolls, so the spec and status stay in view */
+    #stFoot { position:sticky; bottom:0; z-index:2; background:var(--panel); height:auto; flex-wrap:wrap; padding:4px 12px; }
+    #stSpec { flex:1 1 100%; order:1; white-space:normal; }
+    #stStatus { flex:1 1 100%; white-space:normal; }
+    #stLogCol { flex-wrap:wrap; } #stLogRow { flex:1 1 100%; max-width:none; } #stPlot { flex:1 1 100%; height:140px; }
+    #screenBox { height:300px; }
+    #softkeys { flex-direction:row; height:60px; overflow-x:auto; }
+    #softkeys button.sk { flex:0 0 108px; max-height:none; }
+    .gen { grid-template-columns:1fr; } .genRow { flex-wrap:wrap; }
+    #lessonRow { order:-1; height:auto; min-height:0; }
+    body[data-tab=learn] #lessonRow, body[data-tab=station] #lessonRow, body[data-tab=watch] #lessonRow { height:auto; }
+    #lessonToggle { display:block; width:100%; text-align:left; }
+    #lessonRow.collapsed > :not(#lessonToggle) { display:none !important; }
+    #lessonRow:not(.collapsed) > #lessonToggle { margin-bottom:6px; }
+    #wCaseCol, #wListCol, #wResCol, #stCaseCol, #stLogCol { flex:1 1 100%; }
+    #watchBox, #stationBox, #learnBox { flex-wrap:wrap; }
+    #lBody { flex:1 1 100%; } /* full width, so the step buttons wrap below instead of squeezing the text */
+    #wListBox, #stLogBox { max-height:140px; }
+    #stHow p { position:static; width:auto; border:0; padding:0; }
+  }
+</style>
+</head>
+<body data-tab="learn">
+<header>
+  <a href="/" class="home">SatLab</a>
+  <h1>Spectrum Analyzer Lab</h1>
+  <div id="tabs" role="group" aria-label="Mode">
+    <button id="tab-learn" aria-pressed="true">Learn</button>
+    <button id="tab-bench" aria-pressed="false">Bench</button>
+    <button id="tab-station" aria-pressed="false">Station</button>
+    <button id="tab-watch" aria-pressed="false">Watch</button>
+  </div>
+  <button id="aboutBtn">About this analyzer</button>
+</header>
+<main>
+  <div id="stationBar" aria-label="Station diagram">
+    <div id="stFoot"><svg id="stHook" viewBox="0 0 130 22" role="img" aria-label="Analyzer lead from RF IN, the analyzer input rated under the keys"></svg><label title="A DC block passes RF and stops DC. It adds a small loss, shown while it is in."><input type="checkbox" id="stDcBlock"> DC block</label><button id="stMeter" aria-pressed="false" title="Multimeter: reads DC volts only. Click a test point to read the test point's DC volts without connecting the analyzer.">Meter</button><button id="stMark" aria-pressed="false" title="Mark fault: click a part on the station diagram to mark the part faulty, or click a part's input point to mark the part's input connector. Click again to unmark.">Mark fault</button><button id="stCheck">Check</button><span id="stDcNote"></span><span id="stSpec"></span><b id="stStatus"></b></div>
+  </div>
+  <div id="screenBox"><canvas id="screen" aria-label="Analyzer screen"></canvas></div>
+  <div id="softkeys" aria-label="Softkeys"></div>
+  <div id="lessonRow">
+    <button id="lessonToggle" aria-expanded="true">Hide lesson</button>
+    <div id="learnBox">
+      <div id="lBody" aria-live="polite"><b id="lTitle"></b>
+        <p><b>What&rsquo;s happening:</b> <span id="lWhat"></span></p>
+        <p><b>Do:</b> <span id="lDo"></span></p>
+        <p id="lAfterBox" hidden><b>What happened:</b> <span id="lAfter"></span></p>
+        <div id="lFoot"></div></div>
+      <div id="lBtns"><button id="lRestart">Restart step</button><button id="lBack">Back</button><button id="lNext">Next</button></div>
+    </div>
+    <div id="genBox"></div>
+    <div id="watchBox">
+      <div id="wCaseCol">
+        <div class="stRow"><button id="wStart">Start</button><span id="wClock">--:--</span></div>
+        <p style="margin:0"><b>Before:</b> Press Start. Trace 1 (yellow) is live, Trace 2 (blue) averages 20 sweeps, and Trace 3 (purple) is Max Hold. <b>Do:</b> When Trace 2 settles, press TRACE, the Trace 2 softkey, then View to freeze Trace 2. Trace 3 restarts. A drop puts Trace 1 below Trace 2. A burst stays on Trace 3. Max Hold sits about 10 dB above the average, so judge drops against Trace 2. To see a 3 dB drop clearly, average Trace 1. Carriers 1–5 run left to right. Check unlocks at 03:00. Log each event when you first see the event. A report up to 20 s before an event, or any time after the event, counts. The results mark a report that came more than 20 s after the event as (late). More reports of the same event show in the results, to the right, as Seen again, and Seen again lines do not count against you.</p>
+      </div>
+      <div id="wListCol">
+        <div class="stRow"><select id="wType" aria-label="Event type"></select><input id="wTime" aria-label="Time (mm:ss)" placeholder="mm:ss"><select id="wCarrier" aria-label="Carrier"></select><button id="wAdd">Add</button></div>
+        <div id="wListBox"><ol id="wList"></ol></div>
+      </div>
+      <div id="wResCol"><div class="stRow"><button id="wCheck" disabled>Check</button><span id="wMsg" aria-live="polite"></span></div><div id="wResult" aria-live="polite"></div></div>
+    </div>
+    <div id="stationBox">
+      <div id="stCaseCol">
+        <div class="stRow"><select id="stCase" aria-label="Case"></select><button id="stNew">New variant</button><button id="stLogBtn">Log reading</button></div>
+        <details id="stHow"><summary>How to work a case</summary><p>Click a ○ test point on the station diagram at the top of the page to connect the analyzer there. A ⚠ point would damage the analyzer. A ○ test point turns green once you log a reading at that test point. An input port has no signal coming out of the input port, so the analyzer shows only the noise floor there. To read what reaches a part, connect to the end of the cable that feeds the part. A cable&rsquo;s loss is the cable&rsquo;s length in feet, divided by 100, times the loss per 100 ft at the frequency the cable carries. For example, 36 ft at 14.25 GHz loses 36 ÷ 100 × 11.1 = 4.0 dB. Find the tone, then press the <b>Log reading</b> button, in the row at the bottom-left of the page next to New variant. Log reading runs a peak search and logs the tone&rsquo;s level. To read DC volts, turn on the <b>Meter</b> button, in the bar under the station diagram, then click a ○. The meter reads DC volts without connecting the analyzer. Tick <b>DC block</b>, next to the Meter button, before you connect to a line that carries DC. The <b>Ref Lvl Offset</b> softkey, in the AMPTD menu, adds a coupling back when you want the real line level. To answer, turn on the <b>Mark fault</b> button, next to the Meter button. Then click each faulty part on the station diagram. To mark a bad input connector, click the part&rsquo;s ○ input point instead. A marked part gets a red outline, and a second click unmarks the part. On a phone, tap the part&rsquo;s name in the list instead. Then press <b>Check</b>, next to the Mark fault button. The result shows under the case text, at the bottom-left of the page.</p></details>
+        <p id="stText"></p>
+        <div class="stRow" id="stHpaRow" hidden><label for="stHpa">HPA output (dBm)</label><input id="stHpa" type="number" step="0.1"><button id="stHpaBtn">Check HPA</button><span id="stHpaRes" aria-live="polite"></span></div>
+        <p id="stResult" aria-live="polite"></p>
+      </div>
+      <div id="stLogCol"><div id="stLogRow"><div id="stMsg" aria-live="polite"></div><div id="stLogBox"><table id="stLog"></table></div></div><svg id="stPlot" role="img" aria-label="Level plot: expected level along the chain as a line, your logged readings as dots"></svg></div>
+    </div>
+  </div>
+  <div id="panel">
+    <div id="hardkeys" aria-label="Hard keys"></div>
+    <div id="knob" role="slider" aria-label="Knob" tabindex="0"></div>
+    <div id="keypad" aria-label="Keypad"></div>
+  </div>
+</main>
+<dialog id="aboutDialog" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle">About this analyzer</h2>
+  <p>This analyzer is a simulation. It works out each point from equations, so some real behaviour is simplified.</p>
+  <h3>Modeled</h3>
+  <ul>
+    <li>The RBW filter shape and the noise it lets through.</li>
+    <li>VBW and the detectors (Auto, Normal, Peak, Sample, Average), with noise adding to a signal in voltage, so a weak reading wanders. Average and Peak count samples by dwell time, so a slower sweep steadies them, and a VBW-limited too-fast sweep reads low.</li>
+    <li>Attenuation, the preamp, mixer compression, third-order intermod and IF OVERLOAD.</li>
+    <li>Ref Lvl Offset and trace View (freeze). SAVE has Save State + Traces and Recall State + Traces, one slot per tab, for this session only. Nothing is saved to a file.</li>
+    <li>Channel Power and the noise marker force the Average detector with power averaging. Avg Type Auto picks Log otherwise (Power when you force it).</li>
+    <li>Swept and FFT timing.</li>
+    <li>The limited dynamic range of an FFT capture.</li>
+    <li>Damage from too much power or from DC at the input.</li>
+  </ul>
+  <h3>Simplified</h3>
+  <ul>
+    <li>The trace is drawn from equations, not from real signal processing.</li>
+    <li>It is computed one sweep step per screen update, so a very short burst can be missed if the display runs slowly.</li>
+    <li>Every RBW filter has the same Gaussian shape.</li>
+    <li>The screen never takes longer than 10 s to sweep. When a real sweep would, scenario time runs faster instead.</li>
+    <li>Sweeping too fast gives a low reading but no frequency shift.</li>
+    <li>The noise floor rises at microwave frequencies: the noise figure steps up by 4 dB above 3.6 GHz and 8 dB above 13.6 GHz. A real analyzer&rsquo;s floor rises more smoothly.</li>
+    <li>Auto RBW tops out at 3 MHz; 4 and 8 MHz are manual only.</li>
+    <li>The Station uses ideal parts with exact gains and wanted products only: no LO leakage, images or spurs.</li>
+    <li>In the Station, Log reading runs a peak search for you.</li>
+    <li>In the Station, a DC-over-coax LNA is fed 15 V by the downconverter&rsquo;s bias tee. Opening the Rx line to connect the analyzer unpowers the LNA, so measure through the inline test tees (one at each end of the Rx cable) with a DC block.</li>
+    <li>The input is DC-coupled at 0 V; real analyzers may offer AC coupling. Damage is a hard +30 dBm whatever the attenuation.</li>
+    <li>The Watch clock can slow down on a very slow display.</li>
+    <li>No internal spurs, residual responses or phase noise.</li>
+    <li>No drift with temperature.</li>
+    <li>FFT smearing of a changing signal is only approximated.</li>
+    <li>The Watch transponder noise is a flat band 36 MHz wide. Real transponder noise has sloped edges.</li>
+    <li>Auto switches to FFT at RBW of 3 kHz or less. That is this lab&rsquo;s own rule; real analyzers use their own.</li>
+    <li>Input ratings vary by instrument. Always check the label next to the input connector.</li>
+  </ul>
+  <h3>Real analyzers also have</h3>
+  <ul>
+    <li>Negative-peak and quasi-peak detectors.</li>
+    <li>Real-time and zero-span modes.</li>
+    <li>Tracking generators.</li>
+    <li>Demodulation.</li>
+  </ul>
+  <button id="aboutClose">Close</button>
+</dialog>
+<dialog id="damageDialog" aria-label="Analyzer damaged">
+  <h2>The analyzer would be damaged</h2>
+  <p id="damageText"></p>
+  <p>Nothing broke here. OK resets the analyzer<span id="damageNote"></span>.</p>
+  <button id="damageOk">OK</button>
+</dialog>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
