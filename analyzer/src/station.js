@@ -150,9 +150,9 @@ const LNA_GAIN = { kind: 'lowGain', itemId: 'lna', dbMin: 8, dbMax: 12 };
 
 export const CASES = [
   { id: 1, name: 'Weak signal', showExpected: true, autoTune: true, faults: [IF_CABLE],
-    text: 'The loopback signal comes back too weak. Probe along the path, log each level and compare it with Expected: the level drops where the fault is. Expected already allows for the coupling at coupler and tee ports, so compare the reading as it is. Add the coupling back (or set Ref Lvl Offset) only to know the real line level.' },
+    text: 'The loopback signal comes back too weak. Probe along the path and log each level. Compare each logged level with the Expected column, in the reading log at the bottom of the page. The level drops where the fault is. Expected already allows for the coupling at coupler and tee ports, so compare the reading as it is. Add the coupling back (or set Ref Lvl Offset) only to know the real line level.' },
   { id: 2, name: 'Weak signal again', showExpected: true, autoTune: true, askHpa: true, faults: [UPC_GAIN],
-    text: 'Weak again, with a different fault. Probe, log and compare with Expected. Also report the HPA output below: it is too hot to connect to, so work from the coupler sample port.' },
+    text: 'Weak again, with a different fault. Probe, log and compare with Expected. Also report the HPA output in the box below. The HPA output is too hot to connect to, so work from the coupler sample port.' },
   { id: 3, name: 'Level jumps', showExpected: true, faults: [XLT_CONN],
     text: 'The level keeps jumping. Watch the trace live at each point and log it several times: the log keeps the lowest and highest reading. Where does it start?' },
   { id: 4, name: 'No Expected column', showExpected: false, faults: [RX_CABLE], lnaType: 'dcOverCoax',

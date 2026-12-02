@@ -21,7 +21,7 @@ export function nextPeakIndex(trace, fromIdx, excursionDb = 6) {
 }
 
 // Keysight's Next Pk Right: the nearest peak to the right that rises excursionDb above the lowest point since the marker.
-// Its top is the highest point before the trace falls excursionDb below it again.
+// Its top is the highest point before the trace falls excursionDb below it again. A climb cut off by the edge is no peak.
 export function nextPeakRight(trace, fromIdx, excursionDb = 6) {
   let lo = trace[fromIdx], top = -1;
   for (let i = fromIdx + 1; i < trace.length; i++) {
@@ -30,7 +30,7 @@ export function nextPeakRight(trace, fromIdx, excursionDb = 6) {
     else if (v > trace[top]) top = i;
     else if (trace[top] - v >= excursionDb) return top;
   }
-  return top;
+  return -1;
 }
 
 export const nextPeakLeft = (trace, fromIdx, excursionDb = 6) => {

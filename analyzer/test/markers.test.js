@@ -30,6 +30,14 @@ test('Next Pk Right and Next Pk Left step to the nearest peak on that side, not 
   assert.equal(nextPeakRight(t, 0), 20, 'from the noise floor at the left edge');
 });
 
+test('a trace still rising at the edge is not a peak', () => {
+  const t = [-30, -80, -80, -60, -40];
+  assert.equal(nextPeakRight(t, 0), -1);
+  assert.equal(nextPeakLeft([...t].reverse(), 4), -1);
+  assert.equal(nextPeakRight([-30, -80, -40, -44], 0), -1, 'fell less than the excursion before the edge');
+  assert.equal(nextPeakRight([-30, -80, -40, -50, -60], 0), 2);
+});
+
 test('Next Pk Right skips unswept points', () => {
   const t = [-80, -30, -80, -Infinity, -Infinity];
   assert.equal(nextPeakRight(t, 1), -1);

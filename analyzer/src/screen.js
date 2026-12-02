@@ -59,9 +59,15 @@ export function annotationLayout(items, measure, W) {
 }
 
 const SPOT_PAD = 3;
+// The outline around a label box, padded, and clamped so its top edge stays on the canvas (the phone's wrapped first line).
+export const outlineRect = (r) => {
+  const y = Math.max(1, r.y - SPOT_PAD);
+  return { x: r.x - SPOT_PAD, y, w: r.w + 2 * SPOT_PAD, h: r.y + r.h + SPOT_PAD - y };
+};
+// White, so a pointer never looks like the teal Ch BW band or a yellow trace.
 const drawSpots = (g, rects, spots) => {
-  g.save(); g.strokeStyle = '#4fe0c0'; g.lineWidth = 1.5;
-  for (const id of spots) { const r = rects[id]; if (r) { g.beginPath(); g.roundRect(r.x - SPOT_PAD, r.y - SPOT_PAD, r.w + 2 * SPOT_PAD, r.h + 2 * SPOT_PAD, 4); g.stroke(); } }
+  g.save(); g.strokeStyle = '#ffffff'; g.lineWidth = 1.5;
+  for (const id of spots) { if (rects[id]) { const o = outlineRect(rects[id]); g.beginPath(); g.roundRect(o.x, o.y, o.w, o.h, 4); g.stroke(); } }
   g.restore();
 };
 
@@ -94,8 +100,7 @@ export function drawScreen(canvas, view) {
   labels.amp.forEach((t, i) => text(t, x0 - 4, y0 + (i * ph) / DIV, MUTED, 'right'));
   labels.freq.forEach((t, i) => { if (t) text(t, x0 + (i * pw) / DIV, y1 + 10, MUTED, i === 0 ? 'left' : i === DIV ? 'right' : 'center'); });
   const ampW = Math.max(...labels.amp.map((t) => g.measureText(t).width));
-  // Kept inside the label rows, so the outline clears the annotation line above and the Center label below.
-  rects.amp = { x: x0 - 4 - ampW, y: y0 - 5, w: ampW, h: ph + 10 };
+  // Kept inside the label rows, so the outline clears the Center label below.
   rects.freq = { x: x0, y: y1 + 4, w: pw, h: 12 };
   rects.centerline = { x: x0 + pw / 2 - 2, y: y0 + 2, w: 4, h: ph - 4 };
 
@@ -160,6 +165,10 @@ export function drawScreen(canvas, view) {
   const ann = annotationLayout(top.map(([id, t]) => ({ id, t })), (t) => g.measureText(t).width, W);
   ann.lines.forEach((l) => text(l.t, ANN_X, l.y, MUTED));
   Object.assign(rects, ann.rects);
+  // The amp box starts under the annotation. On a phone, where the two-line annotation meets the top label, it starts under that label, so the outline crosses no text.
+  const under = Math.max(...ann.lines.map((l) => l.y)) + 7 + SPOT_PAD + 1;
+  const ampTop = under <= y0 - 3 ? under : y0 + 7 + SPOT_PAD;
+  rects.amp = { x: x0 - 4 - ampW, y: ampTop, w: ampW, h: y1 + 5 - ampTop };
 
   // Right-aligned top-right readout and amber notes, one per line, inside the graticule.
   // When a note and a readout line would meet (a narrow screen), the readout moves below the notes.

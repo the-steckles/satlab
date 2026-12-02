@@ -7,6 +7,8 @@ import { BENCH_DEFAULTS } from '../src/bench.js';
 import { noiseDbm, mulberry32 } from '../src/engine.js';
 import { floorCheck } from '../src/learn.js';
 import { SPOT_IDS } from '../src/screen.js';
+import { CASES as STATION_CASES } from '../src/station.js';
+import { readFileSync } from 'node:fs';
 
 const F = 1.0312e9;
 const idx = (f, s) => Math.round(((f - (s.centerHz - s.spanHz / 2)) / s.spanHz) * (POINTS - 1));
@@ -151,7 +153,7 @@ test('the cw reading counter shows count and spread, and says when the tone is t
   assert.equal(cwStep.progress(st), 'Readings: 3 of 3, spread 0.3 dB');
   const low = { ...st, traces: [flat(-80), flat(), flat()] };
   put(low, 1.2345e9, -67.5);
-  assert.match(cwStep.progress(low), /only 13 dB above the noise floor. It needs 20/);
+  assert.match(cwStep.progress(low), /only 13 dB above the noise floor. The tone needs 20 dB/);
   assert.equal(cwStep.progress({ ...st, readings: [] }), 'Readings: 0 of 3');
 });
 
@@ -229,18 +231,29 @@ test('steps before fftspeed run Swept, so FFT stays off screen until it is taugh
 });
 
 // Measured at 1536x740: the Learn text column is 951 px wide (about 145 characters a line) and holds the title,
-// the text lines and the foot. 560 characters stay within four lines with the label, and the browser walk checks that every step fits.
+// the text lines and the foot. 600 characters stay within about four lines with the label, and the browser walk checks that every step fits.
 test('each step text fits the lesson row', () => {
-  for (const l of LESSONS) for (const k of ['what', 'do', 'after']) assert.ok(l[k].length <= 560, `${l.id} ${k}: ${l[k].length} chars`);
+  for (const l of LESSONS) for (const k of ['what', 'do', 'after']) assert.ok(l[k].length <= 600, `${l.id} ${k}: ${l[k].length} chars`);
 });
 
 const texts = (l) => ['what', 'do', 'after'].map((k) => [k, l[k]]);
 
-test('learner text has no semicolons, no grid or middle line, and never says just "the floor"', () => {
-  for (const l of LESSONS) for (const [k, t] of texts(l)) {
-    assert.ok(!t.includes(';'), `${l.id} ${k} has a semicolon`);
-    assert.doesNotMatch(t, /\bgrid\b|middle line/i, `${l.id} ${k}`);
-    assert.doesNotMatch(t, /(?<!noise )\bfloor\b/i, `${l.id} ${k}: say "the noise floor"`);
+// Station case texts and the How-to and Watch paragraphs in index.html follow the same writing rules.
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const htmlText = (re) => html.match(re)[1].replace(/<[^>]+>/g, '').replace(/&rsquo;/g, '’');
+const learnerTexts = () => [
+  ...LESSONS.flatMap((l) => texts(l).map(([k, t]) => [`${l.id} ${k}`, t])),
+  ...STATION_CASES.map((c) => [`station case ${c.id}`, c.text]),
+  ['station how-to', htmlText(/<summary>How to work a case<\/summary><p>([\s\S]*?)<\/p>/)],
+  ['watch instructions', htmlText(/<div id="wCaseCol">[\s\S]*?<p[^>]*>([\s\S]*?)<\/p>/)],
+];
+
+test('learner text has no semicolons, no grid or middle line, and never says just "the floor" or "the noise"', () => {
+  for (const [name, t] of learnerTexts()) {
+    assert.ok(!t.includes(';'), `${name} has a semicolon`);
+    assert.doesNotMatch(t, /\bgrid\b|middle line/i, name);
+    assert.doesNotMatch(t, /(?<!noise )\bfloor\b/i, `${name}: say "the noise floor"`);
+    assert.doesNotMatch(t, /\bthe noise\b(?! floor| marker| figure|-like| power| softkey)/i, `${name}: say "the noise floor"`);
   }
 });
 

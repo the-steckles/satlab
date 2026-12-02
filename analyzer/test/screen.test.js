@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULTS } from '../src/settings.js';
-import { gridLabels, channelBand, annotationLayout, SPOT_IDS } from '../src/screen.js';
+import { gridLabels, channelBand, annotationLayout, outlineRect, SPOT_IDS } from '../src/screen.js';
 
 test('gridLabels gives a dBm value per division from the displayed Ref Level', () => {
   const s = { ...DEFAULTS, refDbm: -20, dbPerDiv: 10, centerHz: 1e9, spanHz: 10e6 };
@@ -37,6 +37,11 @@ test('the top annotation line gives each spot id its own box, on one line or wra
   assert.equal(narrow.rects.dbdiv.y, 6 - 7);
   assert.deepEqual(narrow.rects.det, { x: 12, y: 18 - 7, w: measure('Det Peak'), h: 14 });
   for (const id of ['ref', 'atten', 'dbdiv', 'det', 'trace']) assert.ok(SPOT_IDS.includes(id), id);
+});
+
+test('an outline never starts above the canvas top', () => {
+  assert.deepEqual(outlineRect({ x: 12, y: -1, w: 50, h: 14 }), { x: 9, y: 1, w: 56, h: 15 });
+  assert.deepEqual(outlineRect({ x: 12, y: 20, w: 50, h: 14 }), { x: 9, y: 17, w: 56, h: 20 });
 });
 
 test('channel power band', () => {
