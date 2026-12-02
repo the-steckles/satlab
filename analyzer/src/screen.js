@@ -9,11 +9,11 @@ const DIV = 10;
 const trim = (x, d) => x.toFixed(d).replace(/\.?0+$/, '');
 export const fmtHz = (hz) => {
   const a = Math.abs(hz);
-  return a >= 1e6 ? `${trim(hz / 1e6, 6)} MHz` : a >= 1e3 ? `${trim(hz / 1e3, 3)} kHz` : `${trim(hz, 1)} Hz`;
+  return a >= 1e9 ? `${(hz / 1e9).toPrecision(6).replace(/\.?0+$/, '')} GHz` : a >= 1e6 ? `${trim(hz / 1e6, 6)} MHz` : a >= 1e3 ? `${trim(hz / 1e3, 3)} kHz` : `${trim(hz, 1)} Hz`;
 };
 // Center is always GHz; decimals cover the span (10 Hz span needs 9 decimals).
 export const fmtCenter = (hz, spanHz) =>
-  `${(hz / 1e9).toFixed(Math.min(9, Math.max(6, Math.ceil(-Math.log10(spanHz / 1e3 / 1e9)) + 1)))} GHz`;
+  `${(hz / 1e9).toFixed(Math.min(9, Math.max(3,Math.ceil(-Math.log10(spanHz / 1e3 / 1e9)) + 1)))} GHz`;
 export const fmtTime = (s) =>
   s > 120 ? `${trim(s / 60, 1)} min` : s >= 1 ? `${trim(s, 2)} s` : s >= 1e-3 ? `${trim(s * 1e3, 2)} ms` : `${trim(s * 1e6, 1)} µs`;
 
@@ -82,7 +82,7 @@ export function drawScreen(canvas, view) {
   });
 
   // Annotation line above the graticule; shown trace modes only.
-  const det = { peak: 'Peak', sample: 'Sample', average: 'Avg' }[c.detector] + (c.detForcedBy ? ` (${c.detForcedBy})` : '');
+  const det = { normal: 'Normal', peak: 'Peak', sample: 'Sample', average: 'Avg' }[c.detector] + (c.detForcedBy ? ` (${c.detForcedBy})` : '');
   const top = [`Ref ${s.refDbm} dBm`, `Atten ${c.attenDb} dB`, `${s.dbPerDiv} dB/div`, `Det ${det}`];
   s.traces.forEach((t, k) => { if (t.show) top.push(`Tr${k + 1} ${t.mode}`); });
   // A narrow screen (phone) wraps the annotation onto two lines above the graticule.

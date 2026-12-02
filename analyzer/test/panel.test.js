@@ -52,3 +52,17 @@ test('Sweep Time to Man seeds the manual value from the coupled one', () => {
   assert.ok(next.sweepS > 0);
   assert.equal(key.toggle(next, couple(next)).sweepAuto, true);
 });
+
+test('DET menu has Auto, Normal, Peak, Sample, Average and Avg Type Auto/Log/Power', () => {
+  assert.deepEqual(MENUS.DET.map((k) => k.label), ['Auto', 'Normal', 'Peak', 'Sample', 'Average', 'Avg Type']);
+  const at = (label, s) => MENUS.DET.find((k) => k.label === label).show(s, couple(s));
+  assert.equal(at('Auto', DEFAULTS), 'on (Normal)');
+  assert.equal(at('Normal', DEFAULTS), '');
+  assert.equal(at('Peak', { ...DEFAULTS, detector: 'peak' }), 'on');
+  const avgType = MENUS.DET.find((k) => k.label === 'Avg Type');
+  assert.equal(at('Avg Type', DEFAULTS), 'Auto (Log)');
+  let s = DEFAULTS;
+  const seen = [];
+  for (let i = 0; i < 3; i++) { s = avgType.toggle(s, couple(s)); seen.push(s.avgType, at('Avg Type', s)); }
+  assert.deepEqual(seen, ['log', 'Log', 'power', 'Power', 'auto', 'Auto (Log)']);
+});

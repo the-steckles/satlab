@@ -70,7 +70,7 @@ const CASES = {
   fftspeed: () => [[make(), set('type:swept', 'type:fft')], [make(), set('type:fft')]],
   fftweak: () => {
     const v = (sweepType) => {
-      const st = make({ gen: { ...tone(1.003e9, -95), carrier: { on: true, freqHz: 1e9, dbm: -20 } }, s: { spanHz: 10e6, rbwAuto: false, rbwHz: 1e3, vbwAuto: false, vbwHz: 1e3, sweepType }, start: { type: 'fft' } });
+      const st = make({ gen: { ...tone(1.003e9, -95), carrier: { on: true, freqHz: 1e9, dbm: -20 } }, s: { centerHz: 1e9, spanHz: 10e6, rbwAuto: false, rbwHz: 1e3, vbwAuto: false, vbwHz: 1e3, sweepType }, start: { type: 'fft' } });
       st.c = couple(st.s);
       return withMarkers(st, [1.003e9]);
     };

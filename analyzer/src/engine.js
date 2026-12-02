@@ -132,14 +132,18 @@ function bucketPeakDbm(f, binHz, signals, rbwHz) {
 // One displayed point covering the bucket fHz ± binHz/2. Steady CW power S and noise-like power N in mW; a raw sample is cwNoise(S, N).
 // Modulated carriers are noise-like, so their power joins N. Peak sees the bucket's highest response, Average its mean,
 // Sample only the bucket centre (so it can miss a narrow tone). The detector and avg type are c's: a noise marker can force them.
-// floorDbm raises the noise (the FFT segment's ADC dynamic-range limit).
-export function pointDbm(fHz, binHz, s, c, input, rand, floorDbm = -Infinity) {
+// Normal (Rosenfell) reads like Peak where a signal is at least as strong as the noise; on noise alone, even points
+// (index i) read the peak and odd ones the negative peak. floorDbm raises the noise (the FFT segment's ADC dynamic-range limit).
+export function pointDbm(fHz, binHz, s, c, input, rand, floorDbm = -Infinity, i = 0) {
+  const peaky = c.detector === 'peak' || c.detector === 'normal';
   const inBucket = (sigs) => !sigs.length ? 0
-    : c.detector === 'peak' ? lin(bucketPeakDbm(fHz, binHz, sigs, c.rbwHz))
+    : peaky ? lin(bucketPeakDbm(fHz, binHz, sigs, c.rbwHz))
       : c.detector === 'average' ? bucketAvgMw(fHz - binHz / 2, fHz + binHz / 2, sigs, c.rbwHz)
         : lin(signalDbmAt(fHz, sigs, c.rbwHz));
   const S = inBucket(input.signals.filter((x) => x.kind === 'cw'));
-  const N = lin(Math.max(floorDbm, noiseDbm(s, c, input.extNoiseDbmHz, fHz))) + inBucket(input.signals.filter((x) => x.kind !== 'cw'));
+  const own = lin(Math.max(floorDbm, noiseDbm(s, c, input.extNoiseDbmHz, fHz)));
+  const carriers = inBucket(input.signals.filter((x) => x.kind !== 'cw'));
+  const N = own + carriers;
   const m = Math.max(1, Math.round(binHz / c.rbwHz));
   // Independent samples per point: the RBW cells in the bucket, or dwell × RBW when the sweep lingers. An FFT bin is one capture.
   const n = c.type === 'swept' ? Math.max(m, Math.round(c.sweepS / POINTS * c.rbwHz)) : m;
@@ -151,11 +155,20 @@ export function pointDbm(fHz, binHz, s, c, input, rand, floorDbm = -Infinity) {
   const sample = () => k > 1 ? logMean + logSd / Math.sqrt(k) * normal(rand) : db(cwNoise(S, N, rand));
 
   if (c.detector === 'sample') return sample();
-  if (c.detector === 'peak') {
+  // VBW-smoothed samples are independent only every 1/VBW, so k > 1 leaves n / k of them.
+  const draws = Math.min(MAX_PEAK_DRAWS, Math.max(1, Math.round(n / k)));
+  if (c.detector === 'normal' && S + carriers < own && i % 2) {
+    // Negative peak: the min of n Exp(1)·N draws is Exp(1)·N/n.
+    if (k === 1) return db(N * -Math.log(1 - rand()) / n);
+    let min = Infinity;
+    for (let j = draws; j > 0; j--) min = Math.min(min, sample());
+    return min;
+  }
+  if (peaky) {
     // The CW draw against the closed-form max of the other n − 1 noise draws (none when n = 1).
-    if (k === 1) return db(Math.max(cwNoise(S, N, rand), N * -Math.log(1 - rand() ** (1 / (n - 1)))));
+    if (k === 1) return db(Math.max(cwNoise(S, N, rand), n > 1 ? N * -Math.log(1 - rand() ** (1 / (n - 1))) : 0));
     let max = -Infinity;
-    for (let i = Math.min(n, MAX_PEAK_DRAWS); i > 0; i--) max = Math.max(max, sample());
+    for (let j = draws; j > 0; j--) max = Math.max(max, sample());
     return max;
   }
   // average: the video filter smooths whichever domain is averaged, so the point averages over n samples or the VBW's k, whichever is more.
@@ -215,7 +228,7 @@ export function sweepRange(s, c, input, i0, i1, rand) {
   const inp = { ...input, signals: shown }, out = new Float32Array(i1 - i0);
   for (let i = i0; i < i1; i++) {
     const f = start + i * binHz;
-    out[i - i0] = pointDbm(f, binHz, s, c, inp, rand, fft ? top[seg(f)] - FFT_DR_DB : -Infinity);
+    out[i - i0] = pointDbm(f, binHz, s, c, inp, rand, fft ? top[seg(f)] - FFT_DR_DB : -Infinity, i);
   }
   return out;
 }

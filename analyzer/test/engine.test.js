@@ -4,6 +4,8 @@ import { DEFAULTS, POINTS, couple } from '../src/settings.js';
 import { ENBW, mulberry32, noiseDbm, signalDbmAt, pointDbm, mixerDbm, frontEnd, sweepRange, checkInput, combine } from '../src/engine.js';
 
 const N = 2001, CENTER = 1e9;
+// These tests were written for the old preset: 1 GHz center, 100 MHz span, Peak detector, Power averaging.
+const OLD = { ...DEFAULTS, centerHz: CENTER, spanHz: 100e6, detector: 'peak', avgType: 'power' };
 const empty = { signals: [] };
 const avgDb = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 const powerDb = (a) => 10 * Math.log10(avgDb(a.map((p) => 10 ** (p / 10))));
@@ -11,7 +13,7 @@ const sdDb = (a) => { const m = avgDb(a); return Math.sqrt(avgDb(a.map((p) => (p
 
 // 2001 points over a flat empty span; binHz = span / 2000.
 function sweep({ spanHz, rbwHz, vbwHz = rbwHz, detector, avgType = 'power', input = empty, seed = 1 }) {
-  const s = { ...DEFAULTS, spanHz, rbwAuto: false, rbwHz, vbwAuto: false, vbwHz, detector, avgType };
+  const s = { ...OLD, spanHz, rbwAuto: false, rbwHz, vbwAuto: false, vbwHz, detector, avgType };
   const c = couple(s), rand = mulberry32(seed), binHz = spanHz / (N - 1);
   return Array.from({ length: N }, (_, i) => pointDbm(CENTER - spanHz / 2 + i * binHz, binHz, s, c, input, rand));
 }
@@ -39,7 +41,7 @@ test('log averaging reads noise 2.51 dB below power averaging', () => {
 });
 
 test('noise floor: -174 dBm/Hz + NF + attenuation + 10log10(ENBW·RBW)', () => {
-  const s = { ...DEFAULTS, preamp: false }, c = { rbwHz: 100e3, attenDb: 10 };
+  const s = { ...OLD, preamp: false }, c = { rbwHz: 100e3, attenDb: 10 };
   const off = noiseDbm(s, c);
   assert.ok(Math.abs(off - (-174 + 24 + 10 + 10 * Math.log10(1.065e5))) <= 0.01, `${off}`);
   assert.ok(Math.abs(off - noiseDbm({ ...s, preamp: true }, c) - 15) <= 0.01);
@@ -85,14 +87,14 @@ test('power averaging over many draws never goes below zero power', () => {
   const seq = [1 - 1e-12, 0.5];
   let i = 0;
   const rand = () => seq[i++ % 2];
-  const s = { ...DEFAULTS, detector: 'average', avgType: 'power' };
+  const s = { ...OLD, detector: 'average', avgType: 'power' };
   const p = pointDbm(CENTER, 500e3, s, { rbwHz: 10e3, vbwHz: 10e3, attenDb: 10, detector: 'average', avgType: 'power' }, empty, rand);
   assert.ok(Number.isFinite(p), `${p}`);
 });
 
 // One full sweepRange over POINTS points with the average detector unless overridden.
 function run(over, input = empty, seed = 1) {
-  const s = { ...DEFAULTS, detector: 'average', ...over }, c = couple(s);
+  const s = { ...OLD, detector: 'average', ...over }, c = couple(s);
   return { s, c, pts: Array.from(sweepRange(s, c, input, 0, POINTS, mulberry32(seed))) };
 }
 const idx = (s, f) => Math.round((f - (s.centerHz - s.spanHz / 2)) / (s.spanHz / (POINTS - 1)));
@@ -141,7 +143,7 @@ test('too little attenuation on two strong tones shows IM3 products and an overl
 });
 
 test('unequal tones give the textbook products: 2·Pa + Pb − 2·IIP3 next to the stronger tone', () => {
-  const s = { ...DEFAULTS, ...manual, attenDb: 0 }, c = couple(s);
+  const s = { ...OLD, ...manual, attenDb: 0 }, c = couple(s);
   const fa = CENTER - 0.5e6, fb = CENTER + 0.5e6;
   const f = frontEnd([tone(fa, -5), tone(fb, -25)], s, c);
   const at = (hz) => f.signals.find((x) => x.freqHz === hz).dbm;
@@ -150,14 +152,14 @@ test('unequal tones give the textbook products: 2·Pa + Pb − 2·IIP3 next to t
 });
 
 test('very strong tones compress, and their products never read above them', () => {
-  const s = { ...DEFAULTS, ...manual, attenDb: 0 }, c = couple(s);
+  const s = { ...OLD, ...manual, attenDb: 0 }, c = couple(s);
   const f = frontEnd([tone(CENTER - 0.5e6, 10), tone(CENTER + 0.5e6, 10)], s, c);
   const tones = f.signals.slice(0, 2).map((x) => x.dbm), products = f.signals.slice(2).map((x) => x.dbm);
   for (const p of products) assert.ok(p < Math.min(...tones), `products ${products} tones ${tones}`);
 });
 
 test('compression is exactly 1 dB at the mixer P1dB and none 2 dB below it', () => {
-  const s = { ...DEFAULTS, ...manual, attenDb: 10 }, c = couple(s);
+  const s = { ...OLD, ...manual, attenDb: 10 }, c = couple(s);
   const at = (dbm) => frontEnd([tone(CENTER, dbm)], s, c); // atten 10: input +7 puts -3 dBm on the mixer
   const p1 = at(7), below = at(5);
   assert.ok(Math.abs(p1.compressDb - 1) <= 0.01, `${p1.compressDb}`);
@@ -175,7 +177,7 @@ test('in FFT a strong carrier hides a weak neighbor that swept mode shows', () =
   ] };
   const set = { spanHz: 10e6, rbwAuto: false, rbwHz: 1e3, vbwAuto: false, vbwHz: 1e3, refDbm: 0 };
   const point = (sweepType, detector, f = 1.003e9) => { // power mean of 50 reads of one point
-    const s = { ...DEFAULTS, detector, ...set, sweepType }, c = couple(s), rand = mulberry32(3), i = idx(s, f);
+    const s = { ...OLD, detector, ...set, sweepType }, c = couple(s), rand = mulberry32(3), i = idx(s, f);
     const reads = Array.from({ length: 50 }, () => sweepRange(s, c, input, i, i + 1, rand)[0]);
     return { s, c, dbm: powerDb(reads) };
   };
@@ -230,7 +232,7 @@ test('combine: prev = null starts fresh for every mode; then max, min and the ru
 
 test('a point wider than the RBW: Peak catches a CW between point centres, Average spreads it, Sample misses it', () => {
   const rbwHz = 1e3, binHz = 10 * rbwHz, f0 = CENTER + 0.3 * binHz, P = -30; // tone inside the bucket of CENTER, off its centre
-  const s0 = { ...DEFAULTS, spanHz: 1000 * binHz, rbwAuto: false, rbwHz, vbwAuto: false, vbwHz: rbwHz, preamp: true };
+  const s0 = { ...OLD, spanHz: 1000 * binHz, rbwAuto: false, rbwHz, vbwAuto: false, vbwHz: rbwHz, preamp: true };
   const input = { signals: [tone(f0, P)] };
   const read = (detector, n = 1) => {
     const s = { ...s0, detector }, c = couple(s), rand = mulberry32(5);
@@ -272,16 +274,16 @@ test('a CW stays steady with Sample/Clear-Write', () => {
 });
 
 test('a noise marker or channel power forces the Average detector with power averaging', () => {
-  const noise = couple({ ...DEFAULTS, markers: [{ mode: 'noise', idx: 500, trace: 0 }] });
+  const noise = couple({ ...OLD, markers: [{ mode: 'noise', idx: 500, trace: 0 }] });
   assert.deepEqual([noise.detector, noise.avgType, noise.detForcedBy], ['average', 'power', 'Noise Mkr']);
-  const ch = couple({ ...DEFAULTS, detector: 'sample', avgType: 'log', meas: { bwHz: 1e6 } });
+  const ch = couple({ ...OLD, detector: 'sample', avgType: 'log', meas: { bwHz: 1e6 } });
   assert.deepEqual([ch.detector, ch.avgType, ch.detForcedBy], ['average', 'power', 'Ch Pwr']);
-  const free = couple({ ...DEFAULTS, detector: 'sample', avgType: 'log' });
+  const free = couple({ ...OLD, detector: 'sample', avgType: 'log' });
   assert.deepEqual([free.detector, free.avgType, free.detForcedBy], ['sample', 'log', null]);
 });
 
 test('CW in noise wanders by voltage addition', () => {
-  const s = { ...DEFAULTS, ...manual, rbwHz: 10e3, vbwHz: 10e3, detector: 'sample' }, c = couple(s);
+  const s = { ...OLD, ...manual, rbwHz: 10e3, vbwHz: 10e3, detector: 'sample' }, c = couple(s);
   const floor = noiseDbm(s, c, -Infinity, CENTER), binHz = s.spanHz / (POINTS - 1);
   const sd = (snrDb) => {
     const input = { signals: [tone(CENTER, floor + snrDb)] }, rand = mulberry32(4);
@@ -313,7 +315,7 @@ test('a VBW-limited sweep that is too fast reads low', () => {
 });
 
 test('the floor rises at microwave frequencies', () => {
-  const s = { ...DEFAULTS }, c = { rbwHz: 100e3, attenDb: 10 }, at = (f) => noiseDbm(s, c, -Infinity, f) - noiseDbm(s, c, -Infinity, 1e9);
+  const s = { ...OLD }, c = { rbwHz: 100e3, attenDb: 10 }, at = (f) => noiseDbm(s, c, -Infinity, f) - noiseDbm(s, c, -Infinity, 1e9);
   assert.ok(Math.abs(at(14.25e9) - 8) <= 0.01, `${at(14.25e9)}`);
   assert.ok(Math.abs(at(12e9) - 4) <= 0.01, `${at(12e9)}`);
   assert.ok(Math.abs(at(3e9)) <= 0.01, `${at(3e9)}`);
@@ -322,11 +324,41 @@ test('the floor rises at microwave frequencies', () => {
 test('with points 10 RBWs wide, the Average detector still adds a carrier up to its power', () => {
   const input = { signals: [{ kind: 'carrier', freqHz: CENTER, dbm: -30, symbolRateHz: 1e6, rolloff: 0.2 }] };
   for (const rbwHz of [1e3, 300e3]) { // density path and sub-tone path
-    const binHz = 10 * rbwHz, s = { ...DEFAULTS, rbwAuto: false, rbwHz, vbwAuto: false, vbwHz: rbwHz, detector: 'average' };
+    const binHz = 10 * rbwHz, s = { ...OLD, rbwAuto: false, rbwHz, vbwAuto: false, vbwHz: rbwHz, detector: 'average' };
     const c = couple(s), rand = mulberry32(9), n = Math.ceil(1.5e6 / binHz) + 2, REPS = 100; // the carrier is noise-like, so average 100 sweeps
     let mw = 0;
     for (let r = 0; r < REPS; r++) for (let k = -n; k <= n; k++) mw += 10 ** (pointDbm(CENTER + k * binHz + 0.37 * binHz, binHz, s, c, input, rand) / 10);
     const total = 10 * Math.log10(mw / REPS * binHz / (ENBW * rbwHz));
     assert.ok(Math.abs(total - -30) <= 0.3, `rbw ${rbwHz}: ${total}`);
   }
+});
+
+const median = (a) => { const v = [...a].sort((x, y) => x - y); return v[v.length >> 1]; };
+
+test('Normal shows a tone at its level and noise between sample and peak', () => {
+  const set = { centerHz: CENTER, spanHz: 100e6, rbwAuto: false, rbwHz: 10e3, vbwAuto: false, vbwHz: 10e3 };
+  const pts = run({ ...set, detector: 'normal' }).pts, nm = median(pts);
+  const sa = median(run({ ...set, detector: 'sample' }, empty, 2).pts);
+  const pk = median(run({ ...set, detector: 'peak' }, empty, 3).pts);
+  assert.ok(sa < nm && nm < pk, `sample ${sa} normal ${nm} peak ${pk}`);
+  // Rosenfell on noise: odd points show the negative peak, well under the Sample median.
+  const odd = median(pts.filter((_, i) => i % 2));
+  assert.ok(odd < sa - 5, `odd ${odd} sample ${sa}`);
+  const r = run({ ...set, detector: 'normal' }, { signals: [tone(CENTER, -40)] }, 4);
+  assert.ok(Math.abs(r.pts[idx(r.s, CENTER)] + 40) <= 0.5, `${r.pts[idx(r.s, CENTER)]}`);
+});
+
+test('Peak with a narrow VBW reads noise near the log average', () => {
+  const set = { centerHz: CENTER, spanHz: 1e6, rbwAuto: false, rbwHz: 10e3, vbwAuto: false, vbwHz: 100 };
+  const pk = median(run({ ...set, detector: 'peak' }).pts);
+  const lg = median(run({ ...set, detector: 'average', avgType: 'log' }, empty, 2).pts);
+  assert.ok(Math.abs(pk - lg) <= 1.5, `peak ${pk} log ${lg}`);
+});
+
+test('Peak with one sample per point draws no extra random number', () => {
+  const s = { ...DEFAULTS, centerHz: CENTER }, c = { rbwHz: 10e3, vbwHz: 10e3, attenDb: 10, type: 'fft', detector: 'peak' };
+  let calls = 0;
+  const rand = () => { calls++; return 0.5; };
+  pointDbm(CENTER, 1e3, s, c, empty, rand);
+  assert.equal(calls, 2); // one cwNoise draw: a radius and an angle
 });

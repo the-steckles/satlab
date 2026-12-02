@@ -101,6 +101,7 @@ const autoMan = (label, p, autoKey, cKey, fmt) => K(label, (s, c) => `${s[autoKe
 const dB = (v) => `${+v.toFixed(2)} dB`;
 const trk = (n) => K(`Trace ${n + 1}`, (s, c, ui = {}) => ((ui.trace ?? 0) === n ? 'selected' : ''), { act: ({ ui }) => { ui.trace = n; } });
 const mode = (label, m) => K(label, (s, c, ui = {}) => (s.traces[ui.trace ?? 0].mode === m ? 'on' : ''), { toggle: (s, c, ui = {}) => setTrace(s, ui.trace ?? 0, { mode: m }) });
+const NAME = { normal: 'Normal', peak: 'Peak', sample: 'Sample', average: 'Average', log: 'Log', power: 'Power' };
 const det = (label, d) => K(label, (s) => (s.detector === d ? 'on' : ''), { toggle: (s) => ({ ...s, detector: d }) });
 const mkn = (n) => K(`Marker ${n + 1}`, (s, c, ui = {}) => `${s.markers[n]?.mode ?? 'off'}${(ui.marker ?? 0) === n ? ' *' : ''}`, {
   toggle: (s, c, ui) => { ui.marker = n; return s.markers[n] ? s : setMarker(s, n, {}); },
@@ -158,8 +159,11 @@ export const MENUS = {
     }),
   ],
   DET: [
-    det('Peak', 'peak'), det('Sample', 'sample'), det('Average', 'average'),
-    K('Avg Type', (s) => (s.avgType === 'log' ? 'Log' : 'Power'), { toggle: (s) => ({ ...s, avgType: s.avgType === 'log' ? 'power' : 'log' }) }),
+    K('Auto', (s, c) => (s.detector === 'auto' ? `on (${NAME[c.detector]})` : ''), { toggle: (s) => ({ ...s, detector: 'auto' }) }),
+    det('Normal', 'normal'), det('Peak', 'peak'), det('Sample', 'sample'), det('Average', 'average'),
+    K('Avg Type', (s, c) => (s.avgType === 'auto' ? `Auto (${NAME[c.avgType]})` : NAME[s.avgType]), {
+      toggle: (s) => ({ ...s, avgType: { auto: 'log', log: 'power', power: 'auto' }[s.avgType] }),
+    }),
   ],
   MEAS: [
     K('Channel Power', (s) => on(s.meas), { toggle: (s) => ({ ...s, meas: s.meas ?? { bwHz: s.spanHz / 10 } }) }),

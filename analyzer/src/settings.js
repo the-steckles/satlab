@@ -17,15 +17,16 @@ const AUTO_RBW_STEPS = RBW_STEPS.filter((x) => x <= AUTO_RBW_MAX_HZ);
 export const nfStepDb = (fHz) => (fHz > 13.6e9 ? 8 : fHz > 3.6e9 ? 4 : 0);
 
 export const DEFAULTS = Object.freeze({
-  centerHz: 1e9, spanHz: 100e6, cfStepHz: 0,
+  // Preset is full span, as on a Keysight-style analyzer.
+  centerHz: (FREQ_MIN_HZ + FREQ_MAX_HZ) / 2, spanHz: FREQ_MAX_HZ - FREQ_MIN_HZ, cfStepHz: 0,
   refDbm: 0, dbPerDiv: 10, attenAuto: true, attenDb: 10, preamp: false,
   rbwAuto: true, rbwHz: 1e6, vbwAuto: true, vbwHz: 1e6, spanRbwRatio: 100, vbwRbwRatio: 1,
   sweepAuto: true, sweepS: 0, sweepType: 'auto', continuous: true,
-  detector: 'peak', avgType: 'power',
+  detector: 'auto', avgType: 'auto',
   traces: Object.freeze([
-    Object.freeze({ mode: 'write', count: 10, show: true }),
-    Object.freeze({ mode: 'write', count: 10, show: false }),
-    Object.freeze({ mode: 'write', count: 10, show: false }),
+    Object.freeze({ mode: 'write', count: 100, show: true }),
+    Object.freeze({ mode: 'write', count: 100, show: false }),
+    Object.freeze({ mode: 'write', count: 100, show: false }),
   ]),
   markers: Object.freeze([]),
   meas: null,
@@ -60,11 +61,14 @@ export function couple(s) {
   const mu = swept ? span / (sweepS * rbwHz * Math.min(rbwHz, vbwHz)) : 0;
   // Like a real analyzer, a noise marker or channel power reads the true power: Average detector, power averaging.
   const detForcedBy = s.markers.some((m) => m.mode === 'noise') ? 'Noise Mkr' : s.meas ? 'Ch Pwr' : null;
+  // Auto: Normal for viewing, Average while a shown trace averages; Log-Pwr averaging unless a measurement forces Power.
+  const detAuto = s.detector === 'auto', avgAuto = s.avgType === 'auto';
+  const autoDet = s.traces.some((t) => t.show && t.mode === 'avg') ? 'average' : 'normal';
   return {
     rbwHz, vbwHz, attenDb, type, sweepS, minSweepS,
-    detector: detForcedBy ? 'average' : s.detector,
-    avgType: detForcedBy ? 'power' : s.avgType,
-    detForcedBy,
+    detector: detForcedBy ? 'average' : detAuto ? autoDet : s.detector,
+    avgType: detForcedBy ? 'power' : avgAuto ? 'log' : s.avgType,
+    detForcedBy, detAuto, avgAuto,
     uncal: swept && sweepS < minSweepS,
     mu,
     peakLossDb: swept ? 5 * Math.log10(1 + (0.441 * mu) ** 2) : 0,
