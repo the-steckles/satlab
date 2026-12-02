@@ -65,7 +65,7 @@
   body[data-tab=station] #stationBox { display:flex; }
   body[data-tab=station] #genBox, body[data-tab=station] #learnBox { display:none; }
   #stationBox > div { min-width:0; min-height:0; display:flex; flex-direction:column; gap:3px; }
-  #stCaseCol { flex:0 0 440px; position:relative; } #stLogCol { flex:0 0 280px; } #stPickCol { flex:1; }
+  #stCaseCol { flex:0 0 440px; position:relative; } #stLogCol { flex:0 0 520px; } #stPickCol { flex:1; }
   #stationBox button, #stationBox select { padding:1px 8px; font-size:12px; }
   #stationBox select { background:#1b2732; color:var(--text); border:1px solid var(--line); border-radius:4px; }
   .stRow { display:flex; gap:6px; align-items:center; }
@@ -76,12 +76,20 @@
   #stHpa { width:64px; padding:1px 4px; background:#0a0f14; color:var(--text); border:1px solid var(--line); border-radius:3px; font:inherit; }
   #stHpaRes { min-width:0; color:var(--accent); }
   #stMsg { color:var(--warn); min-height:15px; }
-  #stLogBox { flex:1; min-height:0; overflow-y:auto; border:1px solid var(--line); border-radius:4px; }
+  #stLogRow { flex:1; min-height:0; align-items:stretch; }
+  #stLogBox { flex:0 0 280px; min-height:0; overflow-y:auto; border:1px solid var(--line); border-radius:4px; }
+  #stLog input { width:44px; padding:0 3px; background:#0a0f14; color:var(--text); border:1px solid var(--line); border-radius:3px; font:inherit; }
+  #stPlot { flex:1; min-width:0; height:100%; border:1px solid var(--line); border-radius:4px; }
+  #stPlot .cap { fill:var(--muted); font-size:9px; } #stPlot .grid { stroke:var(--line); }
+  #stPlot .exp { fill:none; stroke:var(--muted); stroke-width:1.5; }
+  #stPlot .meas { fill:var(--accent); stroke:var(--accent); stroke-width:4; stroke-linecap:round; } #stPlot .meas circle { stroke:none; }
+  #stPlot .meas.low { fill:var(--warn); stroke:var(--warn); }
+  #stList { display:none; }
   #stLog { width:100%; border-collapse:collapse; font-size:11px; }
   #stLog th { position:sticky; top:0; background:var(--panel); color:var(--muted); text-align:left; font-weight:600; }
   #stLog th, #stLog td { padding:0 6px; white-space:nowrap; }
-  #stPicks { flex:1; min-height:0; overflow-y:auto; display:grid; grid-template-columns:1fr 1fr; grid-auto-rows:max-content; align-content:start; gap:0 10px; border:1px solid var(--line); border-radius:4px; padding:1px 6px; }
-  #stPicks label { white-space:nowrap; }
+  #stPicks { flex:1; min-height:0; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); grid-auto-rows:max-content; align-content:start; gap:0 10px; border:1px solid var(--line); border-radius:4px; padding:1px 6px; }
+  #stPicks label { line-height:1.2; padding:1px 0; }
   #stResult { flex:1; min-width:0; color:var(--accent); max-height:32px; overflow-y:auto; }
   #watchBox { height:100%; display:none; gap:14px; font-size:12px; line-height:1.3; }
   body[data-tab=watch] #watchBox { display:flex; }
@@ -134,7 +142,19 @@
   @media (max-width:720px) {
     html, body { height:auto; }
     main { display:flex; flex-direction:column; padding:10px 16px; }
-    #stationBar { height:200px; }
+    #stationBar { height:auto; } body[data-tab=station] #stationBar { overflow:visible; }
+    #stSvg { display:none; }
+    #stList { display:block; padding:4px 8px; }
+    #stList > div { display:flex; flex-wrap:wrap; align-items:center; gap:4px; padding:3px 0 3px 108px; /* wrapped buttons line up under the first one */ border-bottom:1px solid var(--line); }
+    #stList button { min-height:34px; padding:0 8px; font-size:13px; }
+    #stList .stPart { flex:0 0 104px; margin-left:-108px; padding:0 4px 0 0; text-align:left; background:none; border:0; color:var(--text); font-weight:600; }
+    #stList .stTp.on { border-color:var(--accent); color:var(--accent); }
+    #stList .stTp.danger { color:var(--bad); border-color:var(--bad); }
+    /* the foot rides the bottom of the screen while the list scrolls, so the spec and status stay in view */
+    #stFoot { position:sticky; bottom:0; z-index:2; background:var(--panel); height:auto; flex-wrap:wrap; padding:4px 12px; }
+    #stSpec { flex:1 1 100%; order:1; white-space:normal; }
+    #stStatus { flex:1 1 100%; white-space:normal; }
+    #stLogRow { flex-wrap:wrap; } #stLogBox { flex:1 1 100%; } #stPlot { flex:1 1 100%; height:140px; }
     #screenBox { height:300px; }
     #softkeys { flex-direction:row; height:60px; overflow-x:auto; }
     #softkeys button.sk { flex:0 0 108px; max-height:none; }
@@ -197,7 +217,7 @@
         <p id="stText"></p>
         <div class="stRow" id="stHpaRow" hidden><label for="stHpa">HPA output (dBm)</label><input id="stHpa" type="number" step="0.1"><button id="stHpaBtn">Check HPA</button><span id="stHpaRes" aria-live="polite"></span></div>
       </div>
-      <div id="stLogCol"><div id="stMsg" aria-live="polite"></div><div id="stLogBox"><table id="stLog"></table></div></div>
+      <div id="stLogCol"><div id="stMsg" aria-live="polite"></div><div class="stRow" id="stLogRow"><div id="stLogBox"><table id="stLog"></table></div><svg id="stPlot" role="img" aria-label="Level plot: expected level along the chain as a line, your logged readings as dots"></svg></div></div>
       <div id="stPickCol"><div id="stPicks" role="group" aria-label="Faulty parts"></div><div class="stRow"><button id="stCheck">Check</button><span id="stResult" aria-live="polite"></span></div></div>
     </div>
   </div>

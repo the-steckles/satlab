@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mulberry32 } from '../src/engine.js';
-import { CHAIN, TEST_POINTS, PICKS, CASES, expectedLevels, makeCase, connect, checkAnswer, freshSweep, meterVolts, pointLabel, readingProblem, hpaOutputDbm, checkHpa } from '../src/station.js';
+import { CHAIN, TEST_POINTS, PICKS, CASES, expectedLevels, makeCase, connect, checkAnswer, freshSweep, meterVolts, pointLabel, readingProblem, hpaOutputDbm, checkHpa, levelPlotPoints } from '../src/station.js';
 
 const base = (extra = {}) => ({ id: 0, faults: [], lnaType: 'separate', showExpected: true, seed: 1, ...extra });
 const level = (c, id, t = 0) => connect(c, id, { dcBlock: true }, t).input.signals[0].dbm + 0.5;
@@ -194,4 +194,18 @@ test('cases: six templates, deterministic from the random source', () => {
 test('a reading needs a whole sweep since the restart', () => {
   assert.equal(freshSweep(0), false);
   assert.equal(freshSweep(1), true);
+});
+
+test('levelPlotPoints uses typed expected levels when the case hides Expected', () => {
+  const log = [{ id: 'ifc1:end', min: -36, max: -36, off: 0 }, { id: 'src:out', min: -25, max: -25, off: 0 }];
+  const hidden = levelPlotPoints(base({ showExpected: false }), log, new Map([['upc:out', -10], ['src:out', -25]]));
+  assert.deepEqual(hidden.expected, [{ id: 'src:out', dbm: -25 }, { id: 'upc:out', dbm: -10 }]);
+  const shown = levelPlotPoints(base(), log, new Map([['upc:out', 99]]));
+  assert.deepEqual(shown.expected.map((p) => p.id), ids);
+  assert.equal(shown.expected.find((p) => p.id === 'upc:out').dbm, expectedLevels().get('upc:out'));
+});
+
+test('levelPlotPoints gives measured min and max in chain order, with the offset taken out', () => {
+  const log = [{ id: 'upc:out', min: -12, max: -12, off: 0 }, { id: 'cpl:out', min: 44, max: 46, off: 40 }];
+  assert.deepEqual(levelPlotPoints(base(), log, new Map()).measured, [{ id: 'upc:out', min: -12, max: -12 }, { id: 'cpl:out', min: 4, max: 6 }]);
 });

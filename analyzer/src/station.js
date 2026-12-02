@@ -54,6 +54,16 @@ export const PICKS = [
 
 export const expectedLevels = () => new Map(POINTS.map((p) => [p.id, p.dbm]));
 
+// Plot data in chain order, offsets taken out: the Expected column when the case shows it, else the learner's typed levels.
+export function levelPlotPoints(c, log, typedExpected) {
+  const levels = c.showExpected ? expectedLevels() : typedExpected;
+  const order = (rows) => rows.sort((a, b) => pointIndex(a.id) - pointIndex(b.id));
+  return {
+    expected: POINTS.filter((p) => levels.has(p.id)).map((p) => ({ id: p.id, dbm: levels.get(p.id) })),
+    measured: order(log.map((r) => ({ id: r.id, min: r.min - r.off, max: r.max - r.off }))),
+  };
+}
+
 const WHERE = { in: 'input', out: 'output', end: 'far end' };
 const LABELS = { 'cpl:out': 'HPA coupler sample port', 'lci:in': 'LNA inject port', 'lci:out': 'Inject coupler to LNA', 'rxt:out': 'Rx line test tee port', 'modem:in': 'Modem IF input' };
 export function pointLabel(id) {

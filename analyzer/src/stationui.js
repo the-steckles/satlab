@@ -1,7 +1,7 @@
 import { mulberry32 } from './engine.js';
 import { DEFAULTS, FREQ_MIN_HZ, FREQ_MAX_HZ, DC_BLOCK_LOSS_DB, POINTS, displayDbm } from './settings.js';
 import { freqOf } from './markers.js';
-import { CHAIN, TEST_POINTS, PICKS, CASES, expectedLevels, makeCase, connect, checkAnswer, freshSweep, pointLabel, meterVolts, readingProblem, hpaOutputDbm, checkHpa } from './station.js';
+import { CHAIN, TEST_POINTS, PICKS, CASES, expectedLevels, makeCase, connect, checkAnswer, freshSweep, pointLabel, meterVolts, readingProblem, hpaOutputDbm, checkHpa, levelPlotPoints } from './station.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const $ = (id) => document.getElementById(id);
@@ -30,7 +30,7 @@ const rowOf = (i) => (i < 8 ? 0 : 1);
 const dyRight = (id) => ({ cpl: -12, lci: 12 }[id] ?? 0);
 
 export function mountStation({ state, panel, setInputSource, onAction }) {
-  const st = { caseIdx: 0, caseObj: null, point: null, note: '', dcBlock: false, meter: false, meterMsg: '', visited: false, picks: new Set() };
+  const st = { caseIdx: 0, caseObj: null, point: null, note: '', dcBlock: false, meter: false, meterMsg: '', visited: false, picks: new Set(), typed: new Map() };
   const specs = $('stSpec'), status = $('stStatus');
   const ring = new Map();
   const tmpl = () => CASES[st.caseIdx];
@@ -96,12 +96,63 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
         if (p.danger) svg('text', { class: 'warn', x: cx, y: py - 14, 'text-anchor': 'middle' }, tp).textContent = '⚠';
         tp.addEventListener('click', (e) => { e.stopPropagation(); plug(p.id); });
         tp.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); plug(p.id); } });
-        ring.set(p.id, tp);
+        ring.set(p.id, [tp]);
       }
     });
     txt((at(4).x + BOX_W + at(5).x) / 2, 10, '≈ +46 dBm (40 W) nominal', 'dangerNote', root);
     txt(at(4).x + BOX_W / 2, 90, '⚠ High power — use the coupler sample port', 'dangerNote', root);
     $('stationBar').prepend(root);
+    drawList();
+  }
+
+  // Phones get the chain as a list: one row per part, each test point a button.
+  function drawList() {
+    const list = document.createElement('div');
+    list.id = 'stList';
+    for (const it of CHAIN) {
+      const row = document.createElement('div'), name = document.createElement('button');
+      name.className = 'stPart';
+      name.textContent = cap(it.name);
+      name.addEventListener('click', () => { specs.textContent = specs.title = specText(it); });
+      row.append(name);
+      for (const p of TEST_POINTS.filter((q) => q.itemId === it.id)) {
+        const b = document.createElement('button'), l = pointName(p.id);
+        b.className = `stTp${p.danger ? ' danger' : ''}`;
+        b.textContent = `${p.danger ? '⚠ ' : ''}${l.startsWith(cap(it.name)) ? l.slice(it.name.length + 1) : l}${p.danger ? ' ≈ +46 dBm' : ''}`;
+        b.setAttribute('aria-label', `${l}, ${ghz(hzOf(p))}${p.danger ? ', high power, about +46 dBm' : ''}`);
+        b.addEventListener('click', () => plug(p.id));
+        ring.get(p.id).push(b);
+        row.append(b);
+      }
+      list.append(row);
+    }
+    $('stSvg').after(list);
+  }
+
+  // Level against chain position: the expected staircase, and the logged points (bars when the level jumps).
+  function drawPlot() {
+    const p = $('stPlot'), W = p.clientWidth || 230, H = p.clientHeight || 100, L = 30, T = 6, B = 14;
+    const { expected, measured } = levelPlotPoints(st.caseObj, state.log, st.typed);
+    p.replaceChildren();
+    p.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const all = [...expected.map((e) => e.dbm), ...measured.flatMap((m) => [m.min, m.max])];
+    svg('text', { x: L, y: H - 3, class: 'cap' }, p).textContent = all.length ? 'Level along the chain: line expected, dots logged' : 'Log readings to plot them along the chain';
+    if (!all.length) return;
+    const lo = Math.floor((Math.min(...all) - 1) / 10) * 10, hi = Math.ceil((Math.max(...all) + 1) / 10) * 10;
+    const x = (id) => L + TEST_POINTS.findIndex((q) => q.id === id) * (W - L - 6) / (TEST_POINTS.length - 1);
+    const y = (v) => T + (hi - v) * (H - T - B - 6) / (hi - lo);
+    for (const v of [hi, lo]) {
+      svg('line', { x1: L, x2: W - 6, y1: y(v), y2: y(v), class: 'grid' }, p);
+      svg('text', { x: L - 3, y: y(v) + 3, class: 'cap', 'text-anchor': 'end' }, p).textContent = String(v).replace('-', '−');
+    }
+    if (expected.length) svg('path', { class: 'exp', d: expected.map((e, i) => (i ? `H${x(e.id)}V${y(e.dbm)}` : `M${x(e.id)} ${y(e.dbm)}`)).join('') }, p);
+    const exp = new Map(expected.map((e) => [e.id, e.dbm]));
+    for (const m of measured) {
+      const g = svg('g', { class: `meas${exp.has(m.id) && m.min < exp.get(m.id) - 3 ? ' low' : ''}` }, p);
+      if (m.max - m.min > 0.5) svg('line', { x1: x(m.id), x2: x(m.id), y1: y(m.min), y2: y(m.max) }, g);
+      else svg('circle', { cx: x(m.id), cy: y(m.max), r: 3 }, g);
+      svg('title', {}, g).textContent = `${pointName(m.id)}: ${num(m.min)}${m.max - m.min > 0.5 ? ` … ${num(m.max)}` : ''} dBm`;
+    }
   }
 
   // The analyzer lead from RF IN to the test point, with the DC block drawn in series when it is on.
@@ -115,7 +166,7 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
   }
 
   function renderStatus() {
-    for (const [id, tp] of ring) tp.classList.toggle('on', id === st.point);
+    for (const [id, els] of ring) els.forEach((e) => e.classList.toggle('on', id === st.point));
     const tune = tmpl().autoTune ? '' : ' Tune the analyzer to the frequency you expect here.';
     status.textContent = st.meter ? st.meterMsg || 'Meter on: click a test point to read its DC volts.'
       : st.point ? `Connected: ${pointName(st.point)}.${st.note ? ` ${st.note}.` : ''}${tune}` : 'Nothing connected';
@@ -126,15 +177,18 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
   function renderLog() {
     const c = st.caseObj, exp = c.showExpected && expectedLevels(c);
     const read = (r) => (r.max - r.min > 0.5 ? `${num(r.min)} … ${num(r.max)}` : num(r.max));
-    $('stLog').innerHTML = `<tr><th>Point</th><th>Read (dBm)</th>${exp ? '<th>Expected</th>' : ''}</tr>${state.log.map((r) =>
-      `<tr><td>${pointName(r.id)}</td><td>${read(r)}</td>${exp ? `<td>${num(exp.get(r.id) + r.off)}</td>` : ''}</tr>`).join('')}`;
+    // Typed levels are kept without the offset, like the Expected column, so they follow a change of offset.
+    const typed = (r) => `<input type="number" step="0.1" data-id="${r.id}" aria-label="Your expected level at ${pointName(r.id)}, dBm" value="${st.typed.has(r.id) ? Number((st.typed.get(r.id) + r.off).toFixed(1)) : ''}">`;
+    $('stLog').innerHTML = `<tr><th>Point</th><th>Read (dBm)</th><th${exp ? '' : ' title="Your expected level: work it out from the part specs and type it in"'}>Expected</th></tr>${state.log.map((r) =>
+      `<tr><td>${pointName(r.id)}</td><td>${read(r)}</td><td>${exp ? num(exp.get(r.id) + r.off) : typed(r)}</td></tr>`).join('')}`;
     $('stLogBox').scrollTop = 1e9;
+    drawPlot();
   }
 
   function newCase(seedFn) {
     const t = tmpl();
     st.caseObj = makeCase(t, mulberry32(seedFn()));
-    st.point = null; st.picks.clear(); state.log = [];
+    st.point = null; st.picks.clear(); st.typed.clear(); st.meterMsg = ''; state.log = [];
     $('stText').textContent = t.text;
     $('stMsg').textContent = '';
     $('stResult').textContent = '';
@@ -159,6 +213,7 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
   }
 
   function plug(id) {
+    $('stHow').open = false; // the open how-to covers the bottom of the screen
     if (st.meter) {
       st.meterMsg = `Meter at ${pointName(id)}: ${meterVolts(st.caseObj, id).toFixed(1)} V DC`;
       return renderStatus();
@@ -185,12 +240,13 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
     if (!state.markers.length) panel.commit({ ...state.s, markers: [{ mode: 'normal', idx: (POINTS - 1) / 2, trace: 0 }] });
     onAction('peak', 0); // marker 1 may sit on noise; always read the CW
     const s = state.s, m = state.markers[0], tr = state.traces[m.trace ?? 0], v = tr[m.idx];
-    const live = [...tr].filter(Number.isFinite).sort((a, b) => a - b);
+    const live = [...tr].filter(Number.isFinite).sort((a, b) => a - b), expectHz = hzOf(TEST_POINTS.find((p) => p.id === st.point));
     const problem = readingProblem({
       overload: state.overload, uncal: state.c.uncal, toneDbm: v, floorDbm: live[live.length >> 1],
-      peakHz: freqOf(m.idx, s), expectHz: hzOf(TEST_POINTS.find((p) => p.id === st.point)), binHz: s.spanHz / (POINTS - 1),
+      peakHz: freqOf(m.idx, s), expectHz, binHz: s.spanHz / (POINTS - 1),
     });
-    if (problem) return msg(problem);
+    const offScreen = Math.abs(expectHz - s.centerHz) > s.spanHz / 2;
+    if (problem) return msg(offScreen && problem.startsWith('Tone') ? 'Tune the analyzer to the frequency you expect here.' : problem);
     msg('');
     const dbm = displayDbm(v, s), off = s.refOffsetDb, r = state.log.find((x) => x.id === st.point);
     // A new offset starts the row again, so min and max never mix offsets.
@@ -204,7 +260,7 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
     enter() {
       $('stHow').open = !st.visited; // open on the first visit this session only
       st.visited = true;
-      setInputSource(source); renderStatus();
+      setInputSource(source); renderStatus(); drawPlot(); // the plot is sized from its box, hidden until now
     },
     reset() {
       panel.commit({ ...DEFAULTS });
@@ -217,6 +273,11 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
       $('stCase').addEventListener('change', (e) => { st.caseIdx = Number(e.target.value); newCase(() => st.caseIdx * 1000 + 1); });
       $('stNew').addEventListener('click', () => newCase(() => Math.floor(Math.random() * 2 ** 32)));
       $('stLogBtn').addEventListener('click', logReading);
+      $('stLog').addEventListener('input', (e) => {
+        const id = e.target.dataset.id, v = parseFloat(e.target.value);
+        if (Number.isFinite(v)) st.typed.set(id, v - state.log.find((r) => r.id === id).off); else st.typed.delete(id);
+        drawPlot();
+      });
       $('stDcBlock').addEventListener('change', (e) => {
         st.dcBlock = e.target.checked;
         drawHookup();
