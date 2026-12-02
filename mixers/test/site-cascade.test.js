@@ -116,6 +116,22 @@ test('review focus 1: an empty site gives empty rows and no NaN anywhere', () =>
   assert.equal(siteVerdict(s).pass, true);
 });
 
+test('review focus 1: a carrier at the LO or with a non-finite feed gives a flagged lost row, not a throw', () => {
+  const carriers = [...DEFAULT_SITE.carriers, { ...DEFAULT_SITE.carriers[0], fMHz: 2450 }, { ...DEFAULT_SITE.carriers[1], feedDbm: -Infinity }];
+  const s = site({ carriers });
+  const rows = runSite(s, 'clear').carriers;
+  for (const r of rows.slice(3)) {
+    assert.equal(r.noSignal, true);
+    assert.equal(r.cDbm, -Infinity);
+    assert.equal(r.state, 'lost');
+    assert.ok(!Number.isNaN(r.esN0Db) && !Number.isNaN(r.marginDb));
+  }
+  assert.ok(rows.slice(0, 3).every((r) => r.noSignal === false));
+  const v = siteVerdict(s);
+  assert.deepEqual(v.carriers.slice(3).map((c) => c.pass), [false, false]);
+  assert.equal(v.pass, false);
+});
+
 test('review focus 5: with the OOBE limiting a carrier, reason is oobe and not a dB value', () => {
   const s = site({ interferers: [full('macro5g', { distanceM: 200, oobeDbmPerMHz: 10 })] });
   const id = runSite(s, 'clear').carriers.find((c) => c.state !== 'locked').id;

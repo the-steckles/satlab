@@ -94,16 +94,18 @@ export function runSite(site, state, { noProducts = false, atten = null } = {}) 
 
   const ids = new Set(carriers.map((c) => c.id));
   const rows = carriers.map((c) => {
+    // No IF block when the carrier sits at the LO or its feed level is not finite: the row stays, with no signal.
     const b = ifOut.find((x) => x.id === c.id), rs = c.rsMsps * 1e6, half = (rs * (1 + c.rolloff)) / 2;
+    const fIf = b ? b.fHz : Math.abs(c.fMHz * 1e6 - LO_HZ), cDbm = b ? b.avgDbm : -Infinity;
     const terms = ifOut.filter((x) => !ids.has(x.id))
-      .map((x) => ({ label: x.label, kind: x.kind, mw: (dbmToMw(x.avgDbm) * overlapFraction(x, b.fHz - half, b.fHz + half)) / (1 + c.rolloff) }))
+      .map((x) => ({ label: x.label, kind: x.kind, mw: (dbmToMw(x.avgDbm) * overlapFraction(x, fIf - half, fIf + half)) / (1 + c.rolloff) }))
       .filter((t) => t.mw > 0).sort((p, q) => q.mw - p.mw);
     const nMw = n * rs, iMw = terms.reduce((t, x) => t + x.mw, 0);
-    const esN0Db = b.avgDbm - mwToDbm(nMw + iMw), needDb = MODCODS[c.modcod];
+    const esN0Db = cDbm - mwToDbm(nMw + iMw), needDb = MODCODS[c.modcod];
     return {
-      id: c.id, fMHz: c.fMHz, cDbm: b.avgDbm, nDbm: mwToDbm(nMw), iDbm: mwToDbm(iMw), esN0Db, needDb, marginDb: esN0Db - needDb,
+      id: c.id, fMHz: c.fMHz, cDbm, nDbm: mwToDbm(nMw), iDbm: mwToDbm(iMw), esN0Db, needDb, marginDb: esN0Db - needDb,
       state: receiverState(esN0Db, needDb), iBreakdown: terms.map((t) => ({ label: t.label, kind: t.kind, dBm: mwToDbm(t.mw) })),
-      outOfBand: carrierOutOfBand(c),
+      outOfBand: carrierOutOfBand(c), noSignal: !b,
     };
   });
 
