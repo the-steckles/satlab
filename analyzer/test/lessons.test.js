@@ -55,8 +55,8 @@ const CASES = {
       st.traces[0].fill(mid, a + 1, b); st.traces[0][a] = st.traces[0][b] = -30;
       return withMarkers(st, [F + 20e3]);
     };
-    // the dip shows, and Next Peak took the marker to a tone
-    return [[v(-35), set('nextPeak')], [v(-31), set('nextPeak')]];
+    // a 6 dB dip shows (deep enough for Next Pk Left/Right), and a peak key took the marker to a tone
+    return [[v(-37), set('nextPeak')], [v(-34), set('nextPeak')]];
   },
   sweep: () => {
     const v = (sweepS) => withMarkers(make({ gen: tone(F, -30), s: { centerHz: F, spanHz: 1e6, sweepAuto: false, sweepS } }), [F]);
@@ -253,7 +253,7 @@ test('learner text has no semicolons, no grid or middle line, and never says jus
     assert.ok(!t.includes(';'), `${name} has a semicolon`);
     assert.doesNotMatch(t, /\bgrid\b|middle line/i, name);
     assert.doesNotMatch(t, /(?<!noise )\bfloor\b/i, `${name}: say "the noise floor"`);
-    assert.doesNotMatch(t, /\bthe noise\b(?! floor| marker| figure|-like| power| softkey)/i, `${name}: say "the noise floor"`);
+    assert.doesNotMatch(t, /\bthe noise\b(?! floor| marker| figure|-like| power| softkey)|\bnoise level/i, `${name}: say "the noise floor"`);
   }
 });
 

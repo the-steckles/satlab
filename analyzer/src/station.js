@@ -150,13 +150,13 @@ const LNA_GAIN = { kind: 'lowGain', itemId: 'lna', dbMin: 8, dbMax: 12 };
 
 export const CASES = [
   { id: 1, name: 'Weak signal', showExpected: true, autoTune: true, faults: [IF_CABLE],
-    text: 'The loopback signal comes back too weak. Probe along the path and log each level. Compare each logged level with the Expected column, in the reading log at the bottom of the page. The level drops where the fault is. Expected already allows for the coupling at coupler and tee ports, so compare the reading as it is. Add the coupling back (or set Ref Lvl Offset) only to know the real line level.' },
+    text: 'The loopback signal comes back too weak. Probe along the path and log each level. Compare each reading with the Expected column in the reading log to the right. The level drops where the fault is. Expected already allows for coupler and tee ports, so compare readings as they are.' },
   { id: 2, name: 'Weak signal again', showExpected: true, autoTune: true, askHpa: true, faults: [UPC_GAIN],
     text: 'Weak again, with a different fault. Probe, log and compare with Expected. Also report the HPA output in the box below. The HPA output is too hot to connect to, so work from the coupler sample port.' },
   { id: 3, name: 'Level jumps', showExpected: true, faults: [XLT_CONN],
     text: 'The level keeps jumping. Watch the trace live at each point and log it several times: the log keeps the lowest and highest reading. Where does it start?' },
   { id: 4, name: 'No Expected column', showExpected: false, faults: [RX_CABLE], lnaType: 'dcOverCoax',
-    text: 'No Expected column: work the levels out from the part specs (hover over a part). This LNA is powered over its cable: the downconverter sends 15 V DC up the Rx line. Opening that line to connect unpowers the LNA, so compare the two test tees on the Rx cable, with the DC block in. The Meter button, in the bar under the station diagram, shows where DC is.' },
+    text: 'No Expected column: work the levels out from the part specs (hover over a part). This LNA gets 15 V DC up the Rx cable, so opening that cable unpowers the LNA. Instead, compare the two test tees on the Rx cable, with the DC block in. The Meter button shows where DC is.' },
   { id: 5, name: 'Specs only', showExpected: false, faults: [LNA_GAIN], lnaType: 'separate',
     text: 'No Expected column. Find the fault from the part specs: hover over the parts.' },
   { id: 6, name: 'Two faults', showExpected: false, faults: [IF_CABLE, UPC_GAIN, XLT_CONN, RX_CABLE, LNA_GAIN], pick: 2, lnaType: 'random',

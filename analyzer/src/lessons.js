@@ -52,7 +52,7 @@ function dipped(st) {
   const low = Math.min(levelAt(t, s, f1, 1), levelAt(t, s, f2, 1));
   let min = Infinity;
   for (let i = a + 1; i < b; i++) { if (!Number.isFinite(t[i])) return false; min = Math.min(min, t[i]); }
-  return min <= low - 3;
+  return min <= low - 6; // Next Pk Left/Right need a 6 dB excursion to see two peaks
 }
 
 // The mixer's intermodulation products (frontEnd adds them after the input signals), all within 3 dB of the mean noise or below.
@@ -140,7 +140,7 @@ export const LESSONS = [
   L('resolve', 'RBW resolves close tones', ['BW', 'PEAK'],
     {
       what: 'Two −30 dBm tones sit 20 kHz apart, one each side of the center of the analyzer screen. The Res BW label, at the bottom-left of the analyzer screen, shows #Res BW 30 kHz, set by hand. The 30 kHz filter is wider than the 20 kHz gap between the tones, so the responses of the two tones merge into one hump.',
-      do: `Press BW, then the Res BW softkey, and lower the resolution bandwidth until a dip shows between two peaks. Then press PEAK to put Marker 1 on one tone. If Marker 1 is on the left tone, press the Next Pk Right softkey, ${SK}. If Marker 1 is on the right tone, press the Next Pk Left softkey. Marker 1 hops to the other tone.`,
+      do: `Press BW, then the Res BW softkey, and lower the resolution bandwidth until a dip at least 6 dB deep shows between two peaks. Next Pk Left and Next Pk Right need that 6 dB dip to tell the two peaks apart. Then press PEAK to put Marker 1 on one tone. If Marker 1 is on the left tone, press the Next Pk Right softkey, ${SK}. If Marker 1 is on the right tone, press the Next Pk Left softkey. Marker 1 hops to the other tone.`,
       after: `At 10 kHz or less there are two peaks. To tell two signals apart, the resolution bandwidth must be narrower than their spacing. The narrower filter also lowered the noise floor. Next Pk Right and Next Pk Left move the marker to the nearest peak on that side. Next Peak moves the marker to the next lower peak, wherever it is. To go back to Auto, press the Res BW Auto/Man softkey, ${SK}.`,
     },
     (st, seen) => dipped(st) && seen.has('nextPeak') && [t1(st), t1(st) + st.gen.tone2.offsetHz].some((f) => markerNear(st, f, 2 * binHz(st.s))),
@@ -190,9 +190,9 @@ export const LESSONS = [
     { setup: () => ({ s: { centerHz: 1e9, spanHz: 100e6, refDbm: -20, ...SW }, gen: { ...tone(F, -30), burst: { on: true } } }), spots: ['trace', 'freq'] }),
   L('markers', 'Delta and noise markers', ['PEAK', 'MKR'],
     {
-      what: 'This step has two separate parts. Part 1 uses a Delta marker, which reads the difference between a reference point and the marker itself. The reference point shows on the trace as a hollow diamond labeled 1R, just below the marker. Part 2 uses a Noise marker, which reads the noise floor as power per hertz (dBm/Hz). A reading per hertz stays the same when the Res BW changes. Both readings show in the marker readout, at the top-right of the analyzer screen.',
+      what: 'This step has two separate parts. Part 1 uses a Delta marker, which reads the difference between a reference point and the marker itself. After you press the Delta softkey, a hollow diamond marks the reference point on the trace, with the label 1R just under that diamond. Part 2 uses a Noise marker, which reads the noise floor as power per hertz (dBm/Hz). A reading per hertz stays the same when the Res BW changes. Both readings show in the marker readout, at the top-right of the analyzer screen.',
       do: `Part 1, Delta marker: press PEAK, then MKR, then the Delta softkey, ${SK}. Δ1 starts on 1R and reads 0 Hz and 0 dB. Turn the knob to move Δ1 down the side of the tone. Part 2, Noise marker: press the Marker 2 softkey, turn the knob to move Marker 2 well away from the tone onto the noise floor, and press the Noise softkey. The Off softkey removes the selected marker.`,
-      after: 'Part 1: Δ1 read its distance in frequency and its level below the tone. Part 2: Marker 2 reads about −140 dBm/Hz. A Noise marker switches the detector to averaged power, and the Det label at the top-left of the analyzer screen shows Det Avg Pwr (Noise Mkr). Averaged power gives the true noise level. Many analyzers keep the Noise marker under a Marker Function key.',
+      after: 'Part 1: Δ1 read its distance in frequency and its level below the tone. Part 2: Marker 2 reads about −140 dBm/Hz. A Noise marker switches the detector to averaged power, and the Det label at the top-left of the analyzer screen shows Det Avg Pwr (Noise Mkr). Averaged power gives the true level of the noise floor. Many analyzers keep the Noise marker under a Marker Function key.',
     },
     (st) => {
       const tones = signals(st).filter((x) => x.kind === 'cw'), m = st.s.markers;
@@ -215,7 +215,7 @@ export const LESSONS = [
     {
       what: 'The Sweep label, at the bottom-right of the analyzer screen, ends in (FFT). A swept analyzer moves one narrow filter across the span, and at 100 Hz Res BW that would take 25 s here. FFT mode captures a slice of spectrum at once and computes every point from that capture, in about 20 ms. So at a narrow Res BW, Auto picks FFT.',
       do: `Press SWEEP, then the Sweep Type softkey, ${SK}, until it shows Swept. Watch the sweep for at least 3 s. The analyzer screen shows a sweep in 10 s at most, and an orange note at the top-left inside the plot gives the real time. Then press Sweep Type again for FFT.`,
-      after: `FFT mode gave the same Res BW and the same noise floor, about 1000 times faster. The catch: in this lab, one FFT capture sees only about 70 dB below its strongest signal. Real analyzers narrow the capture to protect weak signals, but this one does not, so the next step shows that limit. Try the Single softkey, ${SK}, which runs one sweep and stops, and the Continuous softkey below it.`,
+      after: `FFT mode gave the same Res BW and the same noise floor, about 1000 times faster. The catch: in this lab, one FFT capture sees only about 70 dB below its strongest signal. Real analyzers narrow the capture to protect weak signals, but this one does not, so the next step shows that limit. Try the Single softkey, ${SK}, which runs one sweep and stops, and the Continuous softkey next to it.`,
     },
     (st, seen) => st.sweptS >= 3 && st.c.type === 'fft' && seen.has('sweep:type:fft'),
     // −50 dBm: the FFT floor (70 dB under the tone) matches the swept floor, so only the speed changes.
