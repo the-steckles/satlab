@@ -49,7 +49,7 @@ const BY_TYPE = {
 };
 const PRE_FIELDS = [['lossDb', 'Insertion loss (dB)'], ['stopDb', 'Stopband limit (dB below the passband)'], ['rejectionDb', 'Rejection at 3980 MHz (dB)']];
 const OIP3_NOTE = 'Real parts seldom have OIP3 this far from P1dB + 10 dB.';
-const OOBE_TEXT = 'A filter at your site can’t fix this. Out-of-band emission from a 5G transmitter lands inside your receive band, so it must be reduced at the source.';
+const OOBE_TEXT = 'A filter at your site can’t fix this. Out-of-band emission from a 5G transmitter lands inside your receive band, so the emission must be reduced at the source.';
 const STATE_RULE = 'Locked needs at least 1 dB of margin. Marginal is 0 to 1 dB. Below the need the FEC fails. Below −3 dB the demodulator loses the carrier.';
 
 const getPath = (o, path) => path.split('.').reduce((x, k) => x[k], o);
@@ -316,9 +316,9 @@ export function mountSite({ suite, onLessonChange }) {
       add(i.type === 'radar' ? 'Feed, main-beam peak' : 'Feed, average', `${fmt(level)} dBm`, feedWhy);
       add('Off-axis angle', `${fmt(g.offAxisDeg)}°`, `Angle between the dish pointing (azimuth ${fmt(site.dish.azDeg)}°, elevation ${fmt(site.dish.elDeg)}°) and the arrival direction (bearing ${fmt(i.bearingDeg)}°, elevation ${fmt(arrivalEl, 2)}°) = ${fmt(g.offAxisDeg)}°.`);
       add('Dish gain', `${fmt(g.dishGainDbi)} dBi`, `Dish gain at ${fmt(g.offAxisDeg)}° off axis for a ${fmt(site.dish.diameterM)} m dish at ${fmt(i.fMHz, 0)} MHz = ${fmt(g.dishGainDbi)} dBi.`);
-      add('LNA roll-off', `${fmt(roll)} dB`, `Assumption: the LNA gain falls ${fmt(site.lna.oobSlopeDbPerGHz)} dB per GHz outside 3400 to 4200 MHz, up to 40 dB. Edit it on the LNA in the chain.`);
+      add('LNA roll-off', `${fmt(roll)} dB`, `Assumption: the LNA gain falls ${fmt(site.lna.oobSlopeDbPerGHz)} dB per GHz outside 3400 to 4200 MHz, up to 40 dB. Edit the roll-off on the LNA in the chain.`);
       add('LNA output', out ? `${fmt(out.avgDbm)} dBm` : '—', outWhy);
-      if (o) add('Out-of-band emission at the feed', `${fmt(o.avgDbm)} dBm`, `Emission of ${fmt(i.oobeDbmPerMHz)} dBm per MHz over 4000 to 4200 MHz, through the same path and dish gain at 4100 MHz = ${fmt(o.avgDbm)} dBm. No filter at the site removes it.`);
+      if (o) add('Out-of-band emission at the feed', `${fmt(o.avgDbm)} dBm`, `Emission of ${fmt(i.oobeDbmPerMHz)} dBm per MHz over 4000 to 4200 MHz, through the same path and dish gain at 4100 MHz = ${fmt(o.avgDbm)} dBm. No filter at the site removes the emission.`);
       card.append(head, grid, dl);
       return card;
     }));
@@ -334,8 +334,8 @@ export function mountSite({ suite, onLessonChange }) {
     function formulas(b) {
       const m = b.math;
       if (!m) {
-        return [`Level at the IF = ${fmt(b.avgDbm)} dBm. This signal is below the LO, so it converts through the image response.`,
-          `IF = ${LO_MHZ} − f = ${mhz(b.fHz)} MHz.`, `The image keeps the width of the signal it came from: ${w(b)} MHz.`];
+        return [`Level at the IF = ${fmt(b.avgDbm)} dBm. This signal is below the LO, so the signal converts through the image response.`,
+          `IF = ${LO_MHZ} − f = ${mhz(b.fHz)} MHz.`, `The image keeps the width of the original signal: ${w(b)} MHz.`];
       }
       const inputs = `Inputs: ${m.inputs.map((x) => `${nice(x.label)} ${fmt(x.dBm)} dBm at ${F(x)} MHz, ${B(x)} MHz wide`).join(', and ')}.`;
       if (m.rule === 'spur') {
@@ -398,7 +398,7 @@ export function mountSite({ suite, onLessonChange }) {
     $('siteLessonTitle').textContent = l.title;
     if (!(S.lesson in m.text)) { // some steps run the model again, so each step's text is worked out once per site
       try { m.text[S.lesson] = l.text({ site: S.site, results: { runs: m.runs, verdict: m.verdict } }); } catch { // the step reads carriers the learner may have removed
-        m.text[S.lesson] = 'This step talks about carriers or interferers that are no longer in the setup. Use Restore lesson settings to bring them back.';
+        m.text[S.lesson] = 'This step talks about carriers or interferers that are no longer in the setup. Use Restore lesson settings to bring the carriers and interferers back.';
       }
     }
     suite.text($('siteLessonText'), m.text[S.lesson]);

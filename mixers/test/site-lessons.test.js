@@ -118,3 +118,45 @@ test('every new glossary term has a definition that follows the writing rules', 
     assert.doesNotMatch(TERMS[term], PRONOUNS, term);
   }
 });
+
+// Every string literal in ui.js, with each ${...} read as "0", so sentences built from templates are checked whole.
+// shortcut: regex literals are read as code, fine while no regex in ui.js holds a quote or a backtick.
+function stringsOf(src) {
+  const out = [], BS = String.fromCharCode(92);
+  const code = (i, inner) => { // returns the index of the } that closes an interpolation
+    for (let depth = 0; i < src.length; i++) {
+      const ch = src[i];
+      if (ch === '/' && src[i + 1] === '/') i = src.indexOf('\n', i);
+      else if (ch === "'" || ch === '"') {
+        let s = '';
+        for (i++; src[i] !== ch; i++) s += src[i] === BS ? src[++i] : src[i];
+        out.push(s);
+      } else if (ch === '`') i = template(i + 1);
+      else if (ch === '{') depth++;
+      else if (ch === '}' && depth-- === 0 && inner) return i;
+    }
+    return i;
+  };
+  const template = (i) => { // returns the index of the closing backtick
+    let s = '';
+    for (; src[i] !== '`'; i++) {
+      if (src[i] === BS) s += src[++i];
+      else if (src[i] === '$' && src[i + 1] === '{') { s += '0'; i = code(i + 2, true); }
+      else s += src[i];
+    }
+    out.push(s);
+    return i;
+  };
+  code(0, false);
+  return out;
+}
+
+test('the fixed on-screen strings in ui.js follow the writing rules', () => {
+  const sentences = stringsOf(ui).filter((s) => /[a-z] [a-z]/i.test(s));
+  assert.ok(sentences.some((s) => s.includes('must be reduced at the source')), 'the scan reaches OOBE_TEXT');
+  assert.ok(sentences.some((s) => s.includes('through the image response')), 'the scan reaches template text');
+  for (const s of sentences) {
+    assert.deepEqual(learnerTextFaults(s), [], s);
+    assert.ok(!PRONOUNS.test(s), `pronoun in: ${s}`);
+  }
+});
