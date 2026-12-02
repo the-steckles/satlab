@@ -25,6 +25,7 @@ export function createUndo(limit = 50) {
   return {
     push(s, key) { const st = of(key); st.push(s); if (st.length > limit) st.shift(); },
     pop: (key) => of(key).pop() ?? null,
+    clear: (key) => { stacks.delete(key); },
   };
 }
 
@@ -65,7 +66,13 @@ export const PARAMS = {
   }),
   cfStep: P('cfStepHz', 'CF Step', 'Hz', 'MHz', 0, FREQ_MAX_HZ, { get: (s) => s.cfStepHz || s.spanHz / 10, knobStep: (s) => (s.cfStepHz || s.spanHz / 10) / 10 }),
   span: P('spanHz', 'Span', 'Hz', 'MHz', MIN_SPAN_HZ, FREQ_MAX_HZ - FREQ_MIN_HZ, { next: next125 }),
-  ref: P('refDbm', 'Ref Level', 'dBm', 'dBm', -150, MAX_INPUT_DBM, { knobStep: () => 1 }),
+  // Shown and entered in displayed terms; stored input-referred, so auto atten still follows the real input.
+  ref: P('refDbm', 'Ref Level', 'dBm', 'dBm', -150 - 100, MAX_INPUT_DBM + 100, {
+    get: (s) => +(s.refDbm + s.refOffsetDb).toFixed(3),
+    set: (s, v) => ({ ...s, refDbm: Math.min(MAX_INPUT_DBM, Math.max(-150, v - s.refOffsetDb)) }),
+    knobStep: () => 1,
+  }),
+  refOffset: P('refOffsetDb', 'Ref Lvl Offset', 'dB', 'dB', -100, 100, { knobStep: () => 1 }),
   dbDiv: P('dbPerDiv', 'dB/div', 'dB', 'dB', 1, 20, { next: stepsNext([1, 2, 5, 10]) }),
   atten: P('attenDb', 'Atten', 'dB', 'dB', 0, ATTEN_MAX_DB, {
     get: (s, c) => c.attenDb, set: (s, v) => ({ ...s, attenDb: v, attenAuto: false }), knobStep: () => ATTEN_STEP_DB,
@@ -91,7 +98,8 @@ export const PARAMS = {
 };
 
 // ---- menus -----------------------------------------------------------------
-const K = (label, show, extra = {}) => ({ label, show, ...extra });
+// pressed: a param key while it is the knob's job; toggles are never pressed.
+const K = (label, show, extra = {}) => ({ label, show, pressed: (s, c, ui = {}) => !!extra.param && extra.param === ui.active, ...extra });
 const val = (p, fmt) => (s, c, ui = {}) => fmt(p.get(s, c, ui));
 const on = (b) => (b ? 'On' : 'Off');
 const autoMan = (label, p, autoKey, cKey, fmt) => K(label, (s, c) => `${s[autoKey] ? 'Auto' : 'Man'} ${fmt(c[cKey])}`, {
@@ -105,11 +113,13 @@ const NAME = { normal: 'Normal', peak: 'Peak', sample: 'Sample', average: 'Avera
 const det = (label, d) => K(label, (s) => (s.detector === d ? 'on' : ''), { toggle: (s) => ({ ...s, detector: d }) });
 const mkn = (n) => K(`Marker ${n + 1}`, (s, c, ui = {}) => `${s.markers[n]?.mode ?? 'off'}${(ui.marker ?? 0) === n ? ' *' : ''}`, {
   toggle: (s, c, ui) => { ui.marker = n; return s.markers[n] ? s : setMarker(s, n, {}); },
+  pressed: (s, c, ui = {}) => (ui.marker ?? 0) === n,
 });
 const mkm = (label, m) => K(label, (s, c, ui = {}) => (mk(s, ui)?.mode === m ? 'on' : ''), {
   toggle: (s, c, ui = {}) => {
-    const n = ui.marker ?? 0, cur = mk(s, ui);
-    const patch = m === 'delta' ? { mode: m, refIdx: cur?.idx ?? (POINTS - 1) / 2, idx: Math.min(POINTS - 1, (cur?.idx ?? 500) + 50) } : { mode: m };
+    const n = ui.marker ?? 0, idx = mk(s, ui)?.idx ?? (POINTS - 1) / 2;
+    // Delta starts on its reference, reading 0 Hz / 0 dB, as on a real analyzer.
+    const patch = m === 'delta' ? { mode: m, refIdx: idx, idx } : { mode: m };
     return setMarker(s, n, patch);
   },
 });
@@ -132,6 +142,7 @@ export const MENUS = {
     K('Atten', val(PARAMS.atten, dB), { param: PARAMS.atten }),
     autoMan('Atten Auto/Man', PARAMS.atten, 'attenAuto', 'attenDb', dB),
     K('Preamp', (s) => on(s.preamp), { toggle: (s) => ({ ...s, preamp: !s.preamp }) }),
+    K('Ref Lvl Offset', (s) => `${s.refOffsetDb.toFixed(1)} dB`, { param: PARAMS.refOffset }),
   ],
   BW: [
     K('Res BW', val(PARAMS.rbw, fmtHz), { param: PARAMS.rbw }),
@@ -195,6 +206,17 @@ export const HARD_KEYS = [
   ['Marker', ['MKR', 'PEAK', 'MKR→']],
 ];
 
+const firstParam = (menuKey) => MENUS[menuKey].find((k) => k.param)?.param;
+// A hard key opens its menu; after PEAK the knob moves the marker, as on a Keysight.
+export function afterHardKey(key, ui, s) {
+  const next = { ...ui, menu: key, entry: '', active: firstParam(key) ?? ui.active };
+  if (key === 'PEAK') {
+    if (!s.markers[next.marker]) next.marker = 0; // the selected marker was turned off: use marker 1
+    next.active = PARAMS.mkrFreq;
+  }
+  return next;
+}
+
 // ---- DOM -------------------------------------------------------------------
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const UNIT_SLOTS = ['GHz', 'MHz', 'kHz', 'Hz', 'dBm'];
@@ -249,7 +271,7 @@ export function mountPanel({ getState, onChange, onAction }) {
       const k = menu[i]; b.hidden = !k;
       if (!k) { b.onclick = null; b.children[0].textContent = b.children[1].textContent = ''; return; }
       b.children[0].textContent = k.label; b.children[1].textContent = k.show(s, c, ui);
-      b.setAttribute('aria-pressed', String(!!k.param && k.param === ui.active));
+      b.setAttribute('aria-pressed', String(k.pressed(s, c, ui)));
       b.onclick = () => press(k);
     });
     const p = ui.active;
@@ -318,11 +340,9 @@ export function mountPanel({ getState, onChange, onAction }) {
     for (const key of keys) {
       const b = el('button', null, key); b.dataset.key = key; hardBtns[key] = b;
       b.onclick = () => {
-        ui.menu = key; ui.entry = '';
-        ui.active = MENUS[key].find((k) => k.param)?.param ?? ui.active;
+        const { s } = getState();
+        Object.assign(ui, afterHardKey(key, ui, s));
         if (key === 'PEAK') {
-          const { s } = getState();
-          if (!s.markers[ui.marker]) ui.marker = 0; // the selected marker was turned off: use marker 1
           if (!s.markers.length) commit(setMarker(s, 0, {}));
           onAction('peak', ui.marker);
         }
@@ -367,6 +387,12 @@ export function mountPanel({ getState, onChange, onAction }) {
       if (m) ui.menu = m;
       render();
     },
+    selection: () => ({ marker: ui.marker, trace: ui.trace }),
+    resetUi(menuKey) {
+      Object.assign(ui, { marker: 0, trace: 0, menu: menuKey, active: firstParam(menuKey) ?? PARAMS.center, entry: '', flash: '' });
+      render();
+    },
+    clearUndo: (tab) => undo.clear(tab),
     highlight(names) { for (const [k, b] of Object.entries(hardBtns)) b.classList.toggle('spot', names.includes(k)); },
     refresh: render,
     commit, // the one path for settings changes, so screen clicks and marker moves are undoable too

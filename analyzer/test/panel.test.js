@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseEntry, createUndo, MENUS, PARAMS, HARD_KEYS } from '../src/panel.js';
-import { DEFAULTS, couple, FREQ_MIN_HZ, FREQ_MAX_HZ } from '../src/settings.js';
+import { parseEntry, createUndo, MENUS, PARAMS, HARD_KEYS, afterHardKey } from '../src/panel.js';
+import { DEFAULTS, couple, displayDbm, FREQ_MIN_HZ, FREQ_MAX_HZ } from '../src/settings.js';
 
 test('parseEntry applies units, default units and rejects out-of-range', () => {
   assert.equal(parseEntry('14.25', 'GHz', PARAMS.center), 14.25e9);
@@ -51,6 +51,50 @@ test('Sweep Time to Man seeds the manual value from the coupled one', () => {
   assert.equal(next.sweepS, couple(s).sweepS);
   assert.ok(next.sweepS > 0);
   assert.equal(key.toggle(next, couple(next)).sweepAuto, true);
+});
+
+test('Ref Lvl Offset round trip', () => {
+  const s = { ...DEFAULTS, refOffsetDb: 40 };
+  const next = PARAMS.ref.set(s, 46);
+  assert.equal(next.refDbm, 6);
+  assert.equal(PARAMS.ref.get(next), 46);
+  assert.equal(couple(next).attenDb, couple({ ...DEFAULTS, refDbm: 6 }).attenDb); // auto atten follows the input-referred ref
+  assert.equal(displayDbm(-30, s), 10);
+  assert.ok(MENUS.AMPTD.some((k) => k.label === 'Ref Lvl Offset' && k.param === PARAMS.refOffset));
+});
+
+test('Delta starts on the marker at 0 Hz / 0 dB', () => {
+  const s = { ...DEFAULTS, markers: [{ mode: 'normal', idx: 300, trace: 0 }] };
+  const delta = MENUS.MKR.find((k) => k.label === 'Delta');
+  const m = delta.toggle(s, couple(s), { marker: 0 }).markers[0];
+  assert.deepEqual({ mode: m.mode, idx: m.idx, refIdx: m.refIdx }, { mode: 'delta', idx: 300, refIdx: 300 });
+});
+
+test('PEAK makes the marker frequency the knob\'s job', () => {
+  const ui = afterHardKey('PEAK', { menu: 'FREQ', active: PARAMS.center, entry: '12', marker: 2 }, { ...DEFAULTS, markers: [] });
+  assert.equal(ui.active, PARAMS.mkrFreq);
+  assert.equal(ui.marker, 0); // the selected marker is off, so marker 1
+  assert.equal(ui.menu, 'PEAK');
+  assert.equal(ui.entry, '');
+  assert.equal(afterHardKey('BW', ui, DEFAULTS).active, PARAMS.rbw);
+});
+
+test('the selected marker\'s softkey is pressed', () => {
+  const key = (label) => MENUS.MKR.find((k) => k.label === label);
+  const c = couple(DEFAULTS);
+  assert.equal(key('Marker 2').pressed(DEFAULTS, c, { marker: 1 }), true);
+  assert.equal(key('Marker 1').pressed(DEFAULTS, c, { marker: 1 }), false);
+  assert.equal(key('Mkr Freq').pressed(DEFAULTS, c, { active: PARAMS.mkrFreq }), true);
+  assert.equal(key('Delta').pressed(DEFAULTS, c, { marker: 0 }), false);
+  for (const menu of Object.values(MENUS)) for (const k of menu) assert.equal(typeof k.pressed, 'function', k.label);
+});
+
+test('undo clear empties one tab\'s history', () => {
+  const u = createUndo(); const a = { v: 1 }, b = { v: 2 };
+  u.push(a, 'learn'); u.push(b, 'bench');
+  u.clear('learn');
+  assert.equal(u.pop('learn'), null);
+  assert.equal(u.pop('bench'), b);
 });
 
 test('DET menu has Auto, Normal, Peak, Sample, Average and Avg Type Auto/Log/Power', () => {

@@ -1,10 +1,10 @@
 import { mountSuite, parseLesson, writeLesson } from '../../lib/suite.js';
 import { attachPlotPointer, freqAt, boxView } from '../../lib/analyzer.js';
-import { DEFAULTS, couple, POINTS, FREQ_MIN_HZ, FREQ_MAX_HZ, MIN_SPAN_HZ, FFT_SEG_HZ, DISPLAY_CAP_S, DC_BLOCK_LOSS_DB } from './settings.js';
+import { DEFAULTS, couple, displayDbm, POINTS, FREQ_MIN_HZ, FREQ_MAX_HZ, MIN_SPAN_HZ, FFT_SEG_HZ, DISPLAY_CAP_S, DC_BLOCK_LOSS_DB } from './settings.js';
 import { sweepRange, frontEnd, combine, mulberry32, checkInput } from './engine.js';
 import { peakIndex, nextPeakIndex, freqOf, noiseMarkerDbmHz, channelPowerDbm } from './markers.js';
 import { BENCH_DEFAULTS, benchInput, mountGenerator } from './bench.js';
-import { mountPanel } from './panel.js';
+import { mountPanel, PARAMS } from './panel.js';
 import { LESSONS, mergeGen } from './lessons.js';
 import { mountStation } from './stationui.js';
 import { mountWatch } from './watch.js';
@@ -92,13 +92,13 @@ function onAction(name, n = 0) {
     if (state.tab !== 'learn') return;
     if (state.overload || state.c.uncal) { learn.readings = []; learn.hint = true; renderStep(); } // a dirty reading spoils the set
     else if (Number.isFinite(t[i])) {
-      learn.readings.push({ dbm: t[i], hz: freqOf(i, s), binHz: s.spanHz / (POINTS - 1) });
+      learn.readings.push({ dbm: displayDbm(t[i], s), hz: freqOf(i, s), binHz: s.spanHz / (POINTS - 1) });
       if (learn.hint) { learn.hint = false; renderStep(); }
     }
   }
   else if (name === 'nextPeak') { const i = nextPeakIndex(clean(t), m.idx); if (i >= 0) panel.commit({ ...s, markers: withIdx(i) }); }
   else if (name === 'mkrToCf') panel.commit({ ...s, centerHz: freqOf(m.idx, s), markers: withIdx((POINTS - 1) / 2) });
-  else if (name === 'mkrToRef' && Number.isFinite(t[m.idx])) panel.commit({ ...s, refDbm: Math.round(t[m.idx] * 10) / 10 });
+  else if (name === 'mkrToRef' && Number.isFinite(t[m.idx])) panel.commit(PARAMS.ref.set(s, Math.round(displayDbm(t[m.idx], s) * 10) / 10));
 }
 
 const panel = mountPanel({ getState: () => ({ s: state.s, c: state.c, tab: state.tab }), onChange, onAction });
@@ -154,19 +154,19 @@ const num = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d).replace('-', '−')
 const signed = (hz) => (hz < 0 ? `−${fmtHz(-hz)}` : `+${fmtHz(hz)}`);
 
 function readout() {
-  const { s, c, traces } = state, lines = [];
+  const { s, c, traces } = state, lines = [], sel = panel.selection().marker;
   s.markers.forEach((m, k) => {
     if (!s.traces[m.trace ?? 0].show) return;
-    const t = traces[m.trace ?? 0], at = fmtCenter(freqOf(m.idx, s), s.spanHz);
+    const t = traces[m.trace ?? 0], at = fmtCenter(freqOf(m.idx, s), s.spanHz), mark = k === sel ? '▶ ' : '';
     if (m.mode === 'delta') {
       const r = m.refIdx ?? m.idx;
-      lines.push(`ΔMkr${k + 1} ${signed(freqOf(m.idx, s) - freqOf(r, s))}  ${num(t[m.idx] - t[r])} dB`);
-    } else if (m.mode === 'noise') lines.push(`Mkr${k + 1} ${at}  ${num(noiseMarkerDbmHz(t, m.idx, c))} dBm/Hz`);
-    else lines.push(`Mkr${k + 1} ${at}  ${num(t[m.idx])} dBm`);
+      lines.push(`${mark}ΔMkr${k + 1} ${signed(freqOf(m.idx, s) - freqOf(r, s))}  ${num(t[m.idx] - t[r])} dB`);
+    } else if (m.mode === 'noise') lines.push(`${mark}Mkr${k + 1} ${at}  ${num(displayDbm(noiseMarkerDbmHz(t, m.idx, c), s))} dBm/Hz`);
+    else lines.push(`${mark}Mkr${k + 1} ${at}  ${num(displayDbm(t[m.idx], s))} dBm`);
   });
   if (s.meas) {
     const p = channelPowerDbm(clean(traces[0]), s, c, s.centerHz, s.meas.bwHz);
-    lines.push(p === -Infinity ? 'Ch Pwr: widen the channel' : `Ch Pwr ${num(p)} dBm / ${fmtHz(s.meas.bwHz)}`);
+    lines.push(p === -Infinity ? 'Ch Pwr: widen the channel' : `Ch Pwr ${num(displayDbm(p, s))} dBm / ${fmtHz(s.meas.bwHz)}`);
   }
   return lines;
 }
@@ -193,6 +193,8 @@ function draw() {
     sweepIdx: sweep.running && !fft && c.displaySweepS > 0.1 ? sweep.idx : null,
     segments: fft && c.segments > 1 ? Array.from({ length: c.segments - 1 }, (_, k) => segEdge(k + 1, s, c)) : null,
     box: state.box, markers: s.markers, readout: readout(), notes: notes(),
+    selected: panel.selection().marker,
+    avg: (() => { const t = s.traces.find((x) => x.show && x.mode === 'avg'); return t && { n: Math.min(sweep.done, t.count), N: t.count }; })(),
   });
 }
 

@@ -19,7 +19,7 @@ export const nfStepDb = (fHz) => (fHz > 13.6e9 ? 8 : fHz > 3.6e9 ? 4 : 0);
 export const DEFAULTS = Object.freeze({
   // Preset is full span, as on a Keysight-style analyzer.
   centerHz: (FREQ_MIN_HZ + FREQ_MAX_HZ) / 2, spanHz: FREQ_MAX_HZ - FREQ_MIN_HZ, cfStepHz: 0,
-  refDbm: 0, dbPerDiv: 10, attenAuto: true, attenDb: 10, preamp: false,
+  refDbm: 0, refOffsetDb: 0, dbPerDiv: 10, attenAuto: true, attenDb: 10, preamp: false,
   rbwAuto: true, rbwHz: 1e6, vbwAuto: true, vbwHz: 1e6, spanRbwRatio: 100, vbwRbwRatio: 1,
   sweepAuto: true, sweepS: 0, sweepType: 'auto', continuous: true,
   detector: 'auto', avgType: 'auto',
@@ -31,6 +31,9 @@ export const DEFAULTS = Object.freeze({
   markers: Object.freeze([]),
   meas: null,
 });
+
+// Traces and refDbm stay input-referred; Ref Lvl Offset (an external gain or loss) applies only to what is shown.
+export const displayDbm = (v, s) => v + s.refOffsetDb;
 
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 const ok = (x) => Number.isFinite(x) && x > 0;

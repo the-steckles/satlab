@@ -1,6 +1,6 @@
-import { POINTS } from './settings.js';
+import { POINTS, displayDbm } from './settings.js';
 
-export const PLOT = { left: 12, right: 12, top: 26, bottom: 44 };
+export const PLOT = { left: 44, right: 12, top: 26, bottom: 58 };
 const COLORS = ['#ffd35c', '#4fc3f7', '#c792ea'], REF_COLOR = '#6b7782';
 const TEXT = '#dbe5ea', MUTED = '#8fa3b0', GRID = '#1c2630', AMBER = '#e8a33d', READOUT = '#ffd35c';
 const FONT = '11px ui-monospace, Consolas, monospace';
@@ -17,8 +17,30 @@ export const fmtCenter = (hz, spanHz) =>
 export const fmtTime = (s) =>
   s > 120 ? `${trim(s / 60, 1)} min` : s >= 1 ? `${trim(s, 2)} s` : s >= 1e-3 ? `${trim(s * 1e3, 2)} ms` : `${trim(s * 1e6, 1)} µs`;
 
+const NARROW_PX = 500;
+// One label per division: dBm from the displayed Ref Level, and frequencies with just enough decimals to tell divisions apart.
+export function gridLabels(s, widthPx) {
+  const ref = displayDbm(s.refDbm, s);
+  const whole = Number.isInteger(ref) && Number.isInteger(s.dbPerDiv);
+  const amp = Array.from({ length: DIV + 1 }, (_, i) => { const v = ref - i * s.dbPerDiv; return whole ? String(v) : v.toFixed(1); });
+  const start = s.centerHz - s.spanHz / 2, step = s.spanHz / DIV, top = start + s.spanHz;
+  const [unit, name] = top >= 1e9 ? [1e9, 'GHz'] : top >= 1e6 ? [1e6, 'MHz'] : top >= 1e3 ? [1e3, 'kHz'] : [1, 'Hz'];
+  let d = Math.max(0, Math.ceil(Math.log10(unit / step) - 1e-9));
+  if (Math.abs((step / unit) * 10 ** d - Math.round((step / unit) * 10 ** d)) > 0.01) d++; // an uneven step needs one more digit
+  const narrow = widthPx < NARROW_PX;
+  // A narrow screen labels every other division, without the unit (the Center line carries it).
+  const freq = amp.map((_, i) => (narrow && i % 2 ? null : `${((start + i * step) / unit).toFixed(Math.min(9, d))}${narrow ? '' : ` ${name}`}`));
+  return { amp, freq };
+}
+
+// The Channel Power band as fractions of the plot width.
+export function channelBand(s, meas) {
+  const f = (hz) => Math.min(1, Math.max(0, (hz - (s.centerHz - s.spanHz / 2)) / s.spanHz));
+  return { fromFrac: f(s.centerHz - meas.bwHz / 2), toFrac: f(s.centerHz + meas.bwHz / 2) };
+}
+
 export function drawScreen(canvas, view) {
-  const { s, c, traces, ref, sweepIdx, markers = [], readout = [], notes = [], segments, box } = view;
+  const { s, c, traces, ref, sweepIdx, markers = [], readout = [], notes = [], segments, box, selected, avg } = view;
   const dpr = window.devicePixelRatio || 1;
   const W = canvas.clientWidth, H = canvas.clientHeight;
   if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
@@ -41,9 +63,21 @@ export function drawScreen(canvas, view) {
   }
   g.stroke();
 
+  const labels = gridLabels(s, W);
+  labels.amp.forEach((t, i) => text(t, x0 - 4, y0 + (i * ph) / DIV, MUTED, 'right'));
+  labels.freq.forEach((t, i) => { if (t) text(t, x0 + (i * pw) / DIV, y1 + 10, MUTED, i === 0 ? 'left' : i === DIV ? 'right' : 'center'); });
+
+  const BAND = 'rgba(79,224,192,.15)';
   if (box) {
-    g.fillStyle = 'rgba(79,224,192,.15)';
+    g.fillStyle = BAND;
     g.fillRect(x0 + Math.min(box.fromFrac, box.toFrac) * pw, y0, Math.abs(box.toFrac - box.fromFrac) * pw, ph);
+  }
+  if (s.meas) {
+    const { fromFrac, toFrac } = channelBand(s, s.meas), bx0 = x0 + fromFrac * pw, bx1 = x0 + toFrac * pw;
+    g.fillStyle = BAND; g.fillRect(bx0, y0, bx1 - bx0, ph);
+    g.strokeStyle = 'rgba(79,224,192,.7)'; g.beginPath();
+    for (const x of [bx0, bx1]) { g.moveTo(Math.round(x) + 0.5, y0); g.lineTo(Math.round(x) + 0.5, y1); }
+    g.stroke();
   }
   if (segments) {
     g.strokeStyle = 'rgba(143,163,176,.25)'; g.beginPath();
@@ -63,31 +97,38 @@ export function drawScreen(canvas, view) {
   if (sweepIdx != null) { g.strokeStyle = 'rgba(219,229,234,.55)'; g.beginPath(); g.moveTo(Math.round(xOf(sweepIdx)) + 0.5, y0); g.lineTo(Math.round(xOf(sweepIdx)) + 0.5, y1); g.stroke(); }
   g.restore();
 
-  const diamond = (x, y, fill) => {
-    g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x + 5, y); g.lineTo(x, y + 6); g.lineTo(x - 5, y); g.closePath();
+  const diamond = (x, y, fill, z) => {
+    g.beginPath(); g.moveTo(x, y - 6 * z); g.lineTo(x + 5 * z, y); g.lineTo(x, y + 6 * z); g.lineTo(x - 5 * z, y); g.closePath();
     if (fill) g.fill(); else g.stroke();
   };
   markers.forEach((m, k) => {
     const t = traces[m.trace ?? 0]; if (!t) return;
-    const n = k + 1;
+    const n = k + 1, z = k === selected ? 1.5 : 1;
     const at = (i) => [xOf(i), Math.min(y1, Math.max(y0, yOf(t[i])))];
     g.fillStyle = g.strokeStyle = READOUT; g.lineWidth = 1.25;
     if (m.mode === 'delta' && m.refIdx != null) {
       const [rx, ry] = at(m.refIdx);
-      diamond(rx, ry, false); text(`${n}R`, rx, ry - 13, READOUT, 'center');
+      diamond(rx, ry, false, 1); text(`${n}R`, rx, ry + 14, READOUT, 'center'); // below, so Δn starting on it stays readable
     }
     const [x, y] = at(m.idx);
-    if (m.mode === 'noise') g.fillRect(x - 4, y - 4, 8, 8); else diamond(x, y, true);
-    text(m.mode === 'delta' ? `Δ${n}` : String(n), x, y - 13, READOUT, 'center');
+    if (m.mode === 'noise') g.fillRect(x - 4 * z, y - 4 * z, 8 * z, 8 * z); else diamond(x, y, true, z);
+    if (z > 1) { g.beginPath(); g.arc(x, y, 13, 0, 2 * Math.PI); g.stroke(); }
+    text(m.mode === 'delta' ? `Δ${n}` : String(n), x, y - 9 - 6 * z - (z > 1 ? 6 : 0), READOUT, 'center');
   });
 
   // Annotation line above the graticule; shown trace modes only.
-  const det = { normal: 'Normal', peak: 'Peak', sample: 'Sample', average: 'Avg' }[c.detector] + (c.detForcedBy ? ` (${c.detForcedBy})` : '');
-  const top = [`Ref ${s.refDbm} dBm`, `Atten ${c.attenDb} dB`, `${s.dbPerDiv} dB/div`, `Det ${det}`];
+  const det = c.detector === 'average' ? `Avg ${c.avgType === 'power' ? 'Pwr' : 'Log'}` : { normal: 'Normal', peak: 'Peak', sample: 'Sample' }[c.detector];
+  const why = c.detForcedBy ? ` (${c.detForcedBy})` : c.detAuto ? ' (Auto)' : '';
+  const top = [`Ref ${+displayDbm(s.refDbm, s).toFixed(2)} dBm`, `${s.attenAuto ? '' : '#'}Atten ${c.attenDb} dB`, `${s.dbPerDiv} dB/div`];
+  if (s.preamp) top.push('PA On');
+  if (s.refOffsetDb) top.push(`Offst ${s.refOffsetDb.toFixed(1)} dB`);
+  if (avg) top.push(`Avg ${avg.n}/${avg.N}`);
+  top.push(`Det ${det}${why}`);
   s.traces.forEach((t, k) => { if (t.show) top.push(`Tr${k + 1} ${t.mode}`); });
   // A narrow screen (phone) wraps the annotation onto two lines above the graticule.
-  if (g.measureText(top.join('   ')).width <= pw) text(top.join('   '), x0, 12, MUTED);
-  else { text(top.slice(0, 3).join('  '), x0, 6, MUTED); text(top.slice(3).join('  '), x0, 18, MUTED); }
+  const ax = PLOT.right; // the annotation may use the amplitude-label margin too
+  if (g.measureText(top.join('   ')).width <= W - 2 * ax) text(top.join('   '), ax, 12, MUTED);
+  else { text(top.slice(0, 3).join('  '), ax, 6, MUTED); text(top.slice(3).join('  '), ax, 18, MUTED); }
 
   // Right-aligned top-right readout and amber notes, one per line, inside the graticule.
   // When a note and a readout line would meet (a narrow screen), the readout moves below the notes.
@@ -95,10 +136,16 @@ export function drawScreen(canvas, view) {
   const skip = widest(notes) + widest(readout) + 24 > pw ? notes.length : 0;
   readout.forEach((r, i) => text(r, x1 - 6, y0 + 12 + (i + skip) * 15, READOUT, 'right'));
   notes.forEach((n, i) => text(n, x0 + 6, y0 + 12 + i * 15, AMBER));
+  if (s.meas) {
+    const { fromFrac, toFrac } = channelBand(s, s.meas), bx = x0 + ((fromFrac + toFrac) / 2) * pw;
+    // Below the readout where they would meet (a narrow screen).
+    const under = bx + 20 > x1 - 6 - widest(readout) ? (readout.length + skip) * 15 : 0;
+    text('Ch BW', bx, y0 + 8 + under, '#4fe0c0', 'center');
+  }
 
   const hash = (auto) => (auto ? '' : '#');
   const type = c.type === 'fft' ? 'FFT' : 'Swept';
-  const yA = y1 + 14, yB = y1 + 31;
+  const yA = y1 + 28, yB = y1 + 45;
   text(`Center ${fmtCenter(s.centerHz, s.spanHz)}`, x0, yA);
   text(`Span ${fmtHz(s.spanHz)}`, x1, yA, TEXT, 'right');
   text(`${hash(s.rbwAuto)}Res BW ${fmtHz(c.rbwHz)}   ${hash(s.vbwAuto)}VBW ${fmtHz(c.vbwHz)}`, x0, yB);
