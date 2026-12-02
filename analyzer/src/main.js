@@ -7,14 +7,13 @@ import { peakIndex, nextPeakIndex, nextPeakLeft, nextPeakRight, freqOf, noiseMar
 import { BENCH_DEFAULTS, benchInput, mountGenerator } from './bench.js';
 import { mountPanel, PARAMS } from './panel.js';
 import { LESSONS, mergeGen, floorDb } from './lessons.js';
-import { sweepEvents, restartPlan, lessonFromSearch } from './learn.js';
+import { sweepEvents, restartPlan, lessonFromSearch, tabFromSearch, TABS } from './learn.js';
 import { mountStation } from './stationui.js';
 import { mountWatch } from './watch.js';
 import { drawScreen, PLOT, fmtCenter, fmtHz, fmtTime } from './screen.js';
 
 const suite = mountSuite('analyzer');
 const $ = (id) => document.getElementById(id);
-const TABS = ['learn', 'bench', 'station', 'watch'];
 const gen = structuredClone(BENCH_DEFAULTS);
 const benchSource = (t, w) => benchInput(gen, t, w);
 let lgen = mergeGen(BENCH_DEFAULTS); // Learn's own signals, so lessons never overwrite the Bench generator
@@ -33,6 +32,8 @@ const show = (tab) => {
   }
   state.tab = tab;
   document.body.dataset.tab = tab;
+  // Each tab has its own address, so a refresh reopens the tab the learner is on.
+  if (tab === 'learn') writeLesson(learn.i); else history.replaceState(null, '', `?tab=${tab}`);
   setToggle();
   for (const t of TABS) $(`tab-${t}`).setAttribute('aria-pressed', String(t === tab));
   if (tab === 'watch') watch.enter();
@@ -312,7 +313,12 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 mountGenerator($('genBox'), gen, () => setInputSource(benchSource));
+const startTab = tabFromSearch(location.search); // read before openStep rewrites the address
 openStep(lessonFromSearch(location.search, LESSONS));
+if (startTab !== 'learn') {
+  show(startTab);
+  if (startTab === 'bench') { onChange({ ...DEFAULTS }); panel.refresh(); } // a refreshed Bench starts from preset, not from Learn step 1
+}
 restartSweep();
 state.sweep.last = performance.now();
 requestAnimationFrame(frame);

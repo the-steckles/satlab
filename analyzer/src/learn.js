@@ -17,6 +17,13 @@ export function lessonFromSearch(search, lessons) {
   return i >= 0 ? i : parseLesson(search, lessons.length);
 }
 
+// ?tab=bench|station|watch opens that tab. Anything else is Learn, which keeps its ?lesson= address.
+export const TABS = ['learn', 'bench', 'station', 'watch'];
+export const tabFromSearch = (search) => {
+  const t = new URLSearchParams(search).get('tab');
+  return TABS.includes(t) ? t : 'learn';
+};
+
 // Where a step's setup puts the noise floor (divisions above the bottom line), and whether every signal is under the top line.
 export function floorCheck(setupS, gen, rand) {
   const s = { ...DEFAULTS, ...setupS }, c = couple(s), input = benchInput(mergeGen(BENCH_DEFAULTS, gen), 0);

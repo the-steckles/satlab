@@ -223,10 +223,22 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
     drawPlot();
   }
 
+  // Meter and Mark fault both take over a click on a test point, so only one is on at a time.
+  function setMode(meter, mark) {
+    Object.assign(st, { meter, mark, meterMsg: '' });
+    $('stMeter').setAttribute('aria-pressed', String(meter));
+    $('stMark').setAttribute('aria-pressed', String(mark));
+    renderStatus();
+  }
+
+  // A new case or variant starts clean: nothing connected or marked, no DC block, and the analyzer at preset.
   function newCase(seedFn) {
     const t = tmpl();
     st.caseObj = makeCase(t, mulberry32(seedFn()));
     st.point = null; st.picks.clear(); st.typed.clear(); st.meterMsg = ''; state.log = [];
+    st.dcBlock = false; $('stDcBlock').checked = false;
+    setMode(false, false);
+    if (state.tab === 'station') panel.commit({ ...DEFAULTS }); // init runs on another tab, which keeps its own settings
     $('stText').textContent = t.text;
     $('stMsg').textContent = '';
     $('stResult').textContent = '';
@@ -332,13 +344,6 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
         const r = connect(st.caseObj, st.point, { dcBlock: st.dcBlock }, state.sweep.simTimeS);
         if (r.damage) burn(r.damage); else setInputSource(source);
       });
-      // Meter and Mark fault both take over a click on a test point, so only one is on at a time.
-      const setMode = (meter, mark) => {
-        Object.assign(st, { meter, mark, meterMsg: '' });
-        $('stMeter').setAttribute('aria-pressed', String(meter));
-        $('stMark').setAttribute('aria-pressed', String(mark));
-        renderStatus();
-      };
       $('stMeter').addEventListener('click', () => setMode(!st.meter, false));
       $('stMark').addEventListener('click', () => setMode(false, !st.mark));
       $('stHpaBtn').addEventListener('click', () => {
