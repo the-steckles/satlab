@@ -274,7 +274,7 @@ export const LESSONS = [
     {
       what: 'Job: on the Station tab you follow a test tone through a ground station. You read the tone’s level at each test point to find the faulty part. You have used every analyzer key the Station tab needs but one: the Ref Lvl Offset softkey in the AMPTD menu.',
       do: 'Some Station cables carry 15 V DC to the LNA (low-noise amplifier), so check with the Meter button on the Station tab and fit a DC block first. The HPA (high-power amplifier) is too strong to connect to directly. Its coupler has a sample port that passes a copy of the HPA’s output 40 dB weaker. At that −40 dB sample port, press AMPTD, then the Ref Lvl Offset softkey, and set 40 dB. The analyzer screen then reads the HPA’s real output power, and Offst 40.0 dB shows at the top-left of the analyzer screen.',
-      after: 'The Station tab has the rest: the DC hazard, the meter, the coupler ports and the offset. Use the button below to go there.',
+      after: 'The Station tab has the rest: the DC hazard, the Meter button, the coupler ports and the offset. Use the button below to go there.',
     },
     () => true,
     { tab: 'station', spots: [] }),
