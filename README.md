@@ -1,6 +1,6 @@
 # SatLab
 
-Interactive browser simulators for learning satellite communications, written for working RF and satcom technicians.
+Interactive browser simulators for learning satellite communications. They are for anyone with very basic RF fundamentals and build step by step to a working technician's level. The Spectrum Analyzer Lab is already written for that audience. The other labs still assume a working technician and are being reworked.
 
 **Try it: [satlab.steckley.xyz](https://satlab.steckley.xyz)**
 
@@ -16,11 +16,14 @@ The labs build on each other, so work through them in order:
 
 Each lab has guided steps that highlight what they talk about, a glossary of terms, and links to related steps in other labs. The Interference and DVB-S2 labs list their sources.
 
+Links can open every lab except Peaker at a given step with `?lesson=N`, for example `/mixers/?lesson=3`. The Spectrum Analyzer Lab also opens a tab with `?tab=bench`, `?tab=station` or `?tab=watch`, and keeps that address when you refresh.
+
 ## Spectrum Analyzer Lab limits
 
 This analyzer is a simulation. It works out each point from equations, so some real behaviour is simplified. It models the RBW filter shape and noise, VBW and the detectors (with noise adding in voltage and samples counted by dwell time, so a VBW-limited too-fast sweep reads low), attenuation, preamp, mixer compression, third-order intermod and IF OVERLOAD, Ref Lvl Offset, trace View, Save State + Traces and Recall State + Traces (per tab, this session only, no files), Channel Power, swept and FFT timing, FFT dynamic range, and input damage. It simplifies the rest:
 
-- The trace comes from equations, not real signal processing, with one sweep step per screen update, so a very short burst can be missed if the display runs slowly.
+- The trace comes from equations, not real signal processing. Each screen update covers all the time since the last one, so a burst that was on at any moment in that time shows at full level. On a slow display a short burst can look longer than it was.
+- Next Pk Right and Next Pk Left skip peaks less than 12 dB above the noise floor. That stands in for the peak threshold a real analyzer lets you set.
 - Every RBW filter has one Gaussian shape.
 - The display never takes more than 10 s to sweep. When a real sweep would, scenario time runs faster.
 - Sweeping too fast gives a low reading but no frequency shift.
@@ -28,8 +31,10 @@ This analyzer is a simulation. It works out each point from equations, so some r
 - The Watch transponder noise is a flat band 36 MHz wide. Real transponder noise has sloped edges.
 - Auto switches to FFT at RBW of 3 kHz or less. That is this lab's own rule.
 - The noise floor rises at microwave frequencies: the noise figure steps up by 4 dB above 3.6 GHz and 8 dB above 13.6 GHz, a simplified version of a real analyzer's rising floor.
-- Auto RBW tops out at 3 MHz; 4 and 8 MHz are manual only.
+- Auto RBW tops out at 3 MHz. The 4 and 8 MHz settings are manual only.
 - The Station uses ideal parts with exact gains and wanted products only (no LO leakage, images or spurs).
+- Station faults are a lossy cable, a low-gain part or a loose input connector, one per case (two in case 6). New variant moves the fault to another part of the same kind. A real station fails in more ways.
+- Station cables lose a fixed dB per 100 ft at each of three frequencies (1.2, 11.95 and 14.25 GHz), so you work out a cable's loss from its length. Real coax loss changes smoothly with frequency.
 - Channel Power and the noise marker force the Average detector with power averaging. Avg Type Auto picks Log otherwise (Power when you force it).
 - In the Station, Log reading runs a peak search for you.
 - In the Station, a DC-over-coax LNA is fed 15 V by the downconverter's bias tee. Opening the Rx line to connect the analyzer unpowers the LNA, so measure through the inline test tees (one at each end of the Rx cable) with a DC block.
@@ -58,9 +63,9 @@ Open http://localhost:5173/. `npm test` runs every lab's tests, and `npm run bui
 ## Layout
 
 - One folder per lab, each with `index.html`, `src/` and `test/`.
-- `lib/` holds code shared by more than one lab: the suite header and glossary, the receiver lock rule, the TWTA model, MODCOD thresholds, constellations and plotting helpers.
+- `lib/` holds code shared by more than one lab: the suite header and glossary, the receiver lock rule, the TWTA model, MODCOD thresholds, constellations, plotting helpers, and the spectrum analyzer helpers that Peaker and the Spectrum Analyzer Lab share (Auto RBW, click to center, drag to zoom).
 - `public/data/` holds Peaker's satellite, beacon and transponder snapshots.
-- `docs/` holds the [roadmap](docs/ROADMAP.md), each lab's design plan and the independent review reports.
+- `docs/` holds the [roadmap](docs/ROADMAP.md), each lab's design plan and the independent review reports. Newer designs and build plans are in `docs/superpowers/specs/` and `docs/superpowers/plans/`.
 
 ## Deploy
 
@@ -69,6 +74,13 @@ The site is static and served by Cloudflare Workers.
 ```sh
 npm run build
 npx wrangler@4 deploy
+```
+
+To try a change before it goes live, upload a preview version instead. It gets its own address and leaves the live site alone:
+
+```sh
+npm run build
+npx wrangler@4 versions upload --preview-alias <name>
 ```
 
 `redirects/` holds the small Worker that sends the old `peaker.steckley.xyz` address to `/peaker/`.

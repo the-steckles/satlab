@@ -1,6 +1,6 @@
 # Spectrum Analyzer Lab: design
 
-Status: draft for the user's approval, 2026-11-30. A builder check has been done.
+Status: approved and built. Merged to main in PR #1 and deployed on 2026-12-02. Later changes from QA are in `2026-12-01-analyzer-lab-qa-fixes-design.md` and the PR description. A builder check was done before approval.
 
 This is part one of a three-part effort:
 1. The Peaker analyzer controls (`2026-11-30-peaker-analyzer-controls-design.md`).
