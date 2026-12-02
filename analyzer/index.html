@@ -256,16 +256,19 @@
   <h3>Simplified</h3>
   <ul>
     <li>The trace is drawn from equations, not from real signal processing.</li>
-    <li>It is computed one sweep step per screen update, so a very short burst can be missed if the display runs slowly.</li>
+    <li>Each screen update covers all the time since the last one, so a burst that was on at any moment in that time shows at full level. On a slow display a short burst can look longer than it was.</li>
+    <li>Next Pk Right and Next Pk Left skip peaks less than 12 dB above the noise floor. That stands in for the peak threshold a real analyzer lets you set.</li>
     <li>Every RBW filter has the same Gaussian shape.</li>
     <li>The screen never takes longer than 10 s to sweep. When a real sweep would, scenario time runs faster instead.</li>
     <li>Sweeping too fast gives a low reading but no frequency shift.</li>
     <li>The noise floor rises at microwave frequencies: the noise figure steps up by 4 dB above 3.6 GHz and 8 dB above 13.6 GHz. A real analyzer&rsquo;s floor rises more smoothly.</li>
-    <li>Auto RBW tops out at 3 MHz; 4 and 8 MHz are manual only.</li>
+    <li>Auto RBW tops out at 3 MHz. The 4 and 8 MHz settings are manual only.</li>
     <li>The Station uses ideal parts with exact gains and wanted products only: no LO leakage, images or spurs.</li>
+    <li>Station faults are a lossy cable, a low-gain part or a loose input connector, one per case (two in case 6). New variant moves the fault to another part of the same kind. A real station fails in more ways.</li>
+    <li>Station cables lose a fixed dB per 100 ft at each of three frequencies (1.2, 11.95 and 14.25 GHz). Real coax loss changes smoothly with frequency.</li>
     <li>In the Station, Log reading runs a peak search for you.</li>
     <li>In the Station, a DC-over-coax LNA is fed 15 V by the downconverter&rsquo;s bias tee. Opening the Rx line to connect the analyzer unpowers the LNA, so measure through the inline test tees (one at each end of the Rx cable) with a DC block.</li>
-    <li>The input is DC-coupled at 0 V; real analyzers may offer AC coupling. Damage is a hard +30 dBm whatever the attenuation.</li>
+    <li>The input is DC-coupled at 0 V. Real analyzers may offer AC coupling. Damage is a hard +30 dBm whatever the attenuation.</li>
     <li>The Watch clock can slow down on a very slow display.</li>
     <li>No internal spurs, residual responses or phase noise.</li>
     <li>No drift with temperature.</li>

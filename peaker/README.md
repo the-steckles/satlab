@@ -2,7 +2,7 @@
 
 A browser simulator for pointing and peaking a ground antenna on a real satellite. Pick a satellite, ground station, dish size and band, then find the beacon on a spectrum analyzer and waterfall by hand, or with auto-peak and step-track.
 
-**Try it: [satlab.steckley.xyz/peaker](https://satlab.steckley.xyz/peaker/)**. Peaker is the first lab in [SatLab](../README.md).
+**Try it: [satlab.steckley.xyz/peaker](https://satlab.steckley.xyz/peaker/)**. Peaker is lab 2 in [SatLab](../README.md), after the Spectrum Analyzer Lab.
 
 ## Run
 
@@ -15,7 +15,7 @@ Then open http://localhost:5173/peaker/. Run these commands from the SatLab root
 
 Other commands:
 
-- `npm test` runs the physics, parser and controller tests.
+- `npm test` runs every lab's tests, including Peaker's physics, parser and controller tests.
 - `npm run build` creates a static site in `dist/`.
 - `npm run data` rebuilds `public/data/`. Responses are cached in `.cache/`, so delete that folder to fetch fresh data. A full crawl takes several minutes because it deliberately paces its requests.
 

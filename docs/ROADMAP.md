@@ -2,7 +2,7 @@
 
 SatLab is one repo and one static site at [satlab.steckley.xyz](https://satlab.steckley.xyz), with each simulator on its own page. Code moves into `lib/` only once a second simulator needs it.
 
-Audience: working RF and satcom technicians. Assume dB, dBm and spectrum analyzers. Explain concepts plainly, and keep equations available without requiring them.
+Audience (since 2026-11-30): anyone with very basic RF fundamentals, building step by step up to a working technician's level, with clear links between ideas. Explain concepts plainly, and keep equations available without requiring them. The Spectrum Analyzer Lab is written this way. The other labs were written for working RF and satcom technicians, and part 3 reworks them.
 
 Bugs and inaccuracies are tracked as [GitHub issues](https://github.com/the-steckles/satlab/issues). Every lab links there from its header.
 
@@ -22,15 +22,19 @@ Each lab sets up the next. Next is part 3: reworking all the labs for the broade
 
 Field Troubleshooter is marked "Still in work" on the site because it has known bugs. The flag is `inWork` in `lib/suite.js`, with a matching badge in the root `index.html`.
 
-Design notes for the larger labs are in `mixers-plan.md`, `interference-plan.md` and `dvbs2-plan.md`. Independent reviews and their fixes are in `reviews/`.
+Design notes for the larger labs are in `mixers-plan.md`, `interference-plan.md` and `dvbs2-plan.md`. The Spectrum Analyzer Lab and the Peaker analyzer controls have their designs in `superpowers/specs/` and their build plans in `superpowers/plans/`. Independent reviews and their fixes are in `reviews/`.
 
 ## Known open items
 
-From the [second review round](reviews/2026-11-22-round-2/README.md), still open:
+Still open, from the [second review round](reviews/2026-11-22-round-2/README.md) unless noted:
 
 - Interference: the Other carrier row does not show Reacquiring, and each Diagnose cause has one evidence answer.
 - Mixer: the TWTA plot has no Psat line or IBO and OBO markers.
 - Troubleshooter: throughput ignores framing overhead, and the analyzer scale changes between tickets.
+- Spectrum Analyzer Lab, from the QA reviews of 2026-12-02:
+  - In very narrow spans the frequency labels at the left edge of the screen can run together.
+  - The Station never warns to mute the HPA before its output is opened.
+  - In Watch, a report on the wrong carrier long after a drop still counts as "right event, wrong carrier", not as an extra.
 - Link Budget still imports Peaker's antenna and path-loss code. Move it into `lib/` if a third lab needs it.
 - SatLab-1 and the TWTA are not unified across labs. Their differences are stated on screen.
 - Not tested on real hardware, real phones or screen readers.
