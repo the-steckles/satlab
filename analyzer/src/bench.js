@@ -29,9 +29,12 @@ export function benchInput(gen, simTimeS, windowS = 0) {
 
 // [key, label, unit scale, min, max] per group; invalid input reverts to the previous value.
 const FREQ = [FREQ_MIN_HZ, FREQ_MAX_HZ], LVL = [-150, 30], POS = [Number.MIN_VALUE, Infinity];
+// Tone 2 stays inside the analyzer's range whatever Tone 1 is.
+export const tone2OffsetRange = (tone1Hz) => ({ lo: FREQ_MIN_HZ - tone1Hz, hi: FREQ_MAX_HZ - tone1Hz });
+const T2 = [(g) => tone2OffsetRange(g.tone1.freqHz).lo, (g) => tone2OffsetRange(g.tone1.freqHz).hi];
 const ROWS = [
   ['tone1', 'Tone 1', [['freqHz', 'MHz', 1e6, ...FREQ], ['dbm', 'dBm', 1, ...LVL]]],
-  ['tone2', 'Tone 2', [['offsetHz', 'offset kHz', 1e3, -Infinity, Infinity], ['dbm', 'dBm', 1, ...LVL]]],
+  ['tone2', 'Tone 2', [['offsetHz', 'offset kHz', 1e3, ...T2], ['dbm', 'dBm', 1, ...LVL]]],
   ['carrier', 'Carrier', [['freqHz', 'MHz', 1e6, ...FREQ], ['dbm', 'dBm', 1, ...LVL], ['symbolRateHz', 'Msym/s', 1e6, ...POS]]],
   ['burst', 'Burst', [['freqHz', 'MHz', 1e6, ...FREQ], ['dbm', 'dBm', 1, ...LVL], ['periodS', 'period s', 1, ...POS], ['onS', 'on ms', 1e-3, ...POS]]],
 ];
@@ -51,8 +54,8 @@ export function mountGenerator(root, gen, onChange) {
       const input = document.createElement('input');
       input.type = 'number'; input.step = 'any'; input.value = +(gen[key][prop] / scale).toPrecision(9);
       input.addEventListener('change', () => {
-        const v = Number(input.value) * scale;
-        if (input.value.trim() === '' || !Number.isFinite(v) || v < min || v > max) input.value = +(gen[key][prop] / scale).toPrecision(9);
+        const v = Number(input.value) * scale, lo = typeof min === 'function' ? min(gen) : min, hi = typeof max === 'function' ? max(gen) : max;
+        if (input.value.trim() === '' || !Number.isFinite(v) || v < lo || v > hi) input.value = +(gen[key][prop] / scale).toPrecision(9);
         else { gen[key][prop] = v; onChange(); }
       });
       const label = document.createElement('label');
@@ -61,4 +64,13 @@ export function mountGenerator(root, gen, onChange) {
     }
     root.append(row);
   }
+  const tryRow = document.createElement('div');
+  tryRow.className = 'genTry';
+  tryRow.append('Try: ');
+  [['Two tones', 'resolve'], ['Weak tone', 'preamp'], ['Carrier', 'chpower'], ['Burst', 'burst']].forEach(([t, id], k) => {
+    const a = document.createElement('a');
+    a.href = `?lesson=${id}`; a.textContent = t;
+    tryRow.append(...(k ? [' · ', a] : [a]));
+  });
+  root.append(tryRow);
 }

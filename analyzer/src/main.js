@@ -33,6 +33,7 @@ const show = (tab) => {
   }
   state.tab = tab;
   document.body.dataset.tab = tab;
+  setToggle();
   for (const t of TABS) $(`tab-${t}`).setAttribute('aria-pressed', String(t === tab));
   if (tab === 'watch') watch.enter();
   if (tab === 'station') station.enter();
@@ -43,11 +44,13 @@ for (const t of TABS) $(`tab-${t}`).addEventListener('click', () => show(t));
 $('aboutBtn').addEventListener('click', () => $('aboutDialog').showModal());
 $('aboutClose').addEventListener('click', () => $('aboutDialog').close());
 // Phone layout (<= 720 px): the lesson collapses, and the keypad entry line moves down to sit just above the keypad.
-$('lessonToggle').addEventListener('click', () => {
-  const c = $('lessonRow').classList.toggle('collapsed');
-  $('lessonToggle').textContent = c ? 'Show lesson' : 'Hide lesson';
+const TOGGLE_NOUN = { learn: 'lesson', bench: 'generator', station: 'case', watch: 'report' };
+const setToggle = () => {
+  const c = $('lessonRow').classList.contains('collapsed');
+  $('lessonToggle').textContent = `${c ? 'Show' : 'Hide'} ${TOGGLE_NOUN[document.body.dataset.tab]}`;
   $('lessonToggle').setAttribute('aria-expanded', String(!c));
-});
+};
+$('lessonToggle').addEventListener('click', () => { $('lessonRow').classList.toggle('collapsed'); setToggle(); });
 const phone = matchMedia('(max-width:720px)');
 const placeEntry = () => { const e = document.querySelector('.entry'); if (phone.matches) $('panel').insertBefore(e, $('keypad')); else $('softkeys').prepend(e); };
 phone.addEventListener('change', placeEntry);
