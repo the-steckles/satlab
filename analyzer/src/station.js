@@ -18,13 +18,15 @@ export const CHAIN = [
   cable('cab3', 'cable to the LNA', -2, 11.95 * G),
   part('lci', 'coupler', 'LNA inject coupler', -30, 11.95 * G, 11.95 * G, 'coupling -30 dB'),
   part('lna', 'component', 'LNA', 54, 11.95 * G, 11.95 * G, '+54 dB, NF 1 dB, output noise -118 dBm/Hz'),
+  { id: 'rxt', kind: 'tee', name: 'Rx line test tee', gainDb: 0, coupling: -20, freq: { inHz: 11.95 * G, outHz: 11.95 * G }, specs: 'test port -20 dB, main line passes through' },
   cable('rxc', 'Rx cable', -10, 11.95 * G),
   part('dnc', 'component', 'downconverter', 15, 11.95 * G, 1.2 * G, 'LO 10.75 GHz, +15 dB'),
   cable('ifc2', 'IF return cable', -3, 1.2 * G),
   part('modem', 'component', 'modem IF input', 0, 1.2 * G, 1.2 * G, 'IF in'),
 ];
 
-const LNA_NOISE_DBM_HZ = -118, DC_VOLTS = 15, DC_POINTS = ['lna:out', 'rxc:end', 'dnc:in'];
+const LNA_NOISE_DBM_HZ = -118, DC_VOLTS = 15, OPEN_POINTS = ['lna:out', 'rxc:end', 'dnc:in'];
+const OPEN_NOTE = 'The line is open, so the LNA has no power';
 
 // Every point in chain order, with its healthy level. The coupler's sample port is a branch, but the path is linear after it.
 const POINTS = [];
@@ -33,6 +35,7 @@ const POINTS = [];
   for (const it of CHAIN) {
     const pt = (where, hz, danger) => POINTS.push({ id: `${it.id}:${where}`, itemId: it.id, where, dbm, hz, ...(danger && { danger }) });
     if (it.kind === 'source') pt('out', it.freq.outHz);
+    else if (it.kind === 'tee') { dbm += it.coupling; pt('out', it.freq.outHz); dbm -= it.coupling; }
     else if (it.kind === 'cable') { dbm += it.gainDb; pt('end', it.freq.outHz); }
     else {
       pt('in', it.freq.inHz, it.id === 'cpl' ? 'hpa' : undefined);
@@ -50,6 +53,14 @@ export const PICKS = [
 ];
 
 export const expectedLevels = () => new Map(POINTS.map((p) => [p.id, p.dbm]));
+
+const WHERE = { in: 'input', out: 'output', end: 'far end' };
+const LABELS = { 'cpl:out': 'HPA coupler sample port', 'lci:in': 'LNA inject port', 'lci:out': 'Inject coupler to LNA', 'rxt:out': 'Rx line test tee port', 'modem:in': 'Modem IF input' };
+export function pointLabel(id) {
+  if (LABELS[id]) return LABELS[id];
+  const [itemId, where] = id.split(':'), name = CHAIN.find((it) => it.id === itemId).name;
+  return `${name[0].toUpperCase()}${name.slice(1)} ${WHERE[where]}`;
+}
 
 const faultId = (f) => (f.kind === 'connector' ? `${f.itemId}:connector` : f.itemId);
 const firstPoint = (f) => `${f.itemId}:${f.kind === 'cableLoss' ? 'end' : f.kind === 'lowGain' ? 'out' : 'in'}`;
@@ -75,16 +86,34 @@ function losses(c, t, always, faults = c.faults) {
   }, 0));
 }
 
+// The downconverter's bias tee feeds 15 V up the Rx cable, so the DC sits on the whole connected line.
+export const meterVolts = (c, pointId) => (c.lnaType === 'dcOverCoax' && [...OPEN_POINTS, 'rxt:out'].includes(pointId) ? DC_VOLTS : 0);
+
 export function connect(c, pointId, { dcBlock }, t) {
+  if (c.lnaType === 'dcOverCoax' && OPEN_POINTS.includes(pointId)) {
+    // Probing here opens the line: the LNA loses power, and only the bias tee side still has DC.
+    const input = { signals: [], ...(pointId === 'dnc:in' && { dcVolts: DC_VOLTS }) };
+    return { input, damage: checkInput(input, { dcBlock }), note: OPEN_NOTE };
+  }
   const i = pointIndex(pointId), p = POINTS[i], loss = losses(c, t);
   const block = dcBlock ? DC_BLOCK_LOSS_DB : 0;
   const lna = pointIndex('lna:out');
   const input = { signals: [{ kind: 'cw', freqHz: p.hz, dbm: p.dbm - loss[i] - block }] };
-  // The LNA's own gain loss does not touch its noise, so referring to the LNA output cancels it.
-  if (i >= lna) input.extNoiseDbmHz = LNA_NOISE_DBM_HZ + (p.dbm - loss[i]) - (POINTS[lna].dbm - loss[lna]) - block;
-  if (c.lnaType === 'dcOverCoax' && DC_POINTS.includes(pointId)) input.dcVolts = DC_VOLTS;
+  // A low-gain LNA (same NF) puts out less noise by its gain loss; faults before the LNA leave its noise alone.
+  const lnaFault = c.faults.reduce((sum, f) => sum + (f.itemId === 'lna' && f.kind === 'lowGain' ? f.db : 0), 0);
+  if (i >= lna) input.extNoiseDbmHz = LNA_NOISE_DBM_HZ - lnaFault + (p.dbm - loss[i]) - (POINTS[lna].dbm - loss[lna]) - block;
+  input.dcVolts = meterVolts(c, pointId);
   return { input, damage: checkInput(input, { dcBlock }) };
 }
+
+export function readingProblem({ overload, uncal, toneDbm, floorDbm, peakHz, expectHz, binHz }) {
+  if (overload || uncal) return 'Clear OVERLOAD/UNCAL first.';
+  if (Math.abs(peakHz - expectHz) > 2 * binHz || toneDbm - floorDbm < 10) return 'Tone not found above the noise: narrow the span or RBW.';
+  return null;
+}
+
+export const hpaOutputDbm = (c) => { const i = pointIndex('hpa:out'); return POINTS[i].dbm - losses(c, 0, true)[i]; };
+export const checkHpa = (c, dbm) => Math.abs(dbm - hpaOutputDbm(c)) <= 1;
 
 // A reading is only trustworthy after at least one whole sweep since the last restart (connect, retune, setting change).
 export const freshSweep = (sweepsDone) => sweepsDone > 0;
@@ -107,10 +136,10 @@ const RX_CABLE = { kind: 'cableLoss', itemId: 'rxc', dbMin: 6, dbMax: 10 };
 const LNA_GAIN = { kind: 'lowGain', itemId: 'lna', dbMin: 8, dbMax: 12 };
 
 export const CASES = [
-  { id: 1, name: 'Weak signal', showExpected: true, faults: [IF_CABLE],
-    text: 'The loopback signal comes back too weak. Probe along the path, log each level and compare it with Expected. The level drops where the fault is. Coupler ports read low by their coupling: add it back.' },
-  { id: 2, name: 'Weak signal again', showExpected: true, faults: [UPC_GAIN],
-    text: 'Weak again, with a different fault. Probe, log and compare. Remember to add the coupling back at a coupler port.' },
+  { id: 1, name: 'Weak signal', showExpected: true, autoTune: true, faults: [IF_CABLE],
+    text: 'The loopback signal comes back too weak. Probe along the path, log each level and compare it with Expected. The level drops where the fault is. Expected already allows for the coupling at coupler ports.' },
+  { id: 2, name: 'Weak signal again', showExpected: true, autoTune: true, askHpa: true, faults: [UPC_GAIN],
+    text: 'Weak again, with a different fault. Probe, log and compare with Expected.' },
   { id: 3, name: 'Level jumps', showExpected: true, faults: [XLT_CONN],
     text: 'The level keeps jumping. Watch the trace live at each point and log what you see. Where does it start?' },
   { id: 4, name: 'No Expected column', showExpected: false, faults: [RX_CABLE], lnaType: 'dcOverCoax',
@@ -121,20 +150,17 @@ export const CASES = [
     text: 'Two faults at once, and the LNA may be powered over its cable. Find both and tick both.' },
 ];
 
-const nameOf = (id) => CHAIN.find((it) => it.id === id).name;
-const describe = (p) => (p.where === 'end' ? `the far end of the ${nameOf(p.itemId)}` : `the ${nameOf(p.itemId)}'s ${p.where === 'in' ? 'input' : 'output'}`);
-
-export function checkAnswer(c, picked) {
+export function checkAnswer(c, picked, loggedIds = []) {
   const names = c.faults.map(faultId);
   const correct = picked.filter((id) => names.includes(id)), wrong = picked.filter((id) => !names.includes(id));
   const done = names.every((id) => picked.includes(id));
   let hint = null;
-  if (!done) {
-    // Only faults not yet named, connectors held bad, so the first jump in (measured - expected) marks the next fault.
-    const open = c.faults.filter((f) => !picked.includes(faultId(f)));
-    const loss = losses(c, 0, true, open);
-    const j = loss.findIndex((d, i) => i > 0 && Math.abs(d - loss[i - 1]) > 1);
-    if (j > 0) hint = `Compare ${describe(POINTS[j - 1])} with ${describe(POINTS[j])}.`;
+  if (wrong.length) {
+    // Faults not yet named, connectors held bad: a jump in (faulty - expected) between logged neighbours brackets one.
+    const loss = losses(c, 0, true, c.faults.filter((f) => !picked.includes(faultId(f))));
+    const logged = loggedIds.map(pointIndex).sort((a, b) => a - b);
+    const k = logged.findIndex((j, n) => n > 0 && Math.abs(loss[j] - loss[logged[n - 1]]) > 1);
+    hint = k > 0 ? `Your log changes between ${pointLabel(POINTS[logged[k - 1]].id)} and ${pointLabel(POINTS[logged[k]].id)}: look between them.` : 'Log more points along the path.';
   }
   return { correct, wrong, hint, done };
 }

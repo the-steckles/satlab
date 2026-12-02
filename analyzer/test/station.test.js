@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mulberry32 } from '../src/engine.js';
-import { CHAIN, TEST_POINTS, PICKS, CASES, expectedLevels, makeCase, connect, checkAnswer, freshSweep } from '../src/station.js';
+import { CHAIN, TEST_POINTS, PICKS, CASES, expectedLevels, makeCase, connect, checkAnswer, freshSweep, meterVolts, pointLabel, readingProblem, hpaOutputDbm, checkHpa } from '../src/station.js';
 
 const base = (extra = {}) => ({ id: 0, faults: [], lnaType: 'separate', showExpected: true, seed: 1, ...extra });
 const level = (c, id, t = 0) => connect(c, id, { dcBlock: true }, t).input.signals[0].dbm + 0.5;
 const ids = TEST_POINTS.map((p) => p.id);
+const OPEN = 'The line is open, so the LNA has no power';
 
 test('expected levels add up along the chain and close the loop at -25 +/- 3 dBm', () => {
   const e = expectedLevels(base());
@@ -13,7 +14,8 @@ test('expected levels add up along the chain and close the loop at -25 +/- 3 dBm
   let lvl = e.get('src:out');
   assert.equal(lvl, -25);
   for (const it of CHAIN.slice(1)) {
-    if (it.kind !== 'source') {
+    if (it.kind === 'tee') assert.equal(e.get('rxt:out'), lvl - 20);
+    else if (it.kind !== 'source') {
       if (it.kind !== 'cable') assert.equal(e.get(`${it.id}:in`), lvl);
       lvl += it.gainDb;
       if (it.id !== 'modem') assert.ok(Math.abs(e.get(it.kind === 'cable' ? `${it.id}:end` : `${it.id}:out`) - lvl) < 1e-9, it.id);
@@ -21,6 +23,7 @@ test('expected levels add up along the chain and close the loop at -25 +/- 3 dBm
   }
   assert.ok(Math.abs(e.get('modem:in') + 25) <= 3);
   assert.equal(e.get('hpa:out'), 46);
+  assert.ok(ids.indexOf('rxt:out') === ids.indexOf('lna:out') + 1 && !ids.includes('rxt:in'));
 });
 
 test('each fault changes its own point and everything downstream, never upstream', () => {
@@ -53,15 +56,59 @@ test('the HPA output damages the analyzer, and so does the coupler input on the 
   assert.equal(connect(base(), 'cpl:out', { dcBlock: false }, 0).damage, null);
 });
 
-test('DC over coax needs a block on the Rx cable; a separate LNA does not', () => {
+test('unplugging the Rx line unpowers a DC-over-coax LNA', () => {
   const dc = base({ lnaType: 'dcOverCoax' });
-  assert.equal(connect(dc, 'rxc:end', { dcBlock: false }, 0).damage.cause, 'dc');
-  assert.equal(connect(dc, 'lna:out', { dcBlock: false }, 0).damage.cause, 'dc');
-  const ok = connect(dc, 'rxc:end', { dcBlock: true }, 0);
+  for (const id of ['lna:out', 'rxc:end']) {
+    const r = connect(dc, id, { dcBlock: false }, 0);
+    assert.deepEqual([r.input.signals, r.input.dcVolts ?? 0, r.input.extNoiseDbmHz ?? -Infinity, r.damage], [[], 0, -Infinity, null], id);
+    assert.equal(r.note, OPEN);
+  }
+  assert.equal(connect(dc, 'lna:in', { dcBlock: false }, 0).input.signals.length, 1);
+  assert.equal(connect(dc, 'dnc:out', { dcBlock: false }, 0).input.signals.length, 1);
+});
+
+test('the downconverter input carries DC and no signal', () => {
+  const dc = base({ lnaType: 'dcOverCoax' });
+  const r = connect(dc, 'dnc:in', { dcBlock: false }, 0);
+  assert.deepEqual([r.input.signals, r.input.dcVolts, r.damage.cause], [[], 15, 'dc']);
+  const ok = connect(dc, 'dnc:in', { dcBlock: true }, 0);
   assert.equal(ok.damage, null);
-  assert.ok(Math.abs(ok.input.signals[0].dbm - (expectedLevels(dc).get('rxc:end') - 0.5)) < 1e-9);
-  assert.equal(connect(dc, 'lna:in', { dcBlock: false }, 0).damage, null);
-  assert.equal(connect(base(), 'rxc:end', { dcBlock: false }, 0).damage, null);
+  assert.equal(ok.note, OPEN);
+});
+
+test('the test tee reads the live LNA level minus 20 dB with DC', () => {
+  const dc = base({ lnaType: 'dcOverCoax' });
+  assert.equal(connect(dc, 'rxt:out', { dcBlock: false }, 0).damage.cause, 'dc');
+  const r = connect(dc, 'rxt:out', { dcBlock: true }, 0);
+  assert.equal(r.damage, null);
+  assert.equal(r.input.dcVolts, 15);
+  assert.ok(Math.abs(r.input.signals[0].dbm - (expectedLevels(dc).get('lna:out') - 20 - 0.5)) < 1e-9);
+  assert.ok(r.input.extNoiseDbmHz > -Infinity);
+  assert.equal(pointLabel('rxt:out'), 'Rx line test tee port');
+});
+
+test('the meter reads 15 V only on the live DC line', () => {
+  const dc = base({ lnaType: 'dcOverCoax' });
+  for (const p of TEST_POINTS) assert.equal(meterVolts(dc, p.id), ['lna:out', 'rxc:end', 'dnc:in', 'rxt:out'].includes(p.id) ? 15 : 0, p.id);
+});
+
+test('a separate-supply LNA has no DC anywhere', () => {
+  const c = base();
+  for (const p of TEST_POINTS) {
+    assert.equal(meterVolts(c, p.id), 0, p.id);
+    const r = connect(c, p.id, { dcBlock: false }, 0);
+    assert.equal(r.input.dcVolts ?? 0, 0, p.id);
+    assert.equal(r.input.signals.length, 1, p.id);
+    assert.equal(r.note ?? null, null, p.id);
+  }
+});
+
+test('point labels name the ports', () => {
+  assert.equal(pointLabel('cpl:out'), 'HPA coupler sample port');
+  assert.equal(pointLabel('lci:in'), 'LNA inject port');
+  assert.equal(pointLabel('lci:out'), 'Inject coupler to LNA');
+  assert.equal(pointLabel('modem:in'), 'Modem IF input');
+  assert.equal(pointLabel('ifc1:end'), 'IF cable far end');
 });
 
 test('frequencies follow the conversions; noise appears only after the LNA', () => {
@@ -69,19 +116,63 @@ test('frequencies follow the conversions; noise appears only after the LNA', () 
   assert.equal(f('src:out').signals[0].freqHz, 1.2e9);
   assert.equal(f('upc:out').signals[0].freqHz, 14.25e9);
   assert.equal(f('xlt:out').signals[0].freqHz, 11.95e9);
+  assert.equal(f('rxt:out').signals[0].freqHz, 11.95e9);
   assert.equal(f('modem:in').signals[0].freqHz, 1.2e9);
   assert.equal(f('lna:in').extNoiseDbmHz, undefined);
   assert.ok(Math.abs(f('lna:out').extNoiseDbmHz - (-118.5)) < 1e-9);
 });
 
-test('checkAnswer: right, wrong, hint and done', () => {
+test('low-gain LNA lowers its noise', () => {
+  const n = (c, id) => connect(c, id, { dcBlock: false }, 0).input.extNoiseDbmHz;
+  const c = base({ faults: [{ kind: 'lowGain', itemId: 'lna', db: 10 }] });
+  assert.ok(Math.abs(n(c, 'lna:out') - (-128)) < 1e-9);
+  assert.ok(Math.abs(n(c, 'modem:in') - (n(base(), 'modem:in') - 10)) < 1e-9);
+  const up = base({ faults: [{ kind: 'cableLoss', itemId: 'ifc1', db: 10 }] });
+  assert.ok(Math.abs(n(up, 'lna:out') - (-118)) < 1e-9);
+});
+
+test('readingProblem refuses overload, buried tones and off-frequency peaks', () => {
+  const ok = { overload: false, uncal: false, toneDbm: -40, floorDbm: -80, peakHz: 1e9, expectHz: 1e9, binHz: 1e3 };
+  assert.equal(readingProblem(ok), null);
+  assert.equal(readingProblem({ ...ok, overload: true }), 'Clear OVERLOAD/UNCAL first.');
+  assert.equal(readingProblem({ ...ok, uncal: true }), 'Clear OVERLOAD/UNCAL first.');
+  const lost = 'Tone not found above the noise: narrow the span or RBW.';
+  assert.equal(readingProblem({ ...ok, toneDbm: -71 }), lost);
+  assert.equal(readingProblem({ ...ok, peakHz: 1e9 + 2.5e3 }), lost);
+  assert.equal(readingProblem({ ...ok, peakHz: 1e9 - 2e3 }), null);
+});
+
+test('checkAnswer: right, wrong and done', () => {
   const c = base({ faults: [{ kind: 'cableLoss', itemId: 'ifc1', db: 8 }, { kind: 'lowGain', itemId: 'upc', db: 10 }] });
-  let r = checkAnswer(c, ['ifc1', 'hpa']);
+  const r = checkAnswer(c, ['ifc1', 'hpa']);
   assert.deepEqual([r.correct, r.wrong, r.done], [['ifc1'], ['hpa'], false]);
-  assert.match(r.hint, /^Compare the .* with the .*\.$/);
-  r = checkAnswer(c, ['ifc1', 'upc']);
-  assert.deepEqual([r.wrong, r.done, r.hint], [[], true, null]);
-  assert.match(checkAnswer(c, []).hint, /IF cable/);
+  assert.deepEqual(checkAnswer(c, ['ifc1', 'upc']), { correct: ['ifc1', 'upc'], wrong: [], hint: null, done: true });
+});
+
+test('no hint without a wrong pick', () => {
+  const c = base({ faults: [{ kind: 'cableLoss', itemId: 'ifc1', db: 8 }] });
+  assert.equal(checkAnswer(c, [], ['src:out', 'ifc1:end']).hint, null);
+  assert.equal(checkAnswer(c, ['ifc1'], ['src:out', 'ifc1:end']).hint, null);
+});
+
+test('hint uses only logged points', () => {
+  const c = base({ faults: [{ kind: 'lowGain', itemId: 'upc', db: 10 }] });
+  assert.equal(checkAnswer(c, ['hpa'], []).hint, 'Log more points along the path.');
+  assert.equal(checkAnswer(c, ['hpa'], ['src:out', 'ifc1:end']).hint, 'Log more points along the path.');
+  assert.equal(checkAnswer(c, ['hpa'], ['cab1:end', 'src:out', 'xlt:out']).hint,
+    'Your log changes between Modem IF source output and Cable to the HPA far end: look between them.');
+  assert.equal(checkAnswer(c, ['hpa'], ['upc:out', 'upc:in']).hint,
+    'Your log changes between Upconverter input and Upconverter output: look between them.');
+});
+
+test('HPA output check within 1 dB', () => {
+  const c = base({ faults: [{ kind: 'lowGain', itemId: 'upc', db: 10 }] });
+  assert.equal(hpaOutputDbm(c), 36);
+  assert.equal(hpaOutputDbm(base()), 46);
+  assert.equal(checkHpa(c, 36.9), true);
+  assert.equal(checkHpa(c, 35.1), true);
+  assert.equal(checkHpa(c, 37.2), false);
+  assert.equal(checkHpa(c, 46), false);
 });
 
 test('cases: six templates, deterministic from the random source', () => {
@@ -95,12 +186,9 @@ test('cases: six templates, deterministic from the random source', () => {
   assert.equal(makeCase(CASES[3], mulberry32(5)).lnaType, 'dcOverCoax');
   assert.equal(makeCase(CASES[0], mulberry32(5)).showExpected, true);
   assert.equal(makeCase(CASES[4], mulberry32(5)).showExpected, false);
-});
-
-test('the downconverter input is the same connection as the Rx cable end, so it carries the DC too', () => {
-  const dc = base({ lnaType: 'dcOverCoax' });
-  assert.equal(connect(dc, 'dnc:in', { dcBlock: false }, 0).damage.cause, 'dc');
-  assert.equal(connect(dc, 'dnc:in', { dcBlock: true }, 0).damage, null);
+  assert.deepEqual(CASES.map((t) => !!t.autoTune), [true, true, false, false, false, false]);
+  assert.deepEqual(CASES.map((t) => !!t.askHpa), [false, true, false, false, false, false]);
+  assert.ok(CASES.every((t) => !/add it back/i.test(t.text)));
 });
 
 test('a reading needs a whole sweep since the restart', () => {

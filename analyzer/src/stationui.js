@@ -1,6 +1,6 @@
 import { mulberry32 } from './engine.js';
 import { DEFAULTS, FREQ_MIN_HZ, FREQ_MAX_HZ, DC_BLOCK_LOSS_DB, POINTS } from './settings.js';
-import { CHAIN, TEST_POINTS, PICKS, CASES, expectedLevels, makeCase, connect, checkAnswer, freshSweep } from './station.js';
+import { CHAIN, TEST_POINTS, PICKS, CASES, expectedLevels, makeCase, connect, checkAnswer, freshSweep, pointLabel } from './station.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const $ = (id) => document.getElementById(id);
@@ -13,9 +13,8 @@ const svg = (tag, attrs = {}, parent) => {
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const item = (id) => CHAIN.find((it) => it.id === id);
 const ghz = (hz) => `${Number((hz / 1e9).toFixed(3))} GHz`;
-const WHERE = { in: 'input', out: 'output', cableEnd: 'far end' };
 const hzOf = (p) => { const f = item(p.itemId).freq; return p.where === 'in' ? f.inHz : f.outHz; };
-const pointName = (id) => { const p = TEST_POINTS.find((x) => x.id === id); return `${cap(item(p.itemId).name)} ${WHERE[p.where]}`; };
+const pointName = pointLabel;
 const num = (v) => v.toFixed(1).replace('-', '−');
 const WHY = {
   power: "That is more than the analyzer's input can take (+30 dBm, 1 W). The coupler's sample port is 40 dB lower, so measure there.",
@@ -28,7 +27,7 @@ const slotOf = (i) => (i < 8 ? i : 15 - i);
 const rowOf = (i) => (i < 8 ? 0 : 1);
 
 export function mountStation({ state, panel, setInputSource, onAction }) {
-  const st = { caseIdx: 0, caseObj: null, point: null, dcBlock: false, picks: new Set() };
+  const st = { caseIdx: 0, caseObj: null, point: null, note: '', dcBlock: false, picks: new Set() };
   const specs = $('stSpec'), status = $('stStatus');
   const ring = new Map();
 
@@ -75,7 +74,7 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
 
   function renderStatus() {
     for (const [id, tp] of ring) tp.classList.toggle('on', id === st.point);
-    status.textContent = st.point ? `Connected: ${pointName(st.point)}` : 'Nothing connected';
+    status.textContent = st.point ? `Connected: ${pointName(st.point)}${st.note ? `. ${st.note}.` : ''}` : 'Nothing connected';
   }
 
   function renderLog() {
@@ -112,10 +111,11 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
   function plug(id) {
     const r = connect(st.caseObj, id, { dcBlock: st.dcBlock }, state.sweep.simTimeS);
     if (r.damage) return burn(r.damage);
-    const hz = r.input.signals[0].freqHz, s = state.s, half = s.spanHz / 2;
+    const hz = hzOf(TEST_POINTS.find((p) => p.id === id)), s = state.s, half = s.spanHz / 2;
     // Keep the learner's span if the CW stays inside the analyzer's range, otherwise zoom in.
     panel.commit({ ...s, centerHz: hz, ...(hz - half < FREQ_MIN_HZ || hz + half > FREQ_MAX_HZ ? { spanHz: 1e6 } : {}) });
     st.point = id;
+    st.note = r.note ?? '';
     $('stMsg').textContent = '';
     setInputSource(source);
     renderStatus();
@@ -156,7 +156,7 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
       });
       $('stCheck').addEventListener('click', () => {
         const picked = [...document.querySelectorAll('#stPicks input:checked')].map((b) => b.value);
-        const r = checkAnswer(st.caseObj, picked), nm = (ids) => ids.map((id) => PICKS.find((p) => p.id === id).name).join(', ');
+        const r = checkAnswer(st.caseObj, picked, state.log.map((x) => x.id)), nm = (ids) => ids.map((id) => PICKS.find((p) => p.id === id).name).join(', ');
         $('stResult').textContent = r.done ? `Case solved. ${nm(r.correct)}.`
           : [r.correct.length && `Right: ${nm(r.correct)}.`, r.wrong.length && `Not the fault: ${nm(r.wrong)}.`, r.hint].filter(Boolean).join(' ') || 'Pick the faulty parts, then Check.';
       });
