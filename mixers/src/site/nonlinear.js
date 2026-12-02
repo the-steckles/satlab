@@ -61,6 +61,12 @@ const FLOOR_DBM = -200;
 const times = (k, name) => (k === 1 ? name : `${k}·${name}`);
 const product = (kind, id, origin, fHz, bwHz, avgDbm, noiseLike = true) =>
   block({ id, kind, label: origin, fHz: Math.abs(fHz), bwHz, avgDbm, noiseLike, origin });
+// No product can exceed the limiter's saturated output, so each is capped at the input-referred saturation level `satInDbm`.
+// shortcut: the cap bounds deep saturation but leaves the cubic overstatement just past P1dB (see below), upgrade with the compression scaling.
+const collect = (out, satInDbm) => (kind, id, origin, fHz, bwHz, avgDbm, noiseLike) => {
+  const p = product(kind, id, origin, fHz, bwHz, Math.min(avgDbm, satInDbm), noiseLike);
+  if (p.avgDbm >= FLOOR_DBM && p.fHz > 0) out.push(p);
+};
 
 // Total third-order regrowth of a flat noise block, relative to 3P − 2·IIP3.
 // Derivation: with complex envelope z (P = E|z|²), the cubic's in-band term is (3/4)·a3·|z|²z.
@@ -69,9 +75,9 @@ const product = (kind, id, origin, fHz, bwHz, avgDbm, noiseLike = true) =>
 // Checked against a 9-tone limiter simulation at −75 dBm in the tests (32 seeds).
 const SELF_DB = 10 * Math.log10(2);
 
-export function thirdOrderProducts(blocks, iip3Dbm) {
+export function thirdOrderProducts(blocks, iip3Dbm, { satInDbm = Infinity } = {}) {
   const src = blocks.filter((b) => SOURCE_KINDS.has(b.kind)), out = [];
-  const push = (...args) => { const p = product(...args); if (p.avgDbm >= FLOOR_DBM && p.fHz > 0) out.push(p); };
+  const push = collect(out, satInDbm);
   src.forEach((a, i) => src.forEach((b, j) => {
     if (i === j) return;
     push('im3', `im3:${a.id}:${b.id}`, `2·${a.label} − ${b.label}`, 2 * a.fHz - b.fHz, 2 * a.bwHz + b.bwHz,
@@ -96,9 +102,9 @@ export function thirdOrderProducts(blocks, iip3Dbm) {
   return out;
 }
 
-export function secondOrderProducts(blocks, iip2Dbm) {
+export function secondOrderProducts(blocks, iip2Dbm, { satInDbm = Infinity } = {}) {
   const src = blocks.filter((b) => SOURCE_KINDS.has(b.kind)), out = [];
-  const push = (...args) => { const p = product(...args); if (p.avgDbm >= FLOOR_DBM && p.fHz > 0) out.push(p); };
+  const push = collect(out, satInDbm);
   src.forEach((a, i) => {
     push('im2', `im2:${a.id}:2`, `2·${a.label}`, 2 * a.fHz, 2 * a.bwHz, 2 * a.avgDbm - iip2Dbm - 6, a.noiseLike);
     src.forEach((b, j) => {

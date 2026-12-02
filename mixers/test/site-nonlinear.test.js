@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGrid, createSignal, amplifier, levelOf, dbmToVolts, fft } from '../../lib/tones.js';
+import { createGrid, createSignal, amplifier, levelOf, dbmToVolts, voltsToDbm, fft } from '../../lib/tones.js';
 import { block, dbmToMw, mwToDbm, overlapFraction } from '../src/site/blocks.js';
 import { limiterScale, stageGains, driveOf, thirdOrderProducts, secondOrderProducts, mixBlocks, SPUR_TABLE } from '../src/site/nonlinear.js';
 
@@ -121,4 +121,14 @@ test('mixer: wanted, image, no (1, 1) spur, and spur slope', () => {
   near(dbc(-20, 'spur:c:3:-2') - dbc(-30, 'spur:c:3:-2'), 10, 1e-9);
   near(dbc(-20, 'spur:c:2:+3') - dbc(-30, 'spur:c:2:+3'), 20, 1e-9);
   assert.equal(mixBlocks([cw('c', 4100, -90)], { convGainDb: -6, spurTable: SPUR_TABLE, refRfDbm: -10 }).length, 1);
+});
+
+test('products are capped at the limiter saturation level, 30 dB past P1dB', () => {
+  const satInDbm = voltsToDbm(S), p = 10 - 60 + 1 + 30;
+  const tones = [cw('a', 3900, p), cw('b', 3910, p)];
+  const im3 = thirdOrderProducts(tones, -40, { satInDbm }).find((b) => Math.abs(b.fHz - 3890e6) < 1);
+  assert.ok(im3.avgDbm <= satInDbm, `${im3.avgDbm} > ${satInDbm}`);
+  assert.ok(secondOrderProducts(tones, 0, { satInDbm }).every((b) => b.avgDbm <= satInDbm));
+  const noise = block({ id: 'g', kind: 'interferer', label: '5G', fHz: 3930e6, bwHz: 100e6, avgDbm: p, noiseLike: true });
+  assert.ok(thirdOrderProducts([noise], -40, { satInDbm }).every((b) => b.avgDbm <= satInDbm));
 });
