@@ -33,8 +33,12 @@ export function levelAt(t, s, f, w = 2) {
 
 export const floorDb = (t) => { const v = t.filter(Number.isFinite).sort((a, b) => a - b); return v.length ? v[v.length >> 1] : NaN; };
 
-// The latest reading from each sweep, last three: PEAK pressed twice on one sweep reads the same data twice.
-export const lastReadings = (readings) => readings.filter((r, i) => readings[i + 1]?.sweepNo !== r.sweepNo).slice(-3);
+// The latest clean reading from each sweep, last three: PEAK pressed twice on one sweep reads the same data twice,
+// and a reading with the tone under 20 dB above the floor is pushed around by the noise.
+export const lastReadings = (readings) => {
+  const clean = readings.filter((r) => r.aboveFloor >= 20);
+  return clean.filter((r, i) => clean[i + 1]?.sweepNo !== r.sweepNo).slice(-3);
+};
 
 const markerNear = (st, f, tol) => st.s.markers.some((m) => Math.abs(freqOf(m.idx, st.s) - f) <= tol);
 const toneAbove = (st, f) => levelAt(st.traces[0], st.s, f) - floorDb(st.traces[0]);
@@ -63,7 +67,7 @@ export const LESSONS = [
   L('find', 'Find the tone', ['PEAK'],
     {
       what: 'A spectrum: frequency runs left to right, power (dBm) bottom to top. The top grid line is the Ref level; each square is dB/div high. Above the grid: Atten, the input attenuator; Det, how points are drawn; Tr1, trace 1 (write: redrawn each sweep). Below: Center and Span set the window, Res BW the filter width, VBW a smoothing filter, Sweep the time per pass.',
-      do: 'One test tone stands up out of the noise. Press PEAK: it puts Marker 1 on the highest point of the trace.',
+      do: 'One test tone stands up out of the noise. Press PEAK: it puts Marker 1 on the highest point of the trace. (Auto) after Det means the analyzer chose it; (Swept) after Sweep is how it measures, taught later.',
       after: 'Marker 1 sits on the tone. The readout at the top right gives its frequency and level: about 1.0312 GHz and −30 dBm. The ragged band along the bottom is noise, much of it made inside the analyzer; nothing weaker than it can be seen.',
     },
     (st, seen) => seen.has('peak') && markerNear(st, t1(st), binHz(st.s)),
@@ -86,8 +90,8 @@ export const LESSONS = [
     { setup: () => ({ s: { centerHz: F, spanHz: 100e6, refDbm: -20, ...SW }, gen: tone(F, -30) }), target: { spanHz: 1e6 } }),
   L('ref', 'Reference level', ['PEAK', 'MKR→', 'AMPTD'],
     {
-      what: 'This tone is +5 dBm, too strong. After 10 dB of Atten the input mixer sees −5 dBm; the mixer shifts the signal to a fixed intermediate frequency (IF) for filtering and is comfortable at −10 dBm or less. IF OVERLOAD warns that it is distorting. The tip is also above the top line, so it can’t be read.',
-      do: 'Press PEAK, then MKR→ and Mkr→Ref Lvl: the top line moves to the marker’s level. Then press AMPTD, Ref Level, and raise it to about +10 dBm while you watch Atten in the line above the grid.',
+      what: 'This tone is +5 dBm, too strong. After 10 dB of Atten the input mixer sees −5 dBm; the mixer shifts the signal to a fixed intermediate frequency (IF) for filtering. IF OVERLOAD lights above −13 dBm at the mixer, where it starts to distort. The tip is also above the top line, so it can’t be read.',
+      do: 'Press PEAK, then MKR→ and Mkr→Ref Lvl: the top line moves to the marker, but Atten 16 dB still leaves −11 dBm at the mixer. Press AMPTD, Ref Level, and raise it to about +10 dBm, watching Atten above the grid.',
       after: 'Ref Level is coupled to Atten: raising it added attenuation (20 dB at +10 dBm), so the mixer now sees −15 dBm and the warning cleared. The tip is under the top line again. The cost is a higher floor, as the next step shows.',
     },
     (st) => levelAt(st.traces[0], st.s, t1(st)) <= st.s.refDbm && !st.overload,
@@ -132,7 +136,7 @@ export const LESSONS = [
       do: 'Press BW, then Res BW, and lower it until a dip shows between two peaks. Then press PEAK, and Next Peak to hop to the other tone.',
       after: 'At 10 kHz or less there are two peaks: to tell two signals apart, the RBW must be narrower than their spacing. The narrower filter also lowered the floor. Next Peak moves the marker to the next lower peak. Press Res BW Auto/Man to go back to Auto.',
     },
-    dipped,
+    (st, seen) => dipped(st) && seen.has('nextPeak') && [t1(st), t1(st) + st.gen.tone2.offsetHz].some((f) => markerNear(st, f, 2 * binHz(st.s))),
     { setup: () => ({ s: { centerHz: F + 10e3, spanHz: 200e3, rbwAuto: false, rbwHz: 30e3, refDbm: -20, ...SW }, gen: { ...tone(F, -30), tone2: { on: true, offsetHz: 20e3, dbm: -30 } } }), target: { rbwHz: 10e3 } }),
   L('sweep', 'Sweep time', ['PEAK', 'SWEEP'],
     {
@@ -144,7 +148,7 @@ export const LESSONS = [
     { setup: () => ({ s: { centerHz: F, spanHz: 1e6, refDbm: -20, ...SW }, gen: tone(F, -30) }), target: { sweepAuto: false, sweepS: 1e-3 } }),
   L('vbw', 'VBW smooths', ['BW'],
     {
-      what: 'VBW (video bandwidth) is a smoothing filter after the detector: it averages the trace’s ups and downs. The ragged noise band is random readings; the tone is steady.',
+      what: 'VBW (video bandwidth) smooths the measured level before Det picks the points to draw: it averages out the ups and downs. The ragged noise band is random readings; the tone is steady.',
       do: 'Press BW, then Video BW, and turn it down to 1/30 of the Res BW or less (300 Hz or below).',
       after: 'The noise band shrank to a thin line near its average while the tone kept its level. The sweep grew from 25 ms to about 0.8 s: a narrow smoothing filter needs time to settle at each point.',
     },
@@ -164,7 +168,7 @@ export const LESSONS = [
       do: 'Press AMPTD, then dB/div, and set 2 dB, so 2.5 dB is more than a square. Then press DET, Avg Type until it reads Log, and wait for a sweep; press it again for Power and wait again.',
       after: 'The floor rose about 2.5 dB going from Log to Power; Det Avg Log or Det Avg Pwr above the grid shows which. A steady tone reads the same in both: only noise differs. Channel power and noise readings need Power.',
     },
-    (st, seen) => st.s.dbPerDiv <= 2 && seen.has('sweep:avg:log') && seen.has('sweep:avg:power'),
+    (st, seen) => ['log', 'power'].every((t) => [1, 2].some((d) => seen.has(`sweep:avg:${t}:${d}dB`))),
     { setup: () => ({ s: { ...WIDE_POINTS, refDbm: -90, detector: 'average' }, gen: off }), target: { dbPerDiv: 2, avgType: 'power' } }),
   L('burst', 'Catch a burst', ['TRACE'],
     {
@@ -185,7 +189,7 @@ export const LESSONS = [
     },
     (st) => {
       const tones = signals(st).filter((x) => x.kind === 'cw'), m = st.s.markers;
-      return m.some((x) => x.mode === 'delta')
+      return m.some((x) => x.mode === 'delta' && x.idx !== x.refIdx)
         && m.some((x) => x.mode === 'noise' && tones.every((t) => Math.abs(freqOf(x.idx, st.s) - t.freqHz) >= 5 * st.c.rbwHz));
     },
     // Its own setup, so the burst step's Max Hold doesn't carry over and lift the noise reading.
@@ -202,8 +206,8 @@ export const LESSONS = [
   L('fftspeed', 'Swept versus FFT speed', ['SWEEP'],
     {
       what: 'Swept moves one narrow filter across the span: at 100 Hz RBW that takes 25 s here. FFT captures a slice of spectrum at once and computes every point from it, in about 20 ms. So at narrow RBWs Auto picks FFT. The screen caps a sweep at 10 s; a note shows the real time.',
-      do: 'Press SWEEP, then Sweep Type, to switch to Swept, and watch it for at least 3 s. Press Sweep Type again for FFT. Then try Single (one sweep, then stop) and Continuous.',
-      after: 'Same RBW and floor, about 1000× faster. The catch: in this lab one capture sees only about 70 dB below its strongest signal. Real analyzers narrow the capture to protect weak signals; this one doesn’t, so the next step shows that limit.',
+      do: 'Press SWEEP, then Sweep Type, to switch to Swept, and watch it for at least 3 s. Press Sweep Type again for FFT.',
+      after: 'Same RBW and floor, about 1000× faster. The catch: in this lab one capture sees only about 70 dB below its strongest signal. Real analyzers narrow the capture to protect weak signals; this one doesn’t, so the next step shows that limit. Try Single (one sweep, then stop) and Continuous.',
     },
     (st, seen) => st.sweptS >= 3 && st.c.type === 'fft' && seen.has('sweep:type:fft'),
     // −50 dBm: the FFT floor (70 dB under the tone) matches the swept floor, so only the speed changes.
@@ -229,8 +233,8 @@ export const LESSONS = [
   L('cw', 'Job: CW power measurement', ['FREQ', 'SPAN', 'PEAK'],
     {
       what: 'Job: measure the tone at 1234.5 MHz to within 0.5 dB. At full span it is only about 7 dB above the noise, and the higher bands are noisier still, so PEAK would find noise. Noise also adds to the tone, so each reading lands somewhere different.',
-      do: 'Press SPAN, Span, and type 100 MHz, then FREQ, Center, 1234.5 MHz (at full span Center can’t move). Press PEAK on a few sweeps: the readings wander and read high. Then set Span to 1 MHz and press PEAK once a sweep until three agree within 0.5 dB, with no UNCAL or OVERLOAD.',
-      after: 'Three readings from three sweeps agree: the tone is −67.5 dBm. Each narrower span brought a narrower RBW and less noise; at 100 MHz the noise added to the tone and lifted the readings. Trust a level when repeats agree and the tone is well clear of the noise.',
+      do: 'Press SPAN, Span, and type 100 MHz, then FREQ, Center, 1234.5 MHz (at full span Center can’t move). Press PEAK on a few sweeps: the readings wander by a dB or more, up and down. Then set Span to 1 MHz and press PEAK once a sweep until three agree within 0.5 dB, with no UNCAL or OVERLOAD.',
+      after: 'Three readings from three sweeps agree: the tone is −67.5 dBm. Each narrower span brought a narrower RBW and less noise; at 100 MHz the noise added to the tone and moved the readings. Trust a level when repeats agree and the tone is well clear of the noise.',
     },
     (st) => {
       const r = lastReadings(st.readings), dbm = r.map((x) => x.dbm);

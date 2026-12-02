@@ -6,7 +6,7 @@ import { sweepRange, frontEnd, combine, mulberry32 } from './engine.js';
 import { peakIndex, nextPeakIndex, freqOf, noiseMarkerDbmHz, channelPowerDbm } from './markers.js';
 import { BENCH_DEFAULTS, benchInput, mountGenerator } from './bench.js';
 import { mountPanel, PARAMS } from './panel.js';
-import { LESSONS, mergeGen } from './lessons.js';
+import { LESSONS, mergeGen, floorDb } from './lessons.js';
 import { sweepEvents, restartPlan, lessonFromSearch } from './learn.js';
 import { mountStation } from './stationui.js';
 import { mountWatch } from './watch.js';
@@ -105,12 +105,12 @@ function onAction(name, n = 0) {
     if (state.tab !== 'learn') return;
     if (state.overload || state.c.uncal) { learn.readings = []; learn.hint = true; renderStep(); } // a dirty reading spoils the set
     else if (Number.isFinite(t[i])) {
-      learn.readings.push({ dbm: displayDbm(t[i], s), hz: freqOf(i, s), binHz: s.spanHz / (POINTS - 1), sweepNo: state.sweep.total });
+      learn.readings.push({ dbm: displayDbm(t[i], s), hz: freqOf(i, s), binHz: s.spanHz / (POINTS - 1), sweepNo: state.sweep.total, aboveFloor: t[i] - floorDb(t) });
       learn.hint = false;
       renderStep(); // updates the cw step's reading counter
     }
   }
-  else if (name === 'nextPeak') { const i = nextPeakIndex(clean(t), m.idx); if (i >= 0) panel.commit({ ...s, markers: withIdx(i) }); }
+  else if (name === 'nextPeak') { const i = nextPeakIndex(clean(t), m.idx); if (i >= 0) { panel.commit({ ...s, markers: withIdx(i) }); see('nextPeak'); } }
   else if (name === 'mkrToCf') panel.commit({ ...s, centerHz: freqOf(m.idx, s), markers: withIdx((POINTS - 1) / 2) });
   else if (name === 'mkrToRef' && Number.isFinite(t[m.idx])) panel.commit(PARAMS.ref.set(s, Math.round(displayDbm(t[m.idx], s) * 10) / 10));
 }
@@ -161,7 +161,7 @@ function advance(now) {
   if (target > sweep.idx) write(sweep.idx, target);
   if (sweep.idx < POINTS) return;
   sweep.done++; sweep.total++;
-  sweepEvents(c).forEach(see);
+  sweepEvents(s, c).forEach(see);
   if (s.continuous) Object.assign(sweep, { idx: 0, elapsed: 0 });
   else sweep.running = false;
 }

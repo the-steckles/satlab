@@ -5,9 +5,12 @@ import { LESSONS } from '../src/lessons.js';
 import { DEFAULTS, couple } from '../src/settings.js';
 import { mulberry32 } from '../src/engine.js';
 
-test('a completed sweep records its detector, avg type and sweep type', () => {
-  const c = couple({ ...DEFAULTS, spanHz: 100e3, centerHz: 1e9, detector: 'sample', avgType: 'power', sweepType: 'fft' });
-  assert.deepEqual(sweepEvents(c), ['sweep:det:sample', 'sweep:avg:power', 'sweep:type:fft']);
+test('a completed sweep records its detector, avg type (with dB/div) and sweep type', () => {
+  const s = { ...DEFAULTS, spanHz: 100e3, centerHz: 1e9, detector: 'sample', avgType: 'power', sweepType: 'fft' };
+  assert.deepEqual(sweepEvents(s, couple(s)), ['sweep:det:sample', 'sweep:avg:power:10dB', 'sweep:type:fft']);
+  // an avg type the analyzer picked on Auto is not one the learner chose
+  const a = { ...s, avgType: 'auto', dbPerDiv: 2 };
+  assert.equal(sweepEvents(a, couple(a))[1], 'sweep:avg:auto:2dB');
 });
 
 test('restart returns the snapshot, not the learner\'s changes', () => {

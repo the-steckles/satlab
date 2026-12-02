@@ -50,9 +50,10 @@ const CASES = {
       const st = make({ gen: { ...tone(F, -30), tone2: { on: true, offsetHz: 20e3, dbm: -30 } }, s: { centerHz: F + 10e3, spanHz: 200e3 } });
       const a = idx(F, st.s), b = idx(F + 20e3, st.s);
       st.traces[0].fill(mid, a + 1, b); st.traces[0][a] = st.traces[0][b] = -30;
-      return st;
+      return withMarkers(st, [F + 20e3]);
     };
-    return [[v(-35), set()], [v(-31), set()]];
+    // the dip shows, and Next Peak took the marker to a tone
+    return [[v(-35), set('nextPeak')], [v(-31), set('nextPeak')]];
   },
   sweep: () => {
     const v = (sweepS) => withMarkers(make({ gen: tone(F, -30), s: { centerHz: F, spanHz: 1e6, sweepAuto: false, sweepS } }), [F]);
@@ -63,7 +64,7 @@ const CASES = {
     return [[v(300), set()], [v(1e3), set()]];
   },
   detectors: () => [[make(), set('sweep:det:sample', 'sweep:det:average')], [make(), set('sweep:det:sample', 'det:average')]],
-  avgtype: () => [[make({ s: { dbPerDiv: 2 } }), set('sweep:avg:log', 'sweep:avg:power')], [make({ s: { dbPerDiv: 2 } }), set('sweep:avg:log', 'avg:power')]],
+  avgtype: () => [[make({ s: { dbPerDiv: 2 } }), set('sweep:avg:log:2dB', 'sweep:avg:power:2dB')], [make({ s: { dbPerDiv: 2 } }), set('sweep:avg:log:2dB', 'avg:power')]],
   burst: () => {
     const v = (mode) => put(make({ gen: { burst: { on: true } }, s: { traces: [{ ...DEFAULTS.traces[0], mode }, ...DEFAULTS.traces.slice(1)] } }), BENCH_DEFAULTS.burst.freqHz, -40);
     return [[v('max'), set()], [v('write'), set()]];
@@ -71,7 +72,7 @@ const CASES = {
   markers: () => {
     const v = (noiseHz) => {
       const st = make({ gen: tone(F, -30), s: { centerHz: F, spanHz: 1e6 } });
-      st.s = { ...st.s, markers: [{ ...mk(st, F, 'delta'), refIdx: idx(F, st.s) }, mk(st, noiseHz, 'noise')] };
+      st.s = { ...st.s, markers: [{ ...mk(st, F + 100e3, 'delta'), refIdx: idx(F, st.s) }, mk(st, noiseHz, 'noise')] };
       return st;
     };
     return [[v(F + 200e3), set()], [v(F + 20e3), set()]];
@@ -97,7 +98,7 @@ const CASES = {
     return [[v(50e3), set()], [v(200e3), set()]];
   },
   cw: () => {
-    const R = (dbm, sweepNo, hz = 1.2345e9) => ({ dbm, hz, binHz: 1e3, sweepNo });
+    const R = (dbm, sweepNo, hz = 1.2345e9) => ({ dbm, hz, binHz: 1e3, sweepNo, aboveFloor: 32 });
     const v = (readings) => { const st = make({ gen: tone(1.2345e9, -67.5), s: { centerHz: 1.2345e9, spanHz: 1e6 }, readings }); st.traces[0] = flat(-100); return put(st, 1.2345e9, -67.5); };
     return [[v([R(-64, 1), R(-67.5, 2), R(-67.3, 3), R(-67.6, 4)]), set('peak')], [v([R(-67.5, 2), R(-67.3, 3), R(-80, 4, 1.2345e9 + 300e3)]), set('peak')]];
   },
@@ -129,14 +130,14 @@ test('every lesson key is a hard key, and each do text names its keys', () => {
 const cwStep = LESSONS.find((x) => x.id === 'cw');
 test('the cw job needs three readings within 0.5 dB', () => {
   const [[st, seen]] = CASES.cw();
-  const R = (dbm, sweepNo) => ({ dbm, hz: 1.2345e9, binHz: 1e3, sweepNo });
+  const R = (dbm, sweepNo) => ({ dbm, hz: 1.2345e9, binHz: 1e3, sweepNo, aboveFloor: 32 });
   assert.equal(cwStep.done({ ...st, readings: [R(-67, 1), R(-67.6, 2), R(-67.2, 3)] }, seen), false);
   assert.ok(cwStep.hint, 'cw has the readings-restart hint');
 });
 
 test('cw needs readings from three sweeps', () => {
   const [[st, seen]] = CASES.cw();
-  const R = (sweepNo) => ({ dbm: -67.5, hz: 1.2345e9, binHz: 1e3, sweepNo });
+  const R = (sweepNo, aboveFloor = 32) => ({ dbm: -67.5, hz: 1.2345e9, binHz: 1e3, sweepNo, aboveFloor });
   assert.equal(cwStep.done({ ...st, readings: [R(5), R(5), R(5)] }, seen), false);
   assert.equal(cwStep.done({ ...st, readings: [R(4), R(5), R(5), R(5)] }, seen), false);
   assert.equal(cwStep.done({ ...st, readings: [R(3), R(4), R(5)] }, seen), true);
@@ -151,6 +152,30 @@ test('the cw reading counter shows count and spread, and says when the tone is t
   put(low, 1.2345e9, -67.5);
   assert.match(cwStep.progress(low), /only 13 dB above the floor; it needs 20/);
   assert.equal(cwStep.progress({ ...st, readings: [] }), 'Readings: 0 of 3');
+});
+
+test('cw readings taken with the tone under 20 dB above the floor do not count', () => {
+  const [[st, seen]] = CASES.cw();
+  const R = (sweepNo, aboveFloor) => ({ dbm: -67.5, hz: 1.2345e9, binHz: 1e3, sweepNo, aboveFloor });
+  // two readings at the noisy 100 MHz span, then one clean one: not three clean readings
+  assert.equal(cwStep.done({ ...st, readings: [R(1, 14), R(2, 14), R(3, 32)] }, seen), false);
+  assert.equal(lastReadings([R(1, 14), R(2, 14), R(3, 32)]).length, 1);
+  assert.equal(cwStep.done({ ...st, readings: [R(1, 14), R(2, 32), R(3, 32), R(4, 32)] }, seen), true);
+});
+
+test('avgtype counts only Log and Power sweeps the learner chose, at 2 dB/div or finer', () => {
+  const l = LESSONS.find((x) => x.id === 'avgtype'), st = make({ s: { dbPerDiv: 2 } });
+  assert.equal(l.done(st, set('sweep:avg:auto:10dB', 'sweep:avg:log:10dB', 'sweep:avg:power:2dB')), false);
+  assert.equal(l.done(st, set('sweep:avg:auto:2dB', 'sweep:avg:power:2dB')), false);
+  assert.equal(l.done(st, set('sweep:avg:log:1dB', 'sweep:avg:power:2dB')), true);
+});
+
+test('resolve needs Next Peak, and markers needs Delta moved off its reference', () => {
+  const [[ok]] = CASES.resolve();
+  assert.equal(LESSONS.find((x) => x.id === 'resolve').done(ok, set()), false);
+  const [[st]] = CASES.markers(), m = st.s.markers;
+  const still = { ...st, s: { ...st.s, markers: [{ ...m[0], idx: m[0].refIdx }, m[1]] } };
+  assert.equal(LESSONS.find((x) => x.id === 'markers').done(still, set()), false);
 });
 
 test('the cw tone starts 5-10 dB above the auto-RBW floor at full span', () => {
