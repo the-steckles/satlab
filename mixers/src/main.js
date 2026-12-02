@@ -3,6 +3,7 @@ import { amplifierBackoff, filterEdges, filterLossAtDb, filterSettings, loForPro
 import { drawFilter, drawPlan, drawSlope, drawSpectrum, KINDS, M } from './plots.js';
 import { mountSuite, parseLesson, writeLesson } from '../../lib/suite.js';
 import { mountSite } from './site/ui.js';
+import { SITE_LESSONS } from './site/lessons.js';
 
 const $ = (id) => document.getElementById(id);
 // Each jump names the tone scene's section and the C-band site's, and goes to whichever is showing.
@@ -439,7 +440,7 @@ function wire() {
 
 wire();
 const query = new URLSearchParams(location.search).get('scene');
-if (query === 'site') setScene('site', parseLesson(location.search, 1));
+if (query === 'site') setScene('site', parseLesson(location.search, SITE_LESSONS.length));
 else {
   const startScene = Object.hasOwn(SCENES, query ?? '') ? query : 'bench';
   setScene(startScene, parseLesson(location.search, LESSONS[startScene].length));

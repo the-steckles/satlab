@@ -23,7 +23,7 @@ export const RANGES = {
 const CHOICES = { 'carrier.modcod': Object.keys(MODCODS) };
 
 // A custom interferer's template comes from its type, every other one's from its preset.
-const interfererDefault = (preset, n, type) => ({ id: `${preset}-${n}`, preset, ...(preset === 'custom' ? CUSTOM_TYPES[type] : PRESETS[preset]), distanceM: 2000, bearingDeg: 90, heightM: 30, extraLossDb: 0, polLossDb: 3 });
+export const interfererDefault =(preset, n, type) => ({ id: `${preset}-${n}`, preset, ...(preset === 'custom' ? CUSTOM_TYPES[type] : PRESETS[preset]), distanceM: 2000, bearingDeg: 90, heightM: 30, extraLossDb: 0, polLossDb: 3 });
 const knownInterferer = (i) => i && typeof i.preset === 'string' && (i.preset === 'custom' ? typeof i.type === 'string' && Object.hasOwn(CUSTOM_TYPES, i.type) : Object.hasOwn(PRESETS, i.preset));
 const OPTIONAL = ['feedDbm'];
 

@@ -6,6 +6,7 @@ import { PRE_FILTERS, blockLossDb, dbmToMw, lnaOutOfBandDb, mwToDbm, overlapFrac
 import { runSite } from './cascade.js';
 import { SITE_KINDS, drawRadarTimeline, drawSiteSpectrum } from './plots.js';
 import { CUSTOM_TYPES, DEFAULT_SITE, PRESETS, carrierFeedDbm, interfererFeed, oobeBlock, radarOutage, stateNames } from './sources.js';
+import { SITE_LESSONS, lessonSite } from './lessons.js';
 import { MAX_CARRIERS, MAX_INTERFERERS, RANGES, decodeSite, encodeSite } from './url.js';
 import { rejectionNeeded, siteVerdict } from './verdict.js';
 
@@ -392,6 +393,27 @@ export function mountSite({ suite, onLessonChange }) {
     $('siteRejection').replaceChildren(...items.map((t) => el('li', t)));
   }
 
+  function renderLesson(runs, verdict) {
+    const l = SITE_LESSONS[S.lesson];
+    $('siteLessonTitle').textContent = l.title;
+    let text;
+    try { text = l.text({ site: S.site, results: { runs, verdict } }); } catch { // the step reads carriers the learner may have removed
+      text = 'This step talks about carriers or interferers that are no longer in the setup. Use Restore lesson settings to bring them back.';
+    }
+    suite.text($('siteLessonText'), text);
+    $('siteLessonChanged').hidden = encodeSite(S.site) === encodeSite(lessonSite(S.lesson));
+    $('siteLessonPos').textContent = `${S.lesson + 1} of ${SITE_LESSONS.length}`;
+    $('siteLessonBack').disabled = S.lesson === 0;
+    $('siteLessonNext').disabled = S.lesson === SITE_LESSONS.length - 1;
+    suite.spotlight(l.show);
+  }
+
+  function applyLesson(i) {
+    Object.assign(S, { lesson: i, site: lessonSite(i), state: 'clear' });
+    onLessonChange?.(i);
+    commit();
+  }
+
   function render() {
     if ($('siteBox').hidden) return;
     const keep = document.activeElement?.dataset?.k, states = stateNames(S.site);
@@ -406,6 +428,7 @@ export function mountSite({ suite, onLessonChange }) {
     renderInterferers(r);
     renderProducts(r);
     renderRejection(verdict);
+    renderLesson(runs, verdict);
     if (keep) document.querySelector(`#siteBox [data-k="${CSS.escape(keep)}"]`)?.focus();
   }
 
@@ -433,6 +456,9 @@ export function mountSite({ suite, onLessonChange }) {
     commit();
   });
   $('siteReset').addEventListener('click', () => { S.site = structuredClone(DEFAULT_SITE); commit(); });
+  $('siteLessonBack').addEventListener('click', () => applyLesson(S.lesson - 1));
+  $('siteLessonNext').addEventListener('click', () => applyLesson(S.lesson + 1));
+  $('siteLessonRestore').addEventListener('click', () => applyLesson(S.lesson));
   // Tap any number to read its formula in that section's formula line.
   const showFormula = (t) => {
     const f = t.closest('.f');
@@ -447,7 +473,8 @@ export function mountSite({ suite, onLessonChange }) {
   return {
     enter(lessonIndex = 0) {
       const q = new URLSearchParams(location.search);
-      S.site = q.has('site') || !S.site ? decodeSite(q.get('site')) : S.site;
+      // A shared link keeps its own site. Otherwise a site built here is kept, and a first visit opens the step's site.
+      S.site = q.has('site') ? decodeSite(q.get('site')) : S.site ?? lessonSite(lessonIndex);
       S.lesson = lessonIndex;
       $('siteBox').hidden = false;
       onLessonChange?.(lessonIndex);

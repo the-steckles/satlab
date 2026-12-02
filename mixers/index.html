@@ -55,12 +55,13 @@
   .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
   dl { display:grid; grid-template-columns:1fr auto; gap:3px 10px; margin:0; font:12px ui-monospace, Consolas, monospace; }
   dt { color:var(--muted); } dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
-  #lessonTitle { font-size:15px; margin:0 0 4px; }
+  #lessonTitle, #siteLessonTitle { font-size:15px; margin:0 0 4px; }
   #lessonText { margin:0 0 8px; font-size:13px; min-height:112px; }
+  #siteLessonText { margin:0 0 8px; font-size:13px; }
   .lessonNav { display:flex; align-items:center; gap:6px; }
   .lessonNav button { width:auto; margin:0; }
-  #lessonRestore { width:auto; margin:4px 0 8px; }
-  #lessonPos { flex:1; text-align:center; color:var(--muted); font-size:12px; }
+  #lessonRestore, #siteLessonRestore { width:auto; margin:4px 0 8px; }
+  #lessonPos, #siteLessonPos { flex:1; text-align:center; color:var(--muted); font-size:12px; }
   .note { font-size:12px; color:var(--muted); margin:6px 0 0; }
   .tableWrap { max-height:300px; overflow:auto; }
   table { width:100%; border-collapse:collapse; font:12px ui-monospace, Consolas, monospace; }
@@ -243,7 +244,17 @@
 </main>
 <section id="siteBox" hidden>
   <div class="siteCol">
-    <section id="siteLessonBox" hidden></section>
+    <section id="siteLessonBox">
+      <h2>Guided experiment: C-band site</h2>
+      <h3 id="siteLessonTitle"></h3>
+      <p id="siteLessonText" aria-live="polite"></p>
+      <p class="note" id="siteLessonChanged" hidden>You changed this setup, so the text may not match. <button id="siteLessonRestore">Restore lesson settings</button></p>
+      <div class="lessonNav">
+        <button id="siteLessonBack">Back</button>
+        <span id="siteLessonPos"></span>
+        <button id="siteLessonNext">Next</button>
+      </div>
+    </section>
     <section id="siteChainBox">
       <h2>C-band site chain: choose a stage to edit</h2>
       <div id="siteChain" role="group" aria-label="Site stages"></div>

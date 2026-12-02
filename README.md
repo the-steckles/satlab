@@ -8,7 +8,7 @@ The labs build on each other, so work through them in order:
 
 1. [Spectrum Analyzer Lab](https://satlab.steckley.xyz/analyzer/) (`analyzer/`): learn what every setting on a spectrum analyzer does by using one. Guided steps, a bench with signal generators, a satellite station to troubleshoot, and a transponder to watch for changes.
 2. [Peaker](https://satlab.steckley.xyz/peaker/) (`peaker/`): point and peak a ground antenna on a real satellite. Find its beacon on a spectrum analyzer and waterfall, check for side lobes, and step through how auto-peak and step-track work. See [peaker/README.md](peaker/README.md).
-3. [Mixer Lab](https://satlab.steckley.xyz/mixers/) (`mixers/`): follow signals through a bench mixer and a full satellite link. See images, spurs, spectral inversion, compression and third-order products on a movable spectrum analyzer.
+3. [Mixer Lab](https://satlab.steckley.xyz/mixers/) (`mixers/`): follow signals through a bench mixer and a full satellite link. See images, spurs, spectral inversion, compression and third-order products on a movable spectrum analyzer. The C-band site scene puts a receive site next to 5G cells and airport or weather radars, and shows which carriers stay locked and how much filtering would help.
 4. [Link Budget Lab](https://satlab.steckley.xyz/linkbudget/) (`linkbudget/`): follow one carrier from the HPA to the demodulator. See where Es/N0 comes from, how the noise terms add, and how to choose backoff, margin and MODCOD.
 5. [Interference Lab](https://satlab.steckley.xyz/interference/) (`interference/`): see how CW, modulated, swept, partial-band and wideband interference affect a fictional satellite link, and how rain, mispointing, cross-pol, adjacent satellites and power robbing differ. Guided experiments, diagnose-it trouble tickets and a sandbox.
 6. [DVB-S2 Overlay Lab](https://satlab.steckley.xyz/dvbs2/) (`dvbs2/`): follow video through a full broadcast chain, then watch a second signal degrade the receiver, break lock and capture it, and see how operators detect and defend against it. Simulated signals only.
@@ -42,6 +42,20 @@ This analyzer is a simulation. It works out each point from equations, so some r
 - The Watch clock can slow on a very slow display.
 - Real analyzers also have negative-peak and quasi-peak detectors, real-time and zero-span modes, tracking generators and demodulation.
 - Input ratings vary by instrument, so check the label next to the input connector.
+
+## Mixer Lab C-band site limits
+
+The C-band site works out average power in blocks of spectrum, not waveforms. It simplifies the rest:
+
+- Each radar time state is modeled as steady. A microsecond pulse counts the same as a steady signal at the pulse's peak, which is pessimistic, because real FEC can often ride through a short pulse.
+- All radars pulse together, so two radars on one site are judged by their combined pulses.
+- No products above third order are modeled, except the mixer spurs.
+- Products do not mix again with each other. There are no products of products.
+- The cubic formulas overstate products past P1dB. Each product is capped at the stage's saturation level, which bounds the error.
+- The LNA gain roll-off outside 3400 to 4200 MHz is an assumption, because LNAs are seldom specified outside their band. The roll-off can be edited on the LNA.
+- The mixer spur table uses typical values for a double-balanced mixer, not a specific part.
+- The path is free-space loss plus an extra loss you set. There is no terrain model.
+- The 5G out-of-band emission level uses the FCC conducted limit as if it were EIRP. That is an assumption, because the rule gives no EIRP limit inside 4000 to 4200 MHz.
 
 ## Report a problem
 
