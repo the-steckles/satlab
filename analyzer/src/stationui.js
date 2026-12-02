@@ -135,22 +135,31 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
     const { expected, measured } = levelPlotPoints(st.caseObj, state.log, st.typed);
     p.replaceChildren();
     p.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    const all = [...expected.map((e) => e.dbm), ...measured.flatMap((m) => [m.min, m.max])];
-    svg('text', { x: L, y: H - 3, class: 'cap' }, p).textContent = all.length ? 'Level along the chain: line expected, dots logged' : 'Log readings to plot them along the chain';
-    if (!all.length) return;
-    const lo = Math.floor((Math.min(...all) - 1) / 10) * 10, hi = Math.ceil((Math.max(...all) + 1) / 10) * 10;
-    const x = (id) => L + TEST_POINTS.findIndex((q) => q.id === id) * (W - L - 6) / (TEST_POINTS.length - 1);
+    const exp = new Map(expected.map((e) => [e.id, e.dbm]));
+    // Scale to the levels being compared (logged points and their expected levels): the +46 dBm HPA points would squash the rest.
+    const inView = measured.length ? measured.flatMap((m) => [m.min, m.max, ...(exp.has(m.id) ? [exp.get(m.id)] : [])])
+      : expected.filter((e) => !TEST_POINTS.find((q) => q.id === e.id).danger).map((e) => e.dbm);
+    svg('text', { x: L, y: H - 3, class: 'cap' }, p).textContent = inView.length ? 'dBm · line expected, dots logged' : 'Log readings to plot them';
+    if (!inView.length) return;
+    const hi = Math.ceil((Math.max(...inView) + 2) / 10) * 10, lo = Math.min(Math.floor((Math.min(...inView) - 2) / 10) * 10, hi - 30);
+    const x = (id) => L + TEST_POINTS.findIndex((q) => q.id === id) * (W - L - 8) / (TEST_POINTS.length - 1);
     const y = (v) => T + (hi - v) * (H - T - B - 6) / (hi - lo);
-    for (const v of [hi, lo]) {
+    for (let v = lo; v <= hi; v += hi - lo > 40 ? 20 : 10) {
       svg('line', { x1: L, x2: W - 6, y1: y(v), y2: y(v), class: 'grid' }, p);
       svg('text', { x: L - 3, y: y(v) + 3, class: 'cap', 'text-anchor': 'end' }, p).textContent = String(v).replace('-', '−');
     }
-    if (expected.length) svg('path', { class: 'exp', d: expected.map((e, i) => (i ? `H${x(e.id)}V${y(e.dbm)}` : `M${x(e.id)} ${y(e.dbm)}`)).join('') }, p);
-    const exp = new Map(expected.map((e) => [e.id, e.dbm]));
+    const clip = svg('clipPath', { id: 'stPlotClip' }, p);
+    svg('rect', { x: 0, y: y(hi), width: W, height: y(lo) - y(hi) }, clip);
+    if (expected.length) svg('path', { class: 'exp', 'clip-path': 'url(#stPlotClip)', d: expected.map((e, i) => (i ? `H${x(e.id)}V${y(e.dbm)}` : `M${x(e.id)} ${y(e.dbm)}`)).join('') }, p);
+    // Off-scale expected levels get an arrow at the edge instead of stretching the scale.
+    for (const e of expected) {
+      if (e.dbm > hi) svg('text', { x: x(e.id), y: y(hi) + 8, class: 'off', 'text-anchor': 'middle' }, p).textContent = '▲';
+      if (e.dbm < lo) svg('text', { x: x(e.id), y: y(lo) - 1, class: 'off', 'text-anchor': 'middle' }, p).textContent = '▼';
+    }
     for (const m of measured) {
       const g = svg('g', { class: `meas${exp.has(m.id) && m.min < exp.get(m.id) - 3 ? ' low' : ''}` }, p);
       if (m.max - m.min > 0.5) svg('line', { x1: x(m.id), x2: x(m.id), y1: y(m.min), y2: y(m.max) }, g);
-      else svg('circle', { cx: x(m.id), cy: y(m.max), r: 3 }, g);
+      else svg('circle', { cx: x(m.id), cy: y(m.max), r: 4 }, g);
       svg('title', {}, g).textContent = `${pointName(m.id)}: ${num(m.min)}${m.max - m.min > 0.5 ? ` … ${num(m.max)}` : ''} dBm`;
     }
   }
@@ -179,8 +188,8 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
     const read = (r) => (r.max - r.min > 0.5 ? `${num(r.min)} … ${num(r.max)}` : num(r.max));
     // Typed levels are kept without the offset, like the Expected column, so they follow a change of offset.
     const typed = (r) => `<input type="number" step="0.1" data-id="${r.id}" aria-label="Your expected level at ${pointName(r.id)}, dBm" value="${st.typed.has(r.id) ? Number((st.typed.get(r.id) + r.off).toFixed(1)) : ''}">`;
-    $('stLog').innerHTML = `<tr><th>Point</th><th>Read (dBm)</th><th${exp ? '' : ' title="Your expected level: work it out from the part specs and type it in"'}>Expected</th></tr>${state.log.map((r) =>
-      `<tr><td>${pointName(r.id)}</td><td>${read(r)}</td><td>${exp ? num(exp.get(r.id) + r.off) : typed(r)}</td></tr>`).join('')}`;
+    $('stLog').innerHTML = `<tr><th>Point</th><th title="Level read on the analyzer, dBm">Read</th><th${exp ? '' : ' title="Your expected level: work it out from the part specs and type it in"'}>Expected</th></tr>${state.log.map((r) =>
+      `<tr><td title="${pointName(r.id)}">${pointName(r.id)}</td><td>${read(r)}</td><td>${exp ? num(exp.get(r.id) + r.off) : typed(r)}</td></tr>`).join('')}`;
     $('stLogBox').scrollTop = 1e9;
     drawPlot();
   }
