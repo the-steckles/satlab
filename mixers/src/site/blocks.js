@@ -15,6 +15,7 @@ export function overlapFraction(b, loHz, hiHz) {
 }
 
 // Inverts filterEdges: the 3 dB edges are geometric around the center and bwMHz apart.
+// assumption: 0.3 dB passband loss and 5 poles are typical for a C-band cavity filter, not taken from a datasheet.
 const LOSS_DB = 0.3;
 const bandpass34 = (loMHz, hiMHz) => {
   const s = { centerMHz: Math.sqrt(loMHz * hiMHz), bwMHz: hiMHz - loMHz, poles: 5, lossDb: LOSS_DB };
@@ -22,6 +23,7 @@ const bandpass34 = (loMHz, hiMHz) => {
 };
 
 // SES (Jul 2020) and Intelsat BPF-4000 filter specs: [MHz, dB], linear in dB, 60 dB beyond both ends.
+// assumption: the 0.5 dB passband loss is a typical value for such a filter, not read from either spec.
 const BAND40_MASK = [[3900, 60], [3980, 60], [3985, 30], [4000, 0.5], [4200, 0.5], [4215, 30], [4300, 60]];
 const band40Loss = (fHz) => {
   const m = fHz / 1e6, last = BAND40_MASK.length - 1;
@@ -47,6 +49,7 @@ export function blockLossDb(lossAtDb, b) {
   return -10 * Math.log10(sum / n);
 }
 
+// Cutoff 2577 MHz is the WR-229 TE10 cutoff (inner width 58.17 mm). assumption: a 0.3 m feed run is typical, not measured.
 export function waveguideLossDb(fHz, { cutoffHz = 2577e6, lengthM = 0.3 } = {}) {
   if (fHz >= cutoffHz) return 0;
   return 8.686 * ((2 * Math.PI * cutoffHz) / C) * Math.sqrt(1 - (fHz / cutoffHz) ** 2) * lengthM;
