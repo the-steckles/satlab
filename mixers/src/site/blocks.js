@@ -1,0 +1,59 @@
+import { filterLossAtDb, STOPBAND_DB } from '../model.js';
+
+const C = 299792458;
+
+export const dbmToMw = (dbm) => 10 ** (dbm / 10);
+export const mwToDbm = (mw) => 10 * Math.log10(mw);
+
+// A block is a flat-spectrum signal. A CW tone is a block with bwHz = 1e3.
+export const block = ({ id, kind, label, fHz, bwHz, avgDbm, peakDbm = avgDbm, noiseLike = false, origin = null }) =>
+  ({ id, kind, label, fHz, bwHz, avgDbm, peakDbm, noiseLike, origin });
+
+export function overlapFraction(b, loHz, hiHz) {
+  const lo = Math.max(loHz, b.fHz - b.bwHz / 2), hi = Math.min(hiHz, b.fHz + b.bwHz / 2);
+  return Math.min(1, Math.max(0, (hi - lo) / b.bwHz));
+}
+
+// Inverts filterEdges: the 3 dB edges are geometric around the center and bwMHz apart.
+const LOSS_DB = 0.3;
+const bandpass34 = (loMHz, hiMHz) => {
+  const s = { centerMHz: Math.sqrt(loMHz * hiMHz), bwMHz: hiMHz - loMHz, poles: 5, lossDb: LOSS_DB };
+  return (fHz) => filterLossAtDb(s, fHz / 1e6);
+};
+
+// SES (Jul 2020) and Intelsat BPF-4000 filter specs: [MHz, dB], linear in dB, 60 dB beyond both ends.
+const BAND40_MASK = [[3900, 60], [3980, 60], [3985, 30], [4000, 0.5], [4200, 0.5], [4215, 30], [4300, 60]];
+const band40Loss = (fHz) => {
+  const m = fHz / 1e6, last = BAND40_MASK.length - 1;
+  if (m <= BAND40_MASK[0][0] || m >= BAND40_MASK[last][0]) return 60;
+  const i = BAND40_MASK.findIndex(([f]) => f > m), [f0, l0] = BAND40_MASK[i - 1], [f1, l1] = BAND40_MASK[i];
+  return l0 + ((l1 - l0) * (m - f0)) / (f1 - f0);
+};
+
+const capped = (lossDb, passDb) => (fHz) => Math.min(lossDb(fHz), passDb + STOPBAND_DB);
+export const PRE_FILTERS = {
+  none: { name: 'No filter', lossAtDb: () => 0 },
+  band34: { name: '3400 to 4200 MHz', lossAtDb: capped(bandpass34(3400, 4200), LOSS_DB) },
+  band36: { name: '3600 to 4200 MHz', lossAtDb: capped(bandpass34(3600, 4200), LOSS_DB) },
+  band40: { name: '4000 to 4200 MHz', lossAtDb: capped(band40Loss, 0.5) },
+};
+
+// Power-averaged loss, because a wide block loses more power on the filter skirt than at its center.
+export function blockLossDb(lossAtDb, b) {
+  if (b.bwHz <= 1e6) return lossAtDb(b.fHz);
+  const n = 21;
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += 10 ** (-lossAtDb(b.fHz - b.bwHz / 2 + ((i + 0.5) * b.bwHz) / n) / 10);
+  return -10 * Math.log10(sum / n);
+}
+
+export function waveguideLossDb(fHz, { cutoffHz = 2577e6, lengthM = 0.3 } = {}) {
+  if (fHz >= cutoffHz) return 0;
+  return 8.686 * ((2 * Math.PI * cutoffHz) / C) * Math.sqrt(1 - (fHz / cutoffHz) ** 2) * lengthM;
+}
+
+// assumption: the LNA gain falls 20 dB per GHz outside its band up to 40 dB, because no datasheet gives the skirt.
+export function lnaOutOfBandDb(fHz, { loHz = 3400e6, hiHz = 4200e6, slopeDbPerGHz = 20, maxDb = 40 } = {}) {
+  const away = Math.max(loHz - fHz, fHz - hiHz, 0);
+  return Math.min(maxDb, (away / 1e9) * slopeDbPerGHz);
+}
