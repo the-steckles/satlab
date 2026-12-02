@@ -80,10 +80,12 @@
   #wList button { padding:0 5px; margin-left:6px; }
   #wResult { flex:1; min-height:0; overflow-y:auto; }
   #wResult .ok { color:var(--accent); } #wResult .bad { color:var(--bad); } #wResult .hd { color:var(--muted); margin-top:2px; }
-  #learnBox { height:100%; display:flex; align-items:center; gap:14px; font-size:13px; line-height:1.3; }
+  #learnBox { height:100%; display:flex; align-items:flex-start; gap:14px; font-size:13px; line-height:1.3; }
   body[data-tab=watch] #learnBox, body:not([data-tab=learn]) #learnBox { display:none; }
   #lBody { flex:1; min-width:0; max-height:100%; overflow-y:auto; display:flex; flex-direction:column; gap:1px; }
-  #lText { margin:0; }
+  body[data-tab=learn] #lessonRow { height:216px; } /* three 3-line blocks fit without a scrollbar */
+  #lBody > p { margin:0; }
+  #lAfterBox { color:var(--accent); }
   #lFoot { min-height:19px; display:flex; align-items:center; gap:8px; color:var(--accent); }
   #lFoot > button, #lFoot > label { padding:0 8px; font-size:12px; color:var(--text); }
   #lBtns { flex:none; display:flex; gap:6px; }
@@ -119,7 +121,7 @@
     #softkeys { flex-direction:row; height:60px; overflow-x:auto; }
     #softkeys button.sk { flex:0 0 108px; max-height:none; }
     #lessonRow { order:-1; height:auto; min-height:0; }
-    body[data-tab=station] #lessonRow, body[data-tab=watch] #lessonRow { height:auto; }
+    body[data-tab=learn] #lessonRow, body[data-tab=station] #lessonRow, body[data-tab=watch] #lessonRow { height:auto; }
     #lessonToggle { display:block; width:100%; text-align:left; }
     #lessonRow.collapsed > :not(#lessonToggle) { display:none !important; }
     #lessonRow:not(.collapsed) > #lessonToggle { margin-bottom:6px; }
@@ -149,8 +151,12 @@
   <div id="lessonRow">
     <button id="lessonToggle" aria-expanded="true">Hide lesson</button>
     <div id="learnBox">
-      <div id="lBody"><b id="lTitle"></b><p id="lText" aria-live="polite"></p><div id="lFoot"></div></div>
-      <div id="lBtns"><button id="lBack">Back</button><button id="lNext">Next</button></div>
+      <div id="lBody"><b id="lTitle"></b>
+        <p><b>What&rsquo;s happening:</b> <span id="lWhat"></span></p>
+        <p><b>Do:</b> <span id="lDo"></span></p>
+        <p id="lAfterBox" aria-live="polite" hidden><b>What happened:</b> <span id="lAfter"></span></p>
+        <div id="lFoot"></div></div>
+      <div id="lBtns"><button id="lRestart">Restart step</button><button id="lBack">Back</button><button id="lNext">Next</button></div>
     </div>
     <div id="genBox"></div>
     <div id="watchBox">
@@ -217,7 +223,7 @@
 <dialog id="damageDialog" aria-label="Analyzer damaged">
   <h2>The analyzer would be damaged</h2>
   <p id="damageText"></p>
-  <p>Nothing broke here. OK resets the analyzer<span id="damageNote"> so you can try the step again</span>.</p>
+  <p>Nothing broke here. OK resets the analyzer<span id="damageNote"></span>.</p>
   <button id="damageOk">OK</button>
 </dialog>
 <script type="module" src="./src/main.js"></script>

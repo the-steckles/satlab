@@ -13,7 +13,7 @@ const tone = (freqHz, dbm) => ({ tone1: { on: true, freqHz, dbm } });
 // The lesson view main.js builds each frame, with neutral defaults.
 function make({ s: so = {}, gen = {}, ...rest } = {}) {
   const s = { ...DEFAULTS, ...so };
-  return { s, c: couple(s), traces: [flat(), flat(), flat()], gen: mergeGen(BENCH_DEFAULTS, gen), ref: null, overload: false, connected: false, readings: [], start: couple(DEFAULTS), ...rest };
+  return { s, c: couple(s), traces: [flat(), flat(), flat()], gen: mergeGen(BENCH_DEFAULTS, gen), ref: null, overload: false, readings: [], start: couple(DEFAULTS), ...rest };
 }
 const put = (st, f, db, k = 0) => { st.traces[k][idx(f, st.s)] = db; return st; };
 const mk = (st, f, mode = 'normal') => ({ mode, idx: idx(f, st.s), trace: 0 });
@@ -76,8 +76,6 @@ const CASES = {
     };
     return [[v('swept'), set('type:swept')], [v('fft'), set('type:swept', 'type:fft')]];
   },
-  dc: () => [[make({ connected: true }), set()], [make(), set('damage:dc')]],
-  hpa: () => [[make({ connected: true }), set()], [make(), set('damage:power')]],
   search: () => {
     const v = (off) => withMarkers(make({ gen: tone(1.5e9, -90), s: { centerHz: 1.5e9, spanHz: 1e6 } }), [1.5e9 + off]);
     return [[v(50e3), set()], [v(200e3), set()]];
@@ -94,8 +92,9 @@ const CASES = {
   flow: () => [[make(), set()], null],
 };
 
-test('there are 24 lessons, each with a test case', () => {
-  assert.equal(LESSONS.length, 24);
+test('there are 22 lessons with what, do and after text', () => {
+  assert.equal(LESSONS.length, 22);
+  for (const l of LESSONS) for (const k of ['what', 'do', 'after']) assert.ok(typeof l[k] === 'string' && l[k].length > 0, `${l.id} ${k}`);
   assert.deepEqual(LESSONS.map((l) => l.id), Object.keys(CASES));
 });
 
@@ -107,12 +106,8 @@ for (const l of LESSONS) {
   });
 }
 
-test('lesson keys are hard keys, and texts fit two lines', () => {
-  for (const l of LESSONS) {
-    for (const k of l.keys) assert.ok(k in MENUS, `${l.id}: ${k}`);
-    assert.ok(l.text.length <= 220, `${l.id} text is ${l.text.length}`);
-    assert.ok(l.result.length <= 220, `${l.id} result is ${l.result.length}`);
-  }
+test('lesson keys are hard keys', () => {
+  for (const l of LESSONS) for (const k of l.keys) assert.ok(k in MENUS, `${l.id}: ${k}`);
 });
 
 test('the cw job needs three readings within 0.5 dB', () => {

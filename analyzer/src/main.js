@@ -1,12 +1,13 @@
-import { mountSuite, parseLesson, writeLesson } from '../../lib/suite.js';
+import { mountSuite, writeLesson } from '../../lib/suite.js';
 import { attachPlotPointer, freqAt, boxView } from '../../lib/analyzer.js';
-import { DEFAULTS, couple, displayDbm, POINTS, FREQ_MIN_HZ, FREQ_MAX_HZ, MIN_SPAN_HZ, FFT_SEG_HZ, DISPLAY_CAP_S, DC_BLOCK_LOSS_DB } from './settings.js';
+import { DEFAULTS, couple, displayDbm, POINTS, FREQ_MIN_HZ, FREQ_MAX_HZ, MIN_SPAN_HZ, FFT_SEG_HZ, DISPLAY_CAP_S } from './settings.js';
 import { saveState, recallState } from './traces.js';
-import { sweepRange, frontEnd, combine, mulberry32, checkInput } from './engine.js';
+import { sweepRange, frontEnd, combine, mulberry32 } from './engine.js';
 import { peakIndex, nextPeakIndex, freqOf, noiseMarkerDbmHz, channelPowerDbm } from './markers.js';
 import { BENCH_DEFAULTS, benchInput, mountGenerator } from './bench.js';
 import { mountPanel, PARAMS } from './panel.js';
 import { LESSONS, mergeGen } from './lessons.js';
+import { sweepEvents, restartPlan, lessonFromSearch } from './learn.js';
 import { mountStation } from './stationui.js';
 import { mountWatch } from './watch.js';
 import { drawScreen, PLOT, fmtCenter, fmtHz, fmtTime } from './screen.js';
@@ -54,8 +55,7 @@ phone.addEventListener('change', placeEntry);
 // Tasks 9–13 read and extend this. `seen` collects events for Learn mode.
 export const state = {
   tab: 'learn', s: { ...DEFAULTS }, c: couple(DEFAULTS), source: learnSource, input: learnSource(0, 0),
-  connection: { dcBlock: false },
-  sweep: { idx: 0, elapsed: 0, simTimeS: 0, done: 0, running: true, last: 0 },
+  sweep: { idx: 0, elapsed: 0, simTimeS: 0, done: 0, total: 0, running: true, last: 0 }, // total never resets
   traces: [0, 1, 2].map(() => new Float32Array(POINTS)),
   overload: false, box: null, log: [], seen: new Set(), rand: mulberry32(1),
   get markers() { return this.s.markers; },
@@ -103,7 +103,7 @@ function onAction(name, n = 0) {
     if (state.tab !== 'learn') return;
     if (state.overload || state.c.uncal) { learn.readings = []; learn.hint = true; renderStep(); } // a dirty reading spoils the set
     else if (Number.isFinite(t[i])) {
-      learn.readings.push({ dbm: displayDbm(t[i], s), hz: freqOf(i, s), binHz: s.spanHz / (POINTS - 1) });
+      learn.readings.push({ dbm: displayDbm(t[i], s), hz: freqOf(i, s), binHz: s.spanHz / (POINTS - 1), sweepNo: state.sweep.total });
       if (learn.hint) { learn.hint = false; renderStep(); }
     }
   }
@@ -156,7 +156,8 @@ function advance(now) {
     : Math.min(POINTS, Math.floor((elapsed / c.displaySweepS) * POINTS));
   if (target > sweep.idx) write(sweep.idx, target);
   if (sweep.idx < POINTS) return;
-  sweep.done++;
+  sweep.done++; sweep.total++;
+  sweepEvents(c).forEach(see);
   if (s.continuous) Object.assign(sweep, { idx: 0, elapsed: 0 });
   else sweep.running = false;
 }
@@ -209,23 +210,39 @@ function draw() {
 }
 
 // ---- Learn ---------------------------------------------------------------
-const learn = { i: 0, prev: -1, visits: 0, done: false, connected: false, readings: [], hint: false, start: state.c };
+// snap is the step's start ({ s, gen, start }), taken when the step opens; Restart returns to it.
+const learn = { i: 0, prev: -1, visits: 0, done: false, readings: [], hint: false, snap: null };
+
+// The step's own start, minus what the learner did: fresh traces and markers, no readings, first menu.
+function beginStep(l) {
+  Object.assign(learn, { done: false, readings: [], hint: false });
+  state.seen.clear();
+  state.traces.forEach((t) => t.fill(NaN)); // View traces too
+  if (state.tab === 'learn') { setInputSource(learnSource); panel.highlight(l.keys); }
+  panel.resetUi(l.keys[0] ?? 'FREQ');
+  renderStep();
+}
 
 function openStep(i) {
   const l = LESSONS[i];
+  panel.clearUndo('learn'); // UNDO stops at the step's start
   // A jump (URL, Back, retry) applies the nearest earlier setup, so every step opens with its signals.
   const setup = l.setup ?? (learn.prev === i - 1 ? null : LESSONS.slice(0, i).findLast((x) => x.setup)?.setup);
   if (setup) {
     const p = setup(state, ++learn.visits); // the visit number seeds any random placement
-    panel.commit({ ...DEFAULTS, ...p.s }); // through the panel, so UNDO and PRESET still work
+    onChange({ ...DEFAULTS, ...p.s }); // not through commit: the step's start is not an UNDO entry
     lgen = mergeGen(BENCH_DEFAULTS, p.gen);
   }
-  state.connection.dcBlock = false;
-  Object.assign(learn, { i, prev: i, done: false, connected: false, readings: [], hint: false, start: state.c });
-  state.seen.clear();
-  if (state.tab === 'learn') { setInputSource(learnSource); panel.highlight(l.keys); }
+  Object.assign(learn, { i, prev: i, snap: { s: state.s, gen: structuredClone(lgen), start: state.c } });
   writeLesson(i);
-  renderStep();
+  beginStep(l);
+}
+
+function restartStep() {
+  const { s, gen } = restartPlan(learn.snap);
+  panel.commit({ ...s, markers: [] }); // through the panel, so Restart can be undone
+  lgen = gen;
+  beginStep(LESSONS[learn.i]);
 }
 
 const tabButton = (tab) => Object.assign(document.createElement('button'), {
@@ -235,57 +252,33 @@ const tabButton = (tab) => Object.assign(document.createElement('button'), {
 function renderStep() {
   const l = LESSONS[learn.i], last = learn.i === LESSONS.length - 1, foot = $('lFoot');
   $('lTitle').textContent = `Step ${learn.i + 1} of ${LESSONS.length} · ${l.title}`;
-  suite.text($('lText'), l.text);
+  suite.text($('lWhat'), l.what);
+  suite.text($('lDo'), l.do);
+  suite.text($('lAfter'), learn.done ? l.after : '');
+  $('lAfterBox').hidden = !learn.done;
   $('lBack').disabled = learn.i === 0;
   $('lNext').disabled = !learn.done || last;
   $('lNext').classList.toggle('ready', learn.done && !last);
   foot.replaceChildren();
-  if (learn.done) {
-    const r = document.createElement('span');
-    suite.text(r, l.result);
-    foot.append(r);
-    if (l.tab) foot.append(tabButton(l.tab));
-  } else if (learn.hint && l.hint) {
-    foot.textContent = l.hint;
-  } else if (l.plug && !learn.connected) {
-    const block = Object.assign(document.createElement('input'), { type: 'checkbox' });
-    if (l.plug.block) { const lb = document.createElement('label'); lb.append(block, ' DC block fitted'); foot.append(lb); }
-    for (const [label, part] of l.plug.choices) {
-      foot.append(Object.assign(document.createElement('button'), { textContent: label, onclick: () => connect(part, block.checked) }));
-    }
-  }
-}
-
-function connect(part, dcBlock) {
-  const g = mergeGen(BENCH_DEFAULTS, part);
-  const harm = checkInput(benchInput(g, 0), { dcBlock });
-  if (harm) {
-    state.seen.add(`damage:${harm.cause}`);
-    $('damageText').textContent = harm.text;
-    $('damageNote').textContent = ' so you can try the step again';
-    $('damageDialog').showModal();
-    return;
-  }
-  if (dcBlock) g.tone1.dbm -= DC_BLOCK_LOSS_DB;
-  lgen = g; state.connection.dcBlock = dcBlock; learn.connected = true;
-  setInputSource(learnSource);
-  renderStep();
+  if (learn.done && l.tab) foot.append(tabButton(l.tab));
+  else if (!learn.done && learn.hint && l.hint) foot.textContent = l.hint;
 }
 
 function checkStep() {
   if (state.tab !== 'learn' || learn.done) return;
   const view = {
     s: state.s, c: state.c, traces: state.traces, gen: lgen, overload: state.overload,
-    connected: learn.connected, readings: learn.readings, start: learn.start,
+    readings: learn.readings, start: learn.snap.start,
   };
   if (LESSONS[learn.i].done(view, state.seen)) { learn.done = true; renderStep(); }
 }
 
+$('lRestart').addEventListener('click', restartStep);
 $('lBack').addEventListener('click', () => openStep(learn.i - 1));
 $('lNext').addEventListener('click', () => openStep(learn.i + 1));
-// Retry here, not on the dialog's async close event, which can land after a quick reconnect and undo it.
-// Esc fires the dialog's cancel event (synchronously, then it closes), so it resets the same way as OK.
-const afterDamage = () => { if (state.tab === 'station') station.reset(); else openStep(learn.i); };
+// Only Station can damage the analyzer now. Reset here, not on the dialog's async close event,
+// which can land after a quick reconnect and undo it. Esc fires cancel synchronously, so it resets the same way as OK.
+const afterDamage = () => station.reset();
 $('damageOk').addEventListener('click', () => { $('damageDialog').close(); afterDamage(); });
 $('damageDialog').addEventListener('cancel', afterDamage);
 
@@ -297,7 +290,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 mountGenerator($('genBox'), gen, () => setInputSource(benchSource));
-openStep(parseLesson(location.search, LESSONS.length));
+openStep(lessonFromSearch(location.search, LESSONS));
 restartSweep();
 state.sweep.last = performance.now();
 requestAnimationFrame(frame);
