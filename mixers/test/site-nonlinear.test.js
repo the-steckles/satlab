@@ -132,3 +132,14 @@ test('products are capped at the limiter saturation level, 30 dB past P1dB', () 
   const noise = block({ id: 'g', kind: 'interferer', label: '5G', fHz: 3930e6, bwHz: 100e6, avgDbm: p, noiseLike: true });
   assert.ok(thirdOrderProducts([noise], -40, { satInDbm }).every((b) => b.avgDbm <= satInDbm));
 });
+
+test('products and spurs carry the input levels behind their formulas', () => {
+  const a = cw('a', 3900, -40), b = cw('b', 3950, -50);
+  const p = thirdOrderProducts([a, b], -10).find((x) => x.id === 'im3:a:b');
+  assert.equal(p.math.rule, 'im3');
+  assert.deepEqual(p.math.inputs.map((x) => x.dBm), [-40, -50]);
+  near(2 * p.math.inputs[0].dBm + p.math.inputs[1].dBm - 2 * p.math.ipDbm, p.avgDbm, 1e-9);
+  const s = mixBlocks([a], { convGainDb: 10 }).find((x) => x.kind === 'spur');
+  assert.equal(s.math.rule, 'spur');
+  near(s.math.ifDbm + s.math.dbc + (s.math.n - 1) * (s.math.inputs[0].dBm - s.math.refRfDbm), s.avgDbm, 1e-9);
+});

@@ -86,6 +86,8 @@
   #siteTabs button { width:auto; flex:1 1 100px; margin:0; font-size:12px; }
   #siteTabs small { display:block; font-size:11px; opacity:.8; }
   #siteSpectrum { height:320px; }
+  #siteTimeline { height:84px; margin-bottom:8px; }
+  #siteChain .chainItem.active { border-color:var(--accent); }
   .scrollX { overflow-x:auto; }
   td input, td select { width:auto; margin:0 2px 0 0; padding:2px 4px; }
   td input[type=number] { width:4.6em; }
@@ -250,7 +252,9 @@
       <button id="siteReset">Reset the site</button>
     </section>
     <section id="siteSpecBox">
-      <div id="siteTabsBox"><h2>Radar time state</h2><div id="siteTabs" role="group" aria-label="Radar time states"></div></div>
+      <div id="siteTabsBox"><h2>Radar time state</h2>
+        <canvas id="siteTimeline" role="img" aria-label="One radar scan period: side-lobe pulses throughout, one main-beam dwell, and the time between pulses"></canvas>
+        <div id="siteTabs" role="group" aria-label="Radar time states"></div></div>
       <div class="plotHead">
         <h2>Spectrum</h2>
         <label>Point <select id="siteNode"></select></label>
@@ -277,8 +281,8 @@
     </section>
     <section id="siteInterfererBox">
       <h2>Interferers</h2>
-      <div class="addRow"><label>Preset <select id="sitePreset"></select></label><button id="siteAddInterferer">Add an interferer</button></div>
-      <p class="note" id="siteNoInterferers">No interferers yet. Choose a preset above and add it.</p>
+      <div class="addRow"><label>Preset or custom type <select id="sitePreset"></select></label><button id="siteAddInterferer">Add an interferer</button></div>
+      <p class="note" id="siteNoInterferers">No interferers yet. Choose a preset or a custom type above and add it.</p>
       <div id="siteInterferers"></div>
       <p class="note formula" aria-live="polite">Tap or hover any underlined number to see its formula.</p>
     </section>

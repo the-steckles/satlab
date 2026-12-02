@@ -99,3 +99,12 @@ test('receive band is 3400 to 4200 MHz', () => {
   assert.equal(carrierOutOfBand({ fMHz: 3000 }), true);
   assert.equal(carrierOutOfBand({ fMHz: 4300 }), true);
 });
+
+test('a custom CW interferer is a steady tone: average equals peak, and no out-of-band emission', async () => {
+  const { CUSTOM_TYPES } = await import('../src/site/sources.js');
+  const i = { ...CUSTOM_TYPES.cw, id: 'custom-1', preset: 'custom', distanceM: 2000, bearingDeg: 90, heightM: 30, extraLossDb: 0, polLossDb: 3 };
+  const f = interfererFeed(i, DEFAULT_SITE, 'clear');
+  assert.ok(Number.isFinite(f.avgDbm));
+  assert.equal(f.peakDbm, f.avgDbm);
+  assert.equal(oobeBlock(i, DEFAULT_SITE), null);
+});

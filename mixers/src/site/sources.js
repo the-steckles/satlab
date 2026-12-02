@@ -1,6 +1,6 @@
 import { gainDbi, offAxisDeg } from '../../../lib/antenna.js';
 import { fsplDb, atmosphericLossDb, slantRangeKm } from '../../../lib/path.js';
-import { block } from './blocks.js';
+import { PRE_FILTER_EDIT, block } from './blocks.js';
 
 const dbw = (w) => 10 * Math.log10(w);
 const dbmW = (w) => dbw(w) + 30;
@@ -12,6 +12,7 @@ export const DEFAULT_SITE = {
   // assumption: 45 K is a typical clear-sky C-band antenna temperature at 30 deg elevation, 5 m is a typical dish height.
   dish: { diameterM: 3.7, azDeg: 180, elDeg: 30, heightM: 5, antTempK: 45 },
   preFilter: 'none',
+  preFilterEdit: structuredClone(PRE_FILTER_EDIT),
   // Gain, noise, P1dB and OIP3 are typical of the CPI LC-4000 and Advantech ALNA-C datasheets (spec, Chain 3).
   // assumption: OIP2 +40 dBm and the 20 dB/GHz skirt are typical, no datasheet gives them.
   lna: { gainDb: 60, tempK: 35, p1dbDbm: 10, oip3Dbm: 20, oip2Dbm: 40, oobSlopeDbPerGHz: 20 },
@@ -46,6 +47,13 @@ export const PRESETS = {
   // 700 kW (650-750), 1.57 us, 45.5 dBi, 0.925 deg: NOAA ROC NEXRAD Technical Information.
   // assumption: PRF 1000 Hz (middle of 318-1304) and 20 s per rotation (volume scans vary).
   wsr88d: { type: 'radar', fMHz: 2850, bwMHz: 1, peakEirpDbm: dbmW(700e3) + 45.5, pulseUs: 1.57, prfHz: 1000, scanPeriodS: 20, beamwidthDeg: 0.925, sidelobeDb: -25, towardSiteDb: 0 },
+};
+// A custom source of each type. assumption: 5G and radar start from the macro cell and ASR-9 presets, and CW from a
+// modest 60 dBm EIRP tone at 3700 MHz. CW has no bwMHz, so the cascade gives it a 1 kHz, non-noise-like block.
+export const CUSTOM_TYPES = {
+  '5g': { ...PRESETS.macro5g },
+  radar: { ...PRESETS.asr9 },
+  cw: { type: 'cw', fMHz: 3700, peakEirpDbm: 60, towardSiteDb: 0 },
 };
 // assumption (sidelobeDb -25): a typical first-sidelobe level relative to the main beam, not read from a source.
 // assumption (full interferer defaults): 2 km, bearing 90 deg, 30 m, no extra loss, 3 dB polarization loss are typical.

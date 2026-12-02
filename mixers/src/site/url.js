@@ -1,5 +1,5 @@
-import { DEFAULT_SITE, PRESETS } from './sources.js';
-import { PRE_FILTERS } from './blocks.js';
+import { CUSTOM_TYPES, DEFAULT_SITE, PRESETS } from './sources.js';
+import { PRE_FILTERS, PRE_FILTER_EDIT } from './blocks.js';
 import { MODCODS } from '../../../lib/modcods.js';
 
 export const MAX_CARRIERS = 12;
@@ -18,10 +18,13 @@ export const RANGES = {
   'interferer.scanPeriodS': [0.1, 600], 'interferer.beamwidthDeg': [0.1, 360], 'interferer.sidelobeDb': [-80, 0],
   'interferer.distanceM': [1, 1e6], 'interferer.bearingDeg': [0, 360], 'interferer.heightM': [0, 5000], 'interferer.extraLossDb': [0, 100], 'interferer.polLossDb': [0, 40],
   'interferer.feedDbm': [-150, 60],
+  'preFilter.lossDb': [0, 10], 'preFilter.stopDb': [10, 80], 'preFilter.rejectionDb': [10, 80],
 };
 const CHOICES = { 'carrier.modcod': Object.keys(MODCODS) };
 
-const interfererDefault = (preset, n) => ({ id: `${preset}-${n}`, preset, ...PRESETS[preset], distanceM: 2000, bearingDeg: 90, heightM: 30, extraLossDb: 0, polLossDb: 3 });
+// A custom interferer's template comes from its type, every other one's from its preset.
+const interfererDefault = (preset, n, type) => ({ id: `${preset}-${n}`, preset, ...(preset === 'custom' ? CUSTOM_TYPES[type] : PRESETS[preset]), distanceM: 2000, bearingDeg: 90, heightM: 30, extraLossDb: 0, polLossDb: 3 });
+const knownInterferer = (i) => i && typeof i.preset === 'string' && (i.preset === 'custom' ? typeof i.type === 'string' && Object.hasOwn(CUSTOM_TYPES, i.type) : Object.hasOwn(PRESETS, i.preset));
 const OPTIONAL = ['feedDbm'];
 
 // Copy only keys the template has, coercing and clamping each to its type. Bad values keep the template's.
@@ -64,9 +67,11 @@ export function encodeSite(site) {
     if (Object.keys(x).length) d[k] = x;
   }
   if (site.preFilter !== DEFAULT_SITE.preFilter) d.preFilter = site.preFilter;
+  const edit = Object.fromEntries(Object.keys(PRE_FILTER_EDIT).map((k) => [k, diff(site.preFilterEdit?.[k] ?? {}, PRE_FILTER_EDIT[k])]).filter(([, x]) => Object.keys(x).length));
+  if (Object.keys(edit).length) d.preFilterEdit = edit;
   if (site.cableLossDb !== DEFAULT_SITE.cableLossDb) d.cableLossDb = site.cableLossDb;
   if (!same(site.carriers, DEFAULT_SITE.carriers)) d.carriers = site.carriers;
-  if (site.interferers.length) d.interferers = site.interferers.map((i, n) => ({ preset: i.preset, ...diff(i, interfererDefault(i.preset, n + 1)) }));
+  if (site.interferers.length) d.interferers = site.interferers.map((i, n) => ({ preset: i.preset, ...(i.preset === 'custom' && { type: i.type }), ...diff(i, interfererDefault(i.preset, n + 1, i.type)) }));
   return Object.keys(d).length ? toB64Url(JSON.stringify(d)) : '';
 }
 
@@ -77,12 +82,13 @@ export function decodeSite(str) {
     const site = structuredClone(DEFAULT_SITE);
     for (const k of ['dish', 'lna', 'dc']) site[k] = clean(raw[k], DEFAULT_SITE[k], k);
     if (typeof raw.preFilter === 'string' && Object.hasOwn(PRE_FILTERS, raw.preFilter)) site.preFilter = raw.preFilter;
+    for (const k of Object.keys(PRE_FILTER_EDIT)) site.preFilterEdit[k] = clean(raw.preFilterEdit?.[k], PRE_FILTER_EDIT[k], 'preFilter');
     site.cableLossDb = clean({ cableLossDb: raw.cableLossDb }, { cableLossDb: DEFAULT_SITE.cableLossDb }, '').cableLossDb;
     if (Array.isArray(raw.carriers)) site.carriers = raw.carriers.slice(0, MAX_CARRIERS).map((c) => clean(c, DEFAULT_SITE.carriers[0], 'carrier'));
     if (Array.isArray(raw.interferers)) {
       site.interferers = raw.interferers.slice(0, MAX_INTERFERERS)
-        .filter((i) => i && typeof i.preset === 'string' && Object.hasOwn(PRESETS, i.preset))
-        .map((i, n) => clean(i, interfererDefault(i.preset, n + 1), 'interferer'));
+        .filter(knownInterferer)
+        .map((i, n) => clean(i, interfererDefault(i.preset, n + 1, i.type), 'interferer'));
     }
     return site;
   } catch {

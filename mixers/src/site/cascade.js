@@ -2,7 +2,7 @@ import { MODCODS } from '../../../lib/modcods.js';
 import { receiverState } from '../../../lib/receiver.js';
 import { voltsToDbm } from '../../../lib/tones.js';
 import { filterLossAtDb } from '../model.js';
-import { PRE_FILTERS, block, blockLossDb, dbmToMw, mwToDbm, overlapFraction, waveguideLossDb, lnaOutOfBandDb } from './blocks.js';
+import { preFilterOf, block, blockLossDb, dbmToMw, mwToDbm, overlapFraction, waveguideLossDb, lnaOutOfBandDb } from './blocks.js';
 import { driveOf, limiterScale, mixBlocks, secondOrderProducts, stageGains, thirdOrderProducts } from './nonlinear.js';
 import { carrierFeedDbm, carrierOutOfBand, interfererFeed, oobeBlock } from './sources.js';
 
@@ -57,7 +57,7 @@ function nonlinear(blocks, { id, name, gainDb, p1dbOutDbm, iip3Dbm, iip2Dbm, pul
 
 export function runSite(site, state, { noProducts = false, atten = null } = {}) {
   const pulse = state !== 'clear', { lna, dc, dish } = site;
-  const pre = PRE_FILTERS[site.preFilter] ?? PRE_FILTERS.none;
+  const pre = preFilterOf(site.preFilter, site.preFilterEdit?.[site.preFilter]);
   const carriers = carriersOf(site);
 
   const feed = feedBlocks(site, state, atten);
@@ -98,13 +98,16 @@ export function runSite(site, state, { noProducts = false, atten = null } = {}) 
     const b = ifOut.find((x) => x.id === c.id), rs = c.rsMsps * 1e6, half = (rs * (1 + c.rolloff)) / 2;
     const fIf = b ? b.fHz : Math.abs(c.fMHz * 1e6 - LO_HZ), cDbm = b ? b.avgDbm : -Infinity;
     const terms = ifOut.filter((x) => !ids.has(x.id))
-      .map((x) => ({ label: x.label, kind: x.kind, mw: (dbmToMw(x.avgDbm) * overlapFraction(x, fIf - half, fIf + half)) / (1 + c.rolloff) }))
+      .map((x) => {
+        const overlap = overlapFraction(x, fIf - half, fIf + half);
+        return { label: x.label, kind: x.kind, overlap, blockDbm: x.avgDbm, mw: (dbmToMw(x.avgDbm) * overlap) / (1 + c.rolloff) };
+      })
       .filter((t) => t.mw > 0).sort((p, q) => q.mw - p.mw);
     const nMw = n * rs, iMw = terms.reduce((t, x) => t + x.mw, 0);
     const esN0Db = cDbm - mwToDbm(nMw + iMw), needDb = MODCODS[c.modcod];
     return {
       id: c.id, fMHz: c.fMHz, cDbm, nDbm: mwToDbm(nMw), iDbm: mwToDbm(iMw), esN0Db, needDb, marginDb: esN0Db - needDb,
-      state: receiverState(esN0Db, needDb), iBreakdown: terms.map((t) => ({ label: t.label, kind: t.kind, dBm: mwToDbm(t.mw) })),
+      state: receiverState(esN0Db, needDb), iBreakdown: terms.map((t) => ({ label: t.label, kind: t.kind, dBm: mwToDbm(t.mw), overlap: t.overlap, blockDbm: t.blockDbm })),
       outOfBand: carrierOutOfBand(c), noSignal: !b,
     };
   });

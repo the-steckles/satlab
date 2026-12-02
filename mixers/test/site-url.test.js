@@ -61,3 +61,30 @@ test('every shipped numeric default has a RANGES entry and sits inside it', () =
   Object.values(PRESETS).forEach((p) => check(p, 'interferer'));
   check({ distanceM: 2000, bearingDeg: 90, heightM: 30, extraLossDb: 0, polLossDb: 3 }, 'interferer');
 });
+
+test('a custom CW interferer and pre-filter edits round-trip, and bad custom types are dropped', async () => {
+  const { CUSTOM_TYPES } = await import('../src/site/sources.js');
+  const site = structuredClone(DEFAULT_SITE);
+  site.preFilter = 'band40';
+  site.preFilterEdit.band40.rejectionDb = 40;
+  site.preFilterEdit.band34.lossDb = 1;
+  site.interferers = [{ id: 'custom-1', preset: 'custom', ...CUSTOM_TYPES.cw, distanceM: 500, bearingDeg: 90, heightM: 30, extraLossDb: 0, polLossDb: 3 }];
+  const back = decodeSite(encodeSite(site));
+  assert.deepEqual(back, site);
+  assert.equal(back.interferers[0].type, 'cw');
+  assert.deepEqual(decodeSite(b64('{"interferers":[{"preset":"custom","type":"nope"}]}')), DEFAULT_SITE);
+  assert.equal(decodeSite(b64('{"preFilterEdit":{"band40":{"rejectionDb":999}}}')).preFilterEdit.band40.rejectionDb, RANGES['preFilter.rejectionDb'][1]);
+});
+
+test('pre-filter edit and custom defaults sit inside RANGES', async () => {
+  const { CUSTOM_TYPES } = await import('../src/site/sources.js');
+  for (const e of Object.values(DEFAULT_SITE.preFilterEdit)) for (const [k, v] of Object.entries(e)) {
+    const r = RANGES[`preFilter.${k}`];
+    assert.ok(r && v >= r[0] && v <= r[1], `preFilter.${k}`);
+  }
+  for (const t of Object.values(CUSTOM_TYPES)) for (const [k, v] of Object.entries(t)) {
+    if (typeof v !== 'number') continue;
+    const r = RANGES[`interferer.${k}`];
+    assert.ok(r && v >= r[0] && v <= r[1], `interferer.${k}`);
+  }
+});

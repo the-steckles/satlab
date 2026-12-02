@@ -59,12 +59,14 @@ export function driveOf(blocks, { pulse = false } = {}) {
 const SOURCE_KINDS = new Set(['carrier', 'interferer', 'oobe', 'image']);
 const FLOOR_DBM = -200;
 const times = (k, name) => (k === 1 ? name : `${k}·${name}`);
-const product = (kind, id, origin, fHz, bwHz, avgDbm, noiseLike = true) =>
-  block({ id, kind, label: origin, fHz: Math.abs(fHz), bwHz, avgDbm, noiseLike, origin });
+// `math` keeps the numbers behind each product, so the page can show its formula with values.
+const product = (kind, id, origin, fHz, bwHz, avgDbm, noiseLike = true, math = null) =>
+  ({ ...block({ id, kind, label: origin, fHz: Math.abs(fHz), bwHz, avgDbm, noiseLike, origin }), math });
+const inp = (b) => ({ label: b.label, dBm: b.avgDbm, fHz: b.fHz, bwHz: b.bwHz });
 // No product can exceed the limiter's saturated output, so each is capped at the input-referred saturation level `satInDbm`.
 // shortcut: the cap bounds deep saturation but leaves the cubic overstatement just past P1dB (see below), upgrade with the compression scaling.
-const collect = (out, satInDbm) => (kind, id, origin, fHz, bwHz, avgDbm, noiseLike) => {
-  const p = product(kind, id, origin, fHz, bwHz, Math.min(avgDbm, satInDbm), noiseLike);
+const collect = (out, satInDbm) => (kind, id, origin, fHz, bwHz, avgDbm, noiseLike, math) => {
+  const p = product(kind, id, origin, fHz, bwHz, Math.min(avgDbm, satInDbm), noiseLike, { ...math, rawDbm: avgDbm, satInDbm, rfHz: Math.abs(fHz) });
   if (p.avgDbm >= FLOOR_DBM && p.fHz > 0) out.push(p);
 };
 
@@ -81,11 +83,12 @@ export function thirdOrderProducts(blocks, iip3Dbm, { satInDbm = Infinity } = {}
   src.forEach((a, i) => src.forEach((b, j) => {
     if (i === j) return;
     push('im3', `im3:${a.id}:${b.id}`, `2·${a.label} − ${b.label}`, 2 * a.fHz - b.fHz, 2 * a.bwHz + b.bwHz,
-      2 * a.avgDbm + b.avgDbm - 2 * iip3Dbm, a.noiseLike || b.noiseLike);
+      2 * a.avgDbm + b.avgDbm - 2 * iip3Dbm, a.noiseLike || b.noiseLike, { rule: 'im3', inputs: [inp(a), inp(b)], ipDbm: iip3Dbm });
     src.forEach((c, k) => {
       if (j <= i || k === i || k === j) return;
       push('im3', `im3:${a.id}:${b.id}:${c.id}`, `${a.label} + ${b.label} − ${c.label}`, a.fHz + b.fHz - c.fHz,
-        a.bwHz + b.bwHz + c.bwHz, a.avgDbm + b.avgDbm + c.avgDbm - 2 * iip3Dbm + 6, a.noiseLike || b.noiseLike || c.noiseLike);
+        a.bwHz + b.bwHz + c.bwHz, a.avgDbm + b.avgDbm + c.avgDbm - 2 * iip3Dbm + 6, a.noiseLike || b.noiseLike || c.noiseLike,
+        { rule: 'triple', inputs: [inp(a), inp(b), inp(c)], ipDbm: iip3Dbm });
     });
   }));
   // shortcut: the cubic formulas overstate products past P1dB (regrowth reads about 11 dB high at 4 dB past input P1dB),
@@ -93,11 +96,12 @@ export function thirdOrderProducts(blocks, iip3Dbm, { satInDbm = Infinity } = {}
   for (const b of src) {
     if (!b.noiseLike || b.bwHz <= 1e6) continue;
     const total = 3 * b.avgDbm - 2 * iip3Dbm + SELF_DB, B = b.bwHz;
+    const self = (shareDb, offset) => ({ rule: 'self', inputs: [inp(b)], ipDbm: iip3Dbm, shareDb, offset });
     // The exact triple convolution is Irwin–Hall (n = 3): thirds hold 1/6, 2/3, 1/6. About 88% (7/8) of each outer
     // sixth lies in the half-bandwidth next to the channel, so each outer sixth sits there at width B/2, a slightly conservative fit.
-    push('self', `self:${b.id}:lo`, `${b.label} regrowth`, b.fHz - 0.75 * B, B / 2, total - 10 * Math.log10(6));
-    push('self', `self:${b.id}:mid`, `${b.label} regrowth`, b.fHz, B, total + 10 * Math.log10(2 / 3));
-    push('self', `self:${b.id}:hi`, `${b.label} regrowth`, b.fHz + 0.75 * B, B / 2, total - 10 * Math.log10(6));
+    push('self', `self:${b.id}:lo`, `${b.label} regrowth`, b.fHz - 0.75 * B, B / 2, total - 10 * Math.log10(6), true, self(-10 * Math.log10(6), -0.75));
+    push('self', `self:${b.id}:mid`, `${b.label} regrowth`, b.fHz, B, total + 10 * Math.log10(2 / 3), true, self(10 * Math.log10(2 / 3), 0));
+    push('self', `self:${b.id}:hi`, `${b.label} regrowth`, b.fHz + 0.75 * B, B / 2, total - 10 * Math.log10(6), true, self(-10 * Math.log10(6), 0.75));
   }
   return out;
 }
@@ -106,12 +110,12 @@ export function secondOrderProducts(blocks, iip2Dbm, { satInDbm = Infinity } = {
   const src = blocks.filter((b) => SOURCE_KINDS.has(b.kind)), out = [];
   const push = collect(out, satInDbm);
   src.forEach((a, i) => {
-    push('im2', `im2:${a.id}:2`, `2·${a.label}`, 2 * a.fHz, 2 * a.bwHz, 2 * a.avgDbm - iip2Dbm - 6, a.noiseLike);
+    push('im2', `im2:${a.id}:2`, `2·${a.label}`, 2 * a.fHz, 2 * a.bwHz, 2 * a.avgDbm - iip2Dbm - 6, a.noiseLike, { rule: 'im2x2', inputs: [inp(a)], ipDbm: iip2Dbm });
     src.forEach((b, j) => {
       if (j <= i) return;
       const p = a.avgDbm + b.avgDbm - iip2Dbm, bw = a.bwHz + b.bwHz, nl = a.noiseLike || b.noiseLike;
-      push('im2', `im2:${a.id}+${b.id}`, `${a.label} + ${b.label}`, a.fHz + b.fHz, bw, p, nl);
-      push('im2', `im2:${a.id}-${b.id}`, `${a.label} − ${b.label}`, a.fHz - b.fHz, bw, p, nl);
+      push('im2', `im2:${a.id}+${b.id}`, `${a.label} + ${b.label}`, a.fHz + b.fHz, bw, p, nl, { rule: 'im2sum', inputs: [inp(a), inp(b)], ipDbm: iip2Dbm });
+      push('im2', `im2:${a.id}-${b.id}`, `${a.label} − ${b.label}`, a.fHz - b.fHz, bw, p, nl, { rule: 'im2diff', inputs: [inp(a), inp(b)], ipDbm: iip2Dbm });
     });
   });
   return out;
@@ -143,7 +147,8 @@ export function mixBlocks(blocks, { loHz = 2450e6, convGainDb, spurTable = SPUR_
       if (!fHz) continue;
       const avgDbm = ifDbm + spurTable[m][n] + (n - 1) * (b.avgDbm - refRfDbm);
       const origin = m ? `${times(m, 'LO')} ${sign > 0 ? '+' : '−'} ${times(n, b.label)}` : times(n, b.label);
-      out.push(block({ id: `spur:${b.id}:${m}:${sign > 0 ? '+' : '-'}${n}`, kind: 'spur', label: origin, fHz, bwHz: n * b.bwHz, avgDbm, noiseLike: b.noiseLike, origin }));
+      out.push({ ...block({ id: `spur:${b.id}:${m}:${sign > 0 ? '+' : '-'}${n}`, kind: 'spur', label: origin, fHz, bwHz: n * b.bwHz, avgDbm, noiseLike: b.noiseLike, origin }),
+        math: { rule: 'spur', m, n, sign, loHz, inputs: [inp(b)], ifDbm, dbc: spurTable[m][n], refRfDbm } });
     }
   }
   return out;

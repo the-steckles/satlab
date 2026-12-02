@@ -50,3 +50,12 @@ test('waveguide cutoff and LNA out-of-band roll-off', () => {
   near(lnaOutOfBandDb(2800e6), 12, 1e-6);
   assert.equal(lnaOutOfBandDb(1e9), 40);
 });
+
+test('a pre-filter edit changes loss, stopband and the 4.0-4.2 GHz rejection, and the defaults match PRE_FILTERS', async () => {
+  const { preFilterOf } = await import('../src/site/blocks.js');
+  for (const k of ['band34', 'band36', 'band40']) for (const f of [3000e6, 3700e6, 3982e6, 4100e6]) near(preFilterOf(k).lossAtDb(f), PRE_FILTERS[k].lossAtDb(f));
+  near(preFilterOf('band40', { rejectionDb: 30 }).lossAtDb(3980e6), 30);
+  near(preFilterOf('band40', { lossDb: 1.5 }).lossAtDb(4100e6), 1.5);
+  near(preFilterOf('band34', { stopDb: 20 }).lossAtDb(2800e6), 20.3);
+  assert.equal(preFilterOf('none', { lossDb: 5 }).lossAtDb(4100e6), 0);
+});

@@ -14,7 +14,8 @@ export const SITE_KINDS = {
 };
 
 const M = { l: 56, r: 12, t: 12, b: 40 };
-const densityDbm = (b) => b.avgDbm - 10 * Math.log10(b.bwHz / 1e6);
+// A block narrower than 1 MHz, such as a CW tone, puts all its power in one MHz, and a zero width stays finite.
+const densityDbm = (b) => b.avgDbm - 10 * Math.log10(Math.max(b.bwHz, 1e6) / 1e6);
 
 // Each block is a flat band at its power per MHz, so a wide 5G block and a narrow radar compare fairly.
 export function drawSiteSpectrum(canvas, { blocks, loHz, hiHz, floorDbmPerMHz, band }) {
@@ -51,7 +52,7 @@ export function drawSiteSpectrum(canvas, { blocks, loHz, hiHz, floorDbmPerMHz, b
   ctx.beginPath(); ctx.rect(M.l, M.t, pw, ph); ctx.clip();
   // Weakest first, so the strong blocks stay on top.
   for (const b of [...shown].sort((p, q) => densityDbm(p) - densityDbm(q))) {
-    const x0 = X(b.fHz - b.bwHz / 2), width = Math.max(2, X(b.fHz + b.bwHz / 2) - x0), y = Y(densityDbm(b));
+    const width = Math.max(2, X(b.fHz + b.bwHz / 2) - X(b.fHz - b.bwHz / 2)), x0 = X(b.fHz) - width / 2, y = Y(densityDbm(b));
     ctx.globalAlpha = 0.35;
     ctx.fillStyle = SITE_KINDS[b.kind]?.color ?? C.axis;
     ctx.fillRect(x0, y, width, M.t + ph - y);
@@ -74,4 +75,30 @@ export function drawSiteSpectrum(canvas, { blocks, loHz, hiHz, floorDbmPerMHz, b
     ctx.fillText(b.label.replace(' carrier', ''), Math.max(M.l + 30, Math.min(M.l + pw - 30, X(b.fHz))), Math.max(M.t + 11, Y(densityDbm(b)) - 5));
   }
   ctx.restore();
+}
+
+// One scan period of a radar: pulses all the way through, and one main-beam dwell. Pulses are not to scale.
+export function drawRadarTimeline(canvas, { name, dwellMs, scanPeriodS, pulseUs, prfHz, share }) {
+  const { ctx, w } = prepare(canvas);
+  const l = 8, r = 8, top = 18, bar = 18, pw = w - l - r, pct = (v) => `${v * 100 >= 1 ? (v * 100).toFixed(1) : (v * 100).toPrecision(2)}%`;
+  ctx.fillStyle = '#1b2732';
+  ctx.fillRect(l, top, pw, bar);
+  ctx.strokeStyle = SITE_KINDS.interferer.color;
+  ctx.globalAlpha = 0.6;
+  ctx.beginPath();
+  for (let x = l + 3; x < l + pw; x += 6) { ctx.moveTo(x + 0.5, top); ctx.lineTo(x + 0.5, top + bar); }
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  const dw = Math.max(4, (dwellMs / 1000 / scanPeriodS) * pw), x0 = l + pw / 2 - dw / 2;
+  ctx.fillStyle = C.marker;
+  ctx.fillRect(x0, top - 4, dw, bar + 8);
+  ctx.fillStyle = C.text;
+  ctx.textAlign = 'left';
+  ctx.fillText(`${name}: one ${scanPeriodS} s scan`, l, 12);
+  ctx.textAlign = 'center';
+  ctx.fillText(`Main beam ${Math.round(dwellMs)} ms, ${pct(share.mainPulse)}`, Math.max(l + 90, Math.min(l + pw - 90, l + pw / 2)), top + bar + 14);
+  ctx.fillStyle = C.axis;
+  ctx.textAlign = 'left';
+  ctx.fillText(`Side-lobe pulses ${pulseUs} µs every ${+(1000 / prfHz).toFixed(3)} ms, ${pct(share.sidePulse)}`, l, top + bar + 28);
+  ctx.fillText(`Between pulses ${pct(share.clear)}`, l, top + bar + 42);
 }
