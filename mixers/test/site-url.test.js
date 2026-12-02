@@ -45,3 +45,19 @@ test('arrays are capped and invalid choices fall back', () => {
   assert.equal(s.carriers.length, 12);
   assert.equal(s.carriers[0].modcod, DEFAULT_SITE.carriers[0].modcod);
 });
+
+test('every shipped numeric default has a RANGES entry and sits inside it', () => {
+  const check = (obj, prefix) => {
+    for (const [k, v] of Object.entries(obj)) {
+      if (typeof v !== 'number') continue;
+      const path = prefix ? `${prefix}.${k}` : k, r = RANGES[path];
+      assert.ok(r, `no RANGES entry for ${path}`);
+      assert.ok(v >= r[0] && v <= r[1], `${path} = ${v} outside [${r}]`);
+    }
+  };
+  for (const k of ['dish', 'lna', 'dc']) check(DEFAULT_SITE[k], k);
+  check({ cableLossDb: DEFAULT_SITE.cableLossDb }, '');
+  DEFAULT_SITE.carriers.forEach((c) => check(c, 'carrier'));
+  Object.values(PRESETS).forEach((p) => check(p, 'interferer'));
+  check({ distanceM: 2000, bearingDeg: 90, heightM: 30, extraLossDb: 0, polLossDb: 3 }, 'interferer');
+});

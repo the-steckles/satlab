@@ -13,7 +13,7 @@ export const RANGES = {
   cableLossDb: [0, 30],
   'dc.convGainDb': [-20, 40], 'dc.nfDb': [0, 30], 'dc.p1dbDbm': [-30, 40], 'dc.iip3Dbm': [-30, 50],
   'carrier.fMHz': [100, 6000], 'carrier.rsMsps': [0.1, 500], 'carrier.rolloff': [0, 1], 'carrier.eirpDbw': [-20, 100], 'carrier.feedDbm': [-150, 60],
-  'interferer.fMHz': [100, 6000], 'interferer.bwMHz': [0.1, 1000], 'interferer.peakEirpDbm': [-30, 130], 'interferer.crestDb': [0, 30],
+  'interferer.fMHz': [100, 6000], 'interferer.bwMHz': [0.1, 1000], 'interferer.peakEirpDbm': [-30, 160], 'interferer.crestDb': [0, 30],
   'interferer.oobeDbmPerMHz': [-100, 30], 'interferer.towardSiteDb': [-60, 60], 'interferer.pulseUs': [0.01, 10000], 'interferer.prfHz': [1, 100000],
   'interferer.scanPeriodS': [0.1, 600], 'interferer.beamwidthDeg': [0.1, 360], 'interferer.sidelobeDb': [-80, 0],
   'interferer.distanceM': [1, 1e6], 'interferer.bearingDeg': [0, 360], 'interferer.heightM': [0, 5000], 'interferer.extraLossDb': [0, 100], 'interferer.polLossDb': [0, 40],
