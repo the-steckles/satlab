@@ -85,6 +85,11 @@ test('a drop reported a minute late still matches, and each repeat of a burst is
   const lines = resultLines(t, r);
   assert.match(lines[0], /you: 02:00 carrier 1 \(late\)$/);
   assert.doesNotMatch(lines[1], /late/);
+  // A burst repeats, so a report of a later repeat is on time when the report follows that repeat closely.
+  const b = [{ type: 'burst', atS: 120, durS: 0.1, periodS: 20 }];
+  const late = (s) => /\(late\)/.test(resultLines(b, checkReport(b, [{ type: 'burst', approxS: s }]))[0]);
+  assert.equal(late(165), false); // 5 s after the 160 s repeat
+  assert.equal(late(105), false); // early, within MATCH_S
 });
 
 test('a drop reported on the wrong carrier is not a match', () => {

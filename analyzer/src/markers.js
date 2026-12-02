@@ -1,4 +1,4 @@
-﻿import { POINTS } from './settings.js';
+import { POINTS } from './settings.js';
 import { ENBW } from './engine.js';
 
 const lin = (db) => 10 ** (db / 10);

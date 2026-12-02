@@ -44,7 +44,7 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
   // In Mark fault mode a part marks the part, and a part's input point marks that part's input connector.
   const pickOf = (pointId) => { const [itemId, where] = pointId.split(':'); return where === 'in' ? `${itemId}:connector` : null; };
   function toggleMark(id) {
-    if (!id || !pickable(id)) { st.meterMsg = 'Mark a part, or a part’s ○ input point for the input connector.'; return renderStatus(); }
+    if (!id || !pickable(id)) { st.meterMsg = 'Only amplifiers, converters and cables can be faulty here. Couplers, test tees and the modem are never the fault.'; return renderStatus(); }
     st.meterMsg = '';
     if (!st.picks.delete(id)) st.picks.add(id);
     renderStatus();
@@ -53,7 +53,7 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
   function specText(it) {
     const f = it.freq;
     let t = `${cap(it.name)}: ${it.specs}. ${f.inHz === f.outHz ? `Carries ${ghz(f.inHz)}` : `${ghz(f.inHz)} in, ${ghz(f.outHz)} out`}.`;
-    if (it.id === 'lna') t += st.caseObj.lnaType === 'dcOverCoax' ? ' Powered over its output cable (DC on the Rx line).' : ' Separate DC supply.';
+    if (it.id === 'lna') t += st.caseObj.lnaType === 'dcOverCoax' ? ' Powered over the LNA’s output cable (DC on the Rx line).' : ' Separate DC supply.';
     return t;
   }
 
@@ -102,6 +102,12 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
       const show = () => { specs.textContent = specs.title = specText(it); };
       g.addEventListener('pointerenter', show);
       g.addEventListener('click', () => { show(); if (st.mark) toggleMark(it.id); });
+      if (pickable(it.id)) { // keyboard users mark a part the same way the test points connect: Tab to it, then Enter or Space
+        Object.assign(g, { tabIndex: 0 });
+        g.setAttribute('role', 'button');
+        g.setAttribute('aria-label', `${cap(it.name)}: show specs, or mark faulty while Mark fault is on`);
+        g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(); if (st.mark) toggleMark(it.id); } });
+      }
       partEls.set(it.id, [g]);
       for (const p of TEST_POINTS.filter((q) => q.itemId === it.id)) {
         // Rx row runs right to left, so its input is on the right edge.
@@ -197,7 +203,7 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
 
   const pickNames = (ids) => ids.map((id) => cap(PICKS.find((p) => p.id === id).name)).join(', ');
   function statusText() {
-    if (st.mark) return st.meterMsg || `Marked faulty: ${st.picks.size ? pickNames([...st.picks]) : 'nothing yet'}. Click a part to mark the part, or a part’s ○ input point to mark the input connector.`;
+    if (st.mark) return st.meterMsg || `Marked faulty: ${st.picks.size ? pickNames([...st.picks]) : 'nothing yet'}.`;
     if (st.meter) return st.meterMsg || 'Meter on: click a test point to read its DC volts.';
     if (!st.point) return 'Nothing connected';
     const tune = offScreen() && !isInputPort(st.point) ? ' Tune the analyzer to the frequency you expect here.' : '';
@@ -206,7 +212,7 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
 
   function renderStatus() {
     for (const [id, els] of ring) els.forEach((e) => { e.classList.toggle('on', id === st.point); e.classList.toggle('faulty', st.picks.has(pickOf(id))); });
-    for (const [id, els] of partEls) els.forEach((e) => e.classList.toggle('faulty', st.picks.has(id)));
+    for (const [id, els] of partEls) els.forEach((e) => { e.classList.toggle('faulty', st.picks.has(id)); if (pickable(id)) e.setAttribute('aria-pressed', String(st.picks.has(id))); });
     status.textContent = status.title = statusText();
     drawHookup();
   }
@@ -228,6 +234,8 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
     Object.assign(st, { meter, mark, meterMsg: '' });
     $('stMeter').setAttribute('aria-pressed', String(meter));
     $('stMark').setAttribute('aria-pressed', String(mark));
+    // The bar under the station diagram is one line, so the how-to for marking sits above the reading log.
+    $('stMsg').textContent = mark ? 'Click a part’s box to mark the part, or the part’s ○ input point to mark the part’s input connector.' : '';
     renderStatus();
   }
 
@@ -238,7 +246,9 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
     st.point = null; st.picks.clear(); st.typed.clear(); st.meterMsg = ''; state.log = [];
     st.dcBlock = false; $('stDcBlock').checked = false;
     setMode(false, false);
-    if (state.tab === 'station') panel.commit({ ...DEFAULTS }); // init runs on another tab, which keeps its own settings
+    // init runs on another tab, which keeps its own settings. UNDO stops at the new case's start.
+    if (state.tab === 'station') { panel.commit({ ...DEFAULTS }); panel.clearUndo('station'); }
+    $('stMsg').textContent = '';
     $('stText').textContent = t.text;
     $('stMsg').textContent = '';
     $('stResult').textContent = '';
@@ -355,7 +365,10 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
       $('stCheck').addEventListener('click', () => {
         const r = checkAnswer(st.caseObj, [...st.picks], state.log.map((x) => x.id)), nm = pickNames;
         $('stResult').textContent = r.done ? `Case solved. ${nm(r.correct)}.`
-          : [r.correct.length && `Right: ${nm(r.correct)}.`, r.wrong.length && `Not the fault: ${nm(r.wrong)}.`, r.hint].filter(Boolean).join(' ') || 'Turn on Mark fault, click the faulty parts on the station diagram, then press Check.';
+          : [r.correct.length && `Right: ${nm(r.correct)}.`,
+            r.wrong.length && `Not the fault: ${nm(r.wrong)}. Unmark ${r.wrong.length > 1 ? 'those parts' : 'that part'}, because a wrong mark stops the case from being solved.`,
+            r.hint, !r.wrong.length && r.correct.length && 'Another fault is still unmarked.'].filter(Boolean).join(' ')
+            || 'Turn on the Mark fault button, in the bar under the station diagram, click the faulty parts, then press Check.';
       });
       newCase(() => 1);
     },

@@ -91,10 +91,13 @@ const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Mat
 const parseTime = (t) => { const m = /^(\d{1,2}):([0-5]\d)$/.exec(t.trim()); return m ? Number(m[1]) * 60 + Number(m[2]) : NaN; };
 const describe = (e) => `${TYPE_LABEL[e.type]}${e.carrierId ? ` (carrier ${e.carrierId})` : ''}${e.type === 'slip' ? `, ${e.db} dB` : ''}${e.type === 'burst' ? `, ${Math.round(e.durS * 1000)} ms every ${e.periodS} s` : ''}`;
 
+// How late a pick was: a burst repeats, so measure from the latest repeat at or before the pick.
+const lateS = (e, s) => s - (e.type === 'burst' ? e.atS + Math.max(0, Math.floor((s - e.atS) / e.periodS)) * e.periodS : e.atS);
+
 export function resultLines(timeline, r) {
   return timeline.map((e) => {
     const m = r.matched.find((x) => x.event === e), w = r.wrongCarrier.find((x) => x.event === e);
-    const tail = m ? ` — you: ${mmss(m.pick.approxS)}${e.carrierId ? ` carrier ${m.pick.carrierId}` : ''}${m.pick.approxS - e.atS > MATCH_S ? ' (late)' : ''}`
+    const tail = m ? ` — you: ${mmss(m.pick.approxS)}${e.carrierId ? ` carrier ${m.pick.carrierId}` : ''}${lateS(e, m.pick.approxS) > MATCH_S ? ' (late)' : ''}`
       : w ? ` — right event, wrong carrier: you said ${w.pick.carrierId ? `carrier ${w.pick.carrierId}` : 'no carrier'}` : ' (missed)';
     return `${mmss(e.atS)} ${describe(e)}${tail}`;
   });

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { mulberry32 } from '../src/engine.js';
 import { CHAIN, TEST_POINTS, PICKS, CASES, expectedLevels, makeCase, connect, checkAnswer, freshSweep, meterVolts, pointLabel, readingProblem, hpaOutputDbm, checkHpa, levelPlotPoints, INPUT_NOTE } from '../src/station.js';
 
@@ -151,6 +152,18 @@ test('checkAnswer: right, wrong and done', () => {
   assert.deepEqual([r.correct, r.wrong, r.done], [['ifc1'], ['hpa'], false]);
   assert.deepEqual(checkAnswer(c, ['ifc1', 'upc']), { correct: ['ifc1', 'upc'], wrong: [], hint: null, done: true });
   assert.equal(checkAnswer(c, ['ifc1', 'upc', 'hpa']).done, false, 'marking every part must not solve the case');
+  // The right part as the wrong kind of fault gets told so, both ways round.
+  const conn = base({ faults: [{ kind: 'connector', itemId: 'xlt', db: 9 }] });
+  assert.match(checkAnswer(conn, ['xlt']).hint, /loop translator’s input connector.*○ input point/);
+  assert.match(checkAnswer(c, ['upc:connector']).hint, /upconverter itself.*box/);
+});
+
+test('source files are plain UTF-8: no byte-order mark, no garbled characters', () => {
+  for (const f of readdirSync(new URL('../src/', import.meta.url))) {
+    const t = readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
+    assert.ok(!t.startsWith('﻿'), `${f} starts with a BOM`);
+    assert.ok(!/â€|Ã.|Â./.test(t), `${f} has garbled characters`);
+  }
 });
 
 test('no hint without a wrong pick', () => {
@@ -164,9 +177,9 @@ test('hint uses only logged points', () => {
   assert.equal(checkAnswer(c, ['hpa'], []).hint, 'Log more points along the path.');
   assert.equal(checkAnswer(c, ['hpa'], ['src:out', 'ifc1:end']).hint, 'Log more points along the path.');
   assert.equal(checkAnswer(c, ['hpa'], ['cab1:end', 'src:out', 'xlt:out']).hint,
-    'Your log changes between Modem IF source output and Cable to the HPA far end: look between them.');
+    'Your log changes between Modem IF source output and Cable to the HPA far end: look between those two points.');
   assert.equal(checkAnswer(c, ['hpa'], ['ifc1:end', 'upc:out']).hint,
-    'Your log changes between IF cable far end and Upconverter output: look between them.');
+    'Your log changes between IF cable far end and Upconverter output: look between those two points.');
 });
 
 test('HPA output check within 1 dB', () => {
@@ -183,12 +196,13 @@ test('New variant moves the fault to another part, except case 4, which is about
   const parts = (t) => new Set(Array.from({ length: 60 }, (_, s) => makeCase(t, mulberry32(s)).faults.map((f) => f.itemId).join()));
   for (const i of [0, 1, 2, 4]) assert.ok(parts(CASES[i]).size >= 3, `case ${i + 1}: ${[...parts(CASES[i])]}`);
   assert.deepEqual([...parts(CASES[3])], ['rxc']);
-  for (let s = 0; s < 60; s++) {
+  for (let s = 0; s < 2000; s++) {
     const ids = makeCase(CASES[5], mulberry32(s)).faults.map((f) => f.itemId);
+    assert.ok(ids.every(Boolean), `seed ${s}: a fault with no part`);
     assert.notEqual(ids[0], ids[1], 'two faults on one part');
   }
   // Each fault kind lands only on a part it fits: cable loss on a cable, low gain and a bad connector on a component.
-  for (const t of CASES) for (let s = 0; s < 30; s++) for (const f of makeCase(t, mulberry32(s)).faults) {
+  for (const t of CASES) for (let s = 0; s < 300; s++) for (const f of makeCase(t, mulberry32(s)).faults) {
     const kind = CHAIN.find((it) => it.id === f.itemId).kind;
     assert.equal(kind, f.kind === 'cableLoss' ? 'cable' : 'component', `${f.kind} on ${f.itemId}`);
     assert.notEqual(f.itemId, 'modem');

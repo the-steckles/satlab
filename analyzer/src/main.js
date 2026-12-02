@@ -33,7 +33,8 @@ const show = (tab) => {
   state.tab = tab;
   document.body.dataset.tab = tab;
   // Each tab has its own address, so a refresh reopens the tab the learner is on.
-  if (tab === 'learn') writeLesson(learn.i); else history.replaceState(null, '', `?tab=${tab}`);
+  // The lesson rides along, so a refresh on another tab still returns to the same Learn step.
+  writeLesson(learn.i, tab === 'learn' ? {} : { tab });
   setToggle();
   for (const t of TABS) $(`tab-${t}`).setAttribute('aria-pressed', String(t === tab));
   if (tab === 'watch') watch.enter();

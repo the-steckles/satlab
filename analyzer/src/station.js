@@ -1,4 +1,4 @@
-﻿import { checkInput, mulberry32 } from './engine.js';
+import { checkInput, mulberry32 } from './engine.js';
 import { DC_BLOCK_LOSS_DB } from './settings.js';
 
 const G = 1e9;
@@ -170,14 +170,14 @@ export const CASES = [
   { id: 1, name: 'Weak signal', showExpected: true, autoTune: true, faults: [CABLE_LOSS],
     text: 'The loopback signal comes back too weak. Probe along the path and log each level. Compare each reading with the Expected column in the reading log to the right. The level drops where the fault is. Expected already allows for coupler and tee ports, so compare readings as they are.' },
   { id: 2, name: 'Weak signal again', showExpected: true, autoTune: true, askHpa: true, faults: [LOW_GAIN],
-    text: 'Weak again, with a different fault. Probe, log and compare with Expected. Also report the HPA output in the box below. The HPA output is too hot to connect to, so work from the coupler sample port.' },
+    text: 'Weak again, with a different kind of fault. Probe, log and compare with Expected. Also report the HPA output in the box below. The HPA output is too hot to connect to, so work from the coupler sample port.' },
   { id: 3, name: 'Level jumps', showExpected: true, faults: [BAD_CONNECTOR],
-    text: 'The level keeps jumping. Watch the trace live at each point and log each point several times, because the reading log keeps the lowest and highest reading. A level that jumps points to a loose connector. A level that is steadily low points to a weak part. Where does the jumping start?' },
+    text: 'The level keeps jumping. Watch the trace live at each point and log each point several times, because the reading log keeps the lowest and highest reading. A level that jumps points to a loose connector. A level that is steadily low points to a weak part. Where does the jumping start? Mark the input connector of that part: turn on the Mark fault button, in the bar under the station diagram, and click the part’s ○ input point.' },
   { id: 4, name: 'No Expected column', showExpected: false, faults: [RX_CABLE], lnaType: 'dcOverCoax',
     text: 'No Expected column: work the levels out from the part specs. This LNA gets 15 V DC up the Rx cable, so opening that cable unpowers the LNA. Instead, compare the two test tees on the Rx cable, with the DC block in. The Meter button, in the bar under the station diagram, shows where DC is.' },
   { id: 5, name: 'Specs only', showExpected: false, faults: [LOW_GAIN], lnaType: 'separate',
-    text: 'No Expected column. Find the fault from the part specs. Hover over or tap each part on the station diagram, and the partâ€™s specs show in the bar under the station diagram.' },
-  { id: 6, name: 'Two faults', showExpected: false, faults: [CABLE_LOSS, LOW_GAIN, BAD_CONNECTOR, RX_CABLE], pick: 2, lnaType: 'random',
+    text: 'No Expected column. Find the fault from the part specs. Hover over or tap each part on the station diagram, and the part’s specs show in the bar under the station diagram.' },
+  { id: 6, name: 'Two faults', showExpected: false, faults: [CABLE_LOSS, LOW_GAIN, BAD_CONNECTOR], pick: 2, // CABLE_LOSS already covers the Rx cable lnaType: 'random',
     text: 'Two faults at once, and the LNA may be powered over its cable. Find both faults and mark both faults.' },
 ];
 
@@ -191,7 +191,15 @@ export function checkAnswer(c, picked, loggedIds = []) {
     const loss = losses(c, 0, true, c.faults.filter((f) => !picked.includes(faultId(f))));
     const logged = loggedIds.map(pointIndex).sort((a, b) => a - b);
     const k = logged.findIndex((j, n) => n > 0 && Math.abs(loss[j] - loss[logged[n - 1]]) > 1);
-    hint = k > 0 ? `Your log changes between ${pointLabel(POINTS[logged[k - 1]].id)} and ${pointLabel(POINTS[logged[k]].id)}: look between them.` : 'Log more points along the path.';
+    hint = k > 0 ? `Your log changes between ${pointLabel(POINTS[logged[k - 1]].id)} and ${pointLabel(POINTS[logged[k]].id)}: look between those two points.` : 'Log more points along the path.';
+    // The right part marked as the wrong kind of fault is the likeliest slip, so say exactly what to mark instead.
+    const near = wrong.map((id) => c.faults.find((f) => f.itemId === id.split(':')[0] && !picked.includes(faultId(f)))).filter(Boolean);
+    if (near.length) hint = near.map((f) => {
+      const n = CHAIN.find((it) => it.id === f.itemId).name;
+      return f.kind === 'connector'
+        ? `The fault is at the ${n}, but the ${n} itself is not faulty. Mark the ${n}’s input connector instead: click the ${n}’s ○ input point.`
+        : `The ${n}’s input connector is fine, but the ${n} itself is faulty. Mark the ${n} itself instead: click the ${n}’s box.`;
+    }).join(' ');
   }
   return { correct, wrong, hint, done };
 }
