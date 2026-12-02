@@ -139,7 +139,6 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
     enter() { setInputSource(source); renderStatus(); },
     reset() {
       panel.commit({ ...DEFAULTS });
-      state.ref = null; state.showRef = false;
       setInputSource(source);
     },
     init() {

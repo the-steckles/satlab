@@ -1,7 +1,7 @@
 import { POINTS, displayDbm } from './settings.js';
 
 export const PLOT = { left: 44, right: 12, top: 26, bottom: 58 };
-const COLORS = ['#ffd35c', '#4fc3f7', '#c792ea'], REF_COLOR = '#6b7782';
+const COLORS = ['#ffd35c', '#4fc3f7', '#c792ea'];
 const TEXT = '#dbe5ea', MUTED = '#8fa3b0', GRID = '#1c2630', AMBER = '#e8a33d', READOUT = '#ffd35c';
 const FONT = '11px ui-monospace, Consolas, monospace';
 const DIV = 10;
@@ -40,7 +40,7 @@ export function channelBand(s, meas) {
 }
 
 export function drawScreen(canvas, view) {
-  const { s, c, traces, ref, sweepIdx, markers = [], readout = [], notes = [], segments, box, selected, avg } = view;
+  const { s, c, traces, sweepIdx, markers = [], readout = [], notes = [], segments, box, selected, avg } = view;
   const dpr = window.devicePixelRatio || 1;
   const W = canvas.clientWidth, H = canvas.clientHeight;
   if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
@@ -92,7 +92,6 @@ export function drawScreen(canvas, view) {
     for (let i = 0; i < t.length; i++) { const y = Math.min(y1 + 2, Math.max(y0 - 2, yOf(t[i]))); i ? g.lineTo(xOf(i), y) : g.moveTo(xOf(i), y); }
     g.stroke();
   };
-  line(ref, REF_COLOR);
   traces.forEach((t, k) => line(t, COLORS[k]));
   if (sweepIdx != null) { g.strokeStyle = 'rgba(219,229,234,.55)'; g.beginPath(); g.moveTo(Math.round(xOf(sweepIdx)) + 0.5, y0); g.lineTo(Math.round(xOf(sweepIdx)) + 0.5, y1); g.stroke(); }
   g.restore();

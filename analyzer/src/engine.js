@@ -247,6 +247,7 @@ export function checkInput(input, connection) {
 // One trace point after a new sweep. prev = null starts fresh. n is the sweep number in the average,
 // capped at the count by the caller, so past the count it becomes an exponential average.
 export function combine(mode, prev, next, n, avgType) {
+  if (mode === 'view') return prev;
   if (prev == null || mode === 'write') return next;
   if (mode === 'max') return Math.max(prev, next);
   if (mode === 'min') return Math.min(prev, next);

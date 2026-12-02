@@ -1,6 +1,7 @@
 import { mountSuite, parseLesson, writeLesson } from '../../lib/suite.js';
 import { attachPlotPointer, freqAt, boxView } from '../../lib/analyzer.js';
 import { DEFAULTS, couple, displayDbm, POINTS, FREQ_MIN_HZ, FREQ_MAX_HZ, MIN_SPAN_HZ, FFT_SEG_HZ, DISPLAY_CAP_S, DC_BLOCK_LOSS_DB } from './settings.js';
+import { saveState, recallState } from './traces.js';
 import { sweepRange, frontEnd, combine, mulberry32, checkInput } from './engine.js';
 import { peakIndex, nextPeakIndex, freqOf, noiseMarkerDbmHz, channelPowerDbm } from './markers.js';
 import { BENCH_DEFAULTS, benchInput, mountGenerator } from './bench.js';
@@ -17,12 +18,18 @@ const gen = structuredClone(BENCH_DEFAULTS);
 const benchSource = (t, w) => benchInput(gen, t, w);
 let lgen = mergeGen(BENCH_DEFAULTS); // Learn's own signals, so lessons never overwrite the Bench generator
 const learnSource = (t, w) => benchInput(lgen, t, w);
-const saved = {}; // each tab keeps its own analyzer settings; a tab's first visit starts from its own view
+const saved = {}; // each tab keeps its own settings and trace data; a tab's first visit starts from its own view
+const savedStates = {}; // SAVE > Save State + Traces, one slot per tab, this session only
 const show = (tab) => {
   if (tab === state.tab) return;
-  saved[state.tab] = state.s;
+  saved[state.tab] = saveState(state.s, state.traces);
   state.tab = null; // restoring is not the learner's doing, so no tab sees its events
-  if (saved[tab]) { onChange(saved[tab]); panel.refresh(); } // onChange restarts the sweep; no UNDO entry
+  const back = saved[tab];
+  if (back) { onChange(back.s); state.traces.forEach((t, k) => t.set(back.traces[k])); panel.refresh(); } // onChange restarts the sweep; no UNDO entry
+  else { // a tab never sees another tab's frozen data
+    state.traces.forEach((t) => t.fill(NaN));
+    if (state.s.traces.some((t) => t.mode === 'view')) { onChange({ ...state.s, traces: state.s.traces.map((t) => (t.mode === 'view' ? { ...t, mode: 'write' } : t)) }); panel.refresh(); }
+  }
   state.tab = tab;
   document.body.dataset.tab = tab;
   for (const t of TABS) $(`tab-${t}`).setAttribute('aria-pressed', String(t === tab));
@@ -49,7 +56,7 @@ export const state = {
   tab: 'learn', s: { ...DEFAULTS }, c: couple(DEFAULTS), source: learnSource, input: learnSource(0, 0),
   connection: { dcBlock: false },
   sweep: { idx: 0, elapsed: 0, simTimeS: 0, done: 0, running: true, last: 0 },
-  traces: [0, 1, 2].map(() => new Float32Array(POINTS)), ref: null, showRef: false,
+  traces: [0, 1, 2].map(() => new Float32Array(POINTS)),
   overload: false, box: null, log: [], seen: new Set(), rand: mulberry32(1),
   get markers() { return this.s.markers; },
 };
@@ -59,7 +66,7 @@ const see = (e) => { if (state.tab === 'learn') state.seen.add(e); };
 
 export function restartSweep() {
   Object.assign(state.sweep, { idx: 0, elapsed: 0, done: 0, running: true });
-  for (const t of state.traces) t.fill(NaN);
+  state.traces.forEach((t, k) => { if (state.s.traces[k].mode !== 'view') t.fill(NaN); }); // View traces are frozen
 }
 
 export function setInputSource(fn) { state.source = fn; restartSweep(); }
@@ -81,9 +88,13 @@ function onAction(name, n = 0) {
   const { s } = state, m = s.markers[n], t = m && state.traces[m.trace ?? 0];
   const withIdx = (idx) => s.markers.map((x, i) => (i === n ? { ...x, idx } : x));
   if (name === 'single' || name === 'continuous') restartSweep();
-  else if (name === 'saveRef') { state.ref = Float32Array.from(state.traces[0]); state.showRef = true; }
-  else if (name === 'showRef') state.showRef = !state.showRef;
-  else if (name === 'clearRef') { state.ref = null; state.showRef = false; }
+  else if (name === 'saveState') savedStates[state.tab] = saveState(s, state.traces);
+  else if (name === 'recallState') {
+    if (!savedStates[state.tab]) return panel.flash('Nothing saved');
+    const r = recallState(savedStates[state.tab]);
+    panel.commit(r.s);
+    state.traces.forEach((t, k) => t.set(r.traces[k])); // after commit: its restart must not leave the old data
+  }
   else if (!m) return;
   else if (name === 'peak') {
     const i = peakIndex(clean(t));
@@ -124,7 +135,7 @@ function write(i0, i1) {
   state.overload = frontEnd(fft ? input.signals.filter((x) => (x.q ?? 1) > 0) : input.signals, s, c).overload;
   const data = sweepRange(s, c, input, i0, i1, state.rand);
   s.traces.forEach((tr, k) => {
-    if (!tr.show) return;
+    if (!tr.show || tr.mode === 'view') return;
     const t = traces[k], n = Math.min(sweep.done + 1, tr.count);
     for (let i = i0; i < i1; i++) t[i] = combine(tr.mode, sweep.done ? t[i] : null, data[i - i0], n, c.avgType);
   });
@@ -188,7 +199,6 @@ function draw() {
   drawScreen($('screen'), {
     s, c,
     traces: state.traces.map((t, k) => (s.traces[k].show ? t : null)),
-    ref: state.showRef ? state.ref : null,
     // a sweep line only where the eye can follow it
     sweepIdx: sweep.running && !fft && c.displaySweepS > 0.1 ? sweep.idx : null,
     segments: fft && c.segments > 1 ? Array.from({ length: c.segments - 1 }, (_, k) => segEdge(k + 1, s, c)) : null,
@@ -209,7 +219,6 @@ function openStep(i) {
     const p = setup(state, ++learn.visits); // the visit number seeds any random placement
     panel.commit({ ...DEFAULTS, ...p.s }); // through the panel, so UNDO and PRESET still work
     lgen = mergeGen(BENCH_DEFAULTS, p.gen);
-    state.ref = null; state.showRef = false;
   }
   state.connection.dcBlock = false;
   Object.assign(learn, { i, prev: i, done: false, connected: false, readings: [], hint: false, start: state.c });
@@ -266,7 +275,7 @@ function connect(part, dcBlock) {
 function checkStep() {
   if (state.tab !== 'learn' || learn.done) return;
   const view = {
-    s: state.s, c: state.c, traces: state.traces, gen: lgen, ref: state.ref, overload: state.overload,
+    s: state.s, c: state.c, traces: state.traces, gen: lgen, overload: state.overload,
     connected: learn.connected, readings: learn.readings, start: learn.start,
   };
   if (LESSONS[learn.i].done(view, state.seen)) { learn.done = true; renderStep(); }

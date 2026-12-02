@@ -5,6 +5,7 @@ import {
 } from './settings.js';
 import { fmtHz, fmtCenter, fmtTime } from './screen.js';
 import { freqOf } from './markers.js';
+import { setTraceMode } from './traces.js';
 
 // ---- units and entry -------------------------------------------------------
 const UNIT_X = { GHz: 1e9, MHz: 1e6, kHz: 1e3, Hz: 1, dBm: 1, dB: 1, s: 1, ms: 1e-3 };
@@ -108,7 +109,7 @@ const autoMan = (label, p, autoKey, cKey, fmt) => K(label, (s, c) => `${s[autoKe
 });
 const dB = (v) => `${+v.toFixed(2)} dB`;
 const trk = (n) => K(`Trace ${n + 1}`, (s, c, ui = {}) => ((ui.trace ?? 0) === n ? 'selected' : ''), { act: ({ ui }) => { ui.trace = n; } });
-const mode = (label, m) => K(label, (s, c, ui = {}) => (s.traces[ui.trace ?? 0].mode === m ? 'on' : ''), { toggle: (s, c, ui = {}) => setTrace(s, ui.trace ?? 0, { mode: m }) });
+const mode = (label, m) => K(label, (s, c, ui = {}) => (s.traces[ui.trace ?? 0].mode === m ? 'on' : ''), { toggle: (s, c, ui = {}) => setTraceMode(s, ui.trace ?? 0, m) });
 const NAME = { normal: 'Normal', peak: 'Peak', sample: 'Sample', average: 'Average', log: 'Log', power: 'Power' };
 const det = (label, d) => K(label, (s) => (s.detector === d ? 'on' : ''), { toggle: (s) => ({ ...s, detector: d }) });
 const mkn = (n) => K(`Marker ${n + 1}`, (s, c, ui = {}) => `${s.markers[n]?.mode ?? 'off'}${(ui.marker ?? 0) === n ? ' *' : ''}`, {
@@ -163,7 +164,7 @@ export const MENUS = {
   ],
   TRACE: [
     trk(0), trk(1), trk(2),
-    mode('Clear/Write', 'write'), mode('Max Hold', 'max'), mode('Min Hold', 'min'), mode('Average', 'avg'),
+    mode('Clear/Write', 'write'), mode('Max Hold', 'max'), mode('Min Hold', 'min'), mode('Average', 'avg'), mode('View', 'view'),
     K('Avg Count', val(PARAMS.avg, String), { param: PARAMS.avg }),
     K('Show/Hide', (s, c, ui = {}) => (s.traces[ui.trace ?? 0].show ? 'Show' : 'Hide'), {
       toggle: (s, c, ui = {}) => setTrace(s, ui.trace ?? 0, { show: !s.traces[ui.trace ?? 0].show }),
@@ -182,9 +183,8 @@ export const MENUS = {
     K('Off', () => '', { toggle: (s) => ({ ...s, meas: null }) }),
   ],
   SAVE: [
-    K('Save Ref Trace', () => '', { act: ({ onAction }) => onAction('saveRef') }),
-    K('Show Ref', () => '', { act: ({ onAction }) => onAction('showRef') }),
-    K('Clear Ref', () => '', { act: ({ onAction }) => onAction('clearRef') }),
+    K('Save State + Traces', () => '', { act: ({ onAction }) => onAction('saveState') }),
+    K('Recall State + Traces', () => '', { act: ({ onAction }) => onAction('recallState') }),
   ],
   MKR: [
     mkn(0), mkn(1), mkn(2), mkn(3),
@@ -395,6 +395,7 @@ export function mountPanel({ getState, onChange, onAction }) {
     clearUndo: (tab) => undo.clear(tab),
     highlight(names) { for (const [k, b] of Object.entries(hardBtns)) b.classList.toggle('spot', names.includes(k)); },
     refresh: render,
+    flash,
     commit, // the one path for settings changes, so screen clicks and marker moves are undoable too
   };
 }
