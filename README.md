@@ -18,7 +18,7 @@ Each lab has guided steps that highlight what they talk about, a glossary of ter
 
 ## Spectrum Analyzer Lab limits
 
-This analyzer is a simulation. It works out each point from equations, so some real behaviour is simplified. It models the RBW filter shape and noise, VBW and the detectors (with noise adding in voltage and samples counted by dwell time), attenuation, preamp, mixer compression, third-order intermod and IF OVERLOAD, Ref Lvl Offset, trace View, Save State (per tab, this session only, no files), Channel Power, swept and FFT timing, FFT dynamic range, and input damage. It simplifies the rest:
+This analyzer is a simulation. It works out each point from equations, so some real behaviour is simplified. It models the RBW filter shape and noise, VBW and the detectors (with noise adding in voltage and samples counted by dwell time, so a VBW-limited too-fast sweep reads low), attenuation, preamp, mixer compression, third-order intermod and IF OVERLOAD, Ref Lvl Offset, trace View, Save State + Traces and Recall State + Traces (per tab, this session only, no files), Channel Power (which forces the Average detector with power averaging, while Avg Type Auto picks Log otherwise), swept and FFT timing, FFT dynamic range, and input damage. It simplifies the rest:
 
 - The trace comes from equations, not real signal processing, with one sweep step per screen update, so a very short burst can be missed if the display runs slowly.
 - Every RBW filter has one Gaussian shape.
@@ -30,6 +30,8 @@ This analyzer is a simulation. It works out each point from equations, so some r
 - The noise floor rises at microwave frequencies: the noise figure steps up by 4 dB above 3.6 GHz and 8 dB above 13.6 GHz, a simplified version of a real analyzer's rising floor.
 - Auto RBW tops out at 3 MHz; 4 and 8 MHz are manual only.
 - The Station uses ideal parts with exact gains and wanted products only (no LO leakage, images or spurs).
+- In the Station, Log reading runs a peak search for you.
+- In the Station, a DC-over-coax LNA is fed 15 V by the downconverter's bias tee. Opening the Rx line to connect the analyzer unpowers the LNA, so measure through the inline test tee with a DC block.
 - The input is DC-coupled at 0 V (real analyzers may offer AC coupling), and damage is a hard +30 dBm whatever the attenuation.
 - The Watch clock can slow on a very slow display.
 - Real analyzers also have negative-peak and quasi-peak detectors, real-time and zero-span modes, tracking generators and demodulation.

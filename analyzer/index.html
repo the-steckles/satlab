@@ -240,8 +240,8 @@
     <li>The RBW filter shape and the noise it lets through.</li>
     <li>VBW and the detectors (Auto, Normal, Peak, Sample, Average), with noise adding to a signal in voltage, so a weak reading wanders. Average and Peak count samples by dwell time, so a slower sweep steadies them, and a VBW-limited too-fast sweep reads low.</li>
     <li>Attenuation, the preamp, mixer compression, third-order intermod and IF OVERLOAD.</li>
-    <li>Ref Lvl Offset, trace View (freeze) and Save State, which keeps settings and traces for each tab until you close the page. Nothing is saved to a file.</li>
-    <li>Channel Power and the noise marker, which use the Average detector with power averaging.</li>
+    <li>Ref Lvl Offset and trace View (freeze). SAVE has Save State + Traces and Recall State + Traces, one slot per tab, for this session only. Nothing is saved to a file.</li>
+    <li>Channel Power and the noise marker force the Average detector with power averaging. Avg Type Auto picks Log otherwise (Power when you force it).</li>
     <li>Swept and FFT timing.</li>
     <li>The limited dynamic range of an FFT capture.</li>
     <li>Damage from too much power or from DC at the input.</li>
@@ -256,6 +256,8 @@
     <li>The noise floor rises at microwave frequencies: the noise figure steps up by 4 dB above 3.6 GHz and 8 dB above 13.6 GHz. A real analyzer&rsquo;s floor rises more smoothly.</li>
     <li>Auto RBW tops out at 3 MHz; 4 and 8 MHz are manual only.</li>
     <li>The Station uses ideal parts with exact gains and wanted products only: no LO leakage, images or spurs.</li>
+    <li>In the Station, Log reading runs a peak search for you.</li>
+    <li>In the Station, a DC-over-coax LNA is fed 15 V by the downconverter&rsquo;s bias tee. Opening the Rx line to connect the analyzer unpowers the LNA, so measure through the inline test tee with a DC block.</li>
     <li>The input is DC-coupled at 0 V; real analyzers may offer AC coupling. Damage is a hard +30 dBm whatever the attenuation.</li>
     <li>The Watch clock can slow down on a very slow display.</li>
     <li>No internal spurs, residual responses or phase noise.</li>
