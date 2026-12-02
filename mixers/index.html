@@ -68,6 +68,41 @@
   td { text-align:right; padding:3px 6px; border-bottom:1px solid #1c2730; white-space:nowrap; font-variant-numeric:tabular-nums; }
   th:first-child, td:first-child { text-align:left; }
   td i { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:5px; }
+  body[data-scene=site] main { display:none; }
+  #siteBox { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:10px; padding:10px; align-items:start; background:none; border:0; border-radius:0; }
+  .siteCol { display:flex; flex-direction:column; gap:10px; min-width:0; }
+  #siteChain { display:flex; flex-wrap:wrap; align-items:stretch; gap:4px; }
+  #siteChain > * { flex:1 1 90px; width:auto; margin:0; padding:5px 6px; text-align:left; font-size:12px; line-height:1.25; }
+  #siteChain .chainItem { color:var(--text); border:1px solid var(--line); border-radius:4px; background:#1b2732; }
+  #siteChain .chainItem select { padding:2px 4px; font-size:12px; }
+  #siteChain small { display:block; color:var(--muted); font:11px ui-monospace, Consolas, monospace; white-space:nowrap; }
+  #siteChain button.active small { color:#06231d; }
+  .badge { display:inline-block; margin-top:2px; padding:0 4px; border-radius:3px; background:var(--warn); color:#1a1205; font-size:10px; font-weight:600; }
+  .note.warn { color:var(--warn); }
+  #siteStage h3, .card h3 { font-size:13px; margin:10px 0 6px; }
+  .siteFields { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:0 8px; }
+  #siteReset, #siteAddCarrier { width:auto; margin-top:8px; }
+  #siteTabs { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:10px; }
+  #siteTabs button { width:auto; flex:1 1 100px; margin:0; font-size:12px; }
+  #siteTabs small { display:block; font-size:11px; opacity:.8; }
+  #siteSpectrum { height:320px; }
+  .scrollX { overflow-x:auto; }
+  td input, td select { width:auto; margin:0 2px 0 0; padding:2px 4px; }
+  td input[type=number] { width:4.6em; }
+  #siteCarrierBox td, #siteCarrierBox th { padding:3px 4px; }
+  .f { cursor:help; text-decoration:underline dotted; text-underline-offset:2px; }
+  .formula { color:var(--text); overflow-wrap:anywhere; }
+  .verdict { margin:0 0 8px; font-weight:600; }
+  .verdict.pass { color:var(--accent); } .verdict.fail { color:var(--warn); }
+  #siteRejection { margin:0; padding-left:18px; font-size:13px; }
+  #siteRejection li { margin-bottom:4px; }
+  .addRow { display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px; }
+  .addRow label { flex:1 1 180px; margin:0; } .addRow button { width:auto; }
+  .card { border-top:1px solid var(--line); margin-top:10px; padding-top:4px; }
+  .cardHead { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .cardHead button { width:auto; margin:0; }
+  .card dl { margin-top:4px; }
+  @media (max-width:1180px) { #siteBox { grid-template-columns:minmax(0,1fr); padding:10px 16px; } #siteSpectrum { height:280px; } }
   @media (max-width:720px) { nav { flex-wrap:wrap; overflow-x:visible; } }
   @media (max-width:1180px) {
     main { grid-template-columns:minmax(0,1fr); padding:10px 16px; }
@@ -204,6 +239,58 @@
     </section>
   </div>
 </main>
+<section id="siteBox" hidden>
+  <div class="siteCol">
+    <section id="siteLessonBox" hidden></section>
+    <section id="siteChainBox">
+      <h2>C-band site chain: choose a stage to edit</h2>
+      <div id="siteChain" role="group" aria-label="Site stages"></div>
+      <div id="siteChainNotes"></div>
+      <div id="siteStage"></div>
+      <button id="siteReset">Reset the site</button>
+    </section>
+    <section id="siteSpecBox">
+      <div id="siteTabsBox"><h2>Radar time state</h2><div id="siteTabs" role="group" aria-label="Radar time states"></div></div>
+      <div class="plotHead">
+        <h2>Spectrum</h2>
+        <label>Point <select id="siteNode"></select></label>
+      </div>
+      <canvas id="siteSpectrum" role="img" aria-label="Spectrum at the chosen point, with each signal drawn as a band at its level per MHz"></canvas>
+      <div class="legend" id="siteLegend"></div>
+      <p class="note">The shaded band is the receive band. The dashed line is the noise floor in 1 MHz.</p>
+    </section>
+  </div>
+  <div class="siteCol">
+    <section id="siteCarrierBox">
+      <h2>Carriers</h2>
+      <p id="siteVerdict" class="verdict"></p>
+      <div class="scrollX" tabindex="0" role="region" aria-label="Carriers">
+        <table><thead id="siteCarrierHead"></thead><tbody id="siteCarriers"></tbody></table>
+      </div>
+      <p class="note" id="siteCarrierNote"></p>
+      <p class="note formula" aria-live="polite">Tap or hover any underlined number to see its formula.</p>
+      <button id="siteAddCarrier">Add a carrier</button>
+    </section>
+    <section id="siteRejectionBox">
+      <h2>Rejection needed</h2>
+      <ul id="siteRejection"></ul>
+    </section>
+    <section id="siteInterfererBox">
+      <h2>Interferers</h2>
+      <div class="addRow"><label>Preset <select id="sitePreset"></select></label><button id="siteAddInterferer">Add an interferer</button></div>
+      <p class="note" id="siteNoInterferers">No interferers yet. Choose a preset above and add it.</p>
+      <div id="siteInterferers"></div>
+      <p class="note formula" aria-live="polite">Tap or hover any underlined number to see its formula.</p>
+    </section>
+    <section id="siteProductBox">
+      <h2>Products and spurs in the 950 to 1750 MHz IF band</h2>
+      <div class="scrollX tableWrap" tabindex="0" role="region" aria-label="Products and spurs">
+        <table><thead><tr><th>Origin</th><th>Stage</th><th>IF (MHz)</th><th>BW (MHz)</th><th>Level (dBm)</th><th>Carrier hit</th></tr></thead><tbody id="siteProducts"></tbody></table>
+      </div>
+      <p class="note formula" aria-live="polite">Tap or hover any underlined number to see its formula.</p>
+    </section>
+  </div>
+</section>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

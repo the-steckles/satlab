@@ -2,9 +2,11 @@ import { LESSONS } from './lessons.js';
 import { amplifierBackoff, filterEdges, filterLossAtDb, filterSettings, loForProduct, noiseFloorDbm, noiseProfile, PRODUCTS, runScene, SCENES, summarize, sweep, wantedMHz } from './model.js';
 import { drawFilter, drawPlan, drawSlope, drawSpectrum, KINDS, M } from './plots.js';
 import { mountSuite, parseLesson, writeLesson } from '../../lib/suite.js';
+import { mountSite } from './site/ui.js';
 
 const $ = (id) => document.getElementById(id);
-const suite = mountSuite('mixers', { jumps: [['lessonBox', 'Lesson'], ['chainBox', 'Chain'], ['specBox', 'Spectrum'], ['signalBox', 'Controls']] });
+// Each jump names the tone scene's section and the C-band site's, and goes to whichever is showing.
+const suite = mountSuite('mixers', { jumps: [[['lessonBox', 'siteLessonBox'], 'Lesson'], [['chainBox', 'siteChainBox'], 'Chain'], [['specBox', 'siteSpecBox'], 'Spectrum'], [['signalBox', 'siteCarrierBox'], 'Controls']] });
 const S = { sceneId: 'bench', params: {}, saved: {}, filterId: null, nodeIndex: 1, span: 'all', view: null, refDbm: 0, rangeDb: 100, drag: null, rbw: 100000, lesson: 0, result: null, hoverX: null, slope: null, slopeKey: '', slopeTimer: 0 };
 const NUMBERS = ['rfMHz', 'loMHz', 'spacingMHz'], RANGES = ['rfDbm', 'loDbm', 'imageDbm'], CHECKS = ['twoTone', 'unevenTones', 'imageOn', 'filtersOn', 'holdOutput'];
 const dbText = (v, unit = 'dB') => (v === null || v === undefined || !Number.isFinite(v) ? '–' : `${v.toFixed(1).replace('-', '−')} ${unit}`);
@@ -301,16 +303,21 @@ function applyLesson(index) {
   render();
 }
 
+const site = mountSite({ suite, onLessonChange: (index) => { S.saved.site = index; } });
+
 function setScene(id, lesson = S.saved[id] ?? 0) {
-  S.sceneId = id;
-  const filters = SCENES[id].stages.filter((x) => x.type === 'filter');
-  S.filterId = filters[0].id;
-  $('filterPick').replaceChildren(...filters.map((x) => new Option(x.name, x.id)));
+  document.body.dataset.scene = id;
   for (const b of $('scenes').children) {
     const on = b.dataset.scene === id;
     b.classList.toggle('active', on);
     b.setAttribute('aria-pressed', on);
   }
+  if (id === 'site') { site.enter(lesson); return; }
+  site.leave();
+  S.sceneId = id;
+  const filters = SCENES[id].stages.filter((x) => x.type === 'filter');
+  S.filterId = filters[0].id;
+  $('filterPick').replaceChildren(...filters.map((x) => new Option(x.name, x.id)));
   applyLesson(lesson);
 }
 
@@ -322,6 +329,11 @@ function wire() {
     b.addEventListener('click', () => setScene(id));
     return b;
   }));
+  const siteButton = document.createElement('button');
+  siteButton.dataset.scene = 'site';
+  siteButton.textContent = 'C-band site';
+  siteButton.addEventListener('click', () => setScene('site'));
+  $('scenes').append(siteButton);
   $('legend').append(...Object.values(KINDS).map((k) => {
     const span = document.createElement('span'), i = document.createElement('i');
     i.style.background = k.color;
@@ -420,10 +432,15 @@ function wire() {
     const at = view.centerHz + (Math.min(1, Math.max(0, frac)) - 0.5) * view.spanHz, span = view.spanHz * (e.deltaY > 0 ? 1.25 : 0.8);
     setView(at + (view.centerHz - at) * (span / view.spanHz), span);
   }, { passive: false });
-  window.addEventListener('resize', () => { renderPlan(); renderSpectrum(); renderFilter(); drawSlope($('slope'), S.slope, S.params.rfDbm); });
+  window.addEventListener('resize', () => {
+    if (document.body.dataset.scene === 'site') return; // the tone plots are hidden and may never have run
+    renderPlan(); renderSpectrum(); renderFilter(); drawSlope($('slope'), S.slope, S.params.rfDbm); });
 }
 
 wire();
 const query = new URLSearchParams(location.search).get('scene');
-const startScene = Object.hasOwn(SCENES, query ?? '') ? query : 'bench';
-setScene(startScene, parseLesson(location.search, LESSONS[startScene].length));
+if (query === 'site') setScene('site', parseLesson(location.search, 1));
+else {
+  const startScene = Object.hasOwn(SCENES, query ?? '') ? query : 'bench';
+  setScene(startScene, parseLesson(location.search, LESSONS[startScene].length));
+}

@@ -1,0 +1,77 @@
+import { COLORS as C, prepare, ticks, verticalLabel } from '../../../lib/plot.js';
+import { KINDS } from '../plots.js';
+
+// Shares the tone scenes' colors where the kinds match, so a product looks the same in both.
+export const SITE_KINDS = {
+  carrier: { name: 'Carrier', color: KINDS.wanted.color },
+  interferer: { name: 'Interferer', color: '#e05a4f' },
+  oobe: { name: '5G out-of-band emission', color: '#e8a33d' },
+  self: { name: 'Spectral regrowth', color: '#4fa8e0' },
+  im3: { name: 'Third-order product', color: KINDS.im3.color },
+  im2: { name: 'Second-order product', color: '#9b6fe0' },
+  spur: { name: 'Mixer spur', color: KINDS.spur.color },
+  image: { name: 'Image', color: KINDS.image.color },
+};
+
+const M = { l: 56, r: 12, t: 12, b: 40 };
+const densityDbm = (b) => b.avgDbm - 10 * Math.log10(b.bwHz / 1e6);
+
+// Each block is a flat band at its power per MHz, so a wide 5G block and a narrow radar compare fairly.
+export function drawSiteSpectrum(canvas, { blocks, loHz, hiHz, floorDbmPerMHz, band }) {
+  const { ctx, w, h } = prepare(canvas);
+  const pw = w - M.l - M.r, ph = h - M.t - M.b;
+  const shown = blocks.filter((b) => Number.isFinite(b.avgDbm) && b.fHz + b.bwHz / 2 > loHz && b.fHz - b.bwHz / 2 < hiHz);
+  const top = Math.ceil((Math.max(floorDbmPerMHz + 20, ...shown.map(densityDbm)) + 10) / 10) * 10;
+  const bottom = Math.max(top - 160, Math.min(top - 60, Math.floor((floorDbmPerMHz - 20) / 10) * 10));
+  const X = (hz) => M.l + ((hz - loHz) / (hiHz - loHz)) * pw;
+  const Y = (db) => M.t + ((top - Math.max(bottom, Math.min(top, db))) / (top - bottom)) * ph;
+
+  ctx.fillStyle = 'rgba(79,224,192,.07)';
+  ctx.fillRect(X(band[0]), M.t, X(band[1]) - X(band[0]), ph);
+  ctx.strokeStyle = C.grid;
+  ctx.fillStyle = C.axis;
+  ctx.textAlign = 'right';
+  ctx.beginPath();
+  for (const db of ticks(bottom, top, 6).values) {
+    const y = Math.round(Y(db)) + 0.5;
+    ctx.moveTo(M.l, y); ctx.lineTo(M.l + pw, y);
+    ctx.fillText(`${db}`, M.l - 6, y + 4);
+  }
+  ctx.textAlign = 'center';
+  for (const hz of ticks(loHz, hiHz, Math.max(3, Math.floor(pw / 90))).values) {
+    const x = Math.round(X(hz)) + 0.5;
+    ctx.moveTo(x, M.t); ctx.lineTo(x, M.t + ph);
+    ctx.fillText(`${hz / 1e6}`, Math.max(M.l + 20, Math.min(M.l + pw - 20, x)), h - 23);
+  }
+  ctx.stroke();
+  ctx.fillText('Frequency (MHz)', M.l + pw / 2, h - 6);
+  verticalLabel(ctx, 'Level (dBm per MHz)', 13, M.t + ph / 2);
+
+  ctx.save();
+  ctx.beginPath(); ctx.rect(M.l, M.t, pw, ph); ctx.clip();
+  // Weakest first, so the strong blocks stay on top.
+  for (const b of [...shown].sort((p, q) => densityDbm(p) - densityDbm(q))) {
+    const x0 = X(b.fHz - b.bwHz / 2), width = Math.max(2, X(b.fHz + b.bwHz / 2) - x0), y = Y(densityDbm(b));
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = SITE_KINDS[b.kind]?.color ?? C.axis;
+    ctx.fillRect(x0, y, width, M.t + ph - y);
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = ctx.fillStyle;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + width, y); ctx.stroke();
+  }
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = C.text;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(M.l, Y(floorDbmPerMHz)); ctx.lineTo(M.l + pw, Y(floorDbmPerMHz)); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = C.text;
+  ctx.textAlign = 'left';
+  ctx.fillText('noise floor', M.l + 4, Y(floorDbmPerMHz) - 4);
+  // Name the carriers and interferers, the blocks a reader placed.
+  ctx.textAlign = 'center';
+  for (const b of shown.filter((x) => x.kind === 'carrier' || x.kind === 'interferer')) {
+    ctx.fillText(b.label.replace(' carrier', ''), Math.max(M.l + 30, Math.min(M.l + pw - 30, X(b.fHz))), Math.max(M.t + 11, Y(densityDbm(b)) - 5));
+  }
+  ctx.restore();
+}
