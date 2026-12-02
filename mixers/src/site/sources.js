@@ -51,7 +51,7 @@ export const PRESETS = {
 // assumption (full interferer defaults): 2 km, bearing 90 deg, 30 m, no extra loss, 3 dB polarization loss are typical.
 // The caller adds { id, preset, distanceM: 2000, bearingDeg: 90, heightM: 30, extraLossDb: 0, polLossDb: 3 }.
 
-export const carrierOutOfBand = (c) => c.fMHz < 4000 || c.fMHz > 4200;
+export const carrierOutOfBand = (c) => c.fMHz < 3400 || c.fMHz > 4200;
 
 export function carrierFeedDbm(c, site) {
   if (c.feedDbm !== undefined) return c.feedDbm;
@@ -68,28 +68,33 @@ function geometry(i, site, fMHz) {
   const arrivalEl = (Math.atan2(dh, d) * 180) / Math.PI;
   const off = offAxisDeg(azDeg, elDeg, i.bearingDeg, arrivalEl);
   const dishGainDbi = gainDbi(off, diameterM, fMHz * 1e6);
-  const pathDb = fsplDb(Math.hypot(d, dh) / 1000, fMHz) + i.extraLossDb + i.polLossDb;
+  const pathDb = fsplDb(Math.hypot(d, dh) / 1000, fMHz) + (i.extraLossDb ?? 0) + (i.polLossDb ?? 3);
   return { offAxisDeg: off, dishGainDbi, pathDb };
 }
 
 export function interfererFeed(i, site, state) {
   const g = geometry(i, site, i.fMHz);
   const out = (avgDbm, peakDbm) => ({ avgDbm, peakDbm, ...g });
-  if (i.feedDbm !== undefined) return out(i.feedDbm, i.feedDbm);
+  const radar = i.type === 'radar';
+  if (radar && state === 'clear') return out(-Infinity, -Infinity);
   const gain = g.dishGainDbi - g.pathDb;
-  if (i.type !== 'radar') {
-    const avg = i.peakEirpDbm + (i.towardSiteDb ?? 0) + gain;
+  if (!radar) {
+    const avg = i.feedDbm ?? i.peakEirpDbm + (i.towardSiteDb ?? 0) + gain;
     return out(avg, avg + (i.crestDb ?? 0));
   }
-  if (state === 'clear') return out(-Infinity, -Infinity);
-  const peak = i.peakEirpDbm + (state === 'sidePulse' ? i.sidelobeDb : 0) + gain;
+  // A typed radar level is the main-beam peak, so the side lobe still sits sidelobeDb below it.
+  const peak = (i.feedDbm ?? i.peakEirpDbm + gain) + (state === 'sidePulse' ? i.sidelobeDb : 0);
   return out(peak + 10 * Math.log10(dutyOf(i)), peak);
 }
 
 export function oobeBlock(i, site) {
   if (i.type !== '5g') return null;
   const g = geometry(i, site, 4100);
-  const avgDbm = i.oobeDbmPerMHz + 10 * Math.log10(200) + (i.towardSiteDb ?? 0) + g.dishGainDbi - g.pathDb;
+  const oobeEirp = i.oobeDbmPerMHz + 10 * Math.log10(200);
+  // A typed feed level fixes the main block, so keep the same OOBE-to-main ratio as the EIRP figures.
+  const avgDbm = i.feedDbm !== undefined
+    ? i.feedDbm + oobeEirp - i.peakEirpDbm
+    : oobeEirp + (i.towardSiteDb ?? 0) + g.dishGainDbi - g.pathDb;
   return block({ id: `oobe:${i.id}`, kind: 'oobe', label: `${i.id} out-of-band emission`, fHz: 4100e6, bwHz: 200e6, avgDbm, noiseLike: true, origin: i.id });
 }
 

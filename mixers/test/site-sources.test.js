@@ -72,3 +72,30 @@ test('extreme distances stay finite and out-of-band carriers are flagged', () =>
   for (const distanceM of [1, 1e6]) assert.ok(Number.isFinite(interfererFeed(full('macro5g', { distanceM }), DEFAULT_SITE, 'clear').avgDbm));
   assert.equal(carrierOutOfBand({ fMHz: 3000 }), true);
 });
+
+test('oobeBlock power is exactly oobe + 10log10(200) + dish gain - path', () => {
+  const dh = 2000 * Math.tan(Math.PI / 6), on = full('macro5g', { bearingDeg: 180, heightM: 5 + dh });
+  const path = 32.45 + 20 * Math.log10(4100) + 20 * Math.log10(Math.hypot(2000, dh) / 1000) + 3;
+  const want = -13 + 10 * Math.log10(200) + gainDbi(0, 3.7, 4100e6) - path;
+  assert.ok(Math.abs(oobeBlock(on, DEFAULT_SITE).avgDbm - want) < 1e-6);
+  const bare = { ...on, extraLossDb: undefined, polLossDb: undefined };
+  assert.ok(Number.isFinite(oobeBlock(bare, DEFAULT_SITE).avgDbm));
+  // typed feed keeps the same OOBE-to-main EIRP ratio
+  const typed = oobeBlock({ ...on, feedDbm: -50 }, DEFAULT_SITE).avgDbm;
+  assert.ok(Math.abs(typed - (-50 + (-13 + 10 * Math.log10(200)) - PRESETS.macro5g.peakEirpDbm)) < 1e-9);
+});
+
+test('typed radar feed level obeys the clear state, duty and side lobe', () => {
+  const r = full('asr11', { feedDbm: -40 });
+  assert.equal(interfererFeed(r, DEFAULT_SITE, 'clear').avgDbm, -Infinity);
+  const m = interfererFeed(r, DEFAULT_SITE, 'mainPulse'), s = interfererFeed(r, DEFAULT_SITE, 'sidePulse');
+  assert.equal(m.peakDbm, -40);
+  assert.ok(Math.abs(m.peakDbm - m.avgDbm - 10 * Math.log10(1 / (81e-6 * 1000))) < 1e-9);
+  assert.equal(s.peakDbm, -65);
+});
+
+test('receive band is 3400 to 4200 MHz', () => {
+  assert.equal(carrierOutOfBand({ fMHz: 3700 }), false);
+  assert.equal(carrierOutOfBand({ fMHz: 3000 }), true);
+  assert.equal(carrierOutOfBand({ fMHz: 4300 }), true);
+});
