@@ -89,6 +89,18 @@ export function decodeSite(str) {
       site.interferers = raw.interferers.slice(0, MAX_INTERFERERS)
         .filter(knownInterferer)
         .map((i, n) => clean(i, interfererDefault(i.preset, n + 1, i.type), 'interferer'));
+      // An id shaped like a carrier id (c1) would hide the interferer from that carrier's I, and an empty or repeated id
+      // breaks the names. Such ids get a fresh one. Carrier ids are never read from the address.
+      const good = (id, k) => /^[A-Za-z][\w-]*$/.test(id) && !/^c\d+$/.test(id) && site.interferers.findIndex((x) => x.id === id) === k;
+      const keep = site.interferers.map((x, k) => good(x.id, k));
+      const used = new Set(site.interferers.filter((_, k) => keep[k]).map((x) => x.id));
+      site.interferers.forEach((x, k) => {
+        if (keep[k]) return;
+        let n = k + 1;
+        while (used.has(`${x.preset}-${n}`)) n++;
+        x.id = `${x.preset}-${n}`;
+        used.add(x.id);
+      });
     }
     return site;
   } catch {

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { encodeSite, decodeSite, RANGES } from '../src/site/url.js';
 import { DEFAULT_SITE, PRESETS } from '../src/site/sources.js';
+import { runSite } from '../src/site/cascade.js';
 
 const b64 = (s) => Buffer.from(s, 'utf8').toString('base64url');
 const iff = (preset, i, extra = {}) => ({ id: `${preset}-${i}`, preset, ...PRESETS[preset], distanceM: 2000, bearingDeg: 90, heightM: 30, extraLossDb: 0, polLossDb: 3, ...extra });
@@ -87,4 +88,26 @@ test('pre-filter edit and custom defaults sit inside RANGES', async () => {
     const r = RANGES[`interferer.${k}`];
     assert.ok(r && v >= r[0] && v <= r[1], `interferer.${k}`);
   }
+});
+
+test('interferer ids that are empty, repeated or shaped like a carrier id get a fresh id', () => {
+  const raw = { interferers: [
+    { preset: 'custom', type: 'cw', id: 'c1', fMHz: 4040, feedDbm: -50 },
+    { preset: 'asr9', id: '' },
+    { preset: 'macro5g', id: 'x' },
+    { preset: 'small5g', id: 'x' },
+    { preset: 'macro5g', id: 'macro5g-5' },
+    { preset: 'asr11', id: 'a b' },
+  ] };
+  const ids = decodeSite(b64(JSON.stringify(raw))).interferers.map((i) => i.id);
+  assert.equal(new Set(ids).size, ids.length, `unique: ${ids}`);
+  for (const id of ids) assert.match(id, /^[A-Za-z][\w-]*$/);
+  assert.ok(!ids.some((id) => /^c\d+$/.test(id)), `${ids}`);
+  assert.deepEqual([ids[2], ids[4]], ['x', 'macro5g-5'], 'good ids are kept');
+});
+
+test('a CW tone on c1 from the address still counts as interference on c1', () => {
+  const s = decodeSite(b64(JSON.stringify({ interferers: [{ preset: 'custom', type: 'cw', id: 'c1', fMHz: 4040, feedDbm: -50 }] })));
+  const c1 = runSite(s, 'clear').carriers.find((c) => c.id === 'c1');
+  assert.ok(c1.marginDb < 0, `margin ${c1.marginDb}`);
 });
