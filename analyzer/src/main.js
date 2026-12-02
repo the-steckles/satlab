@@ -77,6 +77,8 @@ function onChange(next) {
   if (next.detector !== prev.detector) see(`det:${next.detector}`);
   if (next.avgType !== prev.avgType) see(`avg:${next.avgType}`);
   if (state.c.type !== prevC.type) see(`type:${state.c.type}`);
+  // How many sweeps an average held when it was frozen; read before the restart below zeroes sweep.done.
+  next.traces.forEach((t, k) => { if (t.mode === 'view' && prev.traces[k].mode === 'avg') learn.frozenAvgSweeps[k] = Math.min(state.sweep.done, prev.traces[k].count); });
   // Moving a marker or the channel must not wipe a max hold or an average; a detector they force does.
   if (Object.keys(next).some((k) => k !== 'markers' && k !== 'meas' && next[k] !== prev[k])
     || state.c.detector !== prevC.detector || state.c.avgType !== prevC.avgType) restartSweep();
@@ -104,7 +106,8 @@ function onAction(name, n = 0) {
     if (state.overload || state.c.uncal) { learn.readings = []; learn.hint = true; renderStep(); } // a dirty reading spoils the set
     else if (Number.isFinite(t[i])) {
       learn.readings.push({ dbm: displayDbm(t[i], s), hz: freqOf(i, s), binHz: s.spanHz / (POINTS - 1), sweepNo: state.sweep.total });
-      if (learn.hint) { learn.hint = false; renderStep(); }
+      learn.hint = false;
+      renderStep(); // updates the cw step's reading counter
     }
   }
   else if (name === 'nextPeak') { const i = nextPeakIndex(clean(t), m.idx); if (i >= 0) panel.commit({ ...s, markers: withIdx(i) }); }
@@ -148,6 +151,7 @@ function advance(now) {
   sweep.last = now;
   // An idle Single sweep still lets scenario time run (the Watch clock, intermittent connectors), at real time.
   if (!sweep.running) { sweep.simTimeS += dt; return; }
+  if (c.type === 'swept') learn.sweptS += dt; // how long the learner has watched Swept run (fftspeed)
   // shortcut: compresses scenario time during capped sweeps; upgrade if Watch timing needs to stay wall-clock
   sweep.simTimeS += (dt * c.sweepS) / c.displaySweepS;
   const elapsed = (sweep.elapsed += dt); // clamped like the sim clock, so a hidden tab pauses the sweep
@@ -211,11 +215,11 @@ function draw() {
 
 // ---- Learn ---------------------------------------------------------------
 // snap is the step's start ({ s, gen, start }), taken when the step opens; Restart returns to it.
-const learn = { i: 0, prev: -1, visits: 0, done: false, readings: [], hint: false, snap: null };
+const learn = { i: 0, prev: -1, visits: 0, done: false, readings: [], hint: false, snap: null, sweptS: 0, frozenAvgSweeps: [0, 0, 0] };
 
 // The step's own start, minus what the learner did: fresh traces and markers, no readings, first menu.
 function beginStep(l) {
-  Object.assign(learn, { done: false, readings: [], hint: false });
+  Object.assign(learn, { done: false, readings: [], hint: false, sweptS: 0, frozenAvgSweeps: [0, 0, 0] });
   state.seen.clear();
   state.traces.forEach((t) => t.fill(NaN)); // View traces too
   if (state.tab === 'learn') { setInputSource(learnSource); panel.highlight(l.keys); }
@@ -262,15 +266,18 @@ function renderStep() {
   foot.replaceChildren();
   if (learn.done && l.tab) foot.append(tabButton(l.tab));
   else if (!learn.done && learn.hint && l.hint) foot.textContent = l.hint;
+  else if (l.progress) foot.textContent = l.progress(lessonView());
 }
+
+// What a step's done() and progress() see.
+const lessonView = () => ({
+  s: state.s, c: state.c, traces: state.traces, gen: lgen, overload: state.overload,
+  readings: learn.readings, start: learn.snap.start, sweptS: learn.sweptS, frozenAvgSweeps: learn.frozenAvgSweeps,
+});
 
 function checkStep() {
   if (state.tab !== 'learn' || learn.done) return;
-  const view = {
-    s: state.s, c: state.c, traces: state.traces, gen: lgen, overload: state.overload,
-    readings: learn.readings, start: learn.snap.start,
-  };
-  if (LESSONS[learn.i].done(view, state.seen)) { learn.done = true; renderStep(); }
+  if (LESSONS[learn.i].done(lessonView(), state.seen)) { learn.done = true; renderStep(); }
 }
 
 $('lRestart').addEventListener('click', restartStep);

@@ -8,11 +8,12 @@ test('combine view keeps the old value', () => {
   assert.equal(combine('view', -50, -10, 3, 'log'), -50);
 });
 
-test('setTraceMode view shows a hidden trace', () => {
+// As on a Keysight-style analyzer, choosing any trace mode turns that trace's display on.
+test('setTraceMode shows a hidden trace', () => {
   const s = setTraceMode(DEFAULTS, 1, 'view');
   assert.equal(s.traces[1].mode, 'view');
   assert.equal(s.traces[1].show, true);
-  assert.equal(setTraceMode(DEFAULTS, 1, 'max').traces[1].show, false);
+  assert.equal(setTraceMode(DEFAULTS, 1, 'max').traces[1].show, true);
 });
 
 test('saveState copies the data, so later sweeps do not change it', () => {

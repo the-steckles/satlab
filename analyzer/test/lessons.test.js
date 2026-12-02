@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LESSONS, mergeGen } from '../src/lessons.js';
+import { LESSONS, mergeGen, lastReadings } from '../src/lessons.js';
 import { MENUS } from '../src/panel.js';
 import { DEFAULTS, couple, POINTS } from '../src/settings.js';
 import { BENCH_DEFAULTS } from '../src/bench.js';
+import { noiseDbm, mulberry32 } from '../src/engine.js';
+import { floorCheck } from '../src/learn.js';
 
 const F = 1.0312e9;
 const idx = (f, s) => Math.round(((f - (s.centerHz - s.spanHz / 2)) / s.spanHz) * (POINTS - 1));
@@ -13,7 +15,7 @@ const tone = (freqHz, dbm) => ({ tone1: { on: true, freqHz, dbm } });
 // The lesson view main.js builds each frame, with neutral defaults.
 function make({ s: so = {}, gen = {}, ...rest } = {}) {
   const s = { ...DEFAULTS, ...so };
-  return { s, c: couple(s), traces: [flat(), flat(), flat()], gen: mergeGen(BENCH_DEFAULTS, gen), ref: null, overload: false, readings: [], start: couple(DEFAULTS), ...rest };
+  return { s, c: couple(s), traces: [flat(), flat(), flat()], gen: mergeGen(BENCH_DEFAULTS, gen), overload: false, readings: [], start: couple(DEFAULTS), sweptS: 0, frozenAvgSweeps: [0, 0, 0], ...rest };
 }
 const put = (st, f, db, k = 0) => { st.traces[k][idx(f, st.s)] = db; return st; };
 const mk = (st, f, mode = 'normal') => ({ mode, idx: idx(f, st.s), trace: 0 });
@@ -33,44 +35,58 @@ const CASES = {
     return [[v(10), set()], [v(-20, true), set()]];
   },
   atten: () => [[make({ s: { attenAuto: false, attenDb: 30 } }), set()], [make({ s: { attenAuto: true, attenDb: 30 } }), set()]],
-  overload: () => [[make(), set('overload')], [make({ overload: true }), set('overload')]],
+  overload: () => {
+    const v = (attenDb) => make({ gen: { ...tone(F, -5), tone2: { on: true, offsetHz: 1e6, dbm: -5 } }, s: { centerHz: F + 0.5e6, spanHz: 5e6, attenAuto: false, attenDb } });
+    // 12 dB clears the warning but leaves the false tones well above the floor
+    return [[v(30), set('overload')], [v(12), set('overload')]];
+  },
   preamp: () => {
-    const v = (preamp) => { const st = make({ gen: tone(F, -115), s: { centerHz: F, spanHz: 100e3, preamp } }); st.traces[0] = flat(-125); return put(st, F, -116); };
-    return [[v(true), set()], [v(false), set()]];
+    const v = (preamp) => { const st = withMarkers(make({ gen: tone(F, -112), s: { centerHz: F, spanHz: 100e3, preamp } }), [F]); st.traces[0] = flat(-125); return [put(st, F, -112), set('peak')]; };
+    return [v(true), v(false)];
   },
   rbw: () => [[make({ s: { rbwAuto: false, rbwHz: 100 }, start: { rbwHz: 1e3 } }), set()], [make({ s: { rbwAuto: false, rbwHz: 300 }, start: { rbwHz: 1e3 } }), set()]],
   resolve: () => {
     const v = (mid) => {
-      const st = make({ gen: { ...tone(F, -20), tone2: { on: true, offsetHz: 20e3, dbm: -20 } }, s: { centerHz: F + 10e3, spanHz: 200e3 } });
+      const st = make({ gen: { ...tone(F, -30), tone2: { on: true, offsetHz: 20e3, dbm: -30 } }, s: { centerHz: F + 10e3, spanHz: 200e3 } });
       const a = idx(F, st.s), b = idx(F + 20e3, st.s);
-      st.traces[0].fill(mid, a + 1, b); st.traces[0][a] = st.traces[0][b] = -20;
+      st.traces[0].fill(mid, a + 1, b); st.traces[0][a] = st.traces[0][b] = -30;
       return st;
     };
-    return [[v(-25), set()], [v(-21), set()]];
+    return [[v(-35), set()], [v(-31), set()]];
   },
-  sweep: () => [[make(), set('uncal')], [make(), set()]],
+  sweep: () => {
+    const v = (sweepS) => withMarkers(make({ gen: tone(F, -30), s: { centerHz: F, spanHz: 1e6, sweepAuto: false, sweepS } }), [F]);
+    return [[v(1e-3), set('uncal', 'peak')], [v(25e-3), set('uncal', 'peak')]];
+  },
   vbw: () => {
     const v = (vbwHz) => make({ s: { rbwAuto: false, rbwHz: 10e3, vbwAuto: false, vbwHz } });
     return [[v(300), set()], [v(1e3), set()]];
   },
-  detectors: () => [[make(), set('det:sample', 'det:average')], [make(), set('det:sample')]],
-  avgtype: () => [[make(), set('avg:log', 'avg:power')], [make(), set('avg:log')]],
+  detectors: () => [[make(), set('sweep:det:sample', 'sweep:det:average')], [make(), set('sweep:det:sample', 'det:average')]],
+  avgtype: () => [[make({ s: { dbPerDiv: 2 } }), set('sweep:avg:log', 'sweep:avg:power')], [make({ s: { dbPerDiv: 2 } }), set('sweep:avg:log', 'avg:power')]],
   burst: () => {
     const v = (mode) => put(make({ gen: { burst: { on: true } }, s: { traces: [{ ...DEFAULTS.traces[0], mode }, ...DEFAULTS.traces.slice(1)] } }), BENCH_DEFAULTS.burst.freqHz, -40);
     return [[v('max'), set()], [v('write'), set()]];
   },
   markers: () => {
-    const v = (modes) => make({ s: { markers: modes.map((mode, i) => ({ mode, idx: 100 + i, refIdx: 50, trace: 0 })) } });
-    return [[v(['delta', 'noise']), set()], [v(['delta']), set()]];
+    const v = (noiseHz) => {
+      const st = make({ gen: tone(F, -30), s: { centerHz: F, spanHz: 1e6 } });
+      st.s = { ...st.s, markers: [{ ...mk(st, F, 'delta'), refIdx: idx(F, st.s) }, mk(st, noiseHz, 'noise')] };
+      return st;
+    };
+    return [[v(F + 200e3), set()], [v(F + 20e3), set()]];
   },
   chpower: () => {
-    const v = (bwHz) => make({ gen: { tone1: { on: false }, carrier: { on: true } }, s: { centerHz: 1.01e9, spanHz: 5e6, meas: { bwHz } } });
-    return [[v(1.2e6), set()], [v(0.5e6), set()]];
+    const v = (seen) => [make({ gen: { tone1: { on: false }, carrier: { on: true } }, s: { centerHz: 1.01e9, spanHz: 5e6, meas: { bwHz: 1.2e6 } } }), seen];
+    return [v(set('peak')), v(set())];
   },
-  fftspeed: () => [[make(), set('type:swept', 'type:fft')], [make(), set('type:fft')]],
+  fftspeed: () => {
+    const v = (sweptS) => make({ s: { centerHz: F, spanHz: 100e3, rbwAuto: false, rbwHz: 100, sweepType: 'fft' }, sweptS });
+    return [[v(3.5), set('sweep:type:fft')], [v(1), set('sweep:type:fft', 'type:swept')]];
+  },
   fftweak: () => {
     const v = (sweepType) => {
-      const st = make({ gen: { ...tone(1.003e9, -95), carrier: { on: true, freqHz: 1e9, dbm: -20 } }, s: { centerHz: 1e9, spanHz: 10e6, rbwAuto: false, rbwHz: 1e3, vbwAuto: false, vbwHz: 1e3, sweepType }, start: { type: 'fft' } });
+      const st = make({ gen: { ...tone(1.003e9, -94), carrier: { on: true, freqHz: 1e9, dbm: -30 } }, s: { centerHz: 1e9, spanHz: 10e6, rbwAuto: false, rbwHz: 1e3, vbwAuto: false, vbwHz: 1e3, sweepType }, start: { type: 'fft' } });
       st.c = couple(st.s);
       return withMarkers(st, [1.003e9]);
     };
@@ -81,13 +97,13 @@ const CASES = {
     return [[v(50e3), set()], [v(200e3), set()]];
   },
   cw: () => {
-    const R = (dbm, hz = 1.2345e9) => ({ dbm, hz, binHz: 1e3 });
-    const v = (readings) => put(make({ gen: tone(1.2345e9, -37.3), s: { centerHz: 1.2345e9, spanHz: 1e6 }, readings }), 1.2345e9, -37.3);
-    return [[v([R(-36), R(-37.3), R(-37.1), R(-37.4)]), set('peak')], [v([R(-37.3), R(-37.1), R(-80, 1.2345e9 + 300e3)]), set('peak')]];
+    const R = (dbm, sweepNo, hz = 1.2345e9) => ({ dbm, hz, binHz: 1e3, sweepNo });
+    const v = (readings) => { const st = make({ gen: tone(1.2345e9, -67.5), s: { centerHz: 1.2345e9, spanHz: 1e6 }, readings }); st.traces[0] = flat(-100); return put(st, 1.2345e9, -67.5); };
+    return [[v([R(-64, 1), R(-67.5, 2), R(-67.3, 3), R(-67.6, 4)]), set('peak')], [v([R(-67.5, 2), R(-67.3, 3), R(-80, 4, 1.2345e9 + 300e3)]), set('peak')]];
   },
   watch: () => {
-    const v = (ref) => make({ ref, s: { traces: [{ ...DEFAULTS.traces[0], mode: 'max' }, ...DEFAULTS.traces.slice(1)] } });
-    return [[v(flat()), set()], [v(null), set()]];
+    const T = DEFAULTS.traces, v = (n) => make({ s: { traces: [T[0], { ...T[1], mode: 'view', show: true }, { ...T[2], mode: 'max', show: true }] }, frozenAvgSweeps: [0, n, 0] });
+    return [[v(12), set()], [v(3), set()]];
   },
   flow: () => [[make(), set()], null],
 };
@@ -106,20 +122,90 @@ for (const l of LESSONS) {
   });
 }
 
-test('lesson keys are hard keys', () => {
-  for (const l of LESSONS) for (const k of l.keys) assert.ok(k in MENUS, `${l.id}: ${k}`);
+test('every lesson key is a hard key, and each do text names its keys', () => {
+  for (const l of LESSONS) for (const k of l.keys) { assert.ok(k in MENUS, `${l.id}: ${k}`); assert.ok(l.do.includes(k), `${l.id} do names ${k}`); }
 });
 
+const cwStep = LESSONS.find((x) => x.id === 'cw');
 test('the cw job needs three readings within 0.5 dB', () => {
-  const l = LESSONS.find((x) => x.id === 'cw');
   const [[st, seen]] = CASES.cw();
-  const R = (dbm) => ({ dbm, hz: 1.2345e9, binHz: 1e3 });
-  assert.equal(l.done({ ...st, readings: [R(-37), R(-37.6), R(-37.2)] }, seen), false);
-  assert.ok(l.hint, 'cw has the readings-restart hint');
+  const R = (dbm, sweepNo) => ({ dbm, hz: 1.2345e9, binHz: 1e3, sweepNo });
+  assert.equal(cwStep.done({ ...st, readings: [R(-67, 1), R(-67.6, 2), R(-67.2, 3)] }, seen), false);
+  assert.ok(cwStep.hint, 'cw has the readings-restart hint');
 });
 
-test('setups give the step its signals and the first step has one', () => {
-  assert.ok(LESSONS[0].setup);
+test('cw needs readings from three sweeps', () => {
+  const [[st, seen]] = CASES.cw();
+  const R = (sweepNo) => ({ dbm: -67.5, hz: 1.2345e9, binHz: 1e3, sweepNo });
+  assert.equal(cwStep.done({ ...st, readings: [R(5), R(5), R(5)] }, seen), false);
+  assert.equal(cwStep.done({ ...st, readings: [R(4), R(5), R(5), R(5)] }, seen), false);
+  assert.equal(cwStep.done({ ...st, readings: [R(3), R(4), R(5)] }, seen), true);
+  assert.equal(cwStep.done({ ...st, readings: [R(3), R(4), R(5)], overload: true }, seen), false);
+  assert.deepEqual(lastReadings([R(1), R(2), R(2), R(3), R(4)]).map((r) => r.sweepNo), [2, 3, 4]);
+});
+
+test('the cw reading counter shows count and spread, and says when the tone is too close to the floor', () => {
+  const [[st]] = CASES.cw();
+  assert.equal(cwStep.progress(st), 'Readings: 3 of 3, spread 0.3 dB');
+  const low = { ...st, traces: [flat(-80), flat(), flat()] };
+  put(low, 1.2345e9, -67.5);
+  assert.match(cwStep.progress(low), /only 13 dB above the floor; it needs 20/);
+  assert.equal(cwStep.progress({ ...st, readings: [] }), 'Readings: 0 of 3');
+});
+
+test('the cw tone starts 5-10 dB above the auto-RBW floor at full span', () => {
+  const p = cwStep.setup(), s = { ...DEFAULTS, ...p.s }, c = couple(s), t = mergeGen(BENCH_DEFAULTS, p.gen).tone1;
+  assert.ok(s.spanHz >= 26e9, 'full span');
+  assert.equal(c.rbwHz, 3e6);
+  const snr = t.dbm - noiseDbm(s, c, -Infinity, t.freqHz);
+  assert.ok(snr >= 5 && snr <= 10, `${snr}`);
+});
+
+test('markers rejects a noise marker on the tone', () => {
+  const [, [onTone, seen]] = CASES.markers();
+  assert.equal(LESSONS.find((x) => x.id === 'markers').done(onTone, seen), false);
+});
+
+test('detectors needs a completed sweep in each detector', () => {
+  const l = LESSONS.find((x) => x.id === 'detectors');
+  assert.equal(l.done(make(), set('det:sample', 'det:average')), false);
+  assert.equal(l.done(make(), set('sweep:det:sample', 'sweep:det:average')), true);
+});
+
+test('the detectors tone sits off a screen point', () => {
+  const p = LESSONS.find((x) => x.id === 'detectors').setup(), s = { ...DEFAULTS, ...p.s };
+  const f = mergeGen(BENCH_DEFAULTS, p.gen).tone1.freqHz, x = (f - (s.centerHz - s.spanHz / 2)) / (s.spanHz / (POINTS - 1));
+  assert.ok(Math.abs(x - Math.round(x)) >= 0.1, `${x}`);
+});
+
+// A step without its own setup opens with the nearest earlier one.
+const setupOf = (i) => LESSONS.slice(0, i + 1).findLast((x) => x.setup).setup;
+
+test('every step\'s setup and target keep the floor and the signals on screen', () => {
+  LESSONS.forEach((l, i) => {
+    const p = setupOf(i)(null, 1);
+    const types = ['fftspeed', 'fftweak'].includes(l.id) ? ['swept', 'fft'] : [undefined];
+    for (const sweepType of types) {
+      const sw = sweepType ? { sweepType } : {};
+      for (const [name, s] of [['setup', { ...p.s, ...sw }], ['target', { ...p.s, ...l.target, ...sw }]]) {
+        const { floorDiv, topOk } = floorCheck(s, p.gen, mulberry32(7));
+        assert.ok(floorDiv >= 1, `${l.id} ${name} ${sweepType ?? ''}: floor ${floorDiv.toFixed(2)} div`);
+        // ref opens with the tone above the top line on purpose: bringing it back is the step
+        if (!(l.id === 'ref' && name === 'setup')) assert.ok(topOk, `${l.id} ${name} ${sweepType ?? ''}: a signal is above the top line`);
+      }
+    }
+  });
+});
+
+test('steps before fftspeed run Swept, so FFT stays off screen until it is taught', () => {
+  const k = LESSONS.findIndex((x) => x.id === 'fftspeed');
+  LESSONS.slice(0, k).forEach((l, i) => assert.equal(couple({ ...DEFAULTS, ...setupOf(i)().s, ...l.target }).type, 'swept', l.id));
+});
+
+// Measured at 1536x740: the Learn text column is 951 px wide (about 145 characters a line) and holds the title,
+// nine text lines and the foot. 380 characters stay within three lines with the label, so all three parts fit.
+test('each step text fits the lesson row', () => {
+  for (const l of LESSONS) for (const k of ['what', 'do', 'after']) assert.ok(l[k].length <= 380, `${l.id} ${k}: ${l[k].length} chars`);
 });
 
 test('the wide search tone is seeded per visit: -75 dBm in 0.5-2.5 GHz', () => {
@@ -128,6 +214,11 @@ test('the wide search tone is seeded per visit: -75 dBm in 0.5-2.5 GHz', () => {
   assert.deepEqual(at(7), at(7));
   assert.notEqual(at(7).freqHz, at(8).freqHz);
   for (let k = 1; k <= 50; k++) { const t = at(k); assert.equal(t.dbm, -75); assert.ok(t.freqHz >= 0.5e9 && t.freqHz <= 2.5e9, `${t.freqHz}`); }
+});
+
+test('search opens at a tidy full span', () => {
+  const { s } = LESSONS.find((x) => x.id === 'search').setup(null, 1);
+  for (const v of [s.centerHz, s.spanHz]) assert.equal(v % 1e7, 0, `${v}`);
 });
 
 test('the detector steps open with 10 or more RBWs per screen point, so the detectors differ', () => {
@@ -145,6 +236,6 @@ test('the markers step opens in Clear/Write with no burst, so Max Hold from the 
   assert.equal(mergeGen(BENCH_DEFAULTS, p.gen).burst.on, false);
 });
 
-test('steps 3 and 5 open with the tone centered', () => {
+test('zoom and atten open with the tone centered', () => {
   for (const id of ['zoom', 'atten']) assert.equal(LESSONS.find((x) => x.id === id).setup().s.centerHz, 1.0312e9, id);
 });

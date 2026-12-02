@@ -1,6 +1,7 @@
 // Pure trace helpers: View mode and SAVE state + traces.
+// Choosing any mode turns the trace on, as on a Keysight-style analyzer, so Max Hold on a hidden trace shows it.
 export const setTraceMode = (s, n, mode) => ({
-  ...s, traces: s.traces.map((t, i) => (i === n ? { ...t, mode, ...(mode === 'view' ? { show: true } : {}) } : t)),
+  ...s, traces: s.traces.map((t, i) => (i === n ? { ...t, mode, show: true } : t)),
 });
 
 export const saveState = (s, traces) => ({ s, traces: traces.map((t) => Float32Array.from(t)) });

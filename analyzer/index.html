@@ -127,6 +127,7 @@
     #lessonRow:not(.collapsed) > #lessonToggle { margin-bottom:6px; }
     #wCaseCol, #wListCol, #wResCol, #stCaseCol, #stLogCol, #stPickCol { flex:1 1 100%; }
     #watchBox, #stationBox, #learnBox { flex-wrap:wrap; }
+    #lBody { flex:1 1 100%; } /* full width, so the step buttons wrap below instead of squeezing the text */
     #wListBox, #stLogBox, #stPicks { max-height:140px; }
   }
 </style>
@@ -151,10 +152,10 @@
   <div id="lessonRow">
     <button id="lessonToggle" aria-expanded="true">Hide lesson</button>
     <div id="learnBox">
-      <div id="lBody"><b id="lTitle"></b>
+      <div id="lBody" aria-live="polite"><b id="lTitle"></b>
         <p><b>What&rsquo;s happening:</b> <span id="lWhat"></span></p>
         <p><b>Do:</b> <span id="lDo"></span></p>
-        <p id="lAfterBox" aria-live="polite" hidden><b>What happened:</b> <span id="lAfter"></span></p>
+        <p id="lAfterBox" hidden><b>What happened:</b> <span id="lAfter"></span></p>
         <div id="lFoot"></div></div>
       <div id="lBtns"><button id="lRestart">Restart step</button><button id="lBack">Back</button><button id="lNext">Next</button></div>
     </div>
