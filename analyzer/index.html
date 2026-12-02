@@ -70,7 +70,7 @@
   body[data-tab=watch] #lessonRow { height:112px; }
   body[data-tab=watch] #genBox { display:none; }
   #watchBox > div { min-width:0; min-height:0; display:flex; flex-direction:column; gap:3px; }
-  #wCaseCol { flex:0 0 400px; } #wListCol { flex:0 0 400px; } #wResCol { flex:1; }
+  #wCaseCol { flex:0 0 520px; overflow:auto; } #wListCol { flex:0 0 400px; } #wResCol { flex:1; }
   #watchBox button, #watchBox select, #watchBox input { padding:1px 6px; font-size:12px; }
   #watchBox select, #watchBox input { background:#1b2732; color:var(--text); border:1px solid var(--line); border-radius:4px; font:inherit; font-size:12px; }
   #wTime { width:52px; } #wClock { font:600 15px ui-monospace, Consolas, monospace; color:var(--accent); }
@@ -163,13 +163,13 @@
     <div id="watchBox">
       <div id="wCaseCol">
         <div class="stRow"><button id="wStart">Start</button><span id="wClock">--:--</span></div>
-        <p style="margin:0">Watch for 3 minutes. Save a reference, then compare a Clear/Write trace with it to spot a level drop. Use Max Hold on another trace to catch short bursts. Carriers are numbered 1–5, left to right.</p>
+        <p style="margin:0"><b>Before:</b> Start. Trace 1 live, Trace 2 Average (20), Trace 3 Max Hold. <b>Do:</b> when Trace 2 settles, press TRACE, Trace 2, View to freeze it. A drop puts Trace 1 below Trace 2; a burst stays on Trace 3. Max Hold sits a few dB above the average (it keeps noise peaks), so judge drops against Trace 2; average Trace 1 to see 3 dB. Carriers 1–5 run left to right. Check unlocks at 03:00.</p>
       </div>
       <div id="wListCol">
         <div class="stRow"><select id="wType" aria-label="Event type"></select><input id="wTime" aria-label="Time (mm:ss)" placeholder="mm:ss"><select id="wCarrier" aria-label="Carrier"></select><button id="wAdd">Add</button></div>
         <div id="wListBox"><ol id="wList"></ol></div>
       </div>
-      <div id="wResCol"><div class="stRow"><button id="wCheck">Check</button><span id="wMsg" aria-live="polite"></span></div><div id="wResult" aria-live="polite"></div></div>
+      <div id="wResCol"><div class="stRow"><button id="wCheck" disabled>Check</button><span id="wMsg" aria-live="polite"></span></div><div id="wResult" aria-live="polite"></div></div>
     </div>
     <div id="stationBox">
       <div id="stCaseCol">

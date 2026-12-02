@@ -1,5 +1,6 @@
 import { mulberry32 } from './engine.js';
 import { DEFAULTS } from './settings.js';
+import { setTraceMode } from './traces.js';
 
 const MHz = 1e6;
 // Carriers are numbered 1-5 left to right. Offsets are from the center, chosen so the 1.2x-wide spectra never touch.
@@ -16,7 +17,9 @@ const TYPES = ['drop', 'slip', 'new', 'burst'];
 export const TYPE_LABEL = { drop: 'Carrier dropped', slip: 'Level dropped', new: 'New carrier', burst: 'Short burst' };
 
 // 3-4 events of distinct types, one per slot of the run, so times are always >= 20 s apart.
-export function makeTimeline(rand, durationS = 180) {
+export const RUN_S = 180;
+export const canCheck = (elapsedS) => elapsedS >= RUN_S;
+export function makeTimeline(rand, durationS = RUN_S) {
   const types = TYPES.map((t) => [rand(), t]).sort((a, b) => a[0] - b[0]).map((x) => x[1]).slice(0, 3 + Math.floor(rand() * 2));
   const slot = (durationS - 30) / types.length, ids = TRANSPONDER.carriers.map((c) => c.id);
   return types.map((type, i) => {
@@ -57,17 +60,20 @@ export function watchInput(timeline, simTimeS, windowS = 0) {
 }
 
 export const MATCH_S = 20;
-// Each event takes the nearest unused pick of its type; leftover picks are extras.
+// Each event takes the nearest unused pick of its type (and carrier, for drop and slip); leftover picks are extras.
+// A same-type pick in time on the wrong carrier leaves the event missed and is listed under wrongCarrier, not extra.
 export function checkReport(timeline, picks) {
-  const free = [...picks], matched = [], missed = [];
+  const free = [...picks], matched = [], missed = [], wrongCarrier = [];
+  const nearest = (ev, ok) => { let best = -1; free.forEach((p, i) => { if (ok(p) && (best < 0 || Math.abs(p.approxS - ev.atS) < Math.abs(free[best].approxS - ev.atS))) best = i; }); return best; };
   for (const ev of timeline) {
-    let best = -1;
-    free.forEach((p, i) => {
-      if (p.type === ev.type && Math.abs(p.approxS - ev.atS) <= MATCH_S && (best < 0 || Math.abs(p.approxS - ev.atS) < Math.abs(free[best].approxS - ev.atS))) best = i;
-    });
-    if (best < 0) missed.push(ev); else matched.push({ event: ev, pick: free.splice(best, 1)[0] });
+    const inTime = (p) => p.type === ev.type && Math.abs(p.approxS - ev.atS) <= MATCH_S;
+    const best = nearest(ev, (p) => inTime(p) && p.carrierId === ev.carrierId);
+    if (best >= 0) { matched.push({ event: ev, pick: free.splice(best, 1)[0] }); continue; }
+    missed.push(ev);
+    const wrong = nearest(ev, inTime);
+    if (wrong >= 0) wrongCarrier.push({ event: ev, pick: free.splice(wrong, 1)[0] });
   }
-  return { matched, missed, extra: free };
+  return { matched, missed, wrongCarrier, extra: free };
 }
 
 // ---- Tab UI ---------------------------------------------------------------
@@ -76,10 +82,19 @@ const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Mat
 const parseTime = (t) => { const m = /^(\d{1,2}):([0-5]\d)$/.exec(t.trim()); return m ? Number(m[1]) * 60 + Number(m[2]) : NaN; };
 const describe = (e) => `${TYPE_LABEL[e.type]}${e.carrierId ? ` (carrier ${e.carrierId})` : ''}${e.type === 'slip' ? `, ${e.db} dB` : ''}${e.type === 'burst' ? `, ${Math.round(e.durS * 1000)} ms every ${e.periodS} s` : ''}`;
 
+export function resultLines(timeline, r) {
+  return timeline.map((e) => {
+    const m = r.matched.find((x) => x.event === e), w = r.wrongCarrier.find((x) => x.event === e);
+    const tail = m ? ` — you: ${mmss(m.pick.approxS)}${e.carrierId ? ` carrier ${m.pick.carrierId}` : ''}`
+      : w ? ` — right event, wrong carrier: you said ${w.pick.carrierId ? `carrier ${w.pick.carrierId}` : 'no carrier'}` : ' (missed)';
+    return `${mmss(e.atS)} ${describe(e)}${tail}`;
+  });
+}
+
 export function mountWatch({ state, panel, setInputSource }) {
   const w = { seed: 0, timeline: [], runStart: null, picks: [], opened: false };
   let shown = '';
-  const elapsed = () => (w.runStart == null ? 0 : Math.max(0, state.sweep.simTimeS - w.runStart));
+  const elapsed = () => (w.runStart == null ? 0 : Math.min(RUN_S, Math.max(0, state.sweep.simTimeS - w.runStart)));
   // Before Start the timeline is empty, so the transponder is steady.
   const source = (t, win) => watchInput(w.timeline, t - (w.runStart ?? t), win);
   const msg = (t) => { $('wMsg').textContent = t; };
@@ -99,18 +114,19 @@ export function mountWatch({ state, panel, setInputSource }) {
     $('wStart').textContent = 'Restart';
     $('wResult').replaceChildren();
     msg(''); renderPicks();
+    $('wCheck').disabled = true;
     setInputSource(source);
   }
 
   function check() {
-    if (w.runStart == null) return msg('Press Start first.');
+    if (w.runStart == null || !canCheck(elapsed())) return;
     const r = checkReport(w.timeline, w.picks), out = $('wResult');
     const line = (cls, text) => Object.assign(document.createElement('div'), { className: cls, textContent: text });
     out.replaceChildren(
       line('ok', `Matched ${r.matched.length} of ${w.timeline.length}. Missed ${r.missed.length}. Extra ${r.extra.length}.`),
       ...r.extra.map((p) => line('bad', `Extra: ${mmss(p.approxS)} ${TYPE_LABEL[p.type]}`)),
       line('hd', 'What happened:'),
-      ...w.timeline.map((e) => line(r.missed.includes(e) ? 'bad' : 'ok', `${mmss(e.atS)} ${describe(e)}${r.missed.includes(e) ? ' (missed)' : ''}`)),
+      ...resultLines(w.timeline, r).map((t, i) => line(r.missed.includes(w.timeline[i]) ? 'bad' : 'ok', t)),
     );
   }
 
@@ -134,7 +150,9 @@ export function mountWatch({ state, panel, setInputSource }) {
     enter() {
       if (!w.opened) { // the first visit opens on the whole transponder; after that main keeps Watch's own settings
         w.opened = true;
-        panel.commit({ ...DEFAULTS, centerHz: TRANSPONDER.centerHz, spanHz: 50 * MHz });
+        const s = setTraceMode(setTraceMode({ ...DEFAULTS, centerHz: TRANSPONDER.centerHz, spanHz: 50 * MHz }, 1, 'avg'), 2, 'max');
+        s.traces[1].count = 20; // the three-trace method: live, averaged normal, max hold
+        panel.commit(s);
       }
       setInputSource(source);
     },
@@ -143,6 +161,9 @@ export function mountWatch({ state, panel, setInputSource }) {
       if (t === shown) return;
       shown = t;
       $('wClock').textContent = t;
+      const over = w.runStart != null && canCheck(elapsed());
+      $('wCheck').disabled = !over;
+      if (over) msg('Watch over: press Check');
       if (!w.typed && w.runStart != null) $('wTime').value = t; // follows the clock until the learner types a time
     },
   };

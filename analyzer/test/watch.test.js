@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mulberry32 } from '../src/engine.js';
-import { TRANSPONDER, makeTimeline, watchInput, checkReport } from '../src/watch.js';
+import { TRANSPONDER, makeTimeline, watchInput, checkReport, canCheck, resultLines, RUN_S } from '../src/watch.js';
 
 const carriers = (inp) => inp.signals.filter((s) => s.kind === 'carrier' && s.symbolRateHz < 20e6);
 const dbmOf = (inp, f) => carriers(inp).find((s) => s.freqHz === f)?.dbm;
@@ -69,8 +69,33 @@ test('transponder noise hump gives -135 dBm/Hz', () => {
 
 test('checkReport matches within 20 s and flags extras', () => {
   const t = [{ type: 'drop', atS: 60, carrierId: 1 }, { type: 'burst', atS: 120, durS: 0.1, periodS: 20 }, { type: 'new', atS: 150 }];
-  const r = checkReport(t, [{ type: 'drop', approxS: 78 }, { type: 'burst', approxS: 141 }, { type: 'slip', approxS: 100 }, { type: 'drop', approxS: 62 }]);
+  const r = checkReport(t, [{ type: 'drop', approxS: 78, carrierId: 1 }, { type: 'burst', approxS: 141 }, { type: 'slip', approxS: 100 }, { type: 'drop', approxS: 62, carrierId: 1 }]);
   assert.deepEqual(r.matched.map((m) => [m.event.type, m.pick.approxS]), [['drop', 62]]); // nearest pick wins
   assert.deepEqual(r.missed.map((e) => e.type), ['burst', 'new']);
   assert.deepEqual(r.extra.map((p) => p.type), ['drop', 'burst', 'slip']); // 78 s drop, 141 s burst (21 s off), slip
+});
+
+test('a drop reported on the wrong carrier is not a match', () => {
+  const t = [{ type: 'drop', atS: 60, carrierId: 1 }, { type: 'new', atS: 100 }];
+  const r = checkReport(t, [{ type: 'drop', approxS: 62, carrierId: 2 }, { type: 'new', approxS: 101 }]);
+  assert.deepEqual(r.matched.map((m) => m.event.type), ['new']);
+  assert.deepEqual(r.missed.map((e) => e.type), ['drop']);
+  assert.deepEqual(r.wrongCarrier.map((w) => [w.event.carrierId, w.pick.carrierId]), [[1, 2]]);
+  assert.equal(r.extra.length, 0);
+  assert.equal(checkReport(t, [{ type: 'drop', approxS: 62, carrierId: 1 }]).matched.length, 1);
+});
+
+test('Check unlocks at 3:00', () => {
+  assert.equal(RUN_S, 180);
+  assert.equal(canCheck(179.9), false);
+  assert.equal(canCheck(180), true);
+});
+
+test('the result lists each pick next to its event', () => {
+  const t = [{ type: 'drop', atS: 60, carrierId: 1 }, { type: 'slip', atS: 100, carrierId: 3, db: 4 }, { type: 'new', atS: 150 }];
+  const r = checkReport(t, [{ type: 'drop', approxS: 65, carrierId: 1 }, { type: 'slip', approxS: 99, carrierId: 2 }]);
+  const lines = resultLines(t, r);
+  assert.match(lines[0], /^01:00 Carrier dropped \(carrier 1\).*you: 01:05 carrier 1/);
+  assert.match(lines[1], /right event, wrong carrier: you said carrier 2/);
+  assert.match(lines[2], /\(missed\)/);
 });
