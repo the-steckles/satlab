@@ -11,6 +11,10 @@ export const POINTS = 1001;
 export const MIN_SPAN_HZ = 10;
 export const RBW_STEPS = [1, 3, 10, 30, 100, 300, 1e3, 3e3, 10e3, 30e3, 100e3, 300e3, 1e6, 3e6, 8e6];
 export const VBW_STEPS = RBW_STEPS;
+export const AUTO_RBW_MAX_HZ = 3e6;
+const AUTO_RBW_STEPS = RBW_STEPS.filter((x) => x <= AUTO_RBW_MAX_HZ);
+// Extra noise figure over the low band, stepping up with the microwave bands as on a real analyzer.
+export const nfStepDb = (fHz) => (fHz > 13.6e9 ? 8 : fHz > 3.6e9 ? 4 : 0);
 
 export const DEFAULTS = Object.freeze({
   centerHz: 1e9, spanHz: 100e6, cfStepHz: 0,
@@ -41,7 +45,7 @@ export function clampSettings(next, prev) {
 
 export function couple(s) {
   const span = s.spanHz;
-  const rbwHz = s.rbwAuto ? autoRbwHz(span, RBW_STEPS, s.spanRbwRatio) : s.rbwHz;
+  const rbwHz = s.rbwAuto ? autoRbwHz(span, AUTO_RBW_STEPS, s.spanRbwRatio) : s.rbwHz;
   const vbwHz = s.vbwAuto ? nearestStep(rbwHz * s.vbwRbwRatio, VBW_STEPS) : s.vbwHz;
   const attenDb = s.attenAuto
     ? clamp(Math.ceil((s.refDbm - MIXER_TARGET_DBM) / ATTEN_STEP_DB) * ATTEN_STEP_DB, ATTEN_MIN_AUTO_DB, ATTEN_MAX_DB)
@@ -53,7 +57,7 @@ export function couple(s) {
     : Math.max(MIN_SWEEP_S, SWEEP_K * span / (rbwHz * Math.min(rbwHz, vbwHz)));
   const sweepS = type === 'swept' && !s.sweepAuto ? s.sweepS : minSweepS;
   const swept = type === 'swept';
-  const mu = swept ? span / (sweepS * rbwHz ** 2) : 0;
+  const mu = swept ? span / (sweepS * rbwHz * Math.min(rbwHz, vbwHz)) : 0;
   // Like a real analyzer, a noise marker or channel power reads the true power: Average detector, power averaging.
   const detForcedBy = s.markers.some((m) => m.mode === 'noise') ? 'Noise Mkr' : s.meas ? 'Ch Pwr' : null;
   return {

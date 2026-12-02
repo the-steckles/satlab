@@ -280,6 +280,45 @@ test('a noise marker or channel power forces the Average detector with power ave
   assert.deepEqual([free.detector, free.avgType, free.detForcedBy], ['sample', 'log', null]);
 });
 
+test('CW in noise wanders by voltage addition', () => {
+  const s = { ...DEFAULTS, ...manual, rbwHz: 10e3, vbwHz: 10e3, detector: 'sample' }, c = couple(s);
+  const floor = noiseDbm(s, c, -Infinity, CENTER), binHz = s.spanHz / (POINTS - 1);
+  const sd = (snrDb) => {
+    const input = { signals: [tone(CENTER, floor + snrDb)] }, rand = mulberry32(4);
+    return sdDb(Array.from({ length: 2000 }, () => pointDbm(CENTER, binHz, s, c, input, rand)));
+  };
+  const at20 = sd(20), at40 = sd(40);
+  assert.ok(at20 >= 0.45 && at20 <= 0.8, `20 dB: ${at20}`);
+  assert.ok(at40 < 0.1, `40 dB: ${at40}`);
+});
+
+const avgNoise = { spanHz: 1e6, rbwAuto: false, rbwHz: 10e3, detector: 'average', avgType: 'power' };
+
+test('a slower sweep steadies the Average detector', () => {
+  const auto = run(avgNoise), slow = run({ ...avgNoise, sweepAuto: false, sweepS: 1 }, empty, 2);
+  assert.ok(sdDb(slow.pts) <= sdDb(auto.pts) / 3, `slow ${sdDb(slow.pts)} auto ${sdDb(auto.pts)}`);
+});
+
+test('VBW smooths power averaging', () => {
+  const auto = run(avgNoise), narrow = run({ ...avgNoise, vbwAuto: false, vbwHz: 100 }, empty, 2);
+  assert.ok(sdDb(narrow.pts) <= sdDb(auto.pts) / 3, `vbw 100 ${sdDb(narrow.pts)} auto ${sdDb(auto.pts)}`);
+});
+
+test('a VBW-limited sweep that is too fast reads low', () => {
+  const set = { spanHz: 1e6, rbwAuto: false, rbwHz: 10e3, vbwAuto: false, vbwHz: 100, sweepAuto: false, sweepS: 0.1, detector: 'peak' };
+  const r = run(set, { signals: [tone(CENTER, -20)] });
+  assert.ok(r.c.uncal && r.c.peakLossDb > 3, `${r.c.uncal} ${r.c.peakLossDb}`);
+  const pk = Math.max(...r.pts);
+  assert.ok(pk <= -23, `peak ${pk}`);
+});
+
+test('the floor rises at microwave frequencies', () => {
+  const s = { ...DEFAULTS }, c = { rbwHz: 100e3, attenDb: 10 }, at = (f) => noiseDbm(s, c, -Infinity, f) - noiseDbm(s, c, -Infinity, 1e9);
+  assert.ok(Math.abs(at(14.25e9) - 8) <= 0.01, `${at(14.25e9)}`);
+  assert.ok(Math.abs(at(12e9) - 4) <= 0.01, `${at(12e9)}`);
+  assert.ok(Math.abs(at(3e9)) <= 0.01, `${at(3e9)}`);
+});
+
 test('with points 10 RBWs wide, the Average detector still adds a carrier up to its power', () => {
   const input = { signals: [{ kind: 'carrier', freqHz: CENTER, dbm: -30, symbolRateHz: 1e6, rolloff: 0.2 }] };
   for (const rbwHz of [1e3, 300e3]) { // density path and sub-tone path

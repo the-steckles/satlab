@@ -29,6 +29,10 @@ test('a 28 s real sweep is displayed in 10 s and flagged', () => {
   const c = couple({ ...DEFAULTS, spanHz: 100e6, rbwAuto: false, rbwHz: 3e3, sweepType: 'swept' });
   assert.equal(c.displaySweepS, 10); assert.equal(c.capped, true);
 });
+test('auto RBW tops out at 3 MHz', () => {
+  assert.equal(couple({ ...DEFAULTS, spanHz: 26.5e9 }).rbwHz, 3e6);
+  assert.equal(couple({ ...DEFAULTS, rbwAuto: false, rbwHz: 8e6 }).rbwHz, 8e6);
+});
 test('clampSettings keeps frequencies inside the instrument range and rejects nonsense', () => {
   const prev = { ...DEFAULTS, spanHz: 20e6 };
   const s = clampSettings({ ...prev, centerHz: 40e9, spanHz: -5 }, prev);

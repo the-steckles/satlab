@@ -1,5 +1,5 @@
 import {
-  NF_DB, PREAMP_NF_DB, PREAMP_GAIN_DB, MIXER_P1DB_DBM, MIXER_IIP3_DBM, FFT_SEG_HZ, FFT_DR_DB, POINTS, MAX_INPUT_DBM, MAX_DC_V,
+  NF_DB, PREAMP_NF_DB, PREAMP_GAIN_DB, MIXER_P1DB_DBM, MIXER_IIP3_DBM, FFT_SEG_HZ, FFT_DR_DB, POINTS, MAX_INPUT_DBM, MAX_DC_V, nfStepDb,
 } from './settings.js';
 
 // Gaussian filter noise bandwidth ÷ RBW (AN150 p. 67 gives 1.05–1.13; 1.065 is the ideal Gaussian).
@@ -22,13 +22,19 @@ export function mulberry32(seed) {
 const lin = (db) => 10 ** (db / 10);
 const db = (p) => 10 * Math.log10(p);
 const powerSum = (...dbs) => db(dbs.reduce((sum, d) => sum + lin(d), 0));
-const expo = (rand) => -Math.log(1 - rand()); // 1 - rand() is in (0, 1]
 const normal = (rand) => Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(2 * Math.PI * rand());
 
-export function noiseDbm(s, c, extNoiseDbmHz = -Infinity) {
+// A raw sample of a CW of power S plus complex Gaussian noise of mean power N: |√S + √(N/2)·(g1 + i·g2)|².
+// The polar form draws both Gaussians at once; with S = 0 it is Exp(1)·N.
+function cwNoise(S, N, rand) {
+  const r = Math.sqrt(-N * Math.log(1 - rand())), t = 2 * Math.PI * rand();
+  return (Math.sqrt(S) + r * Math.cos(t)) ** 2 + (r * Math.sin(t)) ** 2;
+}
+
+export function noiseDbm(s, c, extNoiseDbmHz = -Infinity, fHz = s.centerHz) {
   const bwDb = db(ENBW * c.rbwHz);
   // Attenuation sits before the preamp, so it adds to whichever noise figure is first.
-  const own = -174 + (s.preamp ? PREAMP_NF_DB : NF_DB) + c.attenDb + bwDb;
+  const own = -174 + (s.preamp ? PREAMP_NF_DB : NF_DB) + nfStepDb(fHz) + c.attenDb + bwDb;
   return powerSum(own, extNoiseDbmHz + bwDb);
 }
 
@@ -123,7 +129,7 @@ function bucketPeakDbm(f, binHz, signals, rbwHz) {
   return best;
 }
 
-// One displayed point covering the bucket fHz ± binHz/2. Steady CW power S and noise-like power N in mW; a raw sample is S + N·X with X ~ Exp(1).
+// One displayed point covering the bucket fHz ± binHz/2. Steady CW power S and noise-like power N in mW; a raw sample is cwNoise(S, N).
 // Modulated carriers are noise-like, so their power joins N. Peak sees the bucket's highest response, Average its mean,
 // Sample only the bucket centre (so it can miss a narrow tone). The detector and avg type are c's: a noise marker can force them.
 // floorDbm raises the noise (the FFT segment's ADC dynamic-range limit).
@@ -133,33 +139,38 @@ export function pointDbm(fHz, binHz, s, c, input, rand, floorDbm = -Infinity) {
       : c.detector === 'average' ? bucketAvgMw(fHz - binHz / 2, fHz + binHz / 2, sigs, c.rbwHz)
         : lin(signalDbmAt(fHz, sigs, c.rbwHz));
   const S = inBucket(input.signals.filter((x) => x.kind === 'cw'));
-  const N = lin(Math.max(floorDbm, noiseDbm(s, c, input.extNoiseDbmHz))) + inBucket(input.signals.filter((x) => x.kind !== 'cw'));
+  const N = lin(Math.max(floorDbm, noiseDbm(s, c, input.extNoiseDbmHz, fHz))) + inBucket(input.signals.filter((x) => x.kind !== 'cw'));
   const m = Math.max(1, Math.round(binHz / c.rbwHz));
+  // Independent samples per point: the RBW cells in the bucket, or dwell × RBW when the sweep lingers. An FFT bin is one capture.
+  const n = c.type === 'swept' ? Math.max(m, Math.round(c.sweepS / POINTS * c.rbwHz)) : m;
   const k = c.vbwHz < c.rbwHz ? c.rbwHz / c.vbwHz : 1;
-  const frac = N / (S + N);
-  // Log-domain mean of S + N·X: −2.51 dB for pure noise, the steady level when S ≫ N.
+  // Log-domain mean of the raw sample: −2.51 dB for pure noise, the steady level when S ≫ N.
   const logMean = db(S + N * lin(-LOG_BIAS_DB));
-  const sample = () => k > 1 ? logMean + LOG_SD_DB / Math.sqrt(k) * frac * normal(rand) : db(S + N * expo(rand));
+  // Its sd in dB: 5.57 dB for pure noise, about 4.343·√(2N/S) once the CW dominates.
+  const logSd = S === 0 ? LOG_SD_DB : Math.min(LOG_SD_DB, 4.343 * Math.sqrt(2 * N / S + (N / S) ** 2));
+  const sample = () => k > 1 ? logMean + logSd / Math.sqrt(k) * normal(rand) : db(cwNoise(S, N, rand));
 
   if (c.detector === 'sample') return sample();
   if (c.detector === 'peak') {
-    if (k === 1) return db(S + N * -Math.log(1 - rand() ** (1 / m)));
+    // The CW draw against the closed-form max of the other n − 1 noise draws (none when n = 1).
+    if (k === 1) return db(Math.max(cwNoise(S, N, rand), N * -Math.log(1 - rand() ** (1 / (n - 1)))));
     let max = -Infinity;
-    for (let i = Math.min(m, MAX_PEAK_DRAWS); i > 0; i--) max = Math.max(max, sample());
+    for (let i = Math.min(n, MAX_PEAK_DRAWS); i > 0; i--) max = Math.max(max, sample());
     return max;
   }
-  // average: VBW is a log-domain filter, so power averaging ignores it.
+  // average: the video filter smooths whichever domain is averaged, so the point averages over n samples or the VBW's k, whichever is more.
+  const avgN = Math.max(n, k), cnt = Math.round(avgN);
   if (c.avgType === 'log') {
-    if (m > 30) return logMean + LOG_SD_DB / Math.sqrt(m) * frac * normal(rand);
+    if (avgN > 30) return logMean + logSd / Math.sqrt(avgN) * normal(rand);
     let sum = 0;
-    for (let i = 0; i < m; i++) sum += sample();
-    return sum / m;
+    for (let i = 0; i < cnt; i++) sum += db(cwNoise(S, N, rand));
+    return sum / cnt;
   }
-  // The normal shortcut can dip below zero power on a rare deep draw; clamp it 60 dB down.
-  if (m > 30) return db(S + N * Math.max(1e-6, 1 + normal(rand) / Math.sqrt(m)));
+  // Power variance of a CW in noise is N² + 2SN. The normal shortcut can dip below zero power on a rare deep draw; clamp it 60 dB down.
+  if (avgN > 30) return db(Math.max(1e-6 * (S + N), S + N + Math.sqrt(N * N + 2 * S * N) * normal(rand) / Math.sqrt(avgN)));
   let sum = 0;
-  for (let i = 0; i < m; i++) sum += S + N * expo(rand);
-  return db(sum / m);
+  for (let i = 0; i < cnt; i++) sum += cwNoise(S, N, rand);
+  return db(sum / cnt);
 }
 
 const gainDb = (s, c) => (s.preamp ? PREAMP_GAIN_DB : 0) - c.attenDb;
