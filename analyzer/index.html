@@ -15,6 +15,7 @@
   header { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px; min-height:40px; padding:4px 16px; border-bottom:1px solid var(--line); background:var(--panel); }
   h1 { font-size:17px; margin:0; }
   a { color:var(--accent); }
+  .home { font-size:13px; text-decoration:none; } /* the same SatLab home link every lab has */
   #tabs { display:flex; gap:6px; }
   button { padding:3px 10px; background:#1b2732; color:var(--text); border:1px solid var(--line); border-radius:4px; font:inherit; font-size:13px; cursor:pointer; }
   @media (hover:hover) { button:hover { border-color:var(--accent); } }
@@ -183,6 +184,7 @@
 </head>
 <body data-tab="learn">
 <header>
+  <a href="/" class="home">SatLab</a>
   <h1>Spectrum Analyzer Lab</h1>
   <div id="tabs" role="group" aria-label="Mode">
     <button id="tab-learn" aria-pressed="true">Learn</button>
