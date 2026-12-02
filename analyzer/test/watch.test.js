@@ -99,3 +99,10 @@ test('the result lists each pick next to its event', () => {
   assert.match(lines[1], /right event, wrong carrier: you said carrier 2/);
   assert.match(lines[2], /\(missed\)/);
 });
+
+test('new and burst picks match even when a carrier was selected', () => {
+  const t = [{ type: 'new', atS: 60 }, { type: 'burst', atS: 120, durS: 0.1, periodS: 20 }];
+  const r = checkReport(t, [{ type: 'new', approxS: 62, carrierId: 3 }, { type: 'burst', approxS: 118, carrierId: 3 }]);
+  assert.equal(r.matched.length, 2);
+  assert.equal(r.wrongCarrier.length, 0);
+});

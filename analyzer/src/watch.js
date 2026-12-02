@@ -67,7 +67,7 @@ export function checkReport(timeline, picks) {
   const nearest = (ev, ok) => { let best = -1; free.forEach((p, i) => { if (ok(p) && (best < 0 || Math.abs(p.approxS - ev.atS) < Math.abs(free[best].approxS - ev.atS))) best = i; }); return best; };
   for (const ev of timeline) {
     const inTime = (p) => p.type === ev.type && Math.abs(p.approxS - ev.atS) <= MATCH_S;
-    const best = nearest(ev, (p) => inTime(p) && p.carrierId === ev.carrierId);
+    const best = nearest(ev, (p) => inTime(p) && (ev.carrierId == null || p.carrierId === ev.carrierId));
     if (best >= 0) { matched.push({ event: ev, pick: free.splice(best, 1)[0] }); continue; }
     missed.push(ev);
     const wrong = nearest(ev, inTime);
@@ -139,7 +139,7 @@ export function mountWatch({ state, panel, setInputSource }) {
     if (Number.isNaN(approxS)) return msg('Time as mm:ss, for example 01:30.');
     msg(''); w.typed = false; // the box follows the clock again for the next entry
     const carrierId = Number($('wCarrier').value) || undefined;
-    w.picks.push({ type: $('wType').value, approxS, ...(carrierId && { carrierId }) });
+    w.picks.push({ type: $('wType').value, approxS, ...(carrierId && ['drop', 'slip'].includes($('wType').value) && { carrierId }) });
     renderPicks();
   });
   $('wCheck').addEventListener('click', check);
