@@ -2,9 +2,9 @@
 import { MODCODS, throughputMbps } from '../../lib/modcods.js';
 import { carrierToImDb, twtaOutput } from '../../lib/twta.js';
 import { beamwidthDeg, gainDbi, peakGainDbi } from '../../peaker/src/antenna.js';
-import { atmosphericLossDb, fsplDb } from '../../peaker/src/link.js';
+import { atmosphericLossDb, fsplDb, slantRangeKm } from '../../lib/path.js';
 
-const BOLTZMANN_DBW = -228.6, EARTH_KM = 6378, GEO_ALT_KM = 35786, RAIN_TEMP_K = 275;
+const BOLTZMANN_DBW = -228.6, RAIN_TEMP_K = 275;
 const MODEM_MER_LIMIT_DB = 28; // A real modem's own noise caps measured MER however clean the link is.
 const OCCUPIED_FACTOR = 1.2; // DVB-S2 with 20% roll-off.
 
@@ -19,10 +19,7 @@ const lin = (db) => 10 ** (db / 10);
 const dB = (x) => 10 * Math.log10(x);
 export const sumInverseDb = (...values) => -dB(values.reduce((sum, v) => sum + (Number.isFinite(v) ? lin(-v) : 0), 0));
 
-export function slantRangeKm(elDeg) {
-  const s = Math.sin((elDeg * Math.PI) / 180);
-  return Math.sqrt((EARTH_KM * s) ** 2 + 2 * EARTH_KM * GEO_ALT_KM + GEO_ALT_KM ** 2) - EARTH_KM * s;
-}
+export { slantRangeKm };
 
 // Uses Peaker's full antenna pattern, so large errors reach side lobes and the scatter floor instead of a runaway parabola.
 export const pointingLossDb = (offDeg, dishM, hz) => gainDbi(0, dishM, hz) - gainDbi(offDeg, dishM, hz);
