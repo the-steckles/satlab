@@ -7,7 +7,7 @@
 <meta name="description" content="Learn what every setting on a spectrum analyzer does by using one." />
 <link rel="icon" href="data:," />
 <style>
-  :root { --bg:#0d1319; --panel:#141c24; --line:#26333e; --text:#dbe5ea; --muted:#8fa3b0; --accent:#4fe0c0; --warn:#e8a33d; --bad:#ff7a6b; color-scheme:dark; }
+  :root { --bg:#0d1319; --panel:#141c24; --line:#26333e; --text:#dbe5ea; --muted:#8fa3b0; --accent:#4fe0c0; --warn:#e8a33d; --bad:#ff7a6b; --good:#5fd38a; color-scheme:dark; }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
   html, body { height:100%; }
@@ -41,6 +41,7 @@
   #stSvg .tp.on .ring, #stSvg .tp:focus-visible .ring { display:block; }
   #stSvg .tp:focus-visible .ring { stroke:var(--text); stroke-dasharray:3 2; }
   #stSvg .tp.on .dot { stroke:var(--accent); }
+  #stSvg .tp.logged .dot { fill:var(--good); stroke:var(--good); }
   @media (hover:hover) { #stSvg .tp:hover .dot { stroke:var(--accent); } }
   #stSvg .part text.warn { fill:var(--bad); font-size:13px; }
   #stSvg .dangerNote { fill:var(--bad); font-size:12px; }
@@ -152,6 +153,7 @@
     #stList > div { display:flex; flex-wrap:wrap; align-items:center; gap:4px; padding:3px 0 3px 108px; /* wrapped buttons line up under the first one */ border-bottom:1px solid var(--line); }
     #stList button { min-height:34px; padding:0 8px; font-size:13px; }
     #stList .stPart { flex:0 0 104px; margin-left:-108px; padding:0 4px 0 0; text-align:left; background:none; border:0; color:var(--text); font-weight:600; }
+    #stList .stTp.logged { color:var(--good); border-color:var(--good); }
     #stList .stTp.on { border-color:var(--accent); color:var(--accent); }
     #stList .stTp.danger { color:var(--bad); border-color:var(--bad); }
     /* the foot rides the bottom of the screen while the list scrolls, so the spec and status stay in view */
@@ -218,7 +220,7 @@
     <div id="stationBox">
       <div id="stCaseCol">
         <div class="stRow"><select id="stCase" aria-label="Case"></select><button id="stNew">New variant</button><button id="stLogBtn">Log reading</button></div>
-        <details id="stHow"><summary>How to work a case</summary><p>Click a ○ test point on the station diagram at the top of the page to connect the analyzer there. A ⚠ point would damage the analyzer. Find the tone, then press the <b>Log reading</b> button, in the row at the bottom-left of the page next to New variant. Log reading runs a peak search and logs the tone&rsquo;s level. To read DC volts, turn on the <b>Meter</b> button, in the bar under the station diagram, then click a ○. The meter reads DC volts without connecting the analyzer. Tick <b>DC block</b>, next to the Meter button, before you connect to a line that carries DC. The <b>Ref Lvl Offset</b> softkey, in the AMPTD menu, adds a coupling back when you want the real line level. Tick the faulty part in the list at the bottom-right, then press <b>Check</b>.</p></details>
+        <details id="stHow"><summary>How to work a case</summary><p>Click a ○ test point on the station diagram at the top of the page to connect the analyzer there. A ⚠ point would damage the analyzer. A ○ point turns green once you log it. An input port has no signal coming out of it, so to read what reaches a part, connect to the end of the cable that feeds the part. Find the tone, then press the <b>Log reading</b> button, in the row at the bottom-left of the page next to New variant. Log reading runs a peak search and logs the tone&rsquo;s level. To read DC volts, turn on the <b>Meter</b> button, in the bar under the station diagram, then click a ○. The meter reads DC volts without connecting the analyzer. Tick <b>DC block</b>, next to the Meter button, before you connect to a line that carries DC. The <b>Ref Lvl Offset</b> softkey, in the AMPTD menu, adds a coupling back when you want the real line level. Tick the faulty part in the list at the bottom-right, then press <b>Check</b>.</p></details>
         <p id="stText"></p>
         <div class="stRow" id="stHpaRow" hidden><label for="stHpa">HPA output (dBm)</label><input id="stHpa" type="number" step="0.1"><button id="stHpaBtn">Check HPA</button><span id="stHpaRes" aria-live="polite"></span></div>
       </div>

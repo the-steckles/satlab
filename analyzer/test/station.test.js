@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mulberry32 } from '../src/engine.js';
-import { CHAIN, TEST_POINTS, PICKS, CASES, expectedLevels, makeCase, connect, checkAnswer, freshSweep, meterVolts, pointLabel, readingProblem, hpaOutputDbm, checkHpa, levelPlotPoints } from '../src/station.js';
+import { CHAIN, TEST_POINTS, PICKS, CASES, expectedLevels, makeCase, connect, checkAnswer, freshSweep, meterVolts, pointLabel, readingProblem, hpaOutputDbm, checkHpa, levelPlotPoints, INPUT_NOTE } from '../src/station.js';
 
 const base = (extra = {}) => ({ id: 0, faults: [], lnaType: 'separate', showExpected: true, seed: 1, ...extra });
 const level = (c, id, t = 0) => connect(c, id, { dcBlock: true }, t).input.signals[0].dbm + 0.5;
@@ -33,20 +33,20 @@ test('each fault changes its own point and everything downstream, never upstream
     const c = base({ faults: [{ kind, itemId, db: 7 }] });
     const from = ids.indexOf(first);
     ids.forEach((id, i) => {
+      if (id === 'hpa:out' || id.endsWith(':in')) return; // input ports carry no signal
       const d = level(clean, id) - level(c, id);
-      if (id === 'hpa:out' || id === 'cpl:in') return;
       assert.ok(Math.abs(d - (i >= from ? 7 : 0)) < 1e-9, `${kind} ${id}`);
     });
   }
   const c = base({ faults: [{ kind: 'connector', itemId: 'xlt', db: 9 }] });
-  const from = ids.indexOf('xlt:in'), seen = { low: 0, ok: 0 };
+  const from = ids.indexOf('xlt:out'), seen = { low: 0, ok: 0 };
   for (let t = 0; t < 20; t += 0.25) {
     ids.forEach((id, i) => {
+      if (id === 'hpa:out' || id.endsWith(':in')) return; // input ports carry no signal
       const d = level(clean, id) - level(c, id, t);
-      if (id === 'hpa:out' || id === 'cpl:in') return;
       if (i < from) assert.ok(Math.abs(d) < 1e-9, `upstream ${id}`);
       else assert.ok(Math.abs(d) < 1e-9 || Math.abs(d - 9) < 1e-9, id);
-      if (id === 'xlt:in') seen[d > 1 ? 'low' : 'ok']++;
+      if (id === 'xlt:out') seen[d > 1 ? 'low' : 'ok']++;
     });
   }
   assert.ok(seen.low > 0 && seen.ok > 0, JSON.stringify(seen));
@@ -64,7 +64,7 @@ test('unplugging the Rx line unpowers a DC-over-coax LNA', () => {
     assert.deepEqual([r.input.signals, r.input.dcVolts ?? 0, r.input.extNoiseDbmHz ?? -Infinity, r.damage], [[], 0, -Infinity, null], id);
     assert.equal(r.note, OPEN);
   }
-  assert.equal(connect(dc, 'lna:in', { dcBlock: false }, 0).input.signals.length, 1);
+  assert.equal(connect(dc, 'lci:out', { dcBlock: false }, 0).input.signals.length, 1);
   assert.equal(connect(dc, 'dnc:out', { dcBlock: false }, 0).input.signals.length, 1);
 });
 
@@ -101,8 +101,8 @@ test('a separate-supply LNA has no DC anywhere', () => {
     assert.equal(meterVolts(c, p.id), 0, p.id);
     const r = connect(c, p.id, { dcBlock: false }, 0);
     assert.equal(r.input.dcVolts ?? 0, 0, p.id);
-    assert.equal(r.input.signals.length, 1, p.id);
-    assert.equal(r.note ?? null, null, p.id);
+    assert.equal(r.input.signals.length, p.id.endsWith(':in') ? 0 : 1, p.id);
+    assert.equal(r.note ?? null, p.id.endsWith(':in') ? INPUT_NOTE : null, p.id);
   }
 });
 
@@ -120,8 +120,8 @@ test('frequencies follow the conversions; noise appears only after the LNA', () 
   assert.equal(f('upc:out').signals[0].freqHz, 14.25e9);
   assert.equal(f('xlt:out').signals[0].freqHz, 11.95e9);
   assert.equal(f('rxt:out').signals[0].freqHz, 11.95e9);
-  assert.equal(f('modem:in').signals[0].freqHz, 1.2e9);
-  assert.equal(f('lna:in').extNoiseDbmHz, undefined);
+  assert.equal(f('ifc2:end').signals[0].freqHz, 1.2e9);
+  assert.equal(f('lci:out').extNoiseDbmHz, undefined);
   assert.ok(Math.abs(f('lna:out').extNoiseDbmHz - (-118.5)) < 1e-9);
 });
 
@@ -129,7 +129,7 @@ test('low-gain LNA lowers its noise', () => {
   const n = (c, id) => connect(c, id, { dcBlock: false }, 0).input.extNoiseDbmHz;
   const c = base({ faults: [{ kind: 'lowGain', itemId: 'lna', db: 10 }] });
   assert.ok(Math.abs(n(c, 'lna:out') - (-128)) < 1e-9);
-  assert.ok(Math.abs(n(c, 'modem:in') - (n(base(), 'modem:in') - 10)) < 1e-9);
+  assert.ok(Math.abs(n(c, 'ifc2:end') - (n(base(), 'ifc2:end') - 10)) < 1e-9);
   const up = base({ faults: [{ kind: 'cableLoss', itemId: 'ifc1', db: 10 }] });
   assert.ok(Math.abs(n(up, 'lna:out') - (-118)) < 1e-9);
 });
@@ -164,8 +164,8 @@ test('hint uses only logged points', () => {
   assert.equal(checkAnswer(c, ['hpa'], ['src:out', 'ifc1:end']).hint, 'Log more points along the path.');
   assert.equal(checkAnswer(c, ['hpa'], ['cab1:end', 'src:out', 'xlt:out']).hint,
     'Your log changes between Modem IF source output and Cable to the HPA far end: look between them.');
-  assert.equal(checkAnswer(c, ['hpa'], ['upc:out', 'upc:in']).hint,
-    'Your log changes between Upconverter input and Upconverter output: look between them.');
+  assert.equal(checkAnswer(c, ['hpa'], ['ifc1:end', 'upc:out']).hint,
+    'Your log changes between IF cable far end and Upconverter output: look between them.');
 });
 
 test('HPA output check within 1 dB', () => {
@@ -226,5 +226,33 @@ test('case 4: the two test tees tell an Rx cable fault from a low-gain downconve
   const ok = { ...c, faults: [] };
   assert.ok(Math.abs(level(ok, 'rxt:out') - level(ok, 'rxt2:out') - 10) < 1e-9);
   assert.ok(Math.abs(level(rxc, 'rxt:out') - level(rxc, 'rxt2:out') - 16.8) < 1e-9);
-  assert.ok(Math.abs(level(ok, 'modem:in') + 25) <= 3);
+  assert.ok(Math.abs(level(ok, 'ifc2:end') + 25) <= 3);
+});
+
+test('an input port shows no signal; the cable end that feeds it does', () => {
+  for (const id of ids.filter((x) => x.endsWith(':in') && x !== 'dnc:in')) {
+    const r = connect(base(), id, { dcBlock: true }, 0);
+    assert.deepEqual([r.input.signals, r.note, r.damage], [[], INPUT_NOTE, null], id);
+  }
+  assert.equal(TEST_POINTS.find((p) => p.id === 'cpl:in').danger, undefined);
+  assert.ok(Math.abs(level(base(), 'cab2:end') - expectedLevels().get('cab2:end')) < 1e-9);
+});
+
+test('a bad input connector shows at the part output, not at the cable end feeding it', () => {
+  const c = base({ faults: [{ kind: 'connector', itemId: 'xlt', db: 9 }] });
+  for (let t = 0; t < 20; t += 0.5) assert.equal(level(c, 'cab2:end', t), level(base(), 'cab2:end'));
+});
+
+test('cable specs give loss per 100 ft by frequency and a length that yields the line loss', () => {
+  const rate = { 1.2e9: 3.0, 11.95e9: 10.0, 14.25e9: 11.1 };
+  for (const it of CHAIN.filter((x) => x.kind === 'cable')) {
+    assert.match(it.specs, /^\d+ ft of coax, loss per 100 ft: 3\.0 dB at 1\.2 GHz, 10\.0 dB at 11\.95 GHz, 11\.1 dB at 14\.25 GHz$/, it.id);
+    const ft = Number(it.specs.split(' ')[0]);
+    assert.ok(Math.abs(-it.gainDb - ft * rate[it.freq.inHz] / 100) < 0.05, it.id);
+  }
+  assert.deepEqual(CHAIN.filter((x) => x.kind === 'cable').map((x) => x.gainDb), [-3, -4, -2, -2, -10, -3]);
+});
+
+test('case 1 fault is at least 15 dB', () => {
+  for (let s = 0; s < 50; s++) assert.ok(makeCase(CASES[0], mulberry32(s)).faults[0].db >= 15);
 });

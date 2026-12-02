@@ -1,7 +1,7 @@
 import { mulberry32 } from './engine.js';
 import { DEFAULTS, FREQ_MIN_HZ, FREQ_MAX_HZ, DC_BLOCK_LOSS_DB, POINTS, displayDbm } from './settings.js';
 import { freqOf } from './markers.js';
-import { CHAIN, TEST_POINTS, PICKS, CASES, expectedLevels, makeCase, connect, checkAnswer, freshSweep, pointLabel, meterVolts, readingProblem, hpaOutputDbm, checkHpa, levelPlotPoints } from './station.js';
+import { CHAIN, TEST_POINTS, PICKS, CASES, expectedLevels, makeCase, connect, checkAnswer, freshSweep, pointLabel, meterVolts, readingProblem, hpaOutputDbm, checkHpa, levelPlotPoints, isInputPort, INPUT_NOTE } from './station.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const $ = (id) => document.getElementById(id);
@@ -187,7 +187,7 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
   function statusText() {
     if (st.meter) return st.meterMsg || 'Meter on: click a test point to read its DC volts.';
     if (!st.point) return 'Nothing connected';
-    const tune = offScreen() ? ' Tune the analyzer to the frequency you expect here.' : '';
+    const tune = offScreen() && !isInputPort(st.point) ? ' Tune the analyzer to the frequency you expect here.' : '';
     return `Connected: ${pointName(st.point)}.${st.note ? ` ${st.note}.` : ''}${tune}`;
   }
 
@@ -205,6 +205,7 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
     $('stLog').innerHTML = `<tr><th>Point</th><th title="Level read on the analyzer, dBm">Read</th><th${exp ? '' : ' title="Your expected level: work it out from the part specs and type it in"'}>Expected</th></tr>${state.log.map((r) =>
       `<tr><td title="${pointName(r.id)}">${pointName(r.id)}</td><td>${read(r)}</td><td>${exp ? num(exp.get(r.id) + r.off) : typed(r)}</td></tr>`).join('')}`;
     $('stLogBox').scrollTop = 1e9;
+    for (const [id, els] of ring) els.forEach((e) => e.classList.toggle('logged', state.log.some((r) => r.id === id)));
     drawPlot();
   }
 
@@ -258,6 +259,7 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
   function logReading() {
     const msg = (t) => { $('stMsg').textContent = t; };
     if (!st.point) return msg('Connect a test point first.');
+    if (isInputPort(st.point)) return msg(`${INPUT_NOTE}.`);
     // setInputSource restarts the sweep, so done counts only sweeps of this connection.
     if (!freshSweep(state.sweep.done)) return msg('Wait for the sweep to finish.');
     if (!state.markers.length) panel.commit({ ...state.s, markers: [{ mode: 'normal', idx: (POINTS - 1) / 2, trace: 0 }] });

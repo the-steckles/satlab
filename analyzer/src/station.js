@@ -2,7 +2,13 @@ import { checkInput, mulberry32 } from './engine.js';
 import { DC_BLOCK_LOSS_DB } from './settings.js';
 
 const G = 1e9;
-const cable = (id, name, gainDb, hz) => ({ id, kind: 'cable', name, gainDb, freq: { inHz: hz, outHz: hz }, specs: `${-gainDb} dB loss` });
+// One coax type throughout. Its loss rises with frequency, so the learner looks up the row for the frequency a cable carries.
+const COAX_DB_PER_100FT = [[1.2 * G, 3.0], [11.95 * G, 10.0], [14.25 * G, 11.1]];
+const COAX_SPEC = `loss per 100 ft: ${COAX_DB_PER_100FT.map(([hz, db]) => `${db.toFixed(1)} dB at ${hz / G} GHz`).join(', ')}`;
+const cable = (id, name, ft, hz) => {
+  const gainDb = -Math.round(ft * COAX_DB_PER_100FT.find(([f]) => f === hz)[1] / 10) / 10; // the spec sheet's 0.1 dB
+  return { id, kind: 'cable', name, gainDb, freq: { inHz: hz, outHz: hz }, specs: `${ft} ft of coax, ${COAX_SPEC}` };
+};
 const part = (id, kind, name, gainDb, inHz, outHz, specs) => ({ id, kind, name, gainDb, freq: { inHz, outHz }, specs });
 // A tee at each end of the Rx cable: with the line live, only the two tee ports tell a cable loss from a weak downconverter.
 const tee = (id, end) => ({ id, kind: 'tee', name: `Rx line test tee (${end})`, end, gainDb: 0, coupling: -20, freq: { inHz: 11.95 * G, outHz: 11.95 * G }, specs: 'test port -20 dB, main line passes through' });
@@ -10,26 +16,27 @@ const tee = (id, end) => ({ id, kind: 'tee', name: `Rx line test tee (${end})`, 
 // Totals close the loop at -25 dBm. The translator (-53 dB) and LNA (+54 dB) are tuned 3 and 1 dB off the nominal values.
 export const CHAIN = [
   part('src', 'source', 'modem IF source', 0, 1.2 * G, 1.2 * G, '-25 dBm CW at 1.200 GHz'),
-  cable('ifc1', 'IF cable', -3, 1.2 * G),
+  cable('ifc1', 'IF cable', 100, 1.2 * G),
   part('upc', 'component', 'upconverter', 18, 1.2 * G, 14.25 * G, 'LO 13.05 GHz, +18 dB'),
-  cable('cab1', 'cable to the HPA', -4, 14.25 * G),
+  cable('cab1', 'cable to the HPA', 36, 14.25 * G),
   part('hpa', 'component', 'HPA', 60, 14.25 * G, 14.25 * G, '+60 dB, +46 dBm at the direct output (high power)'),
   part('cpl', 'coupler', 'HPA coupler', -40, 14.25 * G, 14.25 * G, 'sample port -40 dB'),
-  cable('cab2', 'cable to the translator', -2, 14.25 * G),
+  cable('cab2', 'cable to the translator', 18, 14.25 * G),
   part('xlt', 'component', 'loop translator', -53, 14.25 * G, 11.95 * G, 'LO 2.3 GHz, -53 dB'),
-  cable('cab3', 'cable to the LNA', -2, 11.95 * G),
+  cable('cab3', 'cable to the LNA', 20, 11.95 * G),
   part('lci', 'coupler', 'LNA inject coupler', -30, 11.95 * G, 11.95 * G, 'coupling -30 dB'),
   part('lna', 'component', 'LNA', 54, 11.95 * G, 11.95 * G, '+54 dB, NF 1 dB, output noise -118 dBm/Hz'),
   tee('rxt', 'LNA end'),
-  cable('rxc', 'Rx cable', -10, 11.95 * G),
+  cable('rxc', 'Rx cable', 100, 11.95 * G),
   tee('rxt2', 'downconverter end'),
   part('dnc', 'component', 'downconverter', 15, 11.95 * G, 1.2 * G, 'LO 10.75 GHz, +15 dB'),
-  cable('ifc2', 'IF return cable', -3, 1.2 * G),
+  cable('ifc2', 'IF return cable', 100, 1.2 * G),
   part('modem', 'component', 'modem IF input', 0, 1.2 * G, 1.2 * G, 'IF in'),
 ];
 
 const LNA_NOISE_DBM_HZ = -118, DC_VOLTS = 15, OPEN_POINTS = ['lna:out', 'rxc:end', 'dnc:in'];
 const OPEN_NOTE = 'The line is open, so the LNA has no power';
+export const INPUT_NOTE = 'An input port has no signal coming out of it. Measure the cable end or output that feeds it';
 
 // Every point in chain order, with its healthy level. The coupler's sample port is a branch, but the path is linear after it.
 const POINTS = [];
@@ -41,7 +48,7 @@ const POINTS = [];
     else if (it.kind === 'tee') { dbm += it.coupling; pt('out', it.freq.outHz); dbm -= it.coupling; }
     else if (it.kind === 'cable') { dbm += it.gainDb; pt('end', it.freq.outHz); }
     else {
-      pt('in', it.freq.inHz, it.id === 'cpl' ? 'hpa' : undefined);
+      pt('in', it.freq.inHz);
       dbm += it.gainDb;
       if (it.id !== 'modem') pt('out', it.freq.outHz, it.id === 'hpa' ? 'hpa' : undefined);
     }
@@ -76,7 +83,9 @@ export function pointLabel(id) {
 }
 
 const faultId = (f) => (f.kind === 'connector' ? `${f.itemId}:connector` : f.itemId);
-const firstPoint = (f) => `${f.itemId}:${f.kind === 'cableLoss' ? 'end' : f.kind === 'lowGain' ? 'out' : 'in'}`;
+// A bad input connector is unmated while the analyzer reads the cable end, so it first shows at the part's output.
+const firstPoint = (f) => `${f.itemId}:${f.kind === 'cableLoss' ? 'end' : 'out'}`;
+export const isInputPort = (pointId) => pointId.endsWith(':in');
 const pointIndex = (id) => POINTS.findIndex((p) => p.id === id);
 
 // Intermittent connector: alternate 0 / db, each state held 1.5-4 s, from the case seed alone.
@@ -107,6 +116,10 @@ export function connect(c, pointId, { dcBlock }, t) {
     // Probing here opens the line: the LNA loses power, and only the bias tee side still has DC.
     const input = { signals: [], ...(pointId === 'dnc:in' && { dcVolts: DC_VOLTS }) };
     return { input, damage: checkInput(input, { dcBlock }), note: OPEN_NOTE };
+  }
+  if (isInputPort(pointId)) {
+    const input = { signals: [], dcVolts: meterVolts(c, pointId) };
+    return { input, damage: checkInput(input, { dcBlock }), note: INPUT_NOTE };
   }
   const i = pointIndex(pointId), p = POINTS[i], loss = losses(c, t);
   const block = dcBlock ? DC_BLOCK_LOSS_DB : 0;
@@ -142,7 +155,8 @@ export function makeCase(template, rand) {
   return { id: template.id, faults, lnaType, showExpected: template.showExpected, seed: Math.floor(rand() * 2 ** 32) };
 }
 
-const IF_CABLE = { kind: 'cableLoss', itemId: 'ifc1', dbMin: 6, dbMax: 10 };
+// Large enough that turning the HPA up a little could not hide it.
+const IF_CABLE = { kind: 'cableLoss', itemId: 'ifc1', dbMin: 15, dbMax: 20 };
 const UPC_GAIN = { kind: 'lowGain', itemId: 'upc', dbMin: 8, dbMax: 12 };
 const XLT_CONN = { kind: 'connector', itemId: 'xlt', dbMin: 8, dbMax: 12 };
 const RX_CABLE = { kind: 'cableLoss', itemId: 'rxc', dbMin: 6, dbMax: 10 };

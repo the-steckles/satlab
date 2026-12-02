@@ -67,12 +67,21 @@ test('transponder noise hump gives -135 dBm/Hz', () => {
   assert.ok(Math.abs(h.dbm - 10 * Math.log10(36e6) + 135) < 1e-9);
 });
 
-test('checkReport matches within 20 s and flags extras', () => {
+test('checkReport: nearest pick wins, up to 20 s early or any time late; other picks are extras', () => {
   const t = [{ type: 'drop', atS: 60, carrierId: 1 }, { type: 'burst', atS: 120, durS: 0.1, periodS: 20 }, { type: 'new', atS: 150 }];
-  const r = checkReport(t, [{ type: 'drop', approxS: 78, carrierId: 1 }, { type: 'burst', approxS: 141 }, { type: 'slip', approxS: 100 }, { type: 'drop', approxS: 62, carrierId: 1 }]);
-  assert.deepEqual(r.matched.map((m) => [m.event.type, m.pick.approxS]), [['drop', 62]]); // nearest pick wins
+  const r = checkReport(t, [{ type: 'drop', approxS: 78, carrierId: 1 }, { type: 'burst', approxS: 99 }, { type: 'slip', approxS: 100 }, { type: 'drop', approxS: 62, carrierId: 1 }, { type: 'new', approxS: 129 }]);
+  assert.deepEqual(r.matched.map((m) => [m.event.type, m.pick.approxS]), [['drop', 62]]);
+  assert.deepEqual(r.repeats.map((p) => p.approxS), [78]);
   assert.deepEqual(r.missed.map((e) => e.type), ['burst', 'new']);
-  assert.deepEqual(r.extra.map((p) => p.type), ['drop', 'burst', 'slip']); // 78 s drop, 141 s burst (21 s off), slip
+  assert.deepEqual(r.extra.map((p) => p.type), ['burst', 'slip', 'new']); // burst and new 21 s early, slip never happened
+});
+
+test('a drop reported a minute late still matches, and each repeat of a burst is not an extra', () => {
+  const t = [{ type: 'drop', atS: 60, carrierId: 1 }, { type: 'burst', atS: 120, durS: 0.1, periodS: 20 }];
+  const r = checkReport(t, [{ type: 'drop', approxS: 120, carrierId: 1 }, { type: 'burst', approxS: 121 }, { type: 'burst', approxS: 141 }]);
+  assert.deepEqual(r.matched.map((m) => [m.event.type, m.pick.approxS]), [['drop', 120], ['burst', 121]]);
+  assert.deepEqual(r.repeats.map((p) => p.approxS), [141]);
+  assert.equal(r.extra.length, 0);
 });
 
 test('a drop reported on the wrong carrier is not a match', () => {

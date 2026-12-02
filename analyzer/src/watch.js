@@ -60,20 +60,29 @@ export function watchInput(timeline, simTimeS, windowS = 0) {
 }
 
 export const MATCH_S = 20;
-// Each event takes the nearest unused pick of its type (and carrier, for drop and slip); leftover picks are extras.
+// Every event lasts to the end of the run (a drop stays dropped, a burst repeats), so a pick up to MATCH_S early or any
+// time later is in time. Each event takes the nearest in-time pick of its type (and carrier, for drop and slip).
+// Further picks of a matched event are repeats, not extras: a learner may log each burst they see.
 // A same-type pick in time on the wrong carrier leaves the event missed and is listed under wrongCarrier, not extra.
 export function checkReport(timeline, picks) {
-  const free = [...picks], matched = [], missed = [], wrongCarrier = [];
+  let free = [...picks];
+  const matched = [], missed = [], wrongCarrier = [], repeats = [];
   const nearest = (ev, ok) => { let best = -1; free.forEach((p, i) => { if (ok(p) && (best < 0 || Math.abs(p.approxS - ev.atS) < Math.abs(free[best].approxS - ev.atS))) best = i; }); return best; };
   for (const ev of timeline) {
-    const inTime = (p) => p.type === ev.type && Math.abs(p.approxS - ev.atS) <= MATCH_S;
-    const best = nearest(ev, (p) => inTime(p) && (ev.carrierId == null || p.carrierId === ev.carrierId));
-    if (best >= 0) { matched.push({ event: ev, pick: free.splice(best, 1)[0] }); continue; }
+    const inTime = (p) => p.type === ev.type && p.approxS >= ev.atS - MATCH_S;
+    const same = (p) => inTime(p) && (ev.carrierId == null || p.carrierId === ev.carrierId);
+    const best = nearest(ev, same);
+    if (best >= 0) {
+      matched.push({ event: ev, pick: free.splice(best, 1)[0] });
+      repeats.push(...free.filter(same));
+      free = free.filter((p) => !same(p));
+      continue;
+    }
     missed.push(ev);
     const wrong = nearest(ev, inTime);
     if (wrong >= 0) wrongCarrier.push({ event: ev, pick: free.splice(wrong, 1)[0] });
   }
-  return { matched, missed, wrongCarrier, extra: free };
+  return { matched, missed, wrongCarrier, repeats, extra: free };
 }
 
 // ---- Tab UI ---------------------------------------------------------------
@@ -125,6 +134,7 @@ export function mountWatch({ state, panel, setInputSource }) {
     out.replaceChildren(
       line('ok', `Matched ${r.matched.length} of ${w.timeline.length}. Missed ${r.missed.length}. Extra ${r.extra.length}.`),
       ...r.extra.map((p) => line('bad', `Extra: ${mmss(p.approxS)} ${TYPE_LABEL[p.type]}`)),
+      ...r.repeats.map((p) => line('ok', `Seen again: ${mmss(p.approxS)} ${TYPE_LABEL[p.type]}`)),
       line('hd', 'What happened:'),
       ...resultLines(w.timeline, r).map((t, i) => line(r.missed.includes(w.timeline[i]) ? 'bad' : 'ok', t)),
     );
