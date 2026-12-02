@@ -231,7 +231,7 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
     setInputSource(source);
     renderStatus();
     $('damageText').textContent = `${damage.text} ${WHY[damage.cause]}`;
-    $('damageNote').textContent = '; your reading log is kept';
+    $('damageNote').textContent = '. Your reading log is kept';
     $('damageDialog').showModal();
   }
 

@@ -193,7 +193,8 @@ export const MENUS = {
     K('Off', () => '', { toggle: (s, c, ui = {}) => ({ ...s, markers: s.markers.filter((_, i) => i !== (ui.marker ?? 0)) }) }),
     K('Mkr Freq', val(PARAMS.mkrFreq, fmtHz), { param: PARAMS.mkrFreq }),
   ],
-  PEAK: [K('Next Peak', () => '', { act: ({ onAction, ui }) => onAction('nextPeak', ui.marker ?? 0) })],
+  PEAK: [['Next Peak', 'nextPeak'], ['Next Pk Right', 'nextPkRight'], ['Next Pk Left', 'nextPkLeft']]
+    .map(([name, a]) => K(name, () => '', { act: ({ onAction, ui }) => onAction(a, ui.marker ?? 0) })),
   'MKR→': [
     K('Mkr→CF', () => '', { act: ({ onAction, ui }) => onAction('mkrToCf', ui.marker ?? 0) }),
     K('Mkr→Ref Lvl', () => '', { act: ({ onAction, ui }) => onAction('mkrToRef', ui.marker ?? 0) }),

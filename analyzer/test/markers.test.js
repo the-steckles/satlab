@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULTS, POINTS, couple } from '../src/settings.js';
 import { mulberry32, sweepRange, combine } from '../src/engine.js';
-import { peakIndex, nextPeakIndex, freqOf, noiseMarkerDbmHz, channelPowerDbm } from '../src/markers.js';
+import { peakIndex, nextPeakIndex, nextPeakLeft, nextPeakRight, freqOf, noiseMarkerDbmHz, channelPowerDbm } from '../src/markers.js';
 
 const trace = (over, signals) => {
   const s = { ...DEFAULTS, centerHz: 1e9, spanHz: 5e6, ...over }, c = couple(s);
@@ -14,6 +14,25 @@ test('peak and next peak find two tones', () => {
   const p = peakIndex(t), n = nextPeakIndex(t, p);
   assert.ok(Math.abs(freqOf(p, s) - 1e9) < 10e3, `${freqOf(p, s)}`);
   assert.ok(Math.abs(freqOf(n, s) - 1.001e9) < 10e3, `${freqOf(n, s)}`);
+});
+
+test('Next Pk Right and Next Pk Left step to the nearest peak on that side, not the highest', () => {
+  // floor -80, peaks at 20 (-30), 50 (-10), 80 (-40); a 2 dB ripple at 35 is not a peak
+  const t = Array.from({ length: 101 }, () => -80);
+  for (const [c, top] of [[20, -30], [50, -10], [80, -40]]) for (let k = -3; k <= 3; k++) t[c + k] = top - 4 * Math.abs(k);
+  t[35] = -78;
+  assert.equal(nextPeakRight(t, 20), 50);
+  assert.equal(nextPeakRight(t, 50), 80);
+  assert.equal(nextPeakRight(t, 80), -1);
+  assert.equal(nextPeakLeft(t, 80), 50);
+  assert.equal(nextPeakLeft(t, 50), 20);
+  assert.equal(nextPeakLeft(t, 20), -1);
+  assert.equal(nextPeakRight(t, 0), 20, 'from the noise floor at the left edge');
+});
+
+test('Next Pk Right skips unswept points', () => {
+  const t = [-80, -30, -80, -Infinity, -Infinity];
+  assert.equal(nextPeakRight(t, 1), -1);
 });
 
 test('noise marker reads -174 + NF + atten from the default Peak detector, at RBW 1 MHz and 10 kHz', () => {

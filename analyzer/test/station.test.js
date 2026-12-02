@@ -139,7 +139,7 @@ test('readingProblem refuses overload, buried tones and off-frequency peaks', ()
   assert.equal(readingProblem(ok), null);
   assert.equal(readingProblem({ ...ok, overload: true }), 'Clear OVERLOAD/UNCAL first.');
   assert.equal(readingProblem({ ...ok, uncal: true }), 'Clear OVERLOAD/UNCAL first.');
-  const lost = 'Tone not found above the noise: narrow the span or RBW.';
+  const lost = 'Tone not found above the noise floor: narrow the span or RBW.';
   assert.equal(readingProblem({ ...ok, toneDbm: -71 }), lost);
   assert.equal(readingProblem({ ...ok, peakHz: 1e9 + 2.5e3 }), lost);
   assert.equal(readingProblem({ ...ok, peakHz: 1e9 - 2e3 }), null);

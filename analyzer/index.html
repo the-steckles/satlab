@@ -96,7 +96,7 @@
   #stResult { flex:1; min-width:0; color:var(--accent); max-height:32px; overflow-y:auto; }
   #watchBox { height:100%; display:none; gap:14px; font-size:12px; line-height:1.3; }
   body[data-tab=watch] #watchBox { display:flex; }
-  body[data-tab=watch] #lessonRow { height:112px; }
+  body[data-tab=watch] #lessonRow { height:126px; }
   body[data-tab=watch] #genBox { display:none; }
   #watchBox > div { min-width:0; min-height:0; display:flex; flex-direction:column; gap:3px; }
   #wCaseCol { flex:0 0 520px; overflow:auto; } #wListCol { flex:0 0 400px; } #wResCol { flex:1; }
@@ -112,7 +112,7 @@
   #learnBox { height:100%; display:flex; align-items:flex-start; gap:14px; font-size:13px; line-height:1.3; }
   body[data-tab=watch] #learnBox, body:not([data-tab=learn]) #learnBox { display:none; }
   #lBody { flex:1; min-width:0; max-height:100%; overflow-y:auto; display:flex; flex-direction:column; gap:1px; }
-  body[data-tab=learn] #lessonRow { height:216px; } /* three 3-line blocks fit without a scrollbar */
+  body[data-tab=learn] #lessonRow { height:230px; } /* the longest step (ref, three 4-line blocks) fits without a scrollbar */
   #lBody > p { margin:0; }
   #lAfterBox { color:var(--accent); }
   #lFoot { min-height:19px; display:flex; align-items:center; gap:8px; color:var(--accent); }
@@ -207,7 +207,7 @@
     <div id="watchBox">
       <div id="wCaseCol">
         <div class="stRow"><button id="wStart">Start</button><span id="wClock">--:--</span></div>
-        <p style="margin:0"><b>Before:</b> Start. Trace 1 live, Trace 2 Average (20), Trace 3 Max Hold. <b>Do:</b> when Trace 2 settles, freeze it: TRACE, Trace 2, View (Trace 3 restarts). A drop puts Trace 1 below Trace 2; a burst stays on Trace 3. Max Hold sits about 10 dB above the average (noise peaks), so judge drops against Trace 2; average Trace 1 to see 3 dB. Carriers 1–5 run left to right. Check unlocks at 03:00.</p>
+        <p style="margin:0"><b>Before:</b> Press Start. Trace 1 (yellow) is live, Trace 2 (blue) averages 20 sweeps, and Trace 3 (purple) is Max Hold. <b>Do:</b> When Trace 2 settles, press TRACE, the Trace 2 softkey, then View to freeze Trace 2. Trace 3 restarts. A drop puts Trace 1 below Trace 2. A burst stays on Trace 3. Max Hold sits about 10 dB above the average, so judge drops against Trace 2. To see a 3 dB drop clearly, average Trace 1. Carriers 1–5 run left to right. Check unlocks at 03:00.</p>
       </div>
       <div id="wListCol">
         <div class="stRow"><select id="wType" aria-label="Event type"></select><input id="wTime" aria-label="Time (mm:ss)" placeholder="mm:ss"><select id="wCarrier" aria-label="Carrier"></select><button id="wAdd">Add</button></div>
@@ -218,7 +218,7 @@
     <div id="stationBox">
       <div id="stCaseCol">
         <div class="stRow"><select id="stCase" aria-label="Case"></select><button id="stNew">New variant</button><button id="stLogBtn">Log reading</button></div>
-        <details id="stHow"><summary>How to work a case</summary><p>Click a ○ to connect the analyzer there (a ⚠ point would damage it). Find the tone, then <b>Log reading</b>: it peaks the marker and logs the level. <b>Meter</b> on, then click a ○: it reads DC volts there without connecting. Tick <b>DC block</b> before you connect to a line that carries DC. <b>Ref Lvl Offset</b> (AMPTD) adds a coupling back when you want the real line level. Tick the faulty part, then <b>Check</b>.</p></details>
+        <details id="stHow"><summary>How to work a case</summary><p>Click a ○ test point on the station diagram at the top of the page to connect the analyzer there. A ⚠ point would damage the analyzer. Find the tone, then press the <b>Log reading</b> button, at the top of this box. Log reading runs a peak search and logs the tone&rsquo;s level. To read DC volts, turn on the <b>Meter</b> button, in the bar under the station diagram, then click a ○. The meter reads DC volts without connecting the analyzer. Tick <b>DC block</b>, next to the Meter button, before you connect to a line that carries DC. The <b>Ref Lvl Offset</b> softkey, in the AMPTD menu, adds a coupling back when you want the real line level. Tick the faulty part in the list at the bottom-right, then press <b>Check</b>.</p></details>
         <p id="stText"></p>
         <div class="stRow" id="stHpaRow" hidden><label for="stHpa">HPA output (dBm)</label><input id="stHpa" type="number" step="0.1"><button id="stHpaBtn">Check HPA</button><span id="stHpaRes" aria-live="polite"></span></div>
       </div>

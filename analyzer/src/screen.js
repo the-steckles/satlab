@@ -39,8 +39,35 @@ export function channelBand(s, meas) {
   return { fromFrac: f(s.centerHz - meas.bwHz / 2), toFrac: f(s.centerHz + meas.bwHz / 2) };
 }
 
+// Screen elements a Learn step can point at with an outline.
+export const SPOT_IDS = ['ref', 'atten', 'dbdiv', 'pa', 'offset', 'avg', 'det', 'trace', 'readout', 'notes', 'amp', 'freq', 'center', 'span', 'rbw', 'vbw', 'sweep', 'centerline'];
+
+const ANN_X = PLOT.right; // the annotation may use the amplitude-label margin too
+const box = (x, y, w) => ({ x, y: y - 7, w, h: 14 });
+const join = (a, b) => (a ? { x: a.x, y: a.y, w: b.x + b.w - a.x, h: a.h } : b);
+// The top annotation line, one line or (a narrow screen) two, with a box per spot id; items sharing an id share a box.
+export function annotationLayout(items, measure, W) {
+  const one = items.map((x) => x.t).join('   ');
+  const rows = measure(one) <= W - 2 * ANN_X ? [[items, 12, '   ']] : [[items.slice(0, 3), 6, '  '], [items.slice(3), 18, '  ']];
+  const rects = {}, lines = [];
+  for (const [row, y, sep] of rows) {
+    let x = ANN_X;
+    for (const it of row) { rects[it.id] = join(rects[it.id], box(x, y, measure(it.t))); x += measure(it.t + sep); }
+    lines.push({ t: row.map((r) => r.t).join(sep), y });
+  }
+  return { lines, rects };
+}
+
+const SPOT_PAD = 3;
+const drawSpots = (g, rects, spots) => {
+  g.save(); g.strokeStyle = '#4fe0c0'; g.lineWidth = 1.5;
+  for (const id of spots) { const r = rects[id]; if (r) { g.beginPath(); g.roundRect(r.x - SPOT_PAD, r.y - SPOT_PAD, r.w + 2 * SPOT_PAD, r.h + 2 * SPOT_PAD, 4); g.stroke(); } }
+  g.restore();
+};
+
 export function drawScreen(canvas, view) {
-  const { s, c, traces, sweepIdx, markers = [], readout = [], notes = [], segments, box, selected, avg } = view;
+  const { s, c, traces, sweepIdx, markers = [], readout = [], notes = [], segments, box: drag, selected, avg, spots = [] } = view;
+  const rects = {};
   const dpr = window.devicePixelRatio || 1;
   const W = canvas.clientWidth, H = canvas.clientHeight;
   if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
@@ -66,11 +93,16 @@ export function drawScreen(canvas, view) {
   const labels = gridLabels(s, W);
   labels.amp.forEach((t, i) => text(t, x0 - 4, y0 + (i * ph) / DIV, MUTED, 'right'));
   labels.freq.forEach((t, i) => { if (t) text(t, x0 + (i * pw) / DIV, y1 + 10, MUTED, i === 0 ? 'left' : i === DIV ? 'right' : 'center'); });
+  const ampW = Math.max(...labels.amp.map((t) => g.measureText(t).width));
+  // Kept inside the label rows, so the outline clears the annotation line above and the Center label below.
+  rects.amp = { x: x0 - 4 - ampW, y: y0 - 5, w: ampW, h: ph + 10 };
+  rects.freq = { x: x0, y: y1 + 4, w: pw, h: 12 };
+  rects.centerline = { x: x0 + pw / 2 - 2, y: y0 + 2, w: 4, h: ph - 4 };
 
   const BAND = 'rgba(79,224,192,.15)';
-  if (box) {
+  if (drag) {
     g.fillStyle = BAND;
-    g.fillRect(x0 + Math.min(box.fromFrac, box.toFrac) * pw, y0, Math.abs(box.toFrac - box.fromFrac) * pw, ph);
+    g.fillRect(x0 + Math.min(drag.fromFrac, drag.toFrac) * pw, y0, Math.abs(drag.toFrac - drag.fromFrac) * pw, ph);
   }
   if (s.meas) {
     const { fromFrac, toFrac } = channelBand(s, s.meas), bx0 = x0 + fromFrac * pw, bx1 = x0 + toFrac * pw;
@@ -118,16 +150,16 @@ export function drawScreen(canvas, view) {
   // Annotation line above the graticule; shown trace modes only.
   const det = c.detector === 'average' ? `Avg ${c.avgType === 'power' ? 'Pwr' : 'Log'}` : { normal: 'Normal', peak: 'Peak', sample: 'Sample' }[c.detector];
   const why = c.detForcedBy ? ` (${c.detForcedBy})` : c.detAuto ? ' (Auto)' : '';
-  const top = [`Ref ${+displayDbm(s.refDbm, s).toFixed(2)} dBm`, `${s.attenAuto ? '' : '#'}Atten ${c.attenDb} dB`, `${s.dbPerDiv} dB/div`];
-  if (s.preamp) top.push('PA On');
-  if (s.refOffsetDb) top.push(`Offst ${s.refOffsetDb.toFixed(1)} dB`);
-  if (avg) top.push(`Avg ${avg.n}/${avg.N}`);
-  top.push(`Det ${det}${why}`);
-  s.traces.forEach((t, k) => { if (t.show) top.push(`Tr${k + 1} ${t.mode}`); });
+  const top = [['ref', `Ref ${+displayDbm(s.refDbm, s).toFixed(2)} dBm`], ['atten', `${s.attenAuto ? '' : '#'}Atten ${c.attenDb} dB`], ['dbdiv', `${s.dbPerDiv} dB/div`]];
+  if (s.preamp) top.push(['pa', 'PA On']);
+  if (s.refOffsetDb) top.push(['offset', `Offst ${s.refOffsetDb.toFixed(1)} dB`]);
+  if (avg) top.push(['avg', `Avg ${avg.n}/${avg.N}`]);
+  top.push(['det', `Det ${det}${why}`]);
+  s.traces.forEach((t, k) => { if (t.show) top.push(['trace', `Tr${k + 1} ${t.mode}`]); });
   // A narrow screen (phone) wraps the annotation onto two lines above the graticule.
-  const ax = PLOT.right; // the annotation may use the amplitude-label margin too
-  if (g.measureText(top.join('   ')).width <= W - 2 * ax) text(top.join('   '), ax, 12, MUTED);
-  else { text(top.slice(0, 3).join('  '), ax, 6, MUTED); text(top.slice(3).join('  '), ax, 18, MUTED); }
+  const ann = annotationLayout(top.map(([id, t]) => ({ id, t })), (t) => g.measureText(t).width, W);
+  ann.lines.forEach((l) => text(l.t, ANN_X, l.y, MUTED));
+  Object.assign(rects, ann.rects);
 
   // Right-aligned top-right readout and amber notes, one per line, inside the graticule.
   // When a note and a readout line would meet (a narrow screen), the readout moves below the notes.
@@ -135,6 +167,8 @@ export function drawScreen(canvas, view) {
   const skip = widest(notes) + widest(readout) + 24 > pw ? notes.length : 0;
   readout.forEach((r, i) => text(r, x1 - 6, y0 + 12 + (i + skip) * 15, READOUT, 'right'));
   notes.forEach((n, i) => text(n, x0 + 6, y0 + 12 + i * 15, AMBER));
+  if (readout.length) rects.readout = { x: x1 - 6 - widest(readout), y: y0 + 5 + skip * 15, w: widest(readout), h: readout.length * 15 - 1 };
+  if (notes.length) rects.notes = { x: x0 + 6, y: y0 + 5, w: widest(notes), h: notes.length * 15 - 1 };
   if (s.meas) {
     const { fromFrac, toFrac } = channelBand(s, s.meas), bx = x0 + ((fromFrac + toFrac) / 2) * pw;
     // Below the readout where they would meet (a narrow screen).
@@ -145,8 +179,14 @@ export function drawScreen(canvas, view) {
   const hash = (auto) => (auto ? '' : '#');
   const type = c.type === 'fft' ? 'FFT' : 'Swept';
   const yA = y1 + 28, yB = y1 + 45;
-  text(`Center ${fmtCenter(s.centerHz, s.spanHz)}`, x0, yA);
-  text(`Span ${fmtHz(s.spanHz)}`, x1, yA, TEXT, 'right');
-  text(`${hash(s.rbwAuto)}Res BW ${fmtHz(c.rbwHz)}   ${hash(s.vbwAuto)}VBW ${fmtHz(c.vbwHz)}`, x0, yB);
-  text(`${hash(s.sweepAuto)}Sweep ${fmtTime(c.sweepS)} (${type})`, x1, yB, TEXT, 'right');
+  const w = (t) => g.measureText(t).width;
+  const left = (id, t, x, y) => { text(t, x, y); rects[id] = box(x, y, w(t)); };
+  const right = (id, t, y) => { text(t, x1, y, TEXT, 'right'); rects[id] = box(x1 - w(t), y, w(t)); };
+  left('center', `Center ${fmtCenter(s.centerHz, s.spanHz)}`, x0, yA);
+  right('span', `Span ${fmtHz(s.spanHz)}`, yA);
+  const rbw = `${hash(s.rbwAuto)}Res BW ${fmtHz(c.rbwHz)}`;
+  left('rbw', rbw, x0, yB);
+  left('vbw', `${hash(s.vbwAuto)}VBW ${fmtHz(c.vbwHz)}`, x0 + w(`${rbw}   `), yB);
+  right('sweep', `${hash(s.sweepAuto)}Sweep ${fmtTime(c.sweepS)} (${type})`, yB);
+  drawSpots(g, rects, spots);
 }

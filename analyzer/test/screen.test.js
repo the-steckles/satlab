@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULTS } from '../src/settings.js';
-import { gridLabels, channelBand } from '../src/screen.js';
+import { gridLabels, channelBand, annotationLayout, SPOT_IDS } from '../src/screen.js';
 
 test('gridLabels gives a dBm value per division from the displayed Ref Level', () => {
   const s = { ...DEFAULTS, refDbm: -20, dbPerDiv: 10, centerHz: 1e9, spanHz: 10e6 };
@@ -20,6 +20,23 @@ test('gridLabels gives a dBm value per division from the displayed Ref Level', (
 test('frequency labels resolve each division at full span', () => {
   const f = gridLabels(DEFAULTS, 1536).freq;
   assert.equal(new Set(f).size, 11, f.join(' | '));
+});
+
+test('the top annotation line gives each spot id its own box, on one line or wrapped onto two', () => {
+  const items = [['ref', 'Ref -20 dBm'], ['atten', 'Atten 10 dB'], ['dbdiv', '10 dB/div'], ['det', 'Det Peak'], ['trace', 'Tr1 write'], ['trace', 'Tr2 max']].map(([id, t]) => ({ id, t }));
+  const measure = (t) => t.length * 6;
+  const wide = annotationLayout(items, measure, 1000);
+  assert.deepEqual(wide.lines, [{ t: items.map((x) => x.t).join('   '), y: 12 }]);
+  assert.deepEqual(wide.rects.ref, { x: 12, y: 5, w: 66, h: 14 });
+  assert.equal(wide.rects.atten.x, 12 + measure('Ref -20 dBm   '));
+  // both Tr items fall in one box
+  assert.equal(wide.rects.trace.x, 12 + measure(items.slice(0, 4).map((x) => x.t).join('   ') + '   '));
+  assert.equal(wide.rects.trace.w, measure('Tr1 write   Tr2 max'));
+  const narrow = annotationLayout(items, measure, 300);
+  assert.equal(narrow.lines.length, 2);
+  assert.equal(narrow.rects.dbdiv.y, 6 - 7);
+  assert.deepEqual(narrow.rects.det, { x: 12, y: 18 - 7, w: measure('Det Peak'), h: 14 });
+  for (const id of ['ref', 'atten', 'dbdiv', 'det', 'trace']) assert.ok(SPOT_IDS.includes(id), id);
 });
 
 test('channel power band', () => {

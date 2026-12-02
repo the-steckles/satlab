@@ -20,6 +20,24 @@ export function nextPeakIndex(trace, fromIdx, excursionDb = 6) {
   return best;
 }
 
+// Keysight's Next Pk Right: the nearest peak to the right that rises excursionDb above the lowest point since the marker.
+// Its top is the highest point before the trace falls excursionDb below it again.
+export function nextPeakRight(trace, fromIdx, excursionDb = 6) {
+  let lo = trace[fromIdx], top = -1;
+  for (let i = fromIdx + 1; i < trace.length; i++) {
+    const v = trace[i];
+    if (top < 0) { if (v < lo) lo = v; else if (v - lo >= excursionDb) top = i; }
+    else if (v > trace[top]) top = i;
+    else if (trace[top] - v >= excursionDb) return top;
+  }
+  return top;
+}
+
+export const nextPeakLeft = (trace, fromIdx, excursionDb = 6) => {
+  const i = nextPeakRight([...trace].reverse(), trace.length - 1 - fromIdx, excursionDb);
+  return i < 0 ? -1 : trace.length - 1 - i;
+};
+
 // The trace holds Average-detector power readings (couple forces them while a noise marker is on), so no bias correction.
 export function noiseMarkerDbmHz(trace, idx, c) {
   const w = trace.slice(Math.max(0, idx - NOISE_HALF_W), idx + NOISE_HALF_W + 1);

@@ -3,7 +3,7 @@ import { attachPlotPointer, freqAt, boxView } from '../../lib/analyzer.js';
 import { DEFAULTS, couple, displayDbm, POINTS, FREQ_MIN_HZ, FREQ_MAX_HZ, MIN_SPAN_HZ, FFT_SEG_HZ, DISPLAY_CAP_S } from './settings.js';
 import { saveState, recallState, unfreeze } from './traces.js';
 import { sweepRange, frontEnd, combine, mulberry32 } from './engine.js';
-import { peakIndex, nextPeakIndex, freqOf, noiseMarkerDbmHz, channelPowerDbm } from './markers.js';
+import { peakIndex, nextPeakIndex, nextPeakLeft, nextPeakRight, freqOf, noiseMarkerDbmHz, channelPowerDbm } from './markers.js';
 import { BENCH_DEFAULTS, benchInput, mountGenerator } from './bench.js';
 import { mountPanel, PARAMS } from './panel.js';
 import { LESSONS, mergeGen, floorDb } from './lessons.js';
@@ -87,6 +87,7 @@ function onChange(next) {
     || state.c.detector !== prevC.detector || state.c.avgType !== prevC.avgType) restartSweep();
 }
 
+const NEXT = { nextPeak: nextPeakIndex, nextPkRight: nextPeakRight, nextPkLeft: nextPeakLeft };
 const clean = (t) => Array.from(t, (v) => (Number.isNaN(v) ? -Infinity : v)); // unswept points never win a peak search
 
 function onAction(name, n = 0) {
@@ -113,7 +114,7 @@ function onAction(name, n = 0) {
       renderStep(); // updates the cw step's reading counter
     }
   }
-  else if (name === 'nextPeak') { const i = nextPeakIndex(clean(t), m.idx); if (i >= 0) { panel.commit({ ...s, markers: withIdx(i) }); see('nextPeak'); } }
+  else if (name in NEXT) { const i = NEXT[name](clean(t), m.idx); if (i >= 0) { panel.commit({ ...s, markers: withIdx(i) }); see('nextPeak'); } } // any of the three counts as Next Peak
   else if (name === 'mkrToCf') panel.commit({ ...s, centerHz: freqOf(m.idx, s), markers: withIdx((POINTS - 1) / 2) });
   else if (name === 'mkrToRef' && Number.isFinite(t[m.idx])) panel.commit(PARAMS.ref.set(s, Math.round(displayDbm(t[m.idx], s) * 10) / 10));
 }
@@ -213,6 +214,7 @@ function draw() {
     box: state.box, markers: s.markers, readout: readout(), notes: notes(),
     selected: panel.selection().marker,
     avg: (() => { const t = s.traces.find((x) => x.show && x.mode === 'avg'); return t && { n: Math.min(sweep.done, t.count), N: t.count }; })(),
+    spots: state.tab === 'learn' ? spotsOf(LESSONS[learn.i]) : [],
   });
 }
 
@@ -269,6 +271,7 @@ function renderStep() {
   $('lNext').classList.toggle('ready', learn.done && !last);
   foot.replaceChildren();
   if (learn.done && l.tab) foot.append(tabButton(l.tab));
+  else if (learn.done && l.see) foot.append(Object.assign(document.createElement('a'), { href: l.see.href, textContent: l.see.text }));
   else if (!learn.done && learn.hint && l.hint) foot.textContent = l.hint;
   else if (l.progress) foot.textContent = l.progress(lessonView());
 }
@@ -278,6 +281,8 @@ const lessonView = () => ({
   s: state.s, c: state.c, traces: state.traces, gen: lgen, overload: state.overload,
   readings: learn.readings, start: learn.snap.start, sweptS: learn.sweptS, frozenAvgSweeps: learn.frozenAvgSweeps,
 });
+
+const spotsOf = (l) => (typeof l.spots === 'function' ? l.spots(lessonView()) : l.spots ?? []);
 
 function checkStep() {
   if (state.tab !== 'learn' || learn.done) return;

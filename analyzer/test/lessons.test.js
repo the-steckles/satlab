@@ -6,6 +6,7 @@ import { DEFAULTS, couple, POINTS } from '../src/settings.js';
 import { BENCH_DEFAULTS } from '../src/bench.js';
 import { noiseDbm, mulberry32 } from '../src/engine.js';
 import { floorCheck } from '../src/learn.js';
+import { SPOT_IDS } from '../src/screen.js';
 
 const F = 1.0312e9;
 const idx = (f, s) => Math.round(((f - (s.centerHz - s.spanHz / 2)) / s.spanHz) * (POINTS - 1));
@@ -150,7 +151,7 @@ test('the cw reading counter shows count and spread, and says when the tone is t
   assert.equal(cwStep.progress(st), 'Readings: 3 of 3, spread 0.3 dB');
   const low = { ...st, traces: [flat(-80), flat(), flat()] };
   put(low, 1.2345e9, -67.5);
-  assert.match(cwStep.progress(low), /only 13 dB above the floor; it needs 20/);
+  assert.match(cwStep.progress(low), /only 13 dB above the noise floor. It needs 20/);
   assert.equal(cwStep.progress({ ...st, readings: [] }), 'Readings: 0 of 3');
 });
 
@@ -228,9 +229,32 @@ test('steps before fftspeed run Swept, so FFT stays off screen until it is taugh
 });
 
 // Measured at 1536x740: the Learn text column is 951 px wide (about 145 characters a line) and holds the title,
-// nine text lines and the foot. 380 characters stay within three lines with the label, so all three parts fit.
+// the text lines and the foot. 560 characters stay within four lines with the label, and the browser walk checks that every step fits.
 test('each step text fits the lesson row', () => {
-  for (const l of LESSONS) for (const k of ['what', 'do', 'after']) assert.ok(l[k].length <= 380, `${l.id} ${k}: ${l[k].length} chars`);
+  for (const l of LESSONS) for (const k of ['what', 'do', 'after']) assert.ok(l[k].length <= 560, `${l.id} ${k}: ${l[k].length} chars`);
+});
+
+const texts = (l) => ['what', 'do', 'after'].map((k) => [k, l[k]]);
+
+test('learner text has no semicolons, no grid or middle line, and never says just "the floor"', () => {
+  for (const l of LESSONS) for (const [k, t] of texts(l)) {
+    assert.ok(!t.includes(';'), `${l.id} ${k} has a semicolon`);
+    assert.doesNotMatch(t, /\bgrid\b|middle line/i, `${l.id} ${k}`);
+    assert.doesNotMatch(t, /(?<!noise )\bfloor\b/i, `${l.id} ${k}: say "the noise floor"`);
+  }
+});
+
+test('every step points at screen elements that exist', () => {
+  const view = make();
+  for (const l of LESSONS) {
+    const spots = typeof l.spots === 'function' ? l.spots(view) : l.spots;
+    assert.ok(Array.isArray(spots), `${l.id} has spots`);
+    for (const id of spots) assert.ok(SPOT_IDS.includes(id), `${l.id}: ${id}`);
+  }
+});
+
+test('overload links to the Mixer Lab', () => {
+  assert.equal(LESSONS.find((x) => x.id === 'overload').see?.href, '/mixers/');
 });
 
 test('the wide search tone is seeded per visit: -75 dBm in 0.5-2.5 GHz', () => {

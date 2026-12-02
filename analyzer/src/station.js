@@ -121,7 +121,7 @@ export function connect(c, pointId, { dcBlock }, t) {
 
 export function readingProblem({ overload, uncal, toneDbm, floorDbm, peakHz, expectHz, binHz }) {
   if (overload || uncal) return 'Clear OVERLOAD/UNCAL first.';
-  if (Math.abs(peakHz - expectHz) > 2 * binHz || toneDbm - floorDbm < 10) return 'Tone not found above the noise: narrow the span or RBW.';
+  if (Math.abs(peakHz - expectHz) > 2 * binHz || toneDbm - floorDbm < 10) return 'Tone not found above the noise floor: narrow the span or RBW.';
   return null;
 }
 
@@ -156,7 +156,7 @@ export const CASES = [
   { id: 3, name: 'Level jumps', showExpected: true, faults: [XLT_CONN],
     text: 'The level keeps jumping. Watch the trace live at each point and log it several times: the log keeps the lowest and highest reading. Where does it start?' },
   { id: 4, name: 'No Expected column', showExpected: false, faults: [RX_CABLE], lnaType: 'dcOverCoax',
-    text: 'No Expected column: work the levels out from the part specs (hover over a part). This LNA is powered over its cable: the downconverter sends 15 V DC up the Rx line. Opening that line to connect unpowers the LNA, so compare the two test tees on the Rx cable, with the DC block in. The Meter shows where DC is.' },
+    text: 'No Expected column: work the levels out from the part specs (hover over a part). This LNA is powered over its cable: the downconverter sends 15 V DC up the Rx line. Opening that line to connect unpowers the LNA, so compare the two test tees on the Rx cable, with the DC block in. The Meter button, in the bar under the station diagram, shows where DC is.' },
   { id: 5, name: 'Specs only', showExpected: false, faults: [LNA_GAIN], lnaType: 'separate',
     text: 'No Expected column. Find the fault from the part specs: hover over the parts.' },
   { id: 6, name: 'Two faults', showExpected: false, faults: [IF_CABLE, UPC_GAIN, XLT_CONN, RX_CABLE, LNA_GAIN], pick: 2, lnaType: 'random',
