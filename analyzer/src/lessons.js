@@ -257,7 +257,7 @@ export const LESSONS = [
     {
       what: 'Job: watch a carrier for changes. You need a live trace, a frozen normal to compare with, and a record of anything brief. TRACE’s Trace 1, 2 and 3 keys pick which trace the other keys set.',
       do: 'Leave Trace 1 on Clear/Write. Press TRACE, Trace 2, set Avg Count to 20, choose Average, and once Avg 20/20 shows above the grid, choose View (freeze). Then Trace 3, Max Hold. Show/Hide hides or shows a trace.',
-      after: 'Trace 2 is the averaged normal, frozen; Trace 1 is live; Trace 3 keeps anything brief. Max Hold sits a few dB above the normal because it keeps noise peaks, so judge a drop against Trace 2. The Watch tab has five carriers.',
+      after: 'Trace 2 is the averaged normal, frozen; Trace 1 is live; Trace 3 keeps anything brief. Max Hold sits about 10 dB above the normal because it keeps noise peaks, so judge a drop against Trace 2. Freezing Trace 2 restarts the other traces, so set Max Hold after it. The Watch tab has five carriers.',
     },
     (st) => st.s.traces[1].mode === 'view' && st.frozenAvgSweeps[1] >= 10 && st.s.traces[2].show && st.s.traces[2].mode === 'max',
     { setup: () => ({ s: { centerHz: 1.01e9, spanHz: 5e6, refDbm: -20 }, gen: { ...off, carrier: { on: true } } }), tab: 'watch' }),

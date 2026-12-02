@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULTS } from '../src/settings.js';
 import { combine } from '../src/engine.js';
-import { setTraceMode, saveState, recallState } from '../src/traces.js';
+import { setTraceMode, saveState, recallState, unfreeze } from '../src/traces.js';
 
 test('combine view keeps the old value', () => {
   assert.equal(combine('view', -50, -10, 3, 'log'), -50);
@@ -29,4 +29,10 @@ test('recall restores settings and puts shown traces in View', () => {
   assert.equal(r.s.spanHz, 5e6);
   assert.deepEqual(r.s.traces.map((t) => t.mode), ['view', 'view', 'write']);
   assert.equal(r.traces[1][0], 2);
+});
+
+test('unfreeze turns View traces back to Clear/Write and leaves the rest', () => {
+  const s = setTraceMode(setTraceMode(DEFAULTS, 1, 'view'), 2, 'max');
+  assert.deepEqual(unfreeze(s).traces.map((t) => t.mode), ['write', 'write', 'max']);
+  assert.equal(unfreeze(DEFAULTS), DEFAULTS);
 });

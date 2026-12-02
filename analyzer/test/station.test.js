@@ -14,7 +14,7 @@ test('expected levels add up along the chain and close the loop at -25 +/- 3 dBm
   let lvl = e.get('src:out');
   assert.equal(lvl, -25);
   for (const it of CHAIN.slice(1)) {
-    if (it.kind === 'tee') assert.equal(e.get('rxt:out'), lvl - 20);
+    if (it.kind === 'tee') assert.equal(e.get(`${it.id}:out`), lvl - 20, it.id);
     else if (it.kind !== 'source') {
       if (it.kind !== 'cable') assert.equal(e.get(`${it.id}:in`), lvl);
       lvl += it.gainDb;
@@ -24,6 +24,7 @@ test('expected levels add up along the chain and close the loop at -25 +/- 3 dBm
   assert.ok(Math.abs(e.get('modem:in') + 25) <= 3);
   assert.equal(e.get('hpa:out'), 46);
   assert.ok(ids.indexOf('rxt:out') === ids.indexOf('lna:out') + 1 && !ids.includes('rxt:in'));
+  assert.deepEqual(ids.slice(ids.indexOf('rxc:end'), ids.indexOf('rxc:end') + 3), ['rxc:end', 'rxt2:out', 'dnc:in']);
 });
 
 test('each fault changes its own point and everything downstream, never upstream', () => {
@@ -84,12 +85,14 @@ test('the test tee reads the live LNA level minus 20 dB with DC', () => {
   assert.equal(r.input.dcVolts, 15);
   assert.ok(Math.abs(r.input.signals[0].dbm - (expectedLevels(dc).get('lna:out') - 20 - 0.5)) < 1e-9);
   assert.ok(r.input.extNoiseDbmHz > -Infinity);
-  assert.equal(pointLabel('rxt:out'), 'Rx line test tee port');
+  assert.equal(pointLabel('rxt:out'), 'LNA-end test tee port');
+  assert.equal(pointLabel('rxt2:out'), 'Downconverter-end test tee port');
+  assert.equal(connect(dc, 'rxt2:out', { dcBlock: true }, 0).input.dcVolts, 15);
 });
 
 test('the meter reads 15 V only on the live DC line', () => {
   const dc = base({ lnaType: 'dcOverCoax' });
-  for (const p of TEST_POINTS) assert.equal(meterVolts(dc, p.id), ['lna:out', 'rxc:end', 'dnc:in', 'rxt:out'].includes(p.id) ? 15 : 0, p.id);
+  for (const p of TEST_POINTS) assert.equal(meterVolts(dc, p.id), ['lna:out', 'rxc:end', 'dnc:in', 'rxt:out', 'rxt2:out'].includes(p.id) ? 15 : 0, p.id);
 });
 
 test('a separate-supply LNA has no DC anywhere', () => {
@@ -208,4 +211,20 @@ test('levelPlotPoints uses typed expected levels when the case hides Expected', 
 test('levelPlotPoints gives measured min and max in chain order, with the offset taken out', () => {
   const log = [{ id: 'upc:out', min: -12, max: -12, off: 0 }, { id: 'cpl:out', min: 44, max: 46, off: 40 }];
   assert.deepEqual(levelPlotPoints(base(), log, new Map()).measured, [{ id: 'upc:out', min: -12, max: -12 }, { id: 'cpl:out', min: 4, max: 6 }]);
+});
+
+test('case 4: the two test tees tell an Rx cable fault from a low-gain downconverter', () => {
+  const c = makeCase(CASES[3], mulberry32(5));
+  assert.equal(c.lnaType, 'dcOverCoax');
+  assert.match(CASES[3].text, /compare the two test tees/);
+  // The readable points on a DC-over-coax station, with the DC block in.
+  const readable = ids.filter((id) => connect(c, id, { dcBlock: true }, 0).input.signals.length && !connect(c, id, { dcBlock: true }, 0).damage);
+  const reads = (faults) => readable.map((id) => level({ ...c, faults }, id).toFixed(2)).join();
+  // Same size, so only a point between the cable and the downconverter can tell them apart.
+  assert.notEqual(reads([{ kind: 'cableLoss', itemId: 'rxc', db: 7 }]), reads([{ kind: 'lowGain', itemId: 'dnc', db: 7 }]));
+  const rxc = { ...c, faults: [{ kind: 'cableLoss', itemId: 'rxc', db: 6.8 }] };
+  const ok = { ...c, faults: [] };
+  assert.ok(Math.abs(level(ok, 'rxt:out') - level(ok, 'rxt2:out') - 10) < 1e-9);
+  assert.ok(Math.abs(level(rxc, 'rxt:out') - level(rxc, 'rxt2:out') - 16.8) < 1e-9);
+  assert.ok(Math.abs(level(ok, 'modem:in') + 25) <= 3);
 });

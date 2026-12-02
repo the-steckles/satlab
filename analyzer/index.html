@@ -207,7 +207,7 @@
     <div id="watchBox">
       <div id="wCaseCol">
         <div class="stRow"><button id="wStart">Start</button><span id="wClock">--:--</span></div>
-        <p style="margin:0"><b>Before:</b> Start. Trace 1 live, Trace 2 Average (20), Trace 3 Max Hold. <b>Do:</b> when Trace 2 settles, press TRACE, Trace 2, View to freeze it. A drop puts Trace 1 below Trace 2; a burst stays on Trace 3. Max Hold sits a few dB above the average (it keeps noise peaks), so judge drops against Trace 2; average Trace 1 to see 3 dB. Carriers 1–5 run left to right. Check unlocks at 03:00.</p>
+        <p style="margin:0"><b>Before:</b> Start. Trace 1 live, Trace 2 Average (20), Trace 3 Max Hold. <b>Do:</b> when Trace 2 settles, freeze it: TRACE, Trace 2, View (Trace 3 restarts). A drop puts Trace 1 below Trace 2; a burst stays on Trace 3. Max Hold sits about 10 dB above the average (noise peaks), so judge drops against Trace 2; average Trace 1 to see 3 dB. Carriers 1–5 run left to right. Check unlocks at 03:00.</p>
       </div>
       <div id="wListCol">
         <div class="stRow"><select id="wType" aria-label="Event type"></select><input id="wTime" aria-label="Time (mm:ss)" placeholder="mm:ss"><select id="wCarrier" aria-label="Carrier"></select><button id="wAdd">Add</button></div>
@@ -257,7 +257,7 @@
     <li>Auto RBW tops out at 3 MHz; 4 and 8 MHz are manual only.</li>
     <li>The Station uses ideal parts with exact gains and wanted products only: no LO leakage, images or spurs.</li>
     <li>In the Station, Log reading runs a peak search for you.</li>
-    <li>In the Station, a DC-over-coax LNA is fed 15 V by the downconverter&rsquo;s bias tee. Opening the Rx line to connect the analyzer unpowers the LNA, so measure through the inline test tee with a DC block.</li>
+    <li>In the Station, a DC-over-coax LNA is fed 15 V by the downconverter&rsquo;s bias tee. Opening the Rx line to connect the analyzer unpowers the LNA, so measure through the inline test tees (one at each end of the Rx cable) with a DC block.</li>
     <li>The input is DC-coupled at 0 V; real analyzers may offer AC coupling. Damage is a hard +30 dBm whatever the attenuation.</li>
     <li>The Watch clock can slow down on a very slow display.</li>
     <li>No internal spurs, residual responses or phase noise.</li>

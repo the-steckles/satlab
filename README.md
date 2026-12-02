@@ -32,7 +32,7 @@ This analyzer is a simulation. It works out each point from equations, so some r
 - The Station uses ideal parts with exact gains and wanted products only (no LO leakage, images or spurs).
 - Channel Power and the noise marker force the Average detector with power averaging. Avg Type Auto picks Log otherwise (Power when you force it).
 - In the Station, Log reading runs a peak search for you.
-- In the Station, a DC-over-coax LNA is fed 15 V by the downconverter's bias tee. Opening the Rx line to connect the analyzer unpowers the LNA, so measure through the inline test tee with a DC block.
+- In the Station, a DC-over-coax LNA is fed 15 V by the downconverter's bias tee. Opening the Rx line to connect the analyzer unpowers the LNA, so measure through the inline test tees (one at each end of the Rx cable) with a DC block.
 - The input is DC-coupled at 0 V (real analyzers may offer AC coupling), and damage is a hard +30 dBm whatever the attenuation.
 - The Watch clock can slow on a very slow display.
 - Real analyzers also have negative-peak and quasi-peak detectors, real-time and zero-span modes, tracking generators and demodulation.

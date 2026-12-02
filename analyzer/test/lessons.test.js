@@ -264,3 +264,10 @@ test('the markers step opens in Clear/Write with no burst, so Max Hold from the 
 test('zoom and atten open with the tone centered', () => {
   for (const id of ['zoom', 'atten']) assert.equal(LESSONS.find((x) => x.id === id).setup().s.centerHz, 1.0312e9, id);
 });
+
+test('watch: Max Hold sits about 10 dB up, and freezing Trace 2 restarts the others', () => {
+  const w = LESSONS.find((x) => x.id === 'watch');
+  assert.match(w.after, /about 10 dB/);
+  assert.doesNotMatch(w.after, /a few dB/);
+  assert.match(`${w.do} ${w.after}`, /restarts the other traces/);
+});

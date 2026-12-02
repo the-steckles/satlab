@@ -4,6 +4,9 @@ export const setTraceMode = (s, n, mode) => ({
   ...s, traces: s.traces.map((t, i) => (i === n ? { ...t, mode, show: true } : t)),
 });
 
+// A step or tab that starts afresh never inherits another's frozen data.
+export const unfreeze = (s) => (s.traces.some((t) => t.mode === 'view') ? { ...s, traces: s.traces.map((t) => (t.mode === 'view' ? { ...t, mode: 'write' } : t)) } : s);
+
 export const saveState = (s, traces) => ({ s, traces: traces.map((t) => Float32Array.from(t)) });
 
 // Shown traces come back frozen, as on a real analyzer.

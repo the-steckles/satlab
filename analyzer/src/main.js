@@ -1,7 +1,7 @@
 import { mountSuite, writeLesson } from '../../lib/suite.js';
 import { attachPlotPointer, freqAt, boxView } from '../../lib/analyzer.js';
 import { DEFAULTS, couple, displayDbm, POINTS, FREQ_MIN_HZ, FREQ_MAX_HZ, MIN_SPAN_HZ, FFT_SEG_HZ, DISPLAY_CAP_S } from './settings.js';
-import { saveState, recallState } from './traces.js';
+import { saveState, recallState, unfreeze } from './traces.js';
 import { sweepRange, frontEnd, combine, mulberry32 } from './engine.js';
 import { peakIndex, nextPeakIndex, freqOf, noiseMarkerDbmHz, channelPowerDbm } from './markers.js';
 import { BENCH_DEFAULTS, benchInput, mountGenerator } from './bench.js';
@@ -29,7 +29,7 @@ const show = (tab) => {
   if (back) { onChange(back.s); state.traces.forEach((t, k) => t.set(back.traces[k])); panel.refresh(); } // onChange restarts the sweep; no UNDO entry
   else { // a tab never sees another tab's frozen data
     state.traces.forEach((t) => t.fill(NaN));
-    if (state.s.traces.some((t) => t.mode === 'view')) { onChange({ ...state.s, traces: state.s.traces.map((t) => (t.mode === 'view' ? { ...t, mode: 'write' } : t)) }); panel.refresh(); }
+    if (unfreeze(state.s) !== state.s) { onChange(unfreeze(state.s)); panel.refresh(); }
   }
   state.tab = tab;
   document.body.dataset.tab = tab;
@@ -225,6 +225,7 @@ function beginStep(l) {
   Object.assign(learn, { done: false, readings: [], hint: false, sweptS: 0, frozenAvgSweeps: [0, 0, 0] });
   state.seen.clear();
   state.traces.forEach((t) => t.fill(NaN)); // View traces too
+  if (unfreeze(state.s) !== state.s) { onChange(unfreeze(state.s)); panel.refresh(); } // so no frozen, empty trace rides into the step
   if (state.tab === 'learn') { setInputSource(learnSource); panel.highlight(l.keys); }
   panel.resetUi(l.keys[0] ?? 'FREQ');
   renderStep();
@@ -295,6 +296,7 @@ $('damageDialog').addEventListener('cancel', afterDamage);
 function frame(now) {
   advance(now);
   watch.tick();
+  station.tick();
   draw();
   checkStep();
   requestAnimationFrame(frame);

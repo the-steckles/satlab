@@ -4,6 +4,8 @@ import { DC_BLOCK_LOSS_DB } from './settings.js';
 const G = 1e9;
 const cable = (id, name, gainDb, hz) => ({ id, kind: 'cable', name, gainDb, freq: { inHz: hz, outHz: hz }, specs: `${-gainDb} dB loss` });
 const part = (id, kind, name, gainDb, inHz, outHz, specs) => ({ id, kind, name, gainDb, freq: { inHz, outHz }, specs });
+// A tee at each end of the Rx cable: with the line live, only the two tee ports tell a cable loss from a weak downconverter.
+const tee = (id, end) => ({ id, kind: 'tee', name: `Rx line test tee (${end})`, end, gainDb: 0, coupling: -20, freq: { inHz: 11.95 * G, outHz: 11.95 * G }, specs: 'test port -20 dB, main line passes through' });
 
 // Totals close the loop at -25 dBm. The translator (-53 dB) and LNA (+54 dB) are tuned 3 and 1 dB off the nominal values.
 export const CHAIN = [
@@ -18,8 +20,9 @@ export const CHAIN = [
   cable('cab3', 'cable to the LNA', -2, 11.95 * G),
   part('lci', 'coupler', 'LNA inject coupler', -30, 11.95 * G, 11.95 * G, 'coupling -30 dB'),
   part('lna', 'component', 'LNA', 54, 11.95 * G, 11.95 * G, '+54 dB, NF 1 dB, output noise -118 dBm/Hz'),
-  { id: 'rxt', kind: 'tee', name: 'Rx line test tee', gainDb: 0, coupling: -20, freq: { inHz: 11.95 * G, outHz: 11.95 * G }, specs: 'test port -20 dB, main line passes through' },
+  tee('rxt', 'LNA end'),
   cable('rxc', 'Rx cable', -10, 11.95 * G),
+  tee('rxt2', 'downconverter end'),
   part('dnc', 'component', 'downconverter', 15, 11.95 * G, 1.2 * G, 'LO 10.75 GHz, +15 dB'),
   cable('ifc2', 'IF return cable', -3, 1.2 * G),
   part('modem', 'component', 'modem IF input', 0, 1.2 * G, 1.2 * G, 'IF in'),
@@ -65,7 +68,7 @@ export function levelPlotPoints(c, log, typedExpected) {
 }
 
 const WHERE = { in: 'input', out: 'output', end: 'far end' };
-const LABELS = { 'cpl:out': 'HPA coupler sample port', 'lci:in': 'LNA inject port', 'lci:out': 'Inject coupler to LNA', 'rxt:out': 'Rx line test tee port', 'modem:in': 'Modem IF input' };
+const LABELS = { 'cpl:out': 'HPA coupler sample port', 'lci:in': 'LNA inject port', 'lci:out': 'Inject coupler to LNA', 'rxt:out': 'LNA-end test tee port', 'rxt2:out': 'Downconverter-end test tee port', 'modem:in': 'Modem IF input' };
 export function pointLabel(id) {
   if (LABELS[id]) return LABELS[id];
   const [itemId, where] = id.split(':'), name = CHAIN.find((it) => it.id === itemId).name;
@@ -97,7 +100,7 @@ function losses(c, t, always, faults = c.faults) {
 }
 
 // The downconverter's bias tee feeds 15 V up the Rx cable, so the DC sits on the whole connected line.
-export const meterVolts = (c, pointId) => (c.lnaType === 'dcOverCoax' && [...OPEN_POINTS, 'rxt:out'].includes(pointId) ? DC_VOLTS : 0);
+export const meterVolts = (c, pointId) => (c.lnaType === 'dcOverCoax' && [...OPEN_POINTS, 'rxt:out', 'rxt2:out'].includes(pointId) ? DC_VOLTS : 0);
 
 export function connect(c, pointId, { dcBlock }, t) {
   if (c.lnaType === 'dcOverCoax' && OPEN_POINTS.includes(pointId)) {
@@ -153,7 +156,7 @@ export const CASES = [
   { id: 3, name: 'Level jumps', showExpected: true, faults: [XLT_CONN],
     text: 'The level keeps jumping. Watch the trace live at each point and log it several times: the log keeps the lowest and highest reading. Where does it start?' },
   { id: 4, name: 'No Expected column', showExpected: false, faults: [RX_CABLE], lnaType: 'dcOverCoax',
-    text: 'No Expected column: work the levels out from the part specs (hover over a part). This LNA is powered over its cable: the downconverter sends 15 V DC up the Rx line. Opening that line to connect unpowers the LNA, so read the Rx line test tee port, with the DC block in. The Meter shows where DC is.' },
+    text: 'No Expected column: work the levels out from the part specs (hover over a part). This LNA is powered over its cable: the downconverter sends 15 V DC up the Rx line. Opening that line to connect unpowers the LNA, so compare the two test tees on the Rx cable, with the DC block in. The Meter shows where DC is.' },
   { id: 5, name: 'Specs only', showExpected: false, faults: [LNA_GAIN], lnaType: 'separate',
     text: 'No Expected column. Find the fault from the part specs: hover over the parts.' },
   { id: 6, name: 'Two faults', showExpected: false, faults: [IF_CABLE, UPC_GAIN, XLT_CONN, RX_CABLE, LNA_GAIN], pick: 2, lnaType: 'random',

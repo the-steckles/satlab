@@ -22,10 +22,16 @@ const WHY = {
   dc: 'This line carries 15 V DC up to the LNA. A DC block in the line keeps it out of the analyzer.',
 };
 
-// Two rows of 187 px slots: Tx left to right, Rx right to left, the loop translator at the right end.
-const STEP = 187, BOX_W = 160, BOX_H = 54, ROW_Y = [14, 102];
-const slotOf = (i) => (i < 8 ? i : 15 - i);
+// Two rows: Tx left to right in 187 px slots, Rx right to left, the loop translator at the right end.
+// The Rx row has two narrow test tees inline, so it packs them close to their neighbours to keep the same width.
+const STEP = 187, BOX_W = 160, TEE_W = 108, BOX_H = 54, ROW_Y = [14, 102];
 const rowOf = (i) => (i < 8 ? 0 : 1);
+const XS = [];
+for (let i = 0, right = 12 + 7 * STEP + BOX_W; i < CHAIN.length; i++) {
+  const w = CHAIN[i].kind === 'tee' ? TEE_W : BOX_W, tight = CHAIN[i].kind === 'tee' || CHAIN[i + 1]?.kind === 'tee';
+  if (i < 8) XS.push({ x: 12 + i * STEP, w });
+  else { XS.push({ x: right - w, w }); right -= w + (tight ? 6 : STEP - BOX_W); }
+}
 // Coupled ports leave the coupler off its main line: the HPA sample port above it, the LNA inject port below.
 const dyRight = (id) => ({ cpl: -12, lci: 12 }[id] ?? 0);
 
@@ -45,20 +51,20 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
   function draw() {
     const root = svg('svg', { viewBox: '0 0 1500 170', role: 'group', 'aria-label': 'Loopback station: Tx path above, Rx path below' });
     root.id = 'stSvg';
-    const at = (i) => ({ x: 12 + slotOf(i) * STEP, y: ROW_Y[rowOf(i)], cy: ROW_Y[rowOf(i)] + BOX_H / 2 });
+    const at = (i) => ({ ...XS[i], y: ROW_Y[rowOf(i)], cy: ROW_Y[rowOf(i)] + BOX_H / 2 });
     const txt = (x, y, t, cls, g, anchor = 'middle') => { svg('text', { x, y, 'text-anchor': anchor, ...(cls && { class: cls }) }, g).textContent = t; };
     const ln = (d, g, cls = 'ln') => svg('path', { d, class: cls }, g);
     CHAIN.forEach((it, i) => {
-      const { x, y, cy } = at(i);
+      const { x, y, cy, w } = at(i);
       if (i > 0 && i !== 8) {
         const a = at(i - 1), prev = CHAIN[i - 1].id;
-        const [x1, y1, x2, y2] = rowOf(i) ? [a.x, a.cy, x + BOX_W, cy + dyRight(it.id)] : [a.x + BOX_W, a.cy + dyRight(prev), x, cy];
+        const [x1, y1, x2, y2] = rowOf(i) ? [a.x, a.cy, x + w, cy + dyRight(it.id)] : [a.x + a.w, a.cy + dyRight(prev), x, cy];
         ln(`M${x1} ${y1}H${(x1 + x2) / 2}V${y2}H${x2}`, root, 'wire');
       }
       if (i === 8) svg('line', { x1: x + BOX_W / 2, x2: x + BOX_W / 2, y1: ROW_Y[0] + BOX_H, y2: y, class: 'wire' }, root);
       const g = svg('g', { class: `part ${it.kind}` }, root);
       const drawn = it.kind === 'coupler' || it.kind === 'tee';
-      svg('rect', { x, y, width: BOX_W, height: BOX_H, rx: 6, ...(drawn && { class: 'hit' }) }, g);
+      svg('rect', { x, y, width: w, height: BOX_H, rx: 6, ...(drawn && { class: 'hit' }) }, g);
       if (it.id === 'cpl') {
         ln(`M${x} ${cy}H${x + 110}V78M${x + 102} 78h16M${x + 105} 81h10M${x + 108} 84h4`, g);
         txt(x + 110, 97, 'Antenna / load', 'small', g);
@@ -74,10 +80,11 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
         txt(x + 70, cy + 34, 'LNA inject coupler', '', g);
         txt(x + BOX_W + 20, cy - 12, 'inject −30 dB', 'small', g, 'end');
       } else if (it.kind === 'tee') {
-        ln(`M${x} ${cy}H${x + BOX_W}M${x + 80} ${cy}V${cy + 14}`, g);
-        svg('circle', { cx: x + 80, cy, r: 3, class: 'joint' }, g);
-        txt(x + 80, cy - 9, 'Rx line test tee', '', g);
-        txt(x + 100, cy + 30, 'test −20 dB', 'small', g, 'start');
+        ln(`M${x} ${cy}H${x + w}M${x + w / 2} ${cy}V${cy + 14}`, g);
+        svg('circle', { cx: x + w / 2, cy, r: 3, class: 'joint' }, g);
+        txt(x + w / 2, cy - 19, 'Rx test tee', '', g);
+        txt(x + w / 2, cy - 6, it.end, 'small', g);
+        txt(x + w / 2 + 12, cy + 30, '−20 dB', 'small', g, 'start');
       } else {
         const words = cap(it.name).split(' '), mid = Math.ceil(words.length / 2);
         const lines = words.length > 2 ? [words.slice(0, mid).join(' '), words.slice(mid).join(' ')] : [words.join(' ')];
@@ -89,7 +96,7 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
       for (const p of TEST_POINTS.filter((q) => q.itemId === it.id)) {
         // Rx row runs right to left, so its input is on the right edge.
         const right = (p.where === 'in') === (rowOf(i) === 1);
-        const [cx, py] = it.kind === 'tee' ? [x + 80, cy + 22] : [right ? x + BOX_W : x, cy + (right ? dyRight(it.id) : 0)];
+        const [cx, py] = it.kind === 'tee' ? [x + w / 2, cy + 22] : [right ? x + BOX_W : x, cy + (right ? dyRight(it.id) : 0)];
         const tp = svg('g', { class: `tp${p.danger ? ' danger' : ''}`, role: 'button', tabindex: '0', 'aria-label': `${pointName(p.id)}, ${ghz(hzOf(p))}${p.danger ? ', high power, about +46 dBm' : ''}` }, g);
         svg('circle', { class: 'ring', cx, cy: py, r: 14 }, tp);
         svg('circle', { class: 'dot', cx, cy: py, r: 8 }, tp);
@@ -118,7 +125,7 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
       for (const p of TEST_POINTS.filter((q) => q.itemId === it.id)) {
         const b = document.createElement('button'), l = pointName(p.id);
         b.className = `stTp${p.danger ? ' danger' : ''}`;
-        b.textContent = `${p.danger ? '⚠ ' : ''}${l.startsWith(cap(it.name)) ? l.slice(it.name.length + 1) : l}${p.danger ? ' ≈ +46 dBm' : ''}`;
+        b.textContent = `${p.danger ? '⚠ ' : ''}${l.startsWith(cap(it.name)) ? l.slice(it.name.length + 1) || 'input' : l}${p.danger ? ' ≈ +46 dBm' : ''}`;
         b.setAttribute('aria-label', `${l}, ${ghz(hzOf(p))}${p.danger ? ', high power, about +46 dBm' : ''}`);
         b.addEventListener('click', () => plug(p.id));
         ring.get(p.id).push(b);
@@ -174,12 +181,19 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
     $('stDcNote').textContent = st.dcBlock ? `DC block in: +${DC_BLOCK_LOSS_DB} dB loss` : '';
   }
 
+  const expectHz = () => hzOf(TEST_POINTS.find((p) => p.id === st.point));
+  const offScreen = (s = state.s) => Math.abs(expectHz() - s.centerHz) > s.spanHz / 2;
+
+  function statusText() {
+    if (st.meter) return st.meterMsg || 'Meter on: click a test point to read its DC volts.';
+    if (!st.point) return 'Nothing connected';
+    const tune = offScreen() ? ' Tune the analyzer to the frequency you expect here.' : '';
+    return `Connected: ${pointName(st.point)}.${st.note ? ` ${st.note}.` : ''}${tune}`;
+  }
+
   function renderStatus() {
     for (const [id, els] of ring) els.forEach((e) => e.classList.toggle('on', id === st.point));
-    const tune = tmpl().autoTune ? '' : ' Tune the analyzer to the frequency you expect here.';
-    status.textContent = st.meter ? st.meterMsg || 'Meter on: click a test point to read its DC volts.'
-      : st.point ? `Connected: ${pointName(st.point)}.${st.note ? ` ${st.note}.` : ''}${tune}` : 'Nothing connected';
-    status.title = status.textContent;
+    status.textContent = status.title = statusText();
     drawHookup();
   }
 
@@ -249,13 +263,12 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
     if (!state.markers.length) panel.commit({ ...state.s, markers: [{ mode: 'normal', idx: (POINTS - 1) / 2, trace: 0 }] });
     onAction('peak', 0); // marker 1 may sit on noise; always read the CW
     const s = state.s, m = state.markers[0], tr = state.traces[m.trace ?? 0], v = tr[m.idx];
-    const live = [...tr].filter(Number.isFinite).sort((a, b) => a - b), expectHz = hzOf(TEST_POINTS.find((p) => p.id === st.point));
+    const live = [...tr].filter(Number.isFinite).sort((a, b) => a - b);
     const problem = readingProblem({
       overload: state.overload, uncal: state.c.uncal, toneDbm: v, floorDbm: live[live.length >> 1],
-      peakHz: freqOf(m.idx, s), expectHz, binHz: s.spanHz / (POINTS - 1),
+      peakHz: freqOf(m.idx, s), expectHz: expectHz(), binHz: s.spanHz / (POINTS - 1),
     });
-    const offScreen = Math.abs(expectHz - s.centerHz) > s.spanHz / 2;
-    if (problem) return msg(offScreen && problem.startsWith('Tone') ? 'Tune the analyzer to the frequency you expect here.' : problem);
+    if (problem) return msg(offScreen(s) && problem.startsWith('Tone') ? 'Tune the analyzer to the frequency you expect here.' : problem);
     msg('');
     const dbm = displayDbm(v, s), off = s.refOffsetDb, r = state.log.find((x) => x.id === st.point);
     // A new offset starts the row again, so min and max never mix offsets.
@@ -268,8 +281,14 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
   return {
     enter() {
       $('stHow').open = !st.visited; // open on the first visit this session only
+      if (!st.visited) panel.commit({ ...DEFAULTS }); // the first visit starts from preset, not from Learn's or Bench's settings
       st.visited = true;
       setInputSource(source); renderStatus(); drawPlot(); // the plot is sized from its box, hidden until now
+    },
+    tick() { // every frame: the tune hint follows the learner's retuning; the DOM is touched only when the text changes
+      if (state.tab !== 'station' || st.meter) return;
+      const t = statusText();
+      if (t !== status.textContent) status.textContent = status.title = t;
     },
     reset() {
       panel.commit({ ...DEFAULTS });
