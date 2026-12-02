@@ -377,13 +377,13 @@ export function mountSite({ suite, onLessonChange }) {
     $('siteProducts').replaceChildren(...rows);
   }
 
-  function renderRejection(verdict) {
+  function renderRejection({ verdict, rejection }) {
     const { site } = S, failing = verdict.carriers.filter((c) => !c.pass), items = [];
     if (!failing.length) items.push('Every carrier is Locked, so no extra rejection is needed.');
     for (const c of failing) {
       const f = site.carriers[verdict.carriers.indexOf(c)].fMHz;
       if (!site.interferers.length) items.push(`${c.id} at ${f} MHz: no interferers are placed, so a filter cannot help. Raise the carrier level or lower the noise floor.`);
-      for (const x of rejectionNeeded(site, c.id)) {
+      for (const x of rejection.get(c.id)) {
         const i = site.interferers.find((y) => y.id === x.interfererId);
         items.push(`${c.id} at ${f} MHz, ${names.get(x.interfererId)} at ${i.fMHz} MHz: ${x.dB !== null
           ? (x.dB === 0 ? 'no added rejection is needed.' : `${fmt(x.dB)} dB more rejection in front of the LNA at ${i.fMHz} MHz restores Locked.`)
@@ -393,14 +393,15 @@ export function mountSite({ suite, onLessonChange }) {
     $('siteRejection').replaceChildren(...items.map((t) => el('li', t)));
   }
 
-  function renderLesson(runs, verdict) {
+  function renderLesson(m) {
     const l = SITE_LESSONS[S.lesson];
     $('siteLessonTitle').textContent = l.title;
-    let text;
-    try { text = l.text({ site: S.site, results: { runs, verdict } }); } catch { // the step reads carriers the learner may have removed
-      text = 'This step talks about carriers or interferers that are no longer in the setup. Use Restore lesson settings to bring them back.';
+    if (!(S.lesson in m.text)) { // some steps run the model again, so each step's text is worked out once per site
+      try { m.text[S.lesson] = l.text({ site: S.site, results: { runs: m.runs, verdict: m.verdict } }); } catch { // the step reads carriers the learner may have removed
+        m.text[S.lesson] = 'This step talks about carriers or interferers that are no longer in the setup. Use Restore lesson settings to bring them back.';
+      }
     }
-    suite.text($('siteLessonText'), text);
+    suite.text($('siteLessonText'), m.text[S.lesson]);
     $('siteLessonChanged').hidden = encodeSite(S.site) === encodeSite(lessonSite(S.lesson));
     $('siteLessonPos').textContent = `${S.lesson + 1} of ${SITE_LESSONS.length}`;
     $('siteLessonBack').disabled = S.lesson === 0;
@@ -414,12 +415,23 @@ export function mountSite({ suite, onLessonChange }) {
     commit();
   }
 
+  // The model runs once per site. Tabs, the spectrum view and resizing only redraw from this cache.
+  let model = { key: null };
+  function modelOf(site) {
+    const key = encodeSite(site);
+    if (model.key === key) return model;
+    const runs = Object.fromEntries(stateNames(site).map((s) => [s, runSite(site, s)])), verdict = siteVerdict(site, runs), memo = new Map();
+    const rejection = new Map(verdict.carriers.filter((c) => !c.pass).map((c) => [c.id, rejectionNeeded(site, c.id, { runs, memo })]));
+    model = { key, runs, verdict, rejection, text: {} };
+    return model;
+  }
+
   function render() {
     if ($('siteBox').hidden) return;
     const keep = document.activeElement?.dataset?.k, states = stateNames(S.site);
     if (!states.includes(S.state)) S.state = 'clear';
     nameInterferers();
-    const runs = Object.fromEntries(states.map((s) => [s, runSite(S.site, s)])), r = runs[S.state], verdict = siteVerdict(S.site);
+    const m = modelOf(S.site), { runs, verdict } = m, r = runs[S.state];
     renderChain(r);
     renderStage(r);
     renderTabs(states);
@@ -427,8 +439,8 @@ export function mountSite({ suite, onLessonChange }) {
     renderCarriers(runs, r, verdict);
     renderInterferers(r);
     renderProducts(r);
-    renderRejection(verdict);
-    renderLesson(runs, verdict);
+    renderRejection(m);
+    renderLesson(m);
     if (keep) document.querySelector(`#siteBox [data-k="${CSS.escape(keep)}"]`)?.focus();
   }
 
@@ -468,7 +480,8 @@ export function mountSite({ suite, onLessonChange }) {
   };
   $('siteBox').addEventListener('click', (e) => showFormula(e.target));
   $('siteBox').addEventListener('keydown', (e) => { if (e.key === 'Enter') showFormula(e.target); });
-  addEventListener('resize', render); // render returns at once while the site is hidden
+  let frame = 0; // render returns at once while the site is hidden, and runs at most once a frame while resizing
+  addEventListener('resize', () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(render); });
 
   return {
     enter(lessonIndex = 0) {

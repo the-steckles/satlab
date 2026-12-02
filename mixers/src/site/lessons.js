@@ -11,7 +11,10 @@ const pct = (v) => (v * 100 >= 1 ? (v * 100).toFixed(1) : (v * 100).toPrecision(
 const KIND_WORDS = { spur: 'a mixer spur', im3: 'a third-order product', triple: 'a triple beat', self: 'spectral regrowth', oobe: 'out-of-band emission', im2: 'a second-order product' };
 const kindWords = (k) => KIND_WORDS[k] ?? 'interference';
 
-export const siteResults = (site) => ({ runs: Object.fromEntries(stateNames(site).map((s) => [s, runSite(site, s)])), verdict: siteVerdict(site) });
+export const siteResults = (site) => {
+  const runs = Object.fromEntries(stateNames(site).map((s) => [s, runSite(site, s)]));
+  return { runs, verdict: siteVerdict(site, runs) };
+};
 
 const row = (results, id, state = 'clear') => results.runs[state].carriers.find((c) => c.id === id);
 const worst = (results, state = 'clear') => [...results.runs[state].carriers].sort((a, b) => a.marginDb - b.marginDb)[0];
@@ -123,9 +126,9 @@ export const SITE_LESSONS = [
       const alone = site.interferers.every((i) => siteVerdict({ ...site, interferers: [i] }).pass);
       const origin = `2·${b.id} − ${a.id}`, made = results.runs.clear.nodes.ifOut.blocks.filter((x) => x.origin === origin).sort((p, q) => q.avgDbm - p.avgDbm);
       const name = (i) => `5G macro cell ${site.interferers.indexOf(i) + 1}`;
-      const rej = c2 && !results.verdict.carriers.find((c) => c.id === 'c2').pass ? rejectionNeeded(site, 'c2').find((x) => x.interfererId === b.id) : null;
+      const rej = c2 && !results.verdict.carriers.find((c) => c.id === 'c2').pass ? rejectionNeeded(site, 'c2', { runs: results.runs }).find((x) => x.interfererId === b.id) : null;
       return `Two 5G macro cells ${fmt(a.distanceM / 1000)} km away transmit at ${a.fMHz} and ${b.fMHz} MHz, both below the satellite carriers. `
-        + `${alone ? 'Either cell alone leaves every carrier Locked.' : 'Even alone, one of the cells costs a carrier its lock.'} Together the two cells mix in the LNA and the downconverter. `
+        + `${alone ? 'Either cell alone leaves every carrier Locked.' : 'Even alone, one of the cells costs a carrier the lock.'} Together the two cells mix in the LNA and the downconverter. `
         + `The third-order product 2 × ${b.fMHz} − ${a.fMHz} lands at ${fp} MHz, inside the receive band${made[0] ? `, and spreads ${fmt(made[0].bwHz / 1e6, 0)} MHz wide across the carriers` : ''}. `
         + `${made.length ? `The Products and spurs table lists 2·${name(b)} − ${name(a)} at ${made.map((x) => `${fmt(x.avgDbm)} dBm from the ${x.id.startsWith('lna:') ? 'LNA' : 'downconverter'}`).join(' and ')}. ` : ''}`
         + `Carrier c2 now has ${fmt(c2.iDbm)} dBm of interference and ${fmt(c2.marginDb)} dB of margin, so c2 is ${RECEIVER_NAMES[c2.state]}. `

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { PRE_FILTERS, blockLossDb, block, dbmToMw, mwToDbm, overlapFraction } from '../src/site/blocks.js';
 import { DEFAULT_SITE, PRESETS, stateNames } from '../src/site/sources.js';
 import { runSite } from '../src/site/cascade.js';
-import { siteVerdict, rejectionNeeded } from '../src/site/verdict.js';
+import { REJECTION_STEP_DB, siteVerdict, rejectionNeeded } from '../src/site/verdict.js';
 
 const near = (a, b, tol) => assert.ok(Math.abs(a - b) <= tol, `expected ${b} ± ${tol}, got ${a}`);
 const full = (name, over = {}) => ({
@@ -147,4 +147,20 @@ test('rejection needed finds a dB value for a filterable interferer', () => {
   const [e] = rejectionNeeded(s, id);
   assert.ok(e.dB > 0 && e.dB <= 120, `${e.dB}`);
   assert.equal(e.reason, null);
+  // The threshold is pinned: e.dB restores Locked, one bisection step less does not.
+  const locked = (dB) => runSite(s, 'clear', { atten: { id: 'macro5g', dB } }).carriers.find((c) => c.id === id).state === 'locked';
+  assert.ok(locked(e.dB), `${e.dB} dB restores Locked`);
+  assert.ok(!locked(e.dB - REJECTION_STEP_DB), `${e.dB - REJECTION_STEP_DB} dB does not`);
+});
+
+test('siteVerdict and rejectionNeeded give the same results with precomputed runs and a shared memo', () => {
+  const carriers = [...DEFAULT_SITE.carriers, { ...DEFAULT_SITE.carriers[0], fMHz: 4020 }];
+  const s = site({ carriers, interferers: [full('macro5g', { distanceM: 300, oobeDbmPerMHz: -60 }), full('asr9', { distanceM: 1000 })] });
+  const runs = Object.fromEntries(stateNames(s).map((st) => [st, runSite(s, st)]));
+  const v = siteVerdict(s);
+  assert.deepEqual(siteVerdict(s, runs), v);
+  const memo = new Map(), failing = v.carriers.filter((c) => !c.pass);
+  assert.ok(failing.length >= 2, 'two failing carriers share the memo');
+  for (const c of failing) assert.deepEqual(rejectionNeeded(s, c.id, { runs, memo }), rejectionNeeded(s, c.id));
+  assert.ok(memo.size > 0);
 });
