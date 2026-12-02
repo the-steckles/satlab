@@ -128,7 +128,7 @@ export const LESSONS = [
       after: 'PA On now shows in the line of labels at the top-left of the analyzer screen. The noise floor dropped about 15 dB, and the tone came out. The marker readout, at the top-right of the analyzer screen, shows about −112 dBm. The analyzer shows levels as they are at its input, so the preamp’s gain does not change the readings. The preamp lowered only the noise floor.',
     },
     (st, seen) => st.s.preamp && seen.has('peak') && markerNear(st, t1(st), 2 * binHz(st.s)) && toneAbove(st, t1(st)) >= 6,
-    { setup: () => ({ s: { centerHz: F, spanHz: 100e3, refDbm: -60, ...SW }, gen: tone(F, -112) }), target: { preamp: true }, spots: ['centerline', 'pa', 'readout'] }),
+    { setup: () => ({ s: { centerHz: F, spanHz: 100e3, refDbm: -60, ...SW }, gen: tone(F, -112) }), target: { preamp: true }, spots: ['pa', 'readout'] }),
   L('rbw', 'RBW sets the noise floor', ['BW'],
     {
       what: 'The Res BW label, at the bottom-left of the analyzer screen, shows 10 kHz, set on Auto. Noise is spread evenly over all frequencies, so the noise power that passes the resolution bandwidth filter grows with the filter’s width. The tone at the center of the analyzer screen is a single steady frequency, so the tone fits inside any filter width. The noise floor is the ragged band near the bottom of the plot.',
@@ -168,7 +168,7 @@ export const LESSONS = [
       after: 'The Peak detector drew each point’s highest reading, so the tone showed. The Sample detector took one reading at each point’s center and missed the tone. The Average detector drew the mean of each point’s readings, which spread the tone out and read about 13 dB low. Use the Peak or Normal detector to find signals.',
     },
     (st, seen) => seen.has('sweep:det:sample') && seen.has('sweep:det:average'),
-    { setup: () => ({ s: { ...WIDE_POINTS, detector: 'peak' }, gen: tone(F + 50e3, -40) }), target: { detector: 'average' }, spots: ['det', 'span', 'rbw', 'centerline'] }),
+    { setup: () => ({ s: { ...WIDE_POINTS, detector: 'peak' }, gen: tone(F + 50e3, -40) }), target: { detector: 'average' }, spots: ['det', 'span', 'rbw'] }),
   L('avgtype', 'Log versus power averaging', ['AMPTD', 'DET'],
     {
       what: 'No signal is on, so only the noise floor is in view. The Det label, at the top-left of the analyzer screen, shows Det Avg Log: the Average detector, averaging in dB (Log). Averaging in dB reads the noise floor about 2.5 dB under the true noise power, because the deep dips in the noise floor pull a dB average down. Averaging in power gives the true noise power.',

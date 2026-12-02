@@ -108,7 +108,7 @@ const autoMan = (label, p, autoKey, cKey, fmt) => K(label, (s, c) => `${s[autoKe
   toggle: (s, c) => (s[autoKey] ? { ...s, [autoKey]: false, [p.key]: c[cKey] } : { ...s, [autoKey]: true }),
 });
 const dB = (v) => `${+v.toFixed(2)} dB`;
-const trk = (n) => K(`Trace ${n + 1}`, (s, c, ui = {}) => ((ui.trace ?? 0) === n ? 'selected' : ''), { act: ({ ui }) => { ui.trace = n; } });
+const trk = (n) => K(`Trace ${n + 1}`, (s, c, ui = {}) => ((ui.trace ?? 0) === n ? 'selected' : ''), { act: ({ ui }) => { ui.trace = n; }, pressed: (s, c, ui = {}) => (ui.trace ?? 0) === n });
 const mode = (label, m) => K(label, (s, c, ui = {}) => (s.traces[ui.trace ?? 0].mode === m ? 'on' : ''), { toggle: (s, c, ui = {}) => setTraceMode(s, ui.trace ?? 0, m) });
 const NAME = { normal: 'Normal', peak: 'Peak', sample: 'Sample', average: 'Average', log: 'Log', power: 'Power' };
 const det = (label, d) => K(label, (s) => (s.detector === d ? 'on' : ''), { toggle: (s) => ({ ...s, detector: d }) });

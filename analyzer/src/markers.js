@@ -20,13 +20,21 @@ export function nextPeakIndex(trace, fromIdx, excursionDb = 6) {
   return best;
 }
 
+// The deep dips of a dB-scaled noise floor make 6 dB noise "peaks", so a peak must also clear the noise floor
+// (the median point) by this much. It stands in for a Keysight peak threshold set just above the noise floor.
+const PEAK_OVER_FLOOR_DB = 12;
+const thresholdDb = (trace) => {
+  const v = trace.filter(Number.isFinite).sort((a, b) => a - b);
+  return v.length ? v[v.length >> 1] + PEAK_OVER_FLOOR_DB : Infinity;
+};
+
 // Keysight's Next Pk Right: the nearest peak to the right that rises excursionDb above the lowest point since the marker.
 // Its top is the highest point before the trace falls excursionDb below it again. A climb cut off by the edge is no peak.
-export function nextPeakRight(trace, fromIdx, excursionDb = 6) {
+export function nextPeakRight(trace, fromIdx, excursionDb = 6, minDb = thresholdDb(trace)) {
   let lo = trace[fromIdx], top = -1;
   for (let i = fromIdx + 1; i < trace.length; i++) {
     const v = trace[i];
-    if (top < 0) { if (v < lo) lo = v; else if (v - lo >= excursionDb) top = i; }
+    if (top < 0) { if (v < lo) lo = v; else if (v - lo >= excursionDb && v >= minDb) top = i; }
     else if (v > trace[top]) top = i;
     else if (trace[top] - v >= excursionDb) return top;
   }

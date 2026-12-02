@@ -135,9 +135,11 @@ attachPlotPointer($('screen'), { left: PLOT.left, right: PLOT.right }, {
 // First point of FFT segment k (segment k holds the points whose frequency falls in its 10 MHz).
 const segEdge = (k, s, c) => (k >= c.segments ? POINTS : Math.ceil((k * FFT_SEG_HZ * (POINTS - 1)) / s.spanHz - 1e-9));
 
-function write(i0, i1) {
+// winS is the scenario time since the last frame. A swept write sees anything on during it: one slow frame can
+// stand for many fast sweeps, and sampling a single instant per frame can alias away a short burst every time.
+function write(i0, i1, winS) {
   const { s, c, sweep, traces } = state, fft = c.type === 'fft';
-  const input = state.input = state.source(sweep.simTimeS, fft ? 2 / c.rbwHz : 0);
+  const input = state.input = fft ? state.source(sweep.simTimeS, 2 / c.rbwHz) : state.source(sweep.simTimeS - winS, winS);
   // Same q-filtered list sweepRange uses, so the overload note agrees with the trace.
   state.overload = frontEnd(fft ? input.signals.filter((x) => (x.q ?? 1) > 0) : input.signals, s, c).overload;
   const data = sweepRange(s, c, input, i0, i1, state.rand);
@@ -157,12 +159,13 @@ function advance(now) {
   if (!sweep.running) { sweep.simTimeS += dt; return; }
   if (c.type === 'swept') learn.sweptS += dt; // how long the learner has watched Swept run (fftspeed)
   // shortcut: compresses scenario time during capped sweeps; upgrade if Watch timing needs to stay wall-clock
-  sweep.simTimeS += (dt * c.sweepS) / c.displaySweepS;
+  const simDt = (dt * c.sweepS) / c.displaySweepS;
+  sweep.simTimeS += simDt;
   const elapsed = (sweep.elapsed += dt); // clamped like the sim clock, so a hidden tab pauses the sweep
   const target = c.type === 'fft'
     ? segEdge(Math.floor(elapsed / (c.displaySweepS / c.segments)), s, c) // whole segments, one per capture
     : Math.min(POINTS, Math.floor((elapsed / c.displaySweepS) * POINTS));
-  if (target > sweep.idx) write(sweep.idx, target);
+  if (target > sweep.idx) write(sweep.idx, target, simDt);
   if (sweep.idx < POINTS) return;
   sweep.done++; sweep.total++;
   sweepEvents(s, c).forEach(see);

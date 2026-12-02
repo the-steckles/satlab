@@ -30,12 +30,26 @@ test('Next Pk Right and Next Pk Left step to the nearest peak on that side, not 
   assert.equal(nextPeakRight(t, 0), 20, 'from the noise floor at the left edge');
 });
 
+test('Next Pk Right and Left hop straight between two tones over a noisy floor', () => {
+  // At 1 and 3 kHz the noise floor between the tones has deep dips that once passed for peaks.
+  const f = 1e9, sig = [{ kind: 'cw', freqHz: f, dbm: -30 }, { kind: 'cw', freqHz: f + 20e3, dbm: -30 }];
+  for (const rbwHz of [1e3, 3e3, 10e3]) for (const det of ['normal', 'sample', 'peak']) for (let seed = 1; seed <= 20; seed++) {
+    const s = { ...DEFAULTS, centerHz: f + 10e3, spanHz: 200e3, rbwAuto: false, rbwHz, sweepType: 'swept', detector: det };
+    const near = (i, hz) => Math.abs(freqOf(i, s) - hz) <= 2 * s.spanHz / (POINTS - 1);
+    const t = sweepRange(s, couple(s), { signals: sig }, 0, POINTS, mulberry32(seed));
+    const left = t.indexOf(Math.max(...t.slice(0, 500))), right = t.indexOf(Math.max(...t.slice(500)));
+    assert.ok(near(nextPeakRight(t, left), f + 20e3), `${rbwHz} ${det} seed ${seed}: right landed at ${freqOf(nextPeakRight(t, left), s)}`);
+    assert.ok(near(nextPeakLeft(t, right), f), `${det} seed ${seed}: left landed at ${freqOf(nextPeakLeft(t, right), s)}`);
+  }
+});
+
 test('a trace still rising at the edge is not a peak', () => {
   const t = [-30, -80, -80, -60, -40];
   assert.equal(nextPeakRight(t, 0), -1);
   assert.equal(nextPeakLeft([...t].reverse(), 4), -1);
-  assert.equal(nextPeakRight([-30, -80, -40, -44], 0), -1, 'fell less than the excursion before the edge');
-  assert.equal(nextPeakRight([-30, -80, -40, -50, -60], 0), 2);
+  // too short to have a noise floor, so no threshold
+  assert.equal(nextPeakRight([-30, -80, -40, -44], 0, 6, -Infinity), -1, 'fell less than the excursion before the edge');
+  assert.equal(nextPeakRight([-30, -80, -40, -50, -60], 0, 6, -Infinity), 2);
 });
 
 test('Next Pk Right skips unswept points', () => {

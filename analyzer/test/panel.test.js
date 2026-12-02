@@ -86,6 +86,9 @@ test('the selected marker\'s softkey is pressed', () => {
   assert.equal(key('Marker 1').pressed(DEFAULTS, c, { marker: 1 }), false);
   assert.equal(key('Mkr Freq').pressed(DEFAULTS, c, { active: PARAMS.mkrFreq }), true);
   assert.equal(key('Delta').pressed(DEFAULTS, c, { marker: 0 }), false);
+  const tr = (label) => MENUS.TRACE.find((k) => k.label === label);
+  assert.equal(tr('Trace 2').pressed(DEFAULTS, c, { trace: 1 }), true);
+  assert.equal(tr('Trace 1').pressed(DEFAULTS, c, { trace: 1 }), false);
   for (const menu of Object.values(MENUS)) for (const k of menu) assert.equal(typeof k.pressed, 'function', k.label);
 });
 
