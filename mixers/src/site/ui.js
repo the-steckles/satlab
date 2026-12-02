@@ -409,7 +409,7 @@ export function mountSite({ suite, onLessonChange }) {
   }
 
   function applyLesson(i) {
-    Object.assign(S, { lesson: i, site: lessonSite(i), state: 'clear' });
+    Object.assign(S, { lesson: i, site: lessonSite(i), state: 'clear', stage: SITE_LESSONS[i].stage }); // open the stage panel the text names
     onLessonChange?.(i);
     commit();
   }
@@ -476,6 +476,7 @@ export function mountSite({ suite, onLessonChange }) {
       // A shared link keeps its own site. Otherwise a site built here is kept, and a first visit opens the step's site.
       S.site = q.has('site') ? decodeSite(q.get('site')) : S.site ?? lessonSite(lessonIndex);
       S.lesson = lessonIndex;
+      S.stage = SITE_LESSONS[lessonIndex].stage; // the stage panel the step's text names
       $('siteBox').hidden = false;
       onLessonChange?.(lessonIndex);
       commit();

@@ -1,6 +1,7 @@
 // Guided steps for the C-band site. Each step builds a full site, and its text quotes the live results.
 import { RECEIVER_NAMES } from '../../../lib/receiver.js';
 import { runSite } from './cascade.js';
+import { preFilterOf } from './blocks.js';
 import { oobeBlock, radarOutage, stateNames } from './sources.js';
 import { decodeSite, interfererDefault } from './url.js';
 import { rejectionNeeded, siteVerdict } from './verdict.js';
@@ -29,6 +30,7 @@ const filtered = (site) => ({ ...nextDoor(site), preFilter: 'band40' });
 export const SITE_LESSONS = [
   {
     title: 'A clean site',
+    stage: 'lna',
     show: ['siteChainBox', 'siteCarrierBox'],
     set: (site) => site,
     text: ({ site, results }) => {
@@ -41,6 +43,7 @@ export const SITE_LESSONS = [
   },
   {
     title: 'A 5G macro cell next door',
+    stage: 'lna',
     show: ['siteChainBox', 'siteStage', 'siteCarrierBox'],
     set: nextDoor,
     text: ({ site, results }) => {
@@ -58,12 +61,14 @@ export const SITE_LESSONS = [
   },
   {
     title: 'Add the 4000 to 4200 MHz filter',
-    show: ['sitePreFilter', 'siteCarrierBox'],
+    stage: 'pre',
+    show: ['sitePreFilter', 'siteStage', 'siteCarrierBox'],
     set: filtered,
     text: ({ site, results }) => {
       const L = results.runs.clear.stages[0], before = siteResults(nextDoor(decodeSite(''))), clean = siteResults(decodeSite(''));
       const c1 = row(results, 'c1'), c2 = row(results, 'c2');
-      return `The Pre-filter box in the chain now holds a 4000 to 4200 MHz filter in front of the LNA. Click the Pre-filter box to read the filter's loss at the 5G frequency. `
+      const g = site.interferers.find((i) => i.type === '5g'), loss = preFilterOf(site.preFilter, site.preFilterEdit[site.preFilter]).lossAtDb(g.fMHz * 1e6);
+      return `The Pre-filter box in the chain now holds a 4000 to 4200 MHz filter in front of the LNA. The Pre-filter panel under the chain shows a filter loss of ${fmt(loss)} dB at ${g.fMHz} MHz, the 5G frequency. `
         + `The LNA input falls from ${fmt(before.runs.clear.stages[0].inDbm)} dBm to ${fmt(L.inDbm)} dBm, ${vsP1(L)}. `
         + `Interference on c1 falls from ${fmt(row(before, 'c1').iDbm)} dBm to ${fmt(c1.iDbm)} dBm, and c1's margin is now ${fmt(c1.marginDb)} dB. `
         + `The filter is not free. The filter's ${fmt(site.preFilterEdit.band40.lossDb)} dB insertion loss sits in front of the LNA, where every tenth of a dB adds noise, so the noise floor rises. `
@@ -72,6 +77,7 @@ export const SITE_LESSONS = [
   },
   {
     title: 'Emission no site filter can remove',
+    stage: 'lna',
     show: ['siteInterfererBox', 'siteCarrierBox', 'siteRejectionBox'],
     set: (site) => {
       const s = filtered(site);
@@ -80,7 +86,7 @@ export const SITE_LESSONS = [
     text: ({ site, results }) => {
       const g = site.interferers.find((i) => i.type === '5g'), L = results.runs.clear.stages[0], w = worst(results);
       return `The 5G macro cell is now ${fmt(g.distanceM, 0)} m away, on a nearby rooftop. The filter still keeps the main 5G block weak, and the LNA input is only ${fmt(L.inDbm)} dBm. `
-        + `But a 5G transmitter also leaks a little power outside its own block. The model puts ${fmt(g.oobeDbmPerMHz)} dBm per MHz, the FCC limit, across 4000 to 4200 MHz, right on the carriers. `
+        + `But a 5G transmitter also leaks a little power outside the transmitter's own block. The model puts ${fmt(g.oobeDbmPerMHz)} dBm per MHz, the FCC limit, across 4000 to 4200 MHz, right on the carriers. `
         + `The 5G card in the Interferers section shows ${fmt(oobeBlock(g, site).avgDbm)} dBm of out-of-band emission at the feed. Carrier ${w.id} now has ${fmt(w.iDbm)} dBm of interference and ${fmt(w.marginDb)} dB of margin, so ${w.id} is ${RECEIVER_NAMES[w.state]}. `
         + `A filter at the site can't fix this. The emission sits on the same frequencies as the carriers, so any filter that passes the carriers passes the emission too, and the Rejection needed list says so. `
         + `The emission must be reduced at the 5G transmitter, or the site needs more distance or a barrier such as a building between the 5G antenna and the dish.`;
@@ -88,6 +94,7 @@ export const SITE_LESSONS = [
   },
   {
     title: 'An airport radar sweeping past',
+    stage: 'lna',
     show: ['siteTabsBox', 'siteCarrierBox'],
     set: (site) => add(site, 'asr9', 1, { distanceM: 1000 }),
     text: ({ site, results }) => {
@@ -102,11 +109,13 @@ export const SITE_LESSONS = [
         + `The site still ${results.verdict.pass ? 'passes' : 'fails'}, because a main-beam pass never fails the site. The model treats each state as steady, which is pessimistic for a short pulse that the FEC can often ride through. `
         + `An ASR-11 in the same place peaks ${fmt(r9.peakEirpDbm - r11.peakEirpDbm)} dB lower, so the ASR-11 main beam leaves ${altMain.id} ${RECEIVER_NAMES[altMain.state]} with ${fmt(altMain.marginDb)} dB of margin. `
         + `But an ASR-11 pulse lasts ${r11.pulseUs} µs against ${r9.pulseUs} µs, so ASR-11 pulses fill ${pct(duty(r11))}% of the time against ${pct(duty(r9))}% for the ASR-9. `
+        + 'A long ASR-11 pulse wipes out many more symbols in a row, so a long pulse is much harder for the FEC to ride through. The model treats every pulse as steady, so the tables do not show that difference. '
         + `To see the ASR-11 tables, remove the ASR-9 in the Interferers section, add an ASR-11 and set the ASR-11 distance to ${fmt(r9.distanceM, 0)} m.`;
     },
   },
   {
     title: 'Two cells make an in-band product',
+    stage: 'lna',
     show: ['siteProductBox', 'siteCarrierBox', 'siteRejectionBox'],
     set: (site) => add(add(site, 'macro5g', 1, { distanceM: 8000 }), 'macro5g', 2, { distanceM: 8000, fMHz: 3925 }),
     text: ({ site, results }) => {

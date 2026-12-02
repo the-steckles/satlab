@@ -11,6 +11,7 @@ import { learnerTextFaults } from '../../lib/learner-text.js';
 
 const fmt = (v, d = 1) => v.toFixed(d).replace('-', '−'); // same as the panel, so quoted numbers match the tables
 const textOf = (i, site = lessonSite(i)) => SITE_LESSONS[i].text({ site, results: siteResults(site) });
+const PRONOUNS = /\b(it|its|they|them|their)\b/i;
 const row = (r, id) => r.runs.clear.carriers.find((c) => c.id === id);
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const ui = readFileSync(new URL('../src/site/ui.js', import.meta.url), 'utf8'); // the panel creates some spotlit elements
@@ -20,6 +21,7 @@ test('six steps, each with a title, a site, a text and spotlight ids that exist 
   SITE_LESSONS.forEach((l, i) => {
     assert.ok(l.title && typeof l.set === 'function' && typeof l.text === 'function', `step ${i + 1}`);
     assert.ok(l.show.length > 0, `step ${i + 1} shows something`);
+    assert.ok(['feed', 'pre', 'lna', 'cable', 'dc'].includes(l.stage), `step ${i + 1} names the stage panel to open`);
     for (const id of l.show) assert.ok(html.includes(`id="${id}"`) || ui.includes(`.id = '${id}'`), `step ${i + 1}: ${id}`);
   });
 });
@@ -37,7 +39,7 @@ test('every step text is complete, quotes live numbers and follows the writing r
     const t = textOf(i);
     assert.doesNotMatch(t, /NaN|undefined|Infinity|\[object/, `step ${i + 1}: ${t}`);
     assert.deepEqual(learnerTextFaults(t), [], `step ${i + 1}`);
-    assert.doesNotMatch(t, /\b(it|they|them)\b/i, `step ${i + 1}: repeat the noun instead of a pronoun`);
+    assert.doesNotMatch(t, PRONOUNS, `step ${i + 1}: repeat the noun instead of a pronoun`);
     // A stronger satellite moves every quoted carrier number, so no number may be typed in.
     const s = lessonSite(i);
     for (const c of s.carriers) c.eirpDbw += 1.3;
@@ -92,6 +94,7 @@ test('step 5: an ASR-9 against an ASR-11, with the three states and the outage l
   assert.ok(t.includes(`${Math.round(radarOutage(radar).dwellMs)} ms`), t);
   assert.ok(t.includes(outage.text), t);
   assert.match(t, /ASR-11/);
+  assert.match(t, /harder for the FEC to ride through/);
   assert.ok(t.includes(fmt(r.runs.mainPulse.stages[0].inDbm)) && t.includes(fmt(r.runs.sidePulse.stages[0].inDbm)), t);
 });
 
@@ -112,5 +115,6 @@ test('every new glossary term has a definition that follows the writing rules', 
   for (const term of ['Desensitization', 'Spectral regrowth', 'Crest factor', 'Out-of-band emission', 'Duty cycle', 'Waveguide cutoff']) {
     assert.ok(typeof TERMS[term] === 'string' && TERMS[term].length > 20, term);
     assert.deepEqual(learnerTextFaults(TERMS[term]), [], term);
+    assert.doesNotMatch(TERMS[term], PRONOUNS, term);
   }
 });
