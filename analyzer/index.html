@@ -25,7 +25,12 @@
   #stationBar { display:none; grid-column:1 / 4; grid-row:1; min-height:0; background:var(--panel); border:1px solid var(--line); border-radius:6px; }
   body[data-tab=station] #stationBar { display:flex; flex-direction:column; overflow:hidden; }
   #stSvg { flex:1; min-height:0; width:100%; }
-  #stSvg .wire { stroke:var(--line); stroke-width:2; }
+  #stSvg .wire { fill:none; stroke:var(--line); stroke-width:2; }
+  #stSvg .ln { fill:none; stroke:var(--text); stroke-width:2; }
+  #stSvg .part rect.hit { fill:transparent; stroke:none; }
+  #stSvg .part rect.body { fill:none; stroke:var(--muted); }
+  #stSvg .joint { fill:var(--text); }
+  #stSvg .part text.small { fill:var(--muted); font-size:10px; }
   #stSvg .part rect { fill:#1b2732; stroke:var(--line); }
   #stSvg .cable rect { fill:none; stroke-dasharray:4 3; }
   #stSvg .part text { fill:var(--text); font-size:12px; }
@@ -41,8 +46,16 @@
   #stSvg .dangerNote { fill:var(--bad); font-size:12px; }
   #stFoot { flex:none; height:28px; display:flex; align-items:center; gap:10px; padding:0 12px; font-size:12px; color:var(--muted); border-top:1px solid var(--line); }
   #stFoot label { color:var(--text); white-space:nowrap; }
+  #stHook { flex:none; width:130px; height:22px; }
+  #stHook .rf { fill:var(--muted); font-size:10px; }
+  #stHook .lead { fill:none; stroke:var(--accent); stroke-width:2; }
+  #stHook .lead.off { stroke:var(--muted); stroke-dasharray:3 3; }
+  #stHook .end { fill:none; stroke:var(--muted); stroke-width:2; }
+  #stHook .end.on { fill:var(--accent); stroke:var(--accent); }
+  #stFoot button { padding:0 8px; font-size:12px; }
+  #stDcNote { white-space:nowrap; }
   #stSpec { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text); }
-  #stStatus { color:var(--accent); white-space:nowrap; }
+  #stStatus { color:var(--accent); white-space:nowrap; min-width:0; overflow:hidden; text-overflow:ellipsis; }
   #screenBox { grid-column:1; grid-row:1; min-height:0; display:flex; background:#0a0f14; border:2px solid #2b323b; border-radius:4px; }
   #screen { flex:1; width:100%; min-width:0; min-height:0; display:block; }
   #softkeys { grid-column:2; grid-row:1; min-height:0; display:flex; flex-direction:column; gap:6px; }
@@ -52,11 +65,16 @@
   body[data-tab=station] #stationBox { display:flex; }
   body[data-tab=station] #genBox, body[data-tab=station] #learnBox { display:none; }
   #stationBox > div { min-width:0; min-height:0; display:flex; flex-direction:column; gap:3px; }
-  #stCaseCol { flex:0 0 400px; } #stLogCol { flex:0 0 300px; } #stPickCol { flex:1; }
+  #stCaseCol { flex:0 0 440px; position:relative; } #stLogCol { flex:0 0 280px; } #stPickCol { flex:1; }
   #stationBox button, #stationBox select { padding:1px 8px; font-size:12px; }
   #stationBox select { background:#1b2732; color:var(--text); border:1px solid var(--line); border-radius:4px; }
   .stRow { display:flex; gap:6px; align-items:center; }
-  #stText { margin:0; overflow-y:auto; min-height:0; }
+  #stText { margin:0; overflow-y:auto; min-height:0; flex:1; }
+  #stHow { flex:none; } #stHow summary { cursor:pointer; color:var(--accent); } /* the open how-to floats over the bottom of the screen, so the case text keeps its room */
+  #stHow p { position:absolute; left:-8px; bottom:calc(100% + 16px); z-index:5; width:100%; margin:0; padding:8px 10px; background:var(--panel); border:1px solid var(--accent); border-radius:6px; }
+  #stHpaRow { flex-wrap:wrap; row-gap:0; } #stHpaRow[hidden] { display:none; }
+  #stHpa { width:64px; padding:1px 4px; background:#0a0f14; color:var(--text); border:1px solid var(--line); border-radius:3px; font:inherit; }
+  #stHpaRes { min-width:0; color:var(--accent); }
   #stMsg { color:var(--warn); min-height:15px; }
   #stLogBox { flex:1; min-height:0; overflow-y:auto; border:1px solid var(--line); border-radius:4px; }
   #stLog { width:100%; border-collapse:collapse; font-size:11px; }
@@ -98,7 +116,7 @@
   .genRow > label:first-child { width:78px; font-weight:600; }
   .genRow input[type=number] { width:76px; padding:1px 4px; background:#0a0f14; color:var(--text); border:1px solid var(--line); border-radius:3px; font:inherit; }
   body[data-tab=station] #screenBox, body[data-tab=station] #softkeys { grid-row:2; }
-  body[data-tab=station] #lessonRow { grid-row:3; height:104px; }
+  body[data-tab=station] #lessonRow { grid-row:3; height:128px; }
   body[data-tab=station] #panel { grid-row:2 / 4; }
   /* the key panel is shorter here, under the 200 px diagram */
   body[data-tab=station] #hardkeys { min-height:0; }
@@ -129,6 +147,7 @@
     #watchBox, #stationBox, #learnBox { flex-wrap:wrap; }
     #lBody { flex:1 1 100%; } /* full width, so the step buttons wrap below instead of squeezing the text */
     #wListBox, #stLogBox, #stPicks { max-height:140px; }
+    #stHow p { position:static; width:auto; border:0; padding:0; }
   }
 </style>
 </head>
@@ -145,7 +164,7 @@
 </header>
 <main>
   <div id="stationBar" aria-label="Station diagram">
-    <div id="stFoot"><label><input type="checkbox" id="stDcBlock"> DC block</label><span id="stDcNote"></span><span id="stSpec"></span><b id="stStatus"></b></div>
+    <div id="stFoot"><svg id="stHook" viewBox="0 0 130 22" role="img" aria-label="Analyzer lead from RF IN, the analyzer input rated under the keys"></svg><label title="A DC block passes RF and stops DC. It adds a small loss, shown while it is in."><input type="checkbox" id="stDcBlock"> DC block</label><button id="stMeter" aria-pressed="false" title="Multimeter: reads DC volts only. Click a test point to read it without connecting the analyzer.">Meter</button><span id="stDcNote"></span><span id="stSpec"></span><b id="stStatus"></b></div>
   </div>
   <div id="screenBox"><canvas id="screen" aria-label="Analyzer screen"></canvas></div>
   <div id="softkeys" aria-label="Softkeys"></div>
@@ -174,7 +193,9 @@
     <div id="stationBox">
       <div id="stCaseCol">
         <div class="stRow"><select id="stCase" aria-label="Case"></select><button id="stNew">New variant</button><button id="stLogBtn">Log reading</button></div>
+        <details id="stHow"><summary>How to work a case</summary><p>Click a ○ to connect the analyzer there (a ⚠ point would damage it). Find the tone, then <b>Log reading</b>: it peaks the marker and logs the level. <b>Meter</b> on, then click a ○: it reads DC volts there without connecting. Tick <b>DC block</b> before you connect to a line that carries DC. <b>Ref Lvl Offset</b> (AMPTD) adds a coupling back when you want the real line level. Tick the faulty part, then <b>Check</b>.</p></details>
         <p id="stText"></p>
+        <div class="stRow" id="stHpaRow" hidden><label for="stHpa">HPA output (dBm)</label><input id="stHpa" type="number" step="0.1"><button id="stHpaBtn">Check HPA</button><span id="stHpaRes" aria-live="polite"></span></div>
       </div>
       <div id="stLogCol"><div id="stMsg" aria-live="polite"></div><div id="stLogBox"><table id="stLog"></table></div></div>
       <div id="stPickCol"><div id="stPicks" role="group" aria-label="Faulty parts"></div><div class="stRow"><button id="stCheck">Check</button><span id="stResult" aria-live="polite"></span></div></div>

@@ -1,6 +1,7 @@
 import { mulberry32 } from './engine.js';
-import { DEFAULTS, FREQ_MIN_HZ, FREQ_MAX_HZ, DC_BLOCK_LOSS_DB, POINTS } from './settings.js';
-import { CHAIN, TEST_POINTS, PICKS, CASES, expectedLevels, makeCase, connect, checkAnswer, freshSweep, pointLabel } from './station.js';
+import { DEFAULTS, FREQ_MIN_HZ, FREQ_MAX_HZ, DC_BLOCK_LOSS_DB, POINTS, displayDbm } from './settings.js';
+import { freqOf } from './markers.js';
+import { CHAIN, TEST_POINTS, PICKS, CASES, expectedLevels, makeCase, connect, checkAnswer, freshSweep, pointLabel, meterVolts, readingProblem, hpaOutputDbm, checkHpa } from './station.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const $ = (id) => document.getElementById(id);
@@ -18,82 +19,131 @@ const pointName = pointLabel;
 const num = (v) => v.toFixed(1).replace('-', '−');
 const WHY = {
   power: "That is more than the analyzer's input can take (+30 dBm, 1 W). The coupler's sample port is 40 dB lower, so measure there.",
-  dc: 'This cable carries 15 V DC up to the LNA. A DC block in the line keeps it out of the analyzer.',
+  dc: 'This line carries 15 V DC up to the LNA. A DC block in the line keeps it out of the analyzer.',
 };
 
 // Two rows of 187 px slots: Tx left to right, Rx right to left, the loop translator at the right end.
 const STEP = 187, BOX_W = 160, BOX_H = 54, ROW_Y = [14, 102];
 const slotOf = (i) => (i < 8 ? i : 15 - i);
 const rowOf = (i) => (i < 8 ? 0 : 1);
+// Coupled ports leave the coupler off its main line: the HPA sample port above it, the LNA inject port below.
+const dyRight = (id) => ({ cpl: -12, lci: 12 }[id] ?? 0);
 
 export function mountStation({ state, panel, setInputSource, onAction }) {
-  const st = { caseIdx: 0, caseObj: null, point: null, note: '', dcBlock: false, picks: new Set() };
+  const st = { caseIdx: 0, caseObj: null, point: null, note: '', dcBlock: false, meter: false, meterMsg: '', visited: false, picks: new Set() };
   const specs = $('stSpec'), status = $('stStatus');
   const ring = new Map();
+  const tmpl = () => CASES[st.caseIdx];
 
   function specText(it) {
     const f = it.freq;
     let t = `${cap(it.name)}: ${it.specs}. ${f.inHz === f.outHz ? ghz(f.inHz) : `${ghz(f.inHz)} in, ${ghz(f.outHz)} out`}.`;
-    if (it.id === 'lna') t += st.caseObj.lnaType === 'dcOverCoax' ? ' Powered over its output cable (DC on the Rx cable).' : ' Separate DC supply.';
+    if (it.id === 'lna') t += st.caseObj.lnaType === 'dcOverCoax' ? ' Powered over its output cable (DC on the Rx line).' : ' Separate DC supply.';
     return t;
   }
 
   function draw() {
     const root = svg('svg', { viewBox: '0 0 1500 170', role: 'group', 'aria-label': 'Loopback station: Tx path above, Rx path below' });
     root.id = 'stSvg';
-    const at = (i) => ({ x: 12 + slotOf(i) * STEP, y: ROW_Y[rowOf(i)] });
+    const at = (i) => ({ x: 12 + slotOf(i) * STEP, y: ROW_Y[rowOf(i)], cy: ROW_Y[rowOf(i)] + BOX_H / 2 });
+    const txt = (x, y, t, cls, g, anchor = 'middle') => { svg('text', { x, y, 'text-anchor': anchor, ...(cls && { class: cls }) }, g).textContent = t; };
+    const ln = (d, g, cls = 'ln') => svg('path', { d, class: cls }, g);
     CHAIN.forEach((it, i) => {
-      const { x, y } = at(i), cy = y + BOX_H / 2;
-      if (i > 0 && i !== 8) { const a = at(i - 1); svg('line', { x1: rowOf(i) ? a.x : a.x + BOX_W, x2: rowOf(i) ? x + BOX_W : x, y1: cy, y2: cy, class: 'wire' }, root); }
+      const { x, y, cy } = at(i);
+      if (i > 0 && i !== 8) {
+        const a = at(i - 1), prev = CHAIN[i - 1].id;
+        const [x1, y1, x2, y2] = rowOf(i) ? [a.x, a.cy, x + BOX_W, cy + dyRight(it.id)] : [a.x + BOX_W, a.cy + dyRight(prev), x, cy];
+        ln(`M${x1} ${y1}H${(x1 + x2) / 2}V${y2}H${x2}`, root, 'wire');
+      }
       if (i === 8) svg('line', { x1: x + BOX_W / 2, x2: x + BOX_W / 2, y1: ROW_Y[0] + BOX_H, y2: y, class: 'wire' }, root);
       const g = svg('g', { class: `part ${it.kind}` }, root);
-      svg('rect', { x, y, width: BOX_W, height: BOX_H, rx: 6 }, g);
-      const words = cap(it.name).split(' '), mid = Math.ceil(words.length / 2);
-      const lines = words.length > 2 ? [words.slice(0, mid).join(' '), words.slice(mid).join(' ')] : [words.join(' ')];
-      lines.forEach((ln, k) => { svg('text', { x: x + BOX_W / 2, y: cy + 4 + (k - (lines.length - 1) / 2) * 14, 'text-anchor': 'middle' }, g).textContent = ln; });
-      const show = () => { specs.textContent = specText(it); };
+      const drawn = it.kind === 'coupler' || it.kind === 'tee';
+      svg('rect', { x, y, width: BOX_W, height: BOX_H, rx: 6, ...(drawn && { class: 'hit' }) }, g);
+      if (it.id === 'cpl') {
+        ln(`M${x} ${cy}H${x + 110}V78M${x + 102} 78h16M${x + 105} 81h10M${x + 108} 84h4`, g);
+        txt(x + 110, 97, 'Antenna / load', 'small', g);
+        svg('rect', { x: x + 24, y: cy - 19, width: 80, height: 26, class: 'body' }, g);
+        ln(`M${x + 30} ${cy - 12}H${x + BOX_W}`, g);
+        txt(x + 64, cy + 22, 'HPA coupler', '', g);
+        txt(x + 140, cy - 21, 'sample −40 dB', 'small', g, 'end');
+      } else if (it.id === 'lci') {
+        txt(x + 100, 87, 'Feed', 'small', g);
+        ln(`M${x + 100} 90V${cy}H${x}`, g);
+        svg('rect', { x: x + 30, y: cy - 7, width: 80, height: 26, class: 'body' }, g);
+        ln(`M${x + BOX_W} ${cy + 12}H${x + 36}`, g);
+        txt(x + 70, cy + 34, 'LNA inject coupler', '', g);
+        txt(x + BOX_W + 20, cy - 12, 'inject −30 dB', 'small', g, 'end');
+      } else if (it.kind === 'tee') {
+        ln(`M${x} ${cy}H${x + BOX_W}M${x + 80} ${cy}V${cy + 14}`, g);
+        svg('circle', { cx: x + 80, cy, r: 3, class: 'joint' }, g);
+        txt(x + 80, cy - 9, 'Rx line test tee', '', g);
+        txt(x + 100, cy + 30, 'test −20 dB', 'small', g, 'start');
+      } else {
+        const words = cap(it.name).split(' '), mid = Math.ceil(words.length / 2);
+        const lines = words.length > 2 ? [words.slice(0, mid).join(' '), words.slice(mid).join(' ')] : [words.join(' ')];
+        lines.forEach((t, k) => txt(x + BOX_W / 2, cy + 4 + (k - (lines.length - 1) / 2) * 14, t, '', g));
+      }
+      const show = () => { specs.textContent = specs.title = specText(it); };
       g.addEventListener('pointerenter', show);
       g.addEventListener('click', show);
       for (const p of TEST_POINTS.filter((q) => q.itemId === it.id)) {
         // Rx row runs right to left, so its input is on the right edge.
         const right = (p.where === 'in') === (rowOf(i) === 1);
-        const cx = right ? x + BOX_W : x;
-        const tp = svg('g', { class: `tp${p.danger ? ' danger' : ''}`, role: 'button', tabindex: '0', 'aria-label': `${pointName(p.id)}, ${ghz(hzOf(p))}${p.danger ? ', high power' : ''}` }, g);
-        svg('circle', { class: 'ring', cx, cy, r: 14 }, tp);
-        svg('circle', { class: 'dot', cx, cy, r: 8 }, tp);
-        if (p.danger) svg('text', { class: 'warn', x: cx, y: cy - 14, 'text-anchor': 'middle' }, tp).textContent = '⚠';
+        const [cx, py] = it.kind === 'tee' ? [x + 80, cy + 22] : [right ? x + BOX_W : x, cy + (right ? dyRight(it.id) : 0)];
+        const tp = svg('g', { class: `tp${p.danger ? ' danger' : ''}`, role: 'button', tabindex: '0', 'aria-label': `${pointName(p.id)}, ${ghz(hzOf(p))}${p.danger ? ', high power, about +46 dBm' : ''}` }, g);
+        svg('circle', { class: 'ring', cx, cy: py, r: 14 }, tp);
+        svg('circle', { class: 'dot', cx, cy: py, r: 8 }, tp);
+        if (p.danger) svg('text', { class: 'warn', x: cx, y: py - 14, 'text-anchor': 'middle' }, tp).textContent = '⚠';
         tp.addEventListener('click', (e) => { e.stopPropagation(); plug(p.id); });
         tp.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); plug(p.id); } });
         ring.set(p.id, tp);
       }
     });
-    const hx = at(4).x + BOX_W + STEP / 2 - (STEP - BOX_W) / 2;
-    svg('text', { class: 'dangerNote', x: hx, y: 90, 'text-anchor': 'middle' }, root).textContent = '⚠ High power — use the coupler sample port';
+    txt((at(4).x + BOX_W + at(5).x) / 2, 10, '≈ +46 dBm (40 W) nominal', 'dangerNote', root);
+    txt(at(4).x + BOX_W / 2, 90, '⚠ High power — use the coupler sample port', 'dangerNote', root);
     $('stationBar').prepend(root);
+  }
+
+  // The analyzer lead from RF IN to the test point, with the DC block drawn in series when it is on.
+  function drawHookup() {
+    const h = $('stHook');
+    h.replaceChildren();
+    svg('text', { x: 0, y: 15, class: 'rf' }, h).textContent = 'RF IN';
+    svg('path', { d: st.dcBlock ? 'M34 11H74M74 4V18M80 4V18M80 11H120' : 'M34 11H120', class: `lead${st.point ? '' : ' off'}` }, h);
+    svg('circle', { cx: 124, cy: 11, r: 4, class: `end${st.point ? ' on' : ''}` }, h);
+    $('stDcNote').textContent = st.dcBlock ? `DC block in: +${DC_BLOCK_LOSS_DB} dB loss` : '';
   }
 
   function renderStatus() {
     for (const [id, tp] of ring) tp.classList.toggle('on', id === st.point);
-    status.textContent = st.point ? `Connected: ${pointName(st.point)}${st.note ? `. ${st.note}.` : ''}` : 'Nothing connected';
+    const tune = tmpl().autoTune ? '' : ' Tune the analyzer to the frequency you expect here.';
+    status.textContent = st.meter ? st.meterMsg || 'Meter on: click a test point to read its DC volts.'
+      : st.point ? `Connected: ${pointName(st.point)}.${st.note ? ` ${st.note}.` : ''}${tune}` : 'Nothing connected';
+    status.title = status.textContent;
+    drawHookup();
   }
 
   function renderLog() {
     const c = st.caseObj, exp = c.showExpected && expectedLevels(c);
-    $('stLog').innerHTML = `<tr><th>Point</th><th>Read</th>${exp ? '<th>Expected</th>' : ''}</tr>${state.log.map((r) =>
-      `<tr><td>${pointName(r.id)}</td><td>${num(r.dbm)} dBm</td>${exp ? `<td>${num(exp.get(r.id))} dBm</td>` : ''}</tr>`).join('')}`;
+    const read = (r) => (r.max - r.min > 0.5 ? `${num(r.min)} … ${num(r.max)}` : num(r.max));
+    $('stLog').innerHTML = `<tr><th>Point</th><th>Read (dBm)</th>${exp ? '<th>Expected</th>' : ''}</tr>${state.log.map((r) =>
+      `<tr><td>${pointName(r.id)}</td><td>${read(r)}</td>${exp ? `<td>${num(exp.get(r.id) + r.off)}</td>` : ''}</tr>`).join('')}`;
     $('stLogBox').scrollTop = 1e9;
   }
 
   function newCase(seedFn) {
-    const t = CASES[st.caseIdx];
+    const t = tmpl();
     st.caseObj = makeCase(t, mulberry32(seedFn()));
     st.point = null; st.picks.clear(); state.log = [];
     $('stText').textContent = t.text;
     $('stMsg').textContent = '';
     $('stResult').textContent = '';
+    $('stHpaRow').hidden = !t.askHpa;
+    $('stHpa').value = '';
+    $('stHpaRes').textContent = '';
     document.querySelectorAll('#stPicks input').forEach((b) => { b.checked = false; });
     renderLog(); renderStatus();
-    specs.textContent = 'Hover over a part to see its specs.';
+    specs.textContent = specs.title = 'Hover over a part to see its specs.';
     setInputSource(source);
   }
 
@@ -109,11 +159,17 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
   }
 
   function plug(id) {
+    if (st.meter) {
+      st.meterMsg = `Meter at ${pointName(id)}: ${meterVolts(st.caseObj, id).toFixed(1)} V DC`;
+      return renderStatus();
+    }
     const r = connect(st.caseObj, id, { dcBlock: st.dcBlock }, state.sweep.simTimeS);
     if (r.damage) return burn(r.damage);
-    const hz = hzOf(TEST_POINTS.find((p) => p.id === id)), s = state.s, half = s.spanHz / 2;
-    // Keep the learner's span if the CW stays inside the analyzer's range, otherwise zoom in.
-    panel.commit({ ...s, centerHz: hz, ...(hz - half < FREQ_MIN_HZ || hz + half > FREQ_MAX_HZ ? { spanHz: 1e6 } : {}) });
+    if (tmpl().autoTune) {
+      const hz = hzOf(TEST_POINTS.find((p) => p.id === id)), s = state.s, half = s.spanHz / 2;
+      // Keep the learner's span if the CW stays inside the analyzer's range, otherwise zoom in.
+      panel.commit({ ...s, centerHz: hz, ...(hz - half < FREQ_MIN_HZ || hz + half > FREQ_MAX_HZ ? { spanHz: 1e6 } : {}) });
+    }
     st.point = id;
     st.note = r.note ?? '';
     $('stMsg').textContent = '';
@@ -128,15 +184,28 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
     if (!freshSweep(state.sweep.done)) return msg('Wait for the sweep to finish.');
     if (!state.markers.length) panel.commit({ ...state.s, markers: [{ mode: 'normal', idx: (POINTS - 1) / 2, trace: 0 }] });
     onAction('peak', 0); // marker 1 may sit on noise; always read the CW
-    const m = state.markers[0], v = state.traces[m.trace ?? 0][m.idx];
+    const s = state.s, m = state.markers[0], tr = state.traces[m.trace ?? 0], v = tr[m.idx];
+    const live = [...tr].filter(Number.isFinite).sort((a, b) => a - b);
+    const problem = readingProblem({
+      overload: state.overload, uncal: state.c.uncal, toneDbm: v, floorDbm: live[live.length >> 1],
+      peakHz: freqOf(m.idx, s), expectHz: hzOf(TEST_POINTS.find((p) => p.id === st.point)), binHz: s.spanHz / (POINTS - 1),
+    });
+    if (problem) return msg(problem);
     msg('');
-    const i = state.log.findIndex((r) => r.id === st.point);
-    state.log[i < 0 ? state.log.length : i] = { id: st.point, dbm: v };
+    const dbm = displayDbm(v, s), off = s.refOffsetDb, r = state.log.find((x) => x.id === st.point);
+    // A new offset starts the row again, so min and max never mix offsets.
+    if (r && r.off === off) { r.min = Math.min(r.min, dbm); r.max = Math.max(r.max, dbm); }
+    else if (r) Object.assign(r, { min: dbm, max: dbm, off });
+    else state.log.push({ id: st.point, min: dbm, max: dbm, off });
     renderLog();
   }
 
   return {
-    enter() { setInputSource(source); renderStatus(); },
+    enter() {
+      $('stHow').open = !st.visited; // open on the first visit this session only
+      st.visited = true;
+      setInputSource(source); renderStatus();
+    },
     reset() {
       panel.commit({ ...DEFAULTS });
       setInputSource(source);
@@ -150,9 +219,21 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
       $('stLogBtn').addEventListener('click', logReading);
       $('stDcBlock').addEventListener('change', (e) => {
         st.dcBlock = e.target.checked;
+        drawHookup();
         if (!st.point) return;
         const r = connect(st.caseObj, st.point, { dcBlock: st.dcBlock }, state.sweep.simTimeS);
         if (r.damage) burn(r.damage); else setInputSource(source);
+      });
+      $('stMeter').addEventListener('click', (e) => {
+        st.meter = !st.meter; st.meterMsg = '';
+        e.currentTarget.setAttribute('aria-pressed', String(st.meter));
+        renderStatus();
+      });
+      $('stHpaBtn').addEventListener('click', () => {
+        const v = parseFloat($('stHpa').value), c = st.caseObj;
+        $('stHpaRes').textContent = !Number.isFinite(v) ? 'Type the level in dBm first.'
+          : checkHpa(c, v) ? `Right: about ${hpaOutputDbm(c) >= 0 ? '+' : '−'}${Math.abs(Math.round(hpaOutputDbm(c)))} dBm.`
+          : 'Not yet: read the sample port and add its 40 dB (or set Ref Lvl Offset 40 dB).';
       });
       $('stCheck').addEventListener('click', () => {
         const picked = [...document.querySelectorAll('#stPicks input:checked')].map((b) => b.value);
@@ -160,7 +241,6 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
         $('stResult').textContent = r.done ? `Case solved. ${nm(r.correct)}.`
           : [r.correct.length && `Right: ${nm(r.correct)}.`, r.wrong.length && `Not the fault: ${nm(r.wrong)}.`, r.hint].filter(Boolean).join(' ') || 'Pick the faulty parts, then Check.';
       });
-      $('stDcNote').textContent = `The block adds ${DC_BLOCK_LOSS_DB} dB loss to every reading.`;
       newCase(() => 1);
     },
   };

@@ -137,13 +137,13 @@ const LNA_GAIN = { kind: 'lowGain', itemId: 'lna', dbMin: 8, dbMax: 12 };
 
 export const CASES = [
   { id: 1, name: 'Weak signal', showExpected: true, autoTune: true, faults: [IF_CABLE],
-    text: 'The loopback signal comes back too weak. Probe along the path, log each level and compare it with Expected. The level drops where the fault is. Expected already allows for the coupling at coupler ports.' },
+    text: 'The loopback signal comes back too weak. Probe along the path, log each level and compare it with Expected: the level drops where the fault is. Expected already allows for the coupling at coupler and tee ports, so compare the reading as it is. Add the coupling back (or set Ref Lvl Offset) only to know the real line level.' },
   { id: 2, name: 'Weak signal again', showExpected: true, autoTune: true, askHpa: true, faults: [UPC_GAIN],
-    text: 'Weak again, with a different fault. Probe, log and compare with Expected.' },
+    text: 'Weak again, with a different fault. Probe, log and compare with Expected. Also report the HPA output below: it is too hot to connect to, so work from the coupler sample port.' },
   { id: 3, name: 'Level jumps', showExpected: true, faults: [XLT_CONN],
-    text: 'The level keeps jumping. Watch the trace live at each point and log what you see. Where does it start?' },
+    text: 'The level keeps jumping. Watch the trace live at each point and log it several times: the log keeps the lowest and highest reading. Where does it start?' },
   { id: 4, name: 'No Expected column', showExpected: false, faults: [RX_CABLE], lnaType: 'dcOverCoax',
-    text: 'Work the levels out from the part specs (hover over a part). Some cables carry power: hover the LNA before probing near it.' },
+    text: 'No Expected column: work the levels out from the part specs (hover over a part). This LNA is powered over its cable: the downconverter sends 15 V DC up the Rx line. Opening that line to connect unpowers the LNA, so read the Rx line test tee port, with the DC block in. The Meter shows where DC is.' },
   { id: 5, name: 'Specs only', showExpected: false, faults: [LNA_GAIN], lnaType: 'separate',
     text: 'No Expected column. Find the fault from the part specs: hover over the parts.' },
   { id: 6, name: 'Two faults', showExpected: false, faults: [IF_CABLE, UPC_GAIN, XLT_CONN, RX_CABLE, LNA_GAIN], pick: 2, lnaType: 'random',
