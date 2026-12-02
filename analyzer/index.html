@@ -42,6 +42,9 @@
   #stSvg .tp:focus-visible .ring { stroke:var(--text); stroke-dasharray:3 2; }
   #stSvg .tp.on .dot { stroke:var(--accent); }
   #stSvg .tp.logged .dot { fill:var(--good); stroke:var(--good); }
+  #stSvg .part.faulty > rect { stroke:var(--bad); stroke-width:3; stroke-dasharray:none; }
+  #stSvg .tp.faulty .dot { stroke:var(--bad); stroke-width:4; }
+  #stMark[aria-pressed=true], #stMeter[aria-pressed=true] { border-color:var(--accent); color:var(--accent); }
   @media (hover:hover) { #stSvg .tp:hover .dot { stroke:var(--accent); } }
   #stSvg .part text.warn { fill:var(--bad); font-size:13px; }
   #stSvg .dangerNote { fill:var(--bad); font-size:12px; }
@@ -66,8 +69,7 @@
   body[data-tab=station] #stationBox { display:flex; }
   body[data-tab=station] #genBox, body[data-tab=station] #learnBox { display:none; }
   #stationBox > div { min-width:0; min-height:0; display:flex; flex-direction:column; gap:3px; }
-  #stCaseCol { flex:0 0 440px; position:relative; } #stLogCol { flex:1; flex-direction:row !important; gap:6px !important; } #stPickCol { flex:0 0 270px; }
-  #stationBox button, #stationBox select { padding:1px 8px; font-size:12px; }
+  #stCaseCol { flex:0 0 440px; position:relative; } #stLogCol { flex:1; flex-direction:row !important; gap:6px !important; }  #stationBox button, #stationBox select { padding:1px 8px; font-size:12px; }
   #stationBox select { background:#1b2732; color:var(--text); border:1px solid var(--line); border-radius:4px; }
   .stRow { display:flex; gap:6px; align-items:center; }
   #stText { margin:0; overflow-y:auto; min-height:0; flex:1; }
@@ -92,9 +94,8 @@
   #stLog th, #stLog td { padding:0 6px; white-space:nowrap; }
   #stLog td:nth-child(2) { white-space:normal; } /* an intermittent min … max wraps instead of widening the table */
   #stLog td:first-child { max-width:100px; overflow:hidden; text-overflow:ellipsis; } /* the full name is in its title */
-  #stPicks { flex:1; min-height:0; overflow-y:auto; display:grid; grid-template-columns:1fr 1fr; grid-auto-rows:max-content; align-content:start; gap:0 10px; border:1px solid var(--line); border-radius:4px; padding:1px 6px; }
-  #stPicks label { line-height:1.2; padding:1px 0; }
-  #stResult { flex:1; min-width:0; color:var(--accent); max-height:32px; overflow-y:auto; }
+  #stResult { flex:none; margin:0; color:var(--accent); max-height:32px; overflow-y:auto; }
+  #stResult:empty { display:none; }
   #watchBox { height:100%; display:none; gap:14px; font-size:12px; line-height:1.3; }
   body[data-tab=watch] #watchBox { display:flex; }
   body[data-tab=watch] #lessonRow { height:126px; }
@@ -154,6 +155,7 @@
     #stList button { min-height:34px; padding:0 8px; font-size:13px; }
     #stList .stPart { flex:0 0 104px; margin-left:-108px; padding:0 4px 0 0; text-align:left; background:none; border:0; color:var(--text); font-weight:600; }
     #stList .stTp.logged { color:var(--good); border-color:var(--good); }
+    #stList .faulty { color:var(--bad); border:2px solid var(--bad); }
     #stList .stTp.on { border-color:var(--accent); color:var(--accent); }
     #stList .stTp.danger { color:var(--bad); border-color:var(--bad); }
     /* the foot rides the bottom of the screen while the list scrolls, so the spec and status stay in view */
@@ -170,10 +172,10 @@
     #lessonToggle { display:block; width:100%; text-align:left; }
     #lessonRow.collapsed > :not(#lessonToggle) { display:none !important; }
     #lessonRow:not(.collapsed) > #lessonToggle { margin-bottom:6px; }
-    #wCaseCol, #wListCol, #wResCol, #stCaseCol, #stLogCol, #stPickCol { flex:1 1 100%; }
+    #wCaseCol, #wListCol, #wResCol, #stCaseCol, #stLogCol { flex:1 1 100%; }
     #watchBox, #stationBox, #learnBox { flex-wrap:wrap; }
     #lBody { flex:1 1 100%; } /* full width, so the step buttons wrap below instead of squeezing the text */
-    #wListBox, #stLogBox, #stPicks { max-height:140px; }
+    #wListBox, #stLogBox { max-height:140px; }
     #stHow p { position:static; width:auto; border:0; padding:0; }
   }
 </style>
@@ -191,7 +193,7 @@
 </header>
 <main>
   <div id="stationBar" aria-label="Station diagram">
-    <div id="stFoot"><svg id="stHook" viewBox="0 0 130 22" role="img" aria-label="Analyzer lead from RF IN, the analyzer input rated under the keys"></svg><label title="A DC block passes RF and stops DC. It adds a small loss, shown while it is in."><input type="checkbox" id="stDcBlock"> DC block</label><button id="stMeter" aria-pressed="false" title="Multimeter: reads DC volts only. Click a test point to read it without connecting the analyzer.">Meter</button><span id="stDcNote"></span><span id="stSpec"></span><b id="stStatus"></b></div>
+    <div id="stFoot"><svg id="stHook" viewBox="0 0 130 22" role="img" aria-label="Analyzer lead from RF IN, the analyzer input rated under the keys"></svg><label title="A DC block passes RF and stops DC. It adds a small loss, shown while it is in."><input type="checkbox" id="stDcBlock"> DC block</label><button id="stMeter" aria-pressed="false" title="Multimeter: reads DC volts only. Click a test point to read the test point's DC volts without connecting the analyzer.">Meter</button><button id="stMark" aria-pressed="false" title="Mark fault: click a part on the station diagram to mark the part faulty, or click a part's input point to mark the part's input connector. Click again to unmark.">Mark fault</button><button id="stCheck">Check</button><span id="stDcNote"></span><span id="stSpec"></span><b id="stStatus"></b></div>
   </div>
   <div id="screenBox"><canvas id="screen" aria-label="Analyzer screen"></canvas></div>
   <div id="softkeys" aria-label="Softkeys"></div>
@@ -209,7 +211,7 @@
     <div id="watchBox">
       <div id="wCaseCol">
         <div class="stRow"><button id="wStart">Start</button><span id="wClock">--:--</span></div>
-        <p style="margin:0"><b>Before:</b> Press Start. Trace 1 (yellow) is live, Trace 2 (blue) averages 20 sweeps, and Trace 3 (purple) is Max Hold. <b>Do:</b> When Trace 2 settles, press TRACE, the Trace 2 softkey, then View to freeze Trace 2. Trace 3 restarts. A drop puts Trace 1 below Trace 2. A burst stays on Trace 3. Max Hold sits about 10 dB above the average, so judge drops against Trace 2. To see a 3 dB drop clearly, average Trace 1. Carriers 1–5 run left to right. Check unlocks at 03:00.</p>
+        <p style="margin:0"><b>Before:</b> Press Start. Trace 1 (yellow) is live, Trace 2 (blue) averages 20 sweeps, and Trace 3 (purple) is Max Hold. <b>Do:</b> When Trace 2 settles, press TRACE, the Trace 2 softkey, then View to freeze Trace 2. Trace 3 restarts. A drop puts Trace 1 below Trace 2. A burst stays on Trace 3. Max Hold sits about 10 dB above the average, so judge drops against Trace 2. To see a 3 dB drop clearly, average Trace 1. Carriers 1–5 run left to right. Check unlocks at 03:00. Log each event when you first see the event. A report up to 20 s before an event, or any time after the event, counts. More reports of the same event show in the results, to the right, as Seen again, and Seen again lines do not count against you.</p>
       </div>
       <div id="wListCol">
         <div class="stRow"><select id="wType" aria-label="Event type"></select><input id="wTime" aria-label="Time (mm:ss)" placeholder="mm:ss"><select id="wCarrier" aria-label="Carrier"></select><button id="wAdd">Add</button></div>
@@ -220,12 +222,12 @@
     <div id="stationBox">
       <div id="stCaseCol">
         <div class="stRow"><select id="stCase" aria-label="Case"></select><button id="stNew">New variant</button><button id="stLogBtn">Log reading</button></div>
-        <details id="stHow"><summary>How to work a case</summary><p>Click a ○ test point on the station diagram at the top of the page to connect the analyzer there. A ⚠ point would damage the analyzer. A ○ point turns green once you log it. An input port has no signal coming out of it, so to read what reaches a part, connect to the end of the cable that feeds the part. Find the tone, then press the <b>Log reading</b> button, in the row at the bottom-left of the page next to New variant. Log reading runs a peak search and logs the tone&rsquo;s level. To read DC volts, turn on the <b>Meter</b> button, in the bar under the station diagram, then click a ○. The meter reads DC volts without connecting the analyzer. Tick <b>DC block</b>, next to the Meter button, before you connect to a line that carries DC. The <b>Ref Lvl Offset</b> softkey, in the AMPTD menu, adds a coupling back when you want the real line level. Tick the faulty part in the list at the bottom-right, then press <b>Check</b>.</p></details>
+        <details id="stHow"><summary>How to work a case</summary><p>Click a ○ test point on the station diagram at the top of the page to connect the analyzer there. A ⚠ point would damage the analyzer. A ○ test point turns green once you log a reading at that test point. An input port has no signal coming out of the input port, so the analyzer shows only the noise floor there. To read what reaches a part, connect to the end of the cable that feeds the part. A cable&rsquo;s loss is the cable&rsquo;s length in feet, divided by 100, times the loss per 100 ft at the frequency the cable carries. For example, 36 ft at 14.25 GHz loses 36 ÷ 100 × 11.1 = 4.0 dB. Find the tone, then press the <b>Log reading</b> button, in the row at the bottom-left of the page next to New variant. Log reading runs a peak search and logs the tone&rsquo;s level. To read DC volts, turn on the <b>Meter</b> button, in the bar under the station diagram, then click a ○. The meter reads DC volts without connecting the analyzer. Tick <b>DC block</b>, next to the Meter button, before you connect to a line that carries DC. The <b>Ref Lvl Offset</b> softkey, in the AMPTD menu, adds a coupling back when you want the real line level. To answer, turn on the <b>Mark fault</b> button, next to the Meter button. Then click each faulty part on the station diagram. To mark a bad input connector, click the part&rsquo;s ○ input point instead. A marked part gets a red outline, and a second click unmarks the part. Then press <b>Check</b>, next to the Mark fault button.</p></details>
         <p id="stText"></p>
         <div class="stRow" id="stHpaRow" hidden><label for="stHpa">HPA output (dBm)</label><input id="stHpa" type="number" step="0.1"><button id="stHpaBtn">Check HPA</button><span id="stHpaRes" aria-live="polite"></span></div>
+        <p id="stResult" aria-live="polite"></p>
       </div>
       <div id="stLogCol"><div id="stLogRow"><div id="stMsg" aria-live="polite"></div><div id="stLogBox"><table id="stLog"></table></div></div><svg id="stPlot" role="img" aria-label="Level plot: expected level along the chain as a line, your logged readings as dots"></svg></div>
-      <div id="stPickCol"><div id="stPicks" role="group" aria-label="Faulty parts"></div><div class="stRow"><button id="stCheck">Check</button><span id="stResult" aria-live="polite"></span></div></div>
     </div>
   </div>
   <div id="panel">

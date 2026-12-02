@@ -52,7 +52,7 @@ test('each fault changes its own point and everything downstream, never upstream
   assert.ok(seen.low > 0 && seen.ok > 0, JSON.stringify(seen));
 });
 
-test('the HPA output damages the analyzer, and so does the coupler input on the same line', () => {
+test('the HPA output damages the analyzer, and the coupled sample port does not', () => {
   assert.equal(connect(base(), 'hpa:out', { dcBlock: true }, 0).damage.cause, 'power');
   assert.equal(connect(base(), 'cpl:out', { dcBlock: false }, 0).damage, null);
 });
@@ -150,6 +150,7 @@ test('checkAnswer: right, wrong and done', () => {
   const r = checkAnswer(c, ['ifc1', 'hpa']);
   assert.deepEqual([r.correct, r.wrong, r.done], [['ifc1'], ['hpa'], false]);
   assert.deepEqual(checkAnswer(c, ['ifc1', 'upc']), { correct: ['ifc1', 'upc'], wrong: [], hint: null, done: true });
+  assert.equal(checkAnswer(c, ['ifc1', 'upc', 'hpa']).done, false, 'marking every part must not solve the case');
 });
 
 test('no hint without a wrong pick', () => {
@@ -176,6 +177,22 @@ test('HPA output check within 1 dB', () => {
   assert.equal(checkHpa(c, 35.1), true);
   assert.equal(checkHpa(c, 37.2), false);
   assert.equal(checkHpa(c, 46), false);
+});
+
+test('New variant moves the fault to another part, except case 4, which is about the Rx cable', () => {
+  const parts = (t) => new Set(Array.from({ length: 60 }, (_, s) => makeCase(t, mulberry32(s)).faults.map((f) => f.itemId).join()));
+  for (const i of [0, 1, 2, 4]) assert.ok(parts(CASES[i]).size >= 3, `case ${i + 1}: ${[...parts(CASES[i])]}`);
+  assert.deepEqual([...parts(CASES[3])], ['rxc']);
+  for (let s = 0; s < 60; s++) {
+    const ids = makeCase(CASES[5], mulberry32(s)).faults.map((f) => f.itemId);
+    assert.notEqual(ids[0], ids[1], 'two faults on one part');
+  }
+  // Each fault kind lands only on a part it fits: cable loss on a cable, low gain and a bad connector on a component.
+  for (const t of CASES) for (let s = 0; s < 30; s++) for (const f of makeCase(t, mulberry32(s)).faults) {
+    const kind = CHAIN.find((it) => it.id === f.itemId).kind;
+    assert.equal(kind, f.kind === 'cableLoss' ? 'cable' : 'component', `${f.kind} on ${f.itemId}`);
+    assert.notEqual(f.itemId, 'modem');
+  }
 });
 
 test('cases: six templates, deterministic from the random source', () => {
@@ -240,7 +257,12 @@ test('an input port shows no signal; the cable end that feeds it does', () => {
 
 test('a bad input connector shows at the part output, not at the cable end feeding it', () => {
   const c = base({ faults: [{ kind: 'connector', itemId: 'xlt', db: 9 }] });
-  for (let t = 0; t < 20; t += 0.5) assert.equal(level(c, 'cab2:end', t), level(base(), 'cab2:end'));
+  let low = false;
+  for (let t = 0; t < 20; t += 0.5) {
+    assert.equal(level(c, 'cab2:end', t), level(base(), 'cab2:end'));
+    low ||= level(c, 'xlt:out', t) < level(base(), 'xlt:out') - 3;
+  }
+  assert.ok(low, 'xlt:out reads low at some time');
 });
 
 test('cable specs give loss per 100 ft by frequency and a length that yields the line loss', () => {

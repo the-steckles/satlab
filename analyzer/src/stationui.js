@@ -36,14 +36,23 @@ for (let i = 0, right = 12 + 7 * STEP + BOX_W; i < CHAIN.length; i++) {
 const dyRight = (id) => ({ cpl: -12, lci: 12 }[id] ?? 0);
 
 export function mountStation({ state, panel, setInputSource, onAction }) {
-  const st = { caseIdx: 0, caseObj: null, point: null, note: '', dcBlock: false, meter: false, meterMsg: '', visited: false, picks: new Set(), typed: new Map() };
+  const st = { caseIdx: 0, caseObj: null, point: null, note: '', dcBlock: false, meter: false, meterMsg: '', visited: false, mark: false, picks: new Set(), typed: new Map() };
   const specs = $('stSpec'), status = $('stStatus');
-  const ring = new Map();
+  const ring = new Map(), partEls = new Map();
   const tmpl = () => CASES[st.caseIdx];
+  const pickable = (id) => PICKS.some((p) => p.id === id);
+  // In Mark fault mode a part marks the part, and a part's input point marks that part's input connector.
+  const pickOf = (pointId) => { const [itemId, where] = pointId.split(':'); return where === 'in' ? `${itemId}:connector` : null; };
+  function toggleMark(id) {
+    if (!id || !pickable(id)) { st.meterMsg = 'Mark a part, or a part’s ○ input point for the input connector.'; return renderStatus(); }
+    st.meterMsg = '';
+    if (!st.picks.delete(id)) st.picks.add(id);
+    renderStatus();
+  }
 
   function specText(it) {
     const f = it.freq;
-    let t = `${cap(it.name)}: ${it.specs}. ${f.inHz === f.outHz ? ghz(f.inHz) : `${ghz(f.inHz)} in, ${ghz(f.outHz)} out`}.`;
+    let t = `${cap(it.name)}: ${it.specs}. ${f.inHz === f.outHz ? `Carries ${ghz(f.inHz)}` : `${ghz(f.inHz)} in, ${ghz(f.outHz)} out`}.`;
     if (it.id === 'lna') t += st.caseObj.lnaType === 'dcOverCoax' ? ' Powered over its output cable (DC on the Rx line).' : ' Separate DC supply.';
     return t;
   }
@@ -92,7 +101,8 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
       }
       const show = () => { specs.textContent = specs.title = specText(it); };
       g.addEventListener('pointerenter', show);
-      g.addEventListener('click', show);
+      g.addEventListener('click', () => { show(); if (st.mark) toggleMark(it.id); });
+      partEls.set(it.id, [g]);
       for (const p of TEST_POINTS.filter((q) => q.itemId === it.id)) {
         // Rx row runs right to left, so its input is on the right edge.
         const right = (p.where === 'in') === (rowOf(i) === 1);
@@ -101,8 +111,8 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
         svg('circle', { class: 'ring', cx, cy: py, r: 14 }, tp);
         svg('circle', { class: 'dot', cx, cy: py, r: 8 }, tp);
         if (p.danger) svg('text', { class: 'warn', x: cx, y: py - 14, 'text-anchor': 'middle' }, tp).textContent = '⚠';
-        tp.addEventListener('click', (e) => { e.stopPropagation(); plug(p.id); });
-        tp.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); plug(p.id); } });
+        tp.addEventListener('click', (e) => { e.stopPropagation(); point(p.id); });
+        tp.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); point(p.id); } });
         ring.set(p.id, [tp]);
       }
     });
@@ -120,14 +130,15 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
       const row = document.createElement('div'), name = document.createElement('button');
       name.className = 'stPart';
       name.textContent = cap(it.name);
-      name.addEventListener('click', () => { specs.textContent = specs.title = specText(it); });
+      name.addEventListener('click', () => { specs.textContent = specs.title = specText(it); if (st.mark) toggleMark(it.id); });
+      partEls.get(it.id).push(name);
       row.append(name);
       for (const p of TEST_POINTS.filter((q) => q.itemId === it.id)) {
         const b = document.createElement('button'), l = pointName(p.id);
         b.className = `stTp${p.danger ? ' danger' : ''}`;
         b.textContent = `${p.danger ? '⚠ ' : ''}${l.startsWith(cap(it.name)) ? l.slice(it.name.length + 1) || 'input' : l}${p.danger ? ' ≈ +46 dBm' : ''}`;
         b.setAttribute('aria-label', `${l}, ${ghz(hzOf(p))}${p.danger ? ', high power, about +46 dBm' : ''}`);
-        b.addEventListener('click', () => plug(p.id));
+        b.addEventListener('click', () => point(p.id));
         ring.get(p.id).push(b);
         row.append(b);
       }
@@ -184,7 +195,9 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
   const expectHz = () => hzOf(TEST_POINTS.find((p) => p.id === st.point));
   const offScreen = (s = state.s) => Math.abs(expectHz() - s.centerHz) > s.spanHz / 2;
 
+  const pickNames = (ids) => ids.map((id) => cap(PICKS.find((p) => p.id === id).name)).join(', ');
   function statusText() {
+    if (st.mark) return st.meterMsg || `Marked faulty: ${st.picks.size ? pickNames([...st.picks]) : 'nothing yet'}. Click a part to mark the part, or a part’s ○ input point to mark the input connector.`;
     if (st.meter) return st.meterMsg || 'Meter on: click a test point to read its DC volts.';
     if (!st.point) return 'Nothing connected';
     const tune = offScreen() && !isInputPort(st.point) ? ' Tune the analyzer to the frequency you expect here.' : '';
@@ -192,7 +205,8 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
   }
 
   function renderStatus() {
-    for (const [id, els] of ring) els.forEach((e) => e.classList.toggle('on', id === st.point));
+    for (const [id, els] of ring) els.forEach((e) => { e.classList.toggle('on', id === st.point); e.classList.toggle('faulty', st.picks.has(pickOf(id))); });
+    for (const [id, els] of partEls) els.forEach((e) => e.classList.toggle('faulty', st.picks.has(id)));
     status.textContent = status.title = statusText();
     drawHookup();
   }
@@ -219,9 +233,8 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
     $('stHpaRow').hidden = !t.askHpa;
     $('stHpa').value = '';
     $('stHpaRes').textContent = '';
-    document.querySelectorAll('#stPicks input').forEach((b) => { b.checked = false; });
     renderLog(); renderStatus();
-    specs.textContent = specs.title = 'Hover over a part to see its specs.';
+    specs.textContent = specs.title = 'Hover over or tap a part on the station diagram to see the part’s specs here.';
     setInputSource(source);
   }
 
@@ -234,6 +247,11 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
     $('damageText').textContent = `${damage.text} ${WHY[damage.cause]}`;
     $('damageNote').textContent = '. Your reading log is kept';
     $('damageDialog').showModal();
+  }
+
+  function point(id) {
+    if (st.mark) return toggleMark(pickOf(id));
+    plug(id);
   }
 
   function plug(id) {
@@ -259,7 +277,7 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
   function logReading() {
     const msg = (t) => { $('stMsg').textContent = t; };
     if (!st.point) return msg('Connect a test point first.');
-    if (isInputPort(st.point)) return msg(`${INPUT_NOTE}.`);
+    if (isInputPort(st.point)) return msg(`${st.note || INPUT_NOTE}.`);
     // setInputSource restarts the sweep, so done counts only sweeps of this connection.
     if (!freshSweep(state.sweep.done)) return msg('Wait for the sweep to finish.');
     if (!state.markers.length) panel.commit({ ...state.s, markers: [{ mode: 'normal', idx: (POINTS - 1) / 2, trace: 0 }] });
@@ -299,7 +317,6 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
     init() {
       draw();
       $('stCase').innerHTML = CASES.map((c, i) => `<option value="${i}">${c.id} · ${c.name}</option>`).join('');
-      $('stPicks').innerHTML = PICKS.map((p) => `<label><input type="checkbox" value="${p.id}"> ${cap(p.name)}</label>`).join('');
       $('stCase').addEventListener('change', (e) => { st.caseIdx = Number(e.target.value); newCase(() => st.caseIdx * 1000 + 1); });
       $('stNew').addEventListener('click', () => newCase(() => Math.floor(Math.random() * 2 ** 32)));
       $('stLogBtn').addEventListener('click', logReading);
@@ -315,11 +332,15 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
         const r = connect(st.caseObj, st.point, { dcBlock: st.dcBlock }, state.sweep.simTimeS);
         if (r.damage) burn(r.damage); else setInputSource(source);
       });
-      $('stMeter').addEventListener('click', (e) => {
-        st.meter = !st.meter; st.meterMsg = '';
-        e.currentTarget.setAttribute('aria-pressed', String(st.meter));
+      // Meter and Mark fault both take over a click on a test point, so only one is on at a time.
+      const setMode = (meter, mark) => {
+        Object.assign(st, { meter, mark, meterMsg: '' });
+        $('stMeter').setAttribute('aria-pressed', String(meter));
+        $('stMark').setAttribute('aria-pressed', String(mark));
         renderStatus();
-      });
+      };
+      $('stMeter').addEventListener('click', () => setMode(!st.meter, false));
+      $('stMark').addEventListener('click', () => setMode(false, !st.mark));
       $('stHpaBtn').addEventListener('click', () => {
         const v = parseFloat($('stHpa').value), c = st.caseObj;
         $('stHpaRes').textContent = !Number.isFinite(v) ? 'Type the level in dBm first.'
@@ -327,10 +348,9 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
           : 'Not yet: read the sample port and add its 40 dB (or set Ref Lvl Offset 40 dB).';
       });
       $('stCheck').addEventListener('click', () => {
-        const picked = [...document.querySelectorAll('#stPicks input:checked')].map((b) => b.value);
-        const r = checkAnswer(st.caseObj, picked, state.log.map((x) => x.id)), nm = (ids) => ids.map((id) => PICKS.find((p) => p.id === id).name).join(', ');
+        const r = checkAnswer(st.caseObj, [...st.picks], state.log.map((x) => x.id)), nm = pickNames;
         $('stResult').textContent = r.done ? `Case solved. ${nm(r.correct)}.`
-          : [r.correct.length && `Right: ${nm(r.correct)}.`, r.wrong.length && `Not the fault: ${nm(r.wrong)}.`, r.hint].filter(Boolean).join(' ') || 'Pick the faulty parts, then Check.';
+          : [r.correct.length && `Right: ${nm(r.correct)}.`, r.wrong.length && `Not the fault: ${nm(r.wrong)}.`, r.hint].filter(Boolean).join(' ') || 'Turn on Mark fault, click the faulty parts on the station diagram, then press Check.';
       });
       newCase(() => 1);
     },

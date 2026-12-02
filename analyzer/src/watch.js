@@ -94,7 +94,7 @@ const describe = (e) => `${TYPE_LABEL[e.type]}${e.carrierId ? ` (carrier ${e.car
 export function resultLines(timeline, r) {
   return timeline.map((e) => {
     const m = r.matched.find((x) => x.event === e), w = r.wrongCarrier.find((x) => x.event === e);
-    const tail = m ? ` — you: ${mmss(m.pick.approxS)}${e.carrierId ? ` carrier ${m.pick.carrierId}` : ''}`
+    const tail = m ? ` — you: ${mmss(m.pick.approxS)}${e.carrierId ? ` carrier ${m.pick.carrierId}` : ''}${m.pick.approxS - e.atS > MATCH_S ? ' (late)' : ''}`
       : w ? ` — right event, wrong carrier: you said ${w.pick.carrierId ? `carrier ${w.pick.carrierId}` : 'no carrier'}` : ' (missed)';
     return `${mmss(e.atS)} ${describe(e)}${tail}`;
   });
@@ -132,7 +132,7 @@ export function mountWatch({ state, panel, setInputSource }) {
     const r = checkReport(w.timeline, w.picks), out = $('wResult');
     const line = (cls, text) => Object.assign(document.createElement('div'), { className: cls, textContent: text });
     out.replaceChildren(
-      line('ok', `Matched ${r.matched.length} of ${w.timeline.length}. Missed ${r.missed.length}. Extra ${r.extra.length}.`),
+      line('ok', `Matched ${r.matched.length} of ${w.timeline.length}. Missed ${r.missed.length}. Extra ${r.extra.length}. Seen again ${r.repeats.length}.`),
       ...r.extra.map((p) => line('bad', `Extra: ${mmss(p.approxS)} ${TYPE_LABEL[p.type]}`)),
       ...r.repeats.map((p) => line('ok', `Seen again: ${mmss(p.approxS)} ${TYPE_LABEL[p.type]}`)),
       line('hd', 'What happened:'),

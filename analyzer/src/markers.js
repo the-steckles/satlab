@@ -1,4 +1,4 @@
-import { POINTS } from './settings.js';
+﻿import { POINTS } from './settings.js';
 import { ENBW } from './engine.js';
 
 const lin = (db) => 10 ** (db / 10);
@@ -21,11 +21,12 @@ export function nextPeakIndex(trace, fromIdx, excursionDb = 6) {
 }
 
 // The deep dips of a dB-scaled noise floor make 6 dB noise "peaks", so a peak must also clear the noise floor
-// (the median point) by this much. It stands in for a Keysight peak threshold set just above the noise floor.
+// (the 20th-percentile point, which stays on the noise floor even when carriers fill most of the screen) by this much.
+// It stands in for a Keysight peak threshold set just above the noise floor.
 const PEAK_OVER_FLOOR_DB = 12;
 const thresholdDb = (trace) => {
   const v = trace.filter(Number.isFinite).sort((a, b) => a - b);
-  return v.length ? v[v.length >> 1] + PEAK_OVER_FLOOR_DB : Infinity;
+  return v.length ? Math.min(v[v.length >> 1], v[Math.floor(v.length * 0.2)] + 6) + PEAK_OVER_FLOOR_DB : Infinity;
 };
 
 // Keysight's Next Pk Right: the nearest peak to the right that rises excursionDb above the lowest point since the marker.

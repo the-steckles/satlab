@@ -1,4 +1,4 @@
-import { checkInput, mulberry32 } from './engine.js';
+﻿import { checkInput, mulberry32 } from './engine.js';
 import { DC_BLOCK_LOSS_DB } from './settings.js';
 
 const G = 1e9;
@@ -36,7 +36,7 @@ export const CHAIN = [
 
 const LNA_NOISE_DBM_HZ = -118, DC_VOLTS = 15, OPEN_POINTS = ['lna:out', 'rxc:end', 'dnc:in'];
 const OPEN_NOTE = 'The line is open, so the LNA has no power';
-export const INPUT_NOTE = 'An input port has no signal coming out of it. Measure the cable end or output that feeds it';
+export const INPUT_NOTE = 'The analyzer shows only the noise floor here, because an input port has no signal coming out of the input port. To read what reaches the part, connect to the end of the cable that feeds the part';
 
 // Every point in chain order, with its healthy level. The coupler's sample port is a branch, but the path is linear after it.
 const POINTS = [];
@@ -148,39 +148,43 @@ export function makeCase(template, rand) {
   const pool = [...template.faults];
   const faults = [];
   for (let n = template.pick ?? pool.length; n > 0; n--) {
-    const { kind, itemId, dbMin, dbMax } = pool.splice(Math.floor(rand() * pool.length), 1)[0];
-    faults.push({ itemId, kind, db: Math.round((dbMin + rand() * (dbMax - dbMin)) * 10) / 10 });
+    const { kind, itemIds, dbMin, dbMax } = pool.splice(Math.floor(rand() * pool.length), 1)[0];
+    // Each variant picks the faulty part, never one that already has a fault.
+    const free = itemIds.filter((id) => !faults.some((f) => f.itemId === id));
+    faults.push({ itemId: free[Math.floor(rand() * free.length)], kind, db: Math.round((dbMin + rand() * (dbMax - dbMin)) * 10) / 10 });
   }
   const lnaType = template.lnaType === 'random' ? (rand() < 0.5 ? 'dcOverCoax' : 'separate') : template.lnaType ?? 'separate';
   return { id: template.id, faults, lnaType, showExpected: template.showExpected, seed: Math.floor(rand() * 2 ** 32) };
 }
 
+// The parts each fault kind can land on. New variant picks one at random.
+const CABLES = CHAIN.filter((it) => it.kind === 'cable').map((it) => it.id);
+const COMPONENTS = CHAIN.filter((it) => it.kind === 'component' && it.id !== 'modem').map((it) => it.id);
 // Large enough that turning the HPA up a little could not hide it.
-const IF_CABLE = { kind: 'cableLoss', itemId: 'ifc1', dbMin: 15, dbMax: 20 };
-const UPC_GAIN = { kind: 'lowGain', itemId: 'upc', dbMin: 8, dbMax: 12 };
-const XLT_CONN = { kind: 'connector', itemId: 'xlt', dbMin: 8, dbMax: 12 };
-const RX_CABLE = { kind: 'cableLoss', itemId: 'rxc', dbMin: 6, dbMax: 10 };
-const LNA_GAIN = { kind: 'lowGain', itemId: 'lna', dbMin: 8, dbMax: 12 };
+const CABLE_LOSS = { kind: 'cableLoss', itemIds: CABLES, dbMin: 15, dbMax: 20 };
+const BAD_CONNECTOR = { kind: 'connector', itemIds: COMPONENTS, dbMin: 8, dbMax: 12 };
+const RX_CABLE = { kind: 'cableLoss', itemIds: ['rxc'], dbMin: 6, dbMax: 10 }; // case 4 is about the DC-carrying Rx cable
+const LOW_GAIN = { kind: 'lowGain', itemIds: COMPONENTS, dbMin: 8, dbMax: 12 };
 
 export const CASES = [
-  { id: 1, name: 'Weak signal', showExpected: true, autoTune: true, faults: [IF_CABLE],
+  { id: 1, name: 'Weak signal', showExpected: true, autoTune: true, faults: [CABLE_LOSS],
     text: 'The loopback signal comes back too weak. Probe along the path and log each level. Compare each reading with the Expected column in the reading log to the right. The level drops where the fault is. Expected already allows for coupler and tee ports, so compare readings as they are.' },
-  { id: 2, name: 'Weak signal again', showExpected: true, autoTune: true, askHpa: true, faults: [UPC_GAIN],
+  { id: 2, name: 'Weak signal again', showExpected: true, autoTune: true, askHpa: true, faults: [LOW_GAIN],
     text: 'Weak again, with a different fault. Probe, log and compare with Expected. Also report the HPA output in the box below. The HPA output is too hot to connect to, so work from the coupler sample port.' },
-  { id: 3, name: 'Level jumps', showExpected: true, faults: [XLT_CONN],
-    text: 'The level keeps jumping. Watch the trace live at each point and log it several times: the log keeps the lowest and highest reading. Where does it start?' },
+  { id: 3, name: 'Level jumps', showExpected: true, faults: [BAD_CONNECTOR],
+    text: 'The level keeps jumping. Watch the trace live at each point and log each point several times, because the reading log keeps the lowest and highest reading. A level that jumps points to a loose connector. A level that is steadily low points to a weak part. Where does the jumping start?' },
   { id: 4, name: 'No Expected column', showExpected: false, faults: [RX_CABLE], lnaType: 'dcOverCoax',
     text: 'No Expected column: work the levels out from the part specs. This LNA gets 15 V DC up the Rx cable, so opening that cable unpowers the LNA. Instead, compare the two test tees on the Rx cable, with the DC block in. The Meter button, in the bar under the station diagram, shows where DC is.' },
-  { id: 5, name: 'Specs only', showExpected: false, faults: [LNA_GAIN], lnaType: 'separate',
-    text: 'No Expected column. Find the fault from the part specs: hover over the parts.' },
-  { id: 6, name: 'Two faults', showExpected: false, faults: [IF_CABLE, UPC_GAIN, XLT_CONN, RX_CABLE, LNA_GAIN], pick: 2, lnaType: 'random',
-    text: 'Two faults at once, and the LNA may be powered over its cable. Find both and tick both.' },
+  { id: 5, name: 'Specs only', showExpected: false, faults: [LOW_GAIN], lnaType: 'separate',
+    text: 'No Expected column. Find the fault from the part specs. Hover over or tap each part on the station diagram, and the partâ€™s specs show in the bar under the station diagram.' },
+  { id: 6, name: 'Two faults', showExpected: false, faults: [CABLE_LOSS, LOW_GAIN, BAD_CONNECTOR, RX_CABLE], pick: 2, lnaType: 'random',
+    text: 'Two faults at once, and the LNA may be powered over its cable. Find both faults and mark both faults.' },
 ];
 
 export function checkAnswer(c, picked, loggedIds = []) {
   const names = c.faults.map(faultId);
   const correct = picked.filter((id) => names.includes(id)), wrong = picked.filter((id) => !names.includes(id));
-  const done = names.every((id) => picked.includes(id));
+  const done = !wrong.length && names.every((id) => picked.includes(id)); // marking every part is no answer
   let hint = null;
   if (wrong.length) {
     // Faults not yet named, connectors held bad: a jump in (faulty - expected) between logged neighbours brackets one.

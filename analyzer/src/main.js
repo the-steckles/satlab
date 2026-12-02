@@ -68,7 +68,7 @@ export const state = {
 const see = (e) => { if (state.tab === 'learn') state.seen.add(e); };
 
 export function restartSweep() {
-  Object.assign(state.sweep, { idx: 0, elapsed: 0, done: 0, running: true });
+  Object.assign(state.sweep, { idx: 0, elapsed: 0, done: 0, running: true, writtenS: state.sweep.simTimeS });
   state.traces.forEach((t, k) => { if (state.s.traces[k].mode !== 'view') t.fill(NaN); }); // View traces are frozen
 }
 
@@ -149,6 +149,7 @@ function write(i0, i1, winS) {
     for (let i = i0; i < i1; i++) t[i] = combine(tr.mode, sweep.done ? t[i] : null, data[i - i0], n, c.avgType);
   });
   sweep.idx = i1;
+  sweep.writtenS = sweep.simTimeS;
 }
 
 function advance(now) {
@@ -165,7 +166,8 @@ function advance(now) {
   const target = c.type === 'fft'
     ? segEdge(Math.floor(elapsed / (c.displaySweepS / c.segments)), s, c) // whole segments, one per capture
     : Math.min(POINTS, Math.floor((elapsed / c.displaySweepS) * POINTS));
-  if (target > sweep.idx) write(sweep.idx, target, simDt);
+  // The window runs from the last write, so frames that wrote no point still have their time covered.
+  if (target > sweep.idx) write(sweep.idx, target, sweep.simTimeS - (sweep.writtenS ?? sweep.simTimeS - simDt));
   if (sweep.idx < POINTS) return;
   sweep.done++; sweep.total++;
   sweepEvents(s, c).forEach(see);

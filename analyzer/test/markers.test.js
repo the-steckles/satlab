@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULTS, POINTS, couple } from '../src/settings.js';
 import { mulberry32, sweepRange, combine } from '../src/engine.js';
+import { TRANSPONDER, watchInput } from '../src/watch.js';
 import { peakIndex, nextPeakIndex, nextPeakLeft, nextPeakRight, freqOf, noiseMarkerDbmHz, channelPowerDbm } from '../src/markers.js';
 
 const trace = (over, signals) => {
@@ -40,6 +41,17 @@ test('Next Pk Right and Left hop straight between two tones over a noisy floor',
     const left = t.indexOf(Math.max(...t.slice(0, 500))), right = t.indexOf(Math.max(...t.slice(500)));
     assert.ok(near(nextPeakRight(t, left), f + 20e3), `${rbwHz} ${det} seed ${seed}: right landed at ${freqOf(nextPeakRight(t, left), s)}`);
     assert.ok(near(nextPeakLeft(t, right), f), `${det} seed ${seed}: left landed at ${freqOf(nextPeakLeft(t, right), s)}`);
+  }
+});
+
+test('Next Pk Right finds the first carrier when carriers fill most of the screen', () => {
+  // On the Watch transponder at 20 MHz span the median point sits on a carrier, so a median floor hid carrier 3.
+  const c3 = TRANSPONDER.carriers[2];
+  for (let seed = 1; seed <= 10; seed++) {
+    const s = { ...DEFAULTS, centerHz: TRANSPONDER.centerHz, spanHz: 20e6 };
+    const t = sweepRange(s, couple(s), watchInput([], 0), 0, POINTS, mulberry32(seed));
+    const hz = freqOf(nextPeakRight(t, 0), s);
+    assert.ok(Math.abs(hz - c3.freqHz) <= c3.symbolRateHz * 0.6, `seed ${seed}: landed at ${hz}`);
   }
 });
 

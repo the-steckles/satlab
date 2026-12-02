@@ -82,6 +82,9 @@ test('a drop reported a minute late still matches, and each repeat of a burst is
   assert.deepEqual(r.matched.map((m) => [m.event.type, m.pick.approxS]), [['drop', 120], ['burst', 121]]);
   assert.deepEqual(r.repeats.map((p) => p.approxS), [141]);
   assert.equal(r.extra.length, 0);
+  const lines = resultLines(t, r);
+  assert.match(lines[0], /you: 02:00 carrier 1 \(late\)$/);
+  assert.doesNotMatch(lines[1], /late/);
 });
 
 test('a drop reported on the wrong carrier is not a match', () => {
