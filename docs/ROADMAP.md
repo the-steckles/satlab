@@ -14,7 +14,7 @@ Each lab sets up the next. Next is part 3: reworking all the labs for the broade
 |---|-----|--------|--------------|
 | 1 | Spectrum Analyzer Lab | Live | What every analyzer setting does: RBW, VBW, detectors, attenuation, preamp, swept and FFT, with a bench, a station to troubleshoot and a transponder to watch |
 | 2 | Peaker | Live | Pointing, peaking, side lobes, auto-peak, step-track, daily satellite motion |
-| 3 | Mixer Lab | Live | Mixing products, images, spurs, compression and intermodulation through a full link |
+| 3 | Mixer Lab | Live | Mixing products, images, spurs, compression and intermodulation through a full link, and a C-band receive site with 5G and radar interference |
 | 4 | Link Budget Lab | Live | Where Es/N0 comes from before anything disturbs it, and choosing backoff and MODCOD |
 | 5 | Interference Lab | Live | Interference types, power robbing, ALC, rain, mispointing, cross-pol, adjacent satellites and the operator's response |
 | 6 | DVB-S2 Overlay Lab | Live | Receiver lock states, capture by a stronger signal, monitoring and content authentication |
@@ -35,7 +35,6 @@ Still open, from the [second review round](reviews/2026-11-22-round-2/README.md)
   - In very narrow spans the frequency labels at the left edge of the screen can run together.
   - The Station never warns to mute the HPA before its output is opened.
   - In Watch, a report on the wrong carrier long after a drop still counts as "right event, wrong carrier", not as an extra.
-- Link Budget still imports Peaker's antenna and path-loss code. Move it into `lib/` if a third lab needs it.
 - SatLab-1 and the TWTA are not unified across labs. Their differences are stated on screen.
 - Not tested on real hardware, real phones or screen readers.
 

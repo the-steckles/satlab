@@ -9,6 +9,7 @@ import { floorCheck } from '../src/learn.js';
 import { SPOT_IDS } from '../src/screen.js';
 import { CASES as STATION_CASES } from '../src/station.js';
 import { readFileSync } from 'node:fs';
+import { learnerTextFaults } from '../../lib/learner-text.js';
 
 const F = 1.0312e9;
 const idx = (f, s) => Math.round(((f - (s.centerHz - s.spanHz / 2)) / s.spanHz) * (POINTS - 1));
@@ -250,10 +251,8 @@ const learnerTexts = () => [
 
 test('learner text has no semicolons, no grid or middle line, and never says just "the floor" or "the noise"', () => {
   for (const [name, t] of learnerTexts()) {
-    assert.ok(!t.includes(';'), `${name} has a semicolon`);
+    assert.deepEqual(learnerTextFaults(t), [], name);
     assert.doesNotMatch(t, /\bgrid\b|middle line/i, name);
-    assert.doesNotMatch(t, /(?<!noise )\bfloor\b/i, `${name}: say "the noise floor"`);
-    assert.doesNotMatch(t, /\bthe noise\b(?! floor| marker| figure|-like| power| softkey)|\bnoise level/i, `${name}: say "the noise floor"`);
   }
 });
 

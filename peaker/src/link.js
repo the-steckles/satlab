@@ -2,13 +2,9 @@
 const C_M_S = 299792458;
 const BOLTZMANN_DBW = -228.6;
 
-export const fsplDb = (rangeKm, freqMHz) => 32.45 + 20 * Math.log10(freqMHz) + 20 * Math.log10(rangeKm);
+import { atmosphericLossDb, fsplDb } from '../../lib/path.js';
 
-// shortcut: clear-sky zenith loss by frequency, replace with ITU-R P.676 if weather is ever modeled.
-export function atmosphericLossDb(freqMHz, elDeg) {
-  const zenith = freqMHz < 10000 ? 0.05 : freqMHz < 15000 ? 0.12 : 0.4;
-  return zenith / Math.sin((Math.max(elDeg, 3) * Math.PI) / 180);
-}
+export { atmosphericLossDb, fsplDb };
 
 export function systemTempK(freqMHz) {
   if (freqMHz < 1000) return 400;

@@ -55,12 +55,13 @@
   .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
   dl { display:grid; grid-template-columns:1fr auto; gap:3px 10px; margin:0; font:12px ui-monospace, Consolas, monospace; }
   dt { color:var(--muted); } dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
-  #lessonTitle { font-size:15px; margin:0 0 4px; }
+  #lessonTitle, #siteLessonTitle { font-size:15px; margin:0 0 4px; }
   #lessonText { margin:0 0 8px; font-size:13px; min-height:112px; }
+  #siteLessonText { margin:0 0 8px; font-size:13px; }
   .lessonNav { display:flex; align-items:center; gap:6px; }
   .lessonNav button { width:auto; margin:0; }
-  #lessonRestore { width:auto; margin:4px 0 8px; }
-  #lessonPos { flex:1; text-align:center; color:var(--muted); font-size:12px; }
+  #lessonRestore, #siteLessonRestore { width:auto; margin:4px 0 8px; }
+  #lessonPos, #siteLessonPos { flex:1; text-align:center; color:var(--muted); font-size:12px; }
   .note { font-size:12px; color:var(--muted); margin:6px 0 0; }
   .tableWrap { max-height:300px; overflow:auto; }
   table { width:100%; border-collapse:collapse; font:12px ui-monospace, Consolas, monospace; }
@@ -68,6 +69,46 @@
   td { text-align:right; padding:3px 6px; border-bottom:1px solid #1c2730; white-space:nowrap; font-variant-numeric:tabular-nums; }
   th:first-child, td:first-child { text-align:left; }
   td i { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:5px; }
+  body[data-scene=site] main { display:none; }
+  #siteBox { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:10px; padding:10px; align-items:start; background:none; border:0; border-radius:0; }
+  .siteCol { display:flex; flex-direction:column; gap:10px; min-width:0; }
+  #siteChain { display:flex; flex-wrap:wrap; align-items:stretch; gap:4px; }
+  #siteChain > * { flex:1 1 90px; width:auto; margin:0; padding:5px 6px; text-align:left; font-size:12px; line-height:1.25; }
+  #siteChain .chainItem { color:var(--text); border:1px solid var(--line); border-radius:4px; background:#1b2732; }
+  #siteChain .chainItem select { padding:2px 4px; font-size:12px; }
+  #siteChain small { display:block; color:var(--muted); font:11px ui-monospace, Consolas, monospace; white-space:nowrap; }
+  #siteChain button.active small { color:#06231d; }
+  .badge { display:inline-block; margin-top:2px; padding:0 4px; border-radius:3px; background:var(--warn); color:#1a1205; font-size:10px; font-weight:600; }
+  .note.warn { color:var(--warn); }
+  #siteStage h3, .card h3 { font-size:13px; margin:10px 0 6px; }
+  .siteFields { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:0 8px; }
+  #siteReset, #siteAddCarrier { width:auto; margin-top:8px; }
+  #siteTabs { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:10px; }
+  #siteTabs button { width:auto; flex:1 1 100px; margin:0; font-size:12px; }
+  #siteTabs small { display:block; font-size:11px; opacity:.8; }
+  #siteSpectrum { height:320px; }
+  #siteTimeline { height:66px; margin-bottom:8px; }
+  #siteRadarPickBox { display:block; margin-bottom:10px; font-size:12px; }
+  #siteRadarPickBox[hidden] { display:none; }
+  #siteRadarPick { width:auto; max-width:100%; margin:4px 0 0; display:block; }
+  #siteChain .chainItem.active { border-color:var(--accent); }
+  .scrollX { overflow-x:auto; }
+  td input, td select { width:auto; margin:0 2px 0 0; padding:2px 4px; }
+  td input[type=number] { width:4.6em; }
+  #siteCarrierBox td, #siteCarrierBox th { padding:3px 4px; }
+  .f { cursor:help; text-decoration:underline dotted; text-underline-offset:2px; }
+  .formula { color:var(--text); overflow-wrap:anywhere; }
+  .verdict { margin:0 0 8px; font-weight:600; }
+  .verdict.pass { color:var(--accent); } .verdict.fail { color:var(--warn); }
+  #siteRejection { margin:0; padding-left:18px; font-size:13px; }
+  #siteRejection li { margin-bottom:4px; }
+  .addRow { display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px; }
+  .addRow label { flex:1 1 180px; margin:0; } .addRow button { width:auto; }
+  .card { border-top:1px solid var(--line); margin-top:10px; padding-top:4px; }
+  .cardHead { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .cardHead button { width:auto; margin:0; }
+  .card dl { margin-top:4px; }
+  @media (max-width:1180px) { #siteBox { grid-template-columns:minmax(0,1fr); padding:10px 16px; } #siteSpectrum { height:280px; } }
   @media (max-width:720px) { nav { flex-wrap:wrap; overflow-x:visible; } }
   @media (max-width:1180px) {
     main { grid-template-columns:minmax(0,1fr); padding:10px 16px; }
@@ -204,6 +245,71 @@
     </section>
   </div>
 </main>
+<section id="siteBox" hidden>
+  <div class="siteCol">
+    <section id="siteLessonBox">
+      <h2>Guided experiment: C-band site</h2>
+      <h3 id="siteLessonTitle"></h3>
+      <p id="siteLessonText" aria-live="polite"></p>
+      <p class="note" id="siteLessonChanged" hidden>You changed this setup, so the text may not match. <button id="siteLessonRestore">Restore lesson settings</button></p>
+      <div class="lessonNav">
+        <button id="siteLessonBack">Back</button>
+        <span id="siteLessonPos"></span>
+        <button id="siteLessonNext">Next</button>
+      </div>
+    </section>
+    <section id="siteChainBox">
+      <h2>C-band site chain: choose a stage to edit</h2>
+      <div id="siteChain" role="group" aria-label="Site stages"></div>
+      <div id="siteChainNotes"></div>
+      <div id="siteStage"></div>
+      <button id="siteReset">Reset the site</button>
+    </section>
+    <section id="siteSpecBox">
+      <div id="siteTabsBox"><h2>Radar time state</h2>
+        <canvas id="siteTimeline" role="img" aria-label="One row per radar over one scan period: side-lobe pulses throughout and one main-beam dwell, then how often each pair of radars pulses together"></canvas>
+        <div id="siteTabs" role="group" aria-label="Radar time states"></div>
+        <label id="siteRadarPickBox" hidden>Radar shown <select id="siteRadarPick"></select></label></div>
+      <div class="plotHead">
+        <h2>Spectrum</h2>
+        <label>Point <select id="siteNode"></select></label>
+      </div>
+      <canvas id="siteSpectrum" role="img" aria-label="Spectrum at the chosen point, with each signal drawn as a band at its level per MHz"></canvas>
+      <div class="legend" id="siteLegend"></div>
+      <p class="note">The shaded band is the receive band. The dashed line is the noise floor in 1 MHz.</p>
+    </section>
+  </div>
+  <div class="siteCol">
+    <section id="siteCarrierBox">
+      <h2>Carriers</h2>
+      <p id="siteVerdict" class="verdict"></p>
+      <div class="scrollX" tabindex="0" role="region" aria-label="Carriers">
+        <table><thead id="siteCarrierHead"></thead><tbody id="siteCarriers"></tbody></table>
+      </div>
+      <p class="note" id="siteCarrierNote"></p>
+      <p class="note formula" aria-live="polite">Tap or hover any underlined number to see its formula.</p>
+      <button id="siteAddCarrier">Add a carrier</button>
+    </section>
+    <section id="siteRejectionBox">
+      <h2>Rejection needed</h2>
+      <ul id="siteRejection"></ul>
+    </section>
+    <section id="siteInterfererBox">
+      <h2>Interferers</h2>
+      <div class="addRow"><label>Preset or custom type <select id="sitePreset"></select></label><button id="siteAddInterferer">Add an interferer</button></div>
+      <p class="note" id="siteNoInterferers">No interferers yet. Choose a preset or a custom type above and add it.</p>
+      <div id="siteInterferers"></div>
+      <p class="note formula" aria-live="polite">Tap or hover any underlined number to see its formula.</p>
+    </section>
+    <section id="siteProductBox">
+      <h2>Products and spurs in the 950 to 1750 MHz IF band</h2>
+      <div class="scrollX tableWrap" tabindex="0" role="region" aria-label="Products and spurs">
+        <table><thead><tr><th>Origin</th><th>Stage</th><th>When</th><th>IF (MHz)</th><th>BW (MHz)</th><th>Level (dBm)</th><th>Carrier hit</th></tr></thead><tbody id="siteProducts"></tbody></table>
+      </div>
+      <p class="note formula" aria-live="polite">Tap or hover any underlined number to see its formula.</p>
+    </section>
+  </div>
+</section>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>
