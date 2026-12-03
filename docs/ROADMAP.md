@@ -2,13 +2,21 @@
 
 SatLab is one repo and one static site at [satlab.steckley.xyz](https://satlab.steckley.xyz), with each simulator on its own page. Code moves into `lib/` only once a second simulator needs it.
 
-Audience (since 2026-11-30): anyone with very basic RF fundamentals, building step by step up to a working technician's level, with clear links between ideas. Explain concepts plainly, and keep equations available without requiring them. The Spectrum Analyzer Lab is written this way. The other labs were written for working RF and satcom technicians, and part 3 reworks them.
+Audience (since 2026-11-30): anyone with very basic RF fundamentals, building step by step up to a working technician's level, with clear links between ideas. Explain concepts plainly, and keep equations available without requiring them.
+
+The change of audience is a three-part effort:
+
+1. **Part 1, done:** the Peaker analyzer controls, so Peaker's analyzer behaves like the real one the new lab teaches: Auto RBW, click to center, drag to zoom and azimuth labels. Deployed on 2026-12-02 in PR #1.
+2. **Part 2, done:** the Spectrum Analyzer Lab, the first lab written for the new audience, now lab 1. Deployed on 2026-12-02 in PR #1.
+3. **Part 3, next:** reworking the other labs, which were written for working RF and satcom technicians, so each builds on the one before with no gaps. It gets its own design session before any work starts.
+
+Between parts 2 and 3, the Mixer Lab gained a C-band receive site with 5G and radar interference (PRs #3 to #5). That scene is written in the new style, but the rest of the Mixer Lab still waits for part 3.
 
 Bugs and inaccuracies are tracked as [GitHub issues](https://github.com/the-steckles/satlab/issues). Every lab links there from its header.
 
 ## Labs
 
-Each lab sets up the next. Next is part 3: reworking all the labs for the broader audience.
+Each lab sets up the next. Next is part 3, the audience rework described above.
 
 | # | Lab | Status | What it adds |
 |---|-----|--------|--------------|
@@ -30,7 +38,7 @@ The Photonics Lab's steps, text and depth are set after the part 3 rework, so th
 
 Field Troubleshooter is marked "Still in work" on the site because it has known bugs. The flag is `inWork` in `lib/suite.js`, with a matching badge in the root `index.html`.
 
-Design notes for the larger labs are in `mixers-plan.md`, `interference-plan.md` and `dvbs2-plan.md`. The Spectrum Analyzer Lab and the Peaker analyzer controls have their designs in `superpowers/specs/` and their build plans in `superpowers/plans/`. Independent reviews and their fixes are in `reviews/`.
+Design notes for the larger labs are in `mixers-plan.md`, `interference-plan.md` and `dvbs2-plan.md`. The Spectrum Analyzer Lab, the Peaker analyzer controls, the Mixer Lab's C-band site and the planned Photonics Lab have their designs in `superpowers/specs/`, and the built ones have their plans in `superpowers/plans/`. The public documents behind the C-band site's radar values are in `sources/`, and the site's modeling limits are listed in the main README. Independent reviews and their fixes are in `reviews/`.
 
 ## Known open items
 
@@ -43,6 +51,7 @@ Still open, from the [second review round](reviews/2026-11-22-round-2/README.md)
   - In very narrow spans the frequency labels at the left edge of the screen can run together.
   - The Station never warns to mute the HPA before its output is opened.
   - In Watch, a report on the wrong carrier long after a drop still counts as "right event, wrong carrier", not as an extra.
+- Mixer C-band site: carrier labels on the spectrum can overlap when carriers sit close together, and the radar elevation curve is read by eye from a chart (about ±2 dB). Its full list of modeling limits is in the main README.
 - SatLab-1 and the TWTA are not unified across labs. Their differences are stated on screen.
 - Not tested on real hardware, real phones or screen readers.
 
