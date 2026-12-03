@@ -281,7 +281,11 @@ export function mountSite({ suite, onLessonChange }) {
       ? `The ${names.get(e.radars[0])} main beam passes for about ${fmt(e.dwellMs, 0)} ms = beamwidth ÷ 360 × scan period, once every scan period ÷ share of rotations that sweep the dish = ${fmt(e.everyS)} s.`
       : `${pickName(e.state)}: overlap share = duty × duty × beam shares = ${pctText(e.share)}. Overlaps per second = PRF × PRF × (pulse + pulse) × beam shares = ${e.perS.toPrecision(3)}. `
         + `Each lasts pulse × pulse ÷ (pulse + pulse) = ${fmt(e.us, 2)} µs. A beam share is the main-beam share of time for a main beam, and 1 minus that for a side lobe. Assumption: the pulse timings and rotations drift past each other.`);
-    return cell(events.map(named).join('. '), `${events.map(why).join(' ')} Main-beam passes and overlaps never fail the site.`);
+    // Most frequent first, and only three in the cell, so a crowded site stays readable. The formula lists them all.
+    const rate = (e) => (e.kind === 'main' ? 1 / e.everyS : e.perS);
+    const sorted = [...events].sort((a, b) => rate(b) - rate(a)), more = sorted.length - 3;
+    const shown = `${sorted.slice(0, 3).map(named).join('. ')}${more > 0 ? `. And ${more} more. Tap or hover this cell to see every outage` : ''}`;
+    return cell(shown, `${more > 0 ? `${sorted.map(named).join('. ')}. ` : ''}${sorted.map(why).join(' ')} Main-beam passes and overlaps never fail the site.`);
   }
 
   function renderCarriers(runs, r, verdict) {

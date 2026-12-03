@@ -129,7 +129,6 @@ test('two radars: the overlap is reported as an event and never fails the site',
     assert.deepEqual(e.radars, ['a', 'w']);
     near(e.us, 1.54, 0.01);
     assert.match(e.text, /for about 1\.5 µs, 82 times a second$/);
-    assert.equal(c.worst.both.state, 'both:a+w');
     assert.equal(c.pass, ['clear', 'side:a', 'side:w'].every((st) => runs[st].carriers.find((x) => x.id === c.id).state === 'locked'));
   }
 });
@@ -143,7 +142,7 @@ test('rejection needed: a radar is only attenuated in the states where it sends'
     const [st, id] = key.split('|');
     if (id !== 'macro5g') assert.ok(stateRadars(st).includes(id), key);
   }
-  assert.ok([...memo.keys()].some((k) => k.endsWith('|a|' + k.split('|')[2]) && k.startsWith('side:a')), 'the ASR-11 is searched in its own pulse');
+  assert.ok([...memo.keys()].some((k) => k.startsWith('side:a|a|')), 'the ASR-11 is searched in its own pulse');
 });
 
 test('step 6: two CW signals make an im3 at 4020 MHz that costs the carrier there margin', () => {

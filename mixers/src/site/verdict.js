@@ -19,18 +19,17 @@ function event(site, s, rx) {
 }
 
 // runs: { state: runSite(site, state) } for every state, when the caller already has them.
-// Each carrier gets its receiver state per site state, the worst state of each kind, and the events the verdict reports.
+// Each carrier gets its receiver state per site state and the events the verdict reports.
 export function siteVerdict(site, runs = allRuns(site)) {
   const keep = judged(site);
   const carriers = runs.clear.carriers.map((row, k) => {
-    const byState = {}, worst = {}, events = [];
+    const byState = {}, events = [];
     for (const [s, r] of Object.entries(runs)) {
-      const x = r.carriers[k], kind = stateKind(s);
+      const x = r.carriers[k];
       byState[s] = x.state;
-      if (!worst[kind] || x.marginDb < worst[kind].marginDb) worst[kind] = { state: s, rx: x.state, marginDb: x.marginDb };
       if (!keep.includes(s) && x.state !== 'locked') events.push(event(site, s, x.state));
     }
-    return { id: row.id, pass: keep.every((s) => byState[s] === 'locked'), byState, worst, events };
+    return { id: row.id, pass: keep.every((s) => byState[s] === 'locked'), byState, events };
   });
   return { pass: carriers.every((c) => c.pass), carriers };
 }
