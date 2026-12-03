@@ -23,7 +23,11 @@ export const RANGES = {
 const CHOICES = { 'carrier.modcod': Object.keys(MODCODS), 'interferer.elPattern': ['fan', 'pencil'] };
 
 // A custom interferer's template comes from its type, every other one's from its preset.
-export const interfererDefault =(preset, n, type) => ({ id: `${preset}-${n}`, preset, ...(preset === 'custom' ? CUSTOM_TYPES[type] : PRESETS[preset]), distanceM: 2000, bearingDeg: 90, heightM: 30, extraLossDb: 0, polLossDb: 3 });
+// A radar preset carries its own typical tower height, every other source starts at 30 m.
+export const interfererDefault = (preset, n, type) => {
+  const t = preset === 'custom' ? CUSTOM_TYPES[type] : PRESETS[preset];
+  return { id: `${preset}-${n}`, preset, ...t, distanceM: 2000, bearingDeg: 90, heightM: t.heightM ?? 30, extraLossDb: 0, polLossDb: 3 };
+};
 const knownInterferer = (i) => i && typeof i.preset === 'string' && (i.preset === 'custom' ? typeof i.type === 'string' && Object.hasOwn(CUSTOM_TYPES, i.type) : Object.hasOwn(PRESETS, i.preset));
 const OPTIONAL = ['feedDbm'];
 

@@ -41,24 +41,38 @@ export const PRESETS = {
   macro5g: { type: '5g', fMHz: 3750, bwMHz: 100, peakEirpDbm: dbmW(1640) + 20, crestDb: 8, oobeDbmPerMHz: -13, towardSiteDb: 0 },
   // assumption: 3GPP TS 38.104 Local Area BS class, 24 dBm per connector (from memory, not re-fetched), plus 6 dBi antenna.
   small5g: { type: '5g', fMHz: 3750, bwMHz: 100, peakEirpDbm: 30, crestDb: 8, oobeDbmPerMHz: -13, towardSiteDb: 0 },
-  // 1.1 MW, 1 us, about 1 kHz PRF, 12.5 rpm (4.8 s), 1.4 deg: MIT Lincoln Laboratory ATC reports.
-  // assumption: 34 dBi gain, and the ASR-11 elevation curve and 0 deg tilt, since no ASR-9 antenna sheet was found.
-  asr9: { type: 'radar', fMHz: 2800, bwMHz: 1, peakEirpDbm: dbmW(1.1e6) + 34, pulseUs: 1, prfHz: 1000, scanPeriodS: 4.8, beamwidthDeg: 1.4, sidelobeDb: -25, towardSiteDb: 0,
-    scanRotations: 1, hitRotations: 1, elPattern: 'fan', tiltDeg: 0 },
-  // 25 kW, 1 us + 80 us pulses (81 us used) at 1000 Hz gives 8.1% duty, near 2.1 kW average (8.4%): FAA ASR-11 page,
-  // Kratos datasheet. 12.5 rpm. Kratos ASR-11 antenna sheet: low beam 33.5 dBi minimum (the radar transmits on the low
-  // beam), 1.35 deg azimuth beamwidth, and the low-beam elevation pattern in fanElevationDb.
+  // Sources: NTIA spectrum compendium "2700-2900 MHz" band report (1 March 2014), NOAA/NWS Radar Functional Requirements
+  // (September 2015), and NTIA TM-13-489, which quotes NTIA Manual 5.5.
+  // Every radar EIRP takes off the NTIA band report's typical 2 dB transmitter insertion loss.
+  // Side lobes: NTIA Manual 5.5 Criterion D (all fixed radars in 2.7-2.9 GHz) requires a rotating antenna's median gain in
+  // the horizontal plane to be -10 dBi or less, so sidelobeDb = -10 dBi - main-beam gain. That is a ceiling, so real
+  // side lobes may sit lower.
+  // Heights: the NTIA band report gives about 45 ft (14 m) for a typical ASR antenna and 90 ft (27 m) for NEXRAD.
+  //
+  // ASR-9: 1.4 MW, 33 dBi and 4 MHz emission bandwidth from the NTIA band report. 1 us, about 1 kHz PRF, 12.5 rpm (4.8 s),
+  // 1.4 deg: MIT Lincoln Laboratory ATC reports. The NTIA band report gives 0.13% duty against the 0.10% used here.
+  // assumption: the ASR-11 elevation curve and 0 deg tilt, since no ASR-9 antenna sheet was found.
+  asr9: { type: 'radar', fMHz: 2800, bwMHz: 4, peakEirpDbm: dbmW(1.4e6) - 2 + 33, pulseUs: 1, prfHz: 1000, scanPeriodS: 4.8, beamwidthDeg: 1.4, sidelobeDb: -43, towardSiteDb: 0,
+    scanRotations: 1, hitRotations: 1, elPattern: 'fan', tiltDeg: 0, heightM: 14 },
+  // ASR-11: 25 kW, 1 us + 80 us pulses (81 us used) at 1000 Hz gives 8.1% duty, near 2.1 kW average (8.4%): FAA ASR-11
+  // page, Kratos datasheet. 12.5 rpm. Kratos ASR-11 antenna sheet: low beam 33.5 dBi minimum (the radar transmits on the
+  // low beam), 1.35 deg azimuth beamwidth, and the low-beam elevation pattern in fanElevationDb. 2.8 MHz is the NTIA band
+  // report's long-pulse emission bandwidth, since the long pulse carries nearly all the energy.
+  // assumption: one frequency. A real ASR-11 sends its short and long pulses on two frequencies at least 30 MHz apart.
   // assumption: 0 deg tilt, so the chart's elevation axis is taken as elevation above the horizon.
-  asr11: { type: 'radar', fMHz: 2800, bwMHz: 1, peakEirpDbm: dbmW(25e3) + 33.5, pulseUs: 81, prfHz: 1000, scanPeriodS: 4.8, beamwidthDeg: 1.35, sidelobeDb: -25, towardSiteDb: 0,
-    scanRotations: 1, hitRotations: 1, elPattern: 'fan', tiltDeg: 0 },
-  // NOAA ROC NEXRAD Technical Information (dual-polarization era): 650-750 kW at the transmitter port (700 used), 1.5-2.5 dB
-  // loss from transmitter to antenna (2 used), 1.52-1.62 us short pulse (1.57 used), 45.5 dB gain at 2850 MHz including the
-  // radome, 0.925 deg beamwidth. ROC VCP info sheet: VCP 212 scans 14 elevations with the lowest three (0.5, 0.9, 1.3 deg)
-  // scanned twice, 17 rotations. The two 0.5 deg rotations are the lowest, so the pattern's tilt is 0.5 deg.
-  // assumption: PRF 1000 Hz (middle of 318-1304) and 20 s per rotation (VCP 12 takes about 4.5 minutes for 17 rotations).
+  asr11: { type: 'radar', fMHz: 2800, bwMHz: 2.8, peakEirpDbm: dbmW(25e3) - 2 + 33.5, pulseUs: 81, prfHz: 1000, scanPeriodS: 4.8, beamwidthDeg: 1.35, sidelobeDb: -43.5, towardSiteDb: 0,
+    scanRotations: 1, hitRotations: 1, elPattern: 'fan', tiltDeg: 0, heightM: 14 },
+  // WSR-88D: NOAA ROC NEXRAD Technical Information (dual-polarization era): 650-750 kW at the transmitter port (700 used),
+  // 1.5-2.5 dB loss from transmitter to antenna (2 used), 1.52-1.62 us short pulse (1.57 used), 45.5 dB gain at 2850 MHz
+  // including the radome, 0.925 deg beamwidth. NTIA band report: 5 MHz occupied bandwidth. NOAA requirements 5.4.12:
+  // two-way side lobes -70 dB first, -96 dB at 6 deg, -110 dB at 20 deg, so one-way -35, -48 and -55 dB (pencilDb).
+  // -55 dB also meets Criterion D (-10 dBi - 45.5 dBi). ROC VCP info sheet: VCP 212 scans 14 elevations with the lowest
+  // three (0.5, 0.9, 1.3 deg) scanned twice, 17 rotations, and the two 0.5 deg rotations are the lowest.
+  // 16 s per rotation: NOAA requirements section 5.6 gives a 3 to 5 minute volume, and 17 x 16 s = 4.5 minutes.
+  // assumption: PRF 1000 Hz, inside the 318-1310 Hz range of NOAA requirements 5.4.5.
   // assumption: the higher tilts miss the dish entirely, which the pencil pattern supports, since 0.9 deg is already far off.
-  wsr88d: { type: 'radar', fMHz: 2850, bwMHz: 1, peakEirpDbm: dbmW(700e3) - 2 + 45.5, pulseUs: 1.57, prfHz: 1000, scanPeriodS: 20, beamwidthDeg: 0.925, sidelobeDb: -25, towardSiteDb: 0,
-    scanRotations: 17, hitRotations: 2, elPattern: 'pencil', tiltDeg: 0.5 },
+  wsr88d: { type: 'radar', fMHz: 2850, bwMHz: 5, peakEirpDbm: dbmW(700e3) - 2 + 45.5, pulseUs: 1.57, prfHz: 1000, scanPeriodS: 16, beamwidthDeg: 0.925, sidelobeDb: -55, towardSiteDb: 0,
+    scanRotations: 17, hitRotations: 2, elPattern: 'pencil', tiltDeg: 0.5, heightM: 27 },
 };
 // A custom source of each type. assumption: 5G and radar start from the macro cell and ASR-9 presets, and CW from a
 // modest 60 dBm EIRP tone at 3700 MHz. CW has no bwMHz, so the cascade gives it a 1 kHz, non-noise-like block.
@@ -67,7 +81,6 @@ export const CUSTOM_TYPES = {
   radar: { ...PRESETS.asr9 },
   cw: { type: 'cw', fMHz: 3700, peakEirpDbm: 60, towardSiteDb: 0 },
 };
-// assumption (sidelobeDb -25): a typical first-sidelobe level relative to the main beam, not read from a source.
 // assumption (full interferer defaults): 2 km, bearing 90 deg, 30 m, no extra loss, 3 dB polarization loss are typical.
 // The caller adds { id, preset, distanceM: 2000, bearingDeg: 90, heightM: 30, extraLossDb: 0, polLossDb: 3 }.
 
@@ -106,13 +119,22 @@ export function fanElevationDb(deg) {
   return x1 === x0 ? y1 : y0 + ((deg - x0) / (x1 - x0)) * (y1 - y0);
 }
 
+// A pencil beam's one-way gain relative to its peak at `deg` off the beam axis: −12·(θ/beamwidth)² in the main lobe,
+// then the NOAA WSR-88D side-lobe envelope (one-way −35 dB to 2 deg, −48 dB at 6 deg, −55 dB at 20 deg, linear between),
+// with angles scaled by beamwidth / 0.925 deg for other beams, and never below farDb.
+export function pencilDb(deg, beamwidthDeg, farDb) {
+  const x = (Math.abs(deg) * 0.925) / beamwidthDeg, lerp = (x0, y0, x1, y1) => y0 + ((x - x0) / (x1 - x0)) * (y1 - y0);
+  const env = x <= 2 ? -35 : x <= 6 ? lerp(2, -35, 6, -48) : x <= 20 ? lerp(6, -48, 20, -55) : -55;
+  return Math.max(-12 * (deg / beamwidthDeg) ** 2, env, farDb);
+}
+
 // Radar gain toward the dish relative to the radar's peak, for the main beam pointing at the dish in azimuth and for a
 // side lobe. elDeg is the dish's elevation seen from the radar, minus the tilt.
 // A fan beam's vertical shape applies in every azimuth, so the side lobe gets it too. A pencil beam is round, so its
-// main beam falls as −12·(θ/beamwidth)² dB down to the side-lobe level, and its side lobe stays at the side-lobe level.
+// main beam follows pencilDb in elevation, and its side lobe stays at the side-lobe level.
 export function radarPattern(i, site) {
   const elDeg = (Math.atan2(site.dish.heightM - i.heightM, Math.max(i.distanceM, 1)) * 180) / Math.PI - (i.tiltDeg ?? 0);
-  if (i.elPattern === 'pencil') return { elDeg, mainDb: Math.max(-12 * (elDeg / i.beamwidthDeg) ** 2, i.sidelobeDb), sideDb: i.sidelobeDb };
+  if (i.elPattern === 'pencil') return { elDeg, mainDb: pencilDb(elDeg, i.beamwidthDeg, i.sidelobeDb), sideDb: i.sidelobeDb };
   const f = fanElevationDb(elDeg);
   return { elDeg, mainDb: f, sideDb: i.sidelobeDb + f };
 }

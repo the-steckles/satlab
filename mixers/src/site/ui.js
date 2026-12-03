@@ -6,11 +6,11 @@ import { PRE_FILTERS, blockLossDb, dbmToMw, lnaOutOfBandDb, mwToDbm, overlapFrac
 import { runSite } from './cascade.js';
 import { SITE_KINDS, drawRadarTimeline, drawSiteSpectrum, pctText } from './plots.js';
 import {
-  CUSTOM_TYPES, DEFAULT_SITE, PAIR_KINDS, PRESETS, carrierFeedDbm, dutyOf, hitShare, interfererFeed, mainShareOf, oobeBlock, overlapText, pairOverlap, radarOutage,
+  DEFAULT_SITE, PAIR_KINDS, carrierFeedDbm, dutyOf, hitShare, interfererFeed, mainShareOf, oobeBlock, overlapText, pairOverlap, radarOutage,
   stateKind, stateNames, stateRadars,
 } from './sources.js';
 import { SITE_LESSONS, lessonSite } from './lessons.js';
-import { MAX_CARRIERS, MAX_INTERFERERS, RANGES, decodeSite, encodeSite } from './url.js';
+import { MAX_CARRIERS, MAX_INTERFERERS, RANGES, decodeSite, encodeSite, interfererDefault } from './url.js';
 import { rejectionNeeded, siteVerdict } from './verdict.js';
 
 const $ = (id) => document.getElementById(id);
@@ -403,7 +403,7 @@ export function mountSite({ suite, onLessonChange }) {
         const p = g.pattern, fan = i.elPattern !== 'pencil';
         add('Radar elevation pattern', `${fmt(p.mainDb)} dB`, `The dish sits ${fmt(Math.abs(p.elDeg), 2)}° ${p.elDeg < 0 ? 'below' : 'above'} the radar's ${fmt(i.tiltDeg ?? 0)}° tilt. `
           + (fan ? `Fan beam, read from the Kratos ASR-11 low-beam elevation chart: ${fmt(p.mainDb)} dB in the main beam, and side lobe ${fmt(i.sidelobeDb)} dB + ${paren(p.mainDb)} dB = ${fmt(p.sideDb)} dB.`
-            : `Pencil beam: −12 × (${fmt(p.elDeg, 2)} ÷ ${fmt(i.beamwidthDeg, 3)})² dB, held at or above the side lobe = ${fmt(p.mainDb)} dB in the main beam. The side lobe stays at ${fmt(p.sideDb)} dB.`));
+            : `Pencil beam: −12 × (${fmt(p.elDeg, 2)} ÷ ${fmt(i.beamwidthDeg, 3)})² dB, held at or above the NOAA WSR-88D one-way side-lobe envelope (−35 dB to 2°, −48 dB at 6°, −55 dB at 20°) = ${fmt(p.mainDb)} dB in the main beam. The side lobe stays at ${fmt(p.sideDb)} dB.`));
       }
       add('Dish gain', `${fmt(g.dishGainDbi)} dBi`, `Dish gain at ${fmt(g.offAxisDeg)}° off axis for a ${fmt(site.dish.diameterM)} m dish at ${fmt(i.fMHz, 0)} MHz = ${fmt(g.dishGainDbi)} dBi.`);
       add('LNA roll-off', `${fmt(roll)} dB`, `Assumption: the LNA gain falls ${fmt(site.lna.oobSlopeDbPerGHz)} dB per GHz outside 3400 to 4200 MHz, up to 40 dB. Edit the roll-off on the LNA in the chain.`);
@@ -555,8 +555,8 @@ export function mountSite({ suite, onLessonChange }) {
     const [preset, type] = $('sitePreset').value.split(':'), ids = new Set(S.site.interferers.map((i) => i.id));
     let n = S.site.interferers.length + 1;
     while (ids.has(`${preset}-${n}`)) n++;
-    // Same defaults as url.js, so an unedited interferer stays short in the address.
-    S.site.interferers.push({ id: `${preset}-${n}`, preset, ...(type ? CUSTOM_TYPES[type] : PRESETS[preset]), distanceM: 2000, bearingDeg: 90, heightM: 30, extraLossDb: 0, polLossDb: 3 });
+    // The same defaults as the address, so an unedited interferer stays short in the address.
+    S.site.interferers.push(interfererDefault(preset, n, type));
     commit();
   });
   $('siteAddCarrier').addEventListener('click', () => {
