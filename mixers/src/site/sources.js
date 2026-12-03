@@ -67,12 +67,12 @@ export const PRESETS = {
   // 1.5-2.5 dB loss from transmitter to antenna (2 used), 1.52-1.62 us short pulse (1.57 used), 45.5 dB gain at 2850 MHz
   // including the radome, 0.925 deg beamwidth. NTIA band report: 5 MHz occupied bandwidth. NOAA requirements 5.4.12:
   // two-way side lobes -70 dB first, -96 dB at 6 deg, -110 dB at 20 deg, so one-way -35, -48 and -55 dB (pencilDb).
-  // -55 dB also meets Criterion D (-10 dBi - 45.5 dBi). ROC VCP info sheet: VCP 212 scans 14 elevations with the lowest
+  // Criterion D gives -10 dBi - 45.5 dBi = -55.5 dB, the ceiling used, 0.5 dB under the NOAA -55 dB. ROC VCP info sheet: VCP 212 scans 14 elevations with the lowest
   // three (0.5, 0.9, 1.3 deg) scanned twice, 17 rotations, and the two 0.5 deg rotations are the lowest.
   // 16 s per rotation: NOAA requirements section 5.6 gives a 3 to 5 minute volume, and 17 x 16 s = 4.5 minutes.
   // assumption: PRF 1000 Hz, inside the 318-1310 Hz range of NOAA requirements 5.4.5.
   // assumption: the higher tilts miss the dish entirely, which the pencil pattern supports, since 0.9 deg is already far off.
-  wsr88d: { type: 'radar', fMHz: 2850, bwMHz: 5, peakEirpDbm: dbmW(700e3) - 2 + 45.5, pulseUs: 1.57, prfHz: 1000, scanPeriodS: 16, beamwidthDeg: 0.925, sidelobeDb: -55, towardSiteDb: 0,
+  wsr88d: { type: 'radar', fMHz: 2850, bwMHz: 5, peakEirpDbm: dbmW(700e3) - 2 + 45.5, pulseUs: 1.57, prfHz: 1000, scanPeriodS: 16, beamwidthDeg: 0.925, sidelobeDb: -55.5, towardSiteDb: 0,
     scanRotations: 17, hitRotations: 2, elPattern: 'pencil', tiltDeg: 0.5, heightM: 27, pulse2Us: 0, pulse2OffsetMHz: 30, pulse2BwMHz: 5 },
 };
 // A custom source of each type. assumption: 5G and radar start from the macro cell and ASR-9 presets, and CW from a
@@ -234,6 +234,17 @@ export const pairOverlap = (site, state) => {
   const [a, b] = stateRadars(state).map((id) => channelById(site, id));
   return overlapOf(a, b, MODES[stateKind(state)]);
 };
+
+// Share of time a site spends in a state. A radar's own pulses take turns, so its duty is the sum of its channels'.
+// Different radars are independent, so the time with no radar sending is the product over radars.
+export function stateShare(site, state) {
+  const [a] = stateRadars(state).map((id) => channelById(site, id));
+  return {
+    clear: () => site.interferers.reduce((t, i) => t * Math.max(0, 1 - channelsOf(i).reduce((d, c) => d + dutyOf(c), 0)), 1),
+    side: () => dutyOf(a) * (1 - mainShareOf(a)),
+    main: () => dutyOf(a) * mainShareOf(a),
+  }[stateKind(state)]?.() ?? pairOverlap(site, state).share;
+}
 const every = (s) => (s < 120 ? `${+s.toPrecision(2)} s` : s < 7200 ? `${Math.round(s / 60)} minutes` : `${+(s / 3600).toPrecision(2)} hours`);
 // "for about 1.5 µs, 83 times a second", "for about 1.5 µs, about once every 23 minutes", or "all the time".
 export const overlapText = ({ perS, us, share }) => (perS > 0

@@ -1,5 +1,6 @@
 import { COLORS as C, FONT, prepare, ticks, verticalLabel } from '../../../lib/plot.js';
 import { KINDS } from '../plots.js';
+import { pctText } from './format.js';
 
 // Shares the tone scenes' colors where the kinds match, so a product looks the same in both.
 export const SITE_KINDS = {
@@ -77,7 +78,6 @@ export function drawSiteSpectrum(canvas, { blocks, loHz, hiHz, floorDbmPerMHz, b
   ctx.restore();
 }
 
-export const pctText = (v) => (v > 0 && v * 100 < 1e-4 ? 'less than 0.0001%' : `${v * 100 >= 1 ? (v * 100).toFixed(1) : (v * 100).toPrecision(2)}%`);
 const LINE = 14, BAR = 12;
 
 // Splits text into lines no wider than `width` at word breaks.
