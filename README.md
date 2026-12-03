@@ -48,9 +48,9 @@ This analyzer is a simulation. It works out each point from equations, so some r
 The C-band site works out average power in blocks of spectrum, not waveforms. It simplifies the rest:
 
 - Each radar time state is modeled as steady. A microsecond pulse counts the same as a steady signal at the pulse's peak, which is pessimistic, because real FEC can often ride through a short pulse.
-- Radars pulse one at a time, plus a "Two radars at once" state for each pair. The overlap figures assume the two pulse timings drift past each other. Two locked radars with the same PRF would overlap always or never. Overlaps and main-beam passes are reported, and never fail the site.
-- A main-beam pass overlapping another radar's pulse is not modeled, because it is rarer still.
-- Every rotation sweeps the radar's main beam past the dish. That holds for an airport radar's tall fan beam. A WSR-88D tilts up through several elevations in each volume scan, so only its lowest tilts reach a nearby dish, and the model overstates how often the WSR-88D main beam hits.
+- Radars pulse one at a time, plus "Two radars at once" states for each pair: side lobes overlapping, one radar's main beam with the other's side lobe, and both main beams. The overlap figures assume the pulse timings and the rotations drift past each other. Two locked radars with the same PRF would overlap always or never. Overlaps and main-beam passes are reported, and never fail the site.
+- Three or more radars pulsing at once are not modeled, since each pair is already rare.
+- Each radar sets how many rotations make up its scan cycle and how many of those sweep the dish. Airport radars sweep the dish on every rotation with their tall fan beam. The WSR-88D preset assumes 2 of 17 rotations, the two lowest tilts of a VCP 212 kind of volume scan. That count is from memory of the NEXRAD scan patterns, not checked against the Radar Operations Center. The main-beam model is all or nothing: a rotation either sweeps the dish fully or misses it.
 - The side-lobe pulse uses one radar side-lobe level for every direction the radar is not pointing at the site. The dish side lobe toward the radar comes from the dish pattern at the real off-axis angle.
 - Noise-like signals such as 5G are treated as Gaussian. That puts a 2·A − B product 3 dB above the two-tone formula when A is noise-like. The mixer spur table does not add that correction.
 - No products above third order are modeled, except the mixer spurs.

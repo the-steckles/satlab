@@ -109,6 +109,10 @@ test('two radars: radar + radar products appear only while both pulse, with the 
   // Each triple beat is the sum of its three LNA input levels − 2·IIP3 + 6, with no Gaussian term.
   const t = g.find((b) => Math.abs(b.fHz - 3800e6) < 1);
   near(t.math.rawDbm, t.math.inputs.reduce((sum, x) => sum + x.dBm, 0) - 2 * t.math.ipDbm + 6, 1e-9);
+  // A main beam lifts that radar 25 dB, so the triple beat rises with it, until the cap at saturation.
+  const level = (st) => triples(runSite(s, st), ['macro5g', 'a', 'w']).find((b) => Math.abs(b.fHz - 3800e6) < 1).math.rawDbm;
+  assert.ok(level('mainSide:a+w') > level('both:a+w') + 20, `${level('mainSide:a+w')} vs ${level('both:a+w')}`);
+  assert.ok(level('mainMain:a+w') > level('mainSide:a+w') + 20, `${level('mainMain:a+w')} vs ${level('mainSide:a+w')}`);
   // 5G with one radar: 2·5G − radar and 5G + carrier − radar show up in that radar's side-lobe pulse.
   const one = runSite(s, 'side:a').nodes.lnaOut.blocks;
   assert.ok(one.some((b) => b.id === 'lna:im3:macro5g:a'));
@@ -124,7 +128,7 @@ test('two radars: the overlap is reported as an event and never fails the site',
     const e = c.events.find((x) => x.kind === 'both');
     assert.deepEqual(e.radars, ['a', 'w']);
     near(e.us, 1.54, 0.01);
-    assert.match(e.text, /for about 1\.5 µs, 83 times a second$/);
+    assert.match(e.text, /for about 1\.5 µs, 82 times a second$/);
     assert.equal(c.worst.both.state, 'both:a+w');
     assert.equal(c.pass, ['clear', 'side:a', 'side:w'].every((st) => runs[st].carriers.find((x) => x.id === c.id).state === 'locked'));
   }

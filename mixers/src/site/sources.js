@@ -40,13 +40,15 @@ export const PRESETS = {
   // assumption: 3GPP TS 38.104 Local Area BS class, 24 dBm per connector (from memory, not re-fetched), plus 6 dBi antenna.
   small5g: { type: '5g', fMHz: 3750, bwMHz: 100, peakEirpDbm: 30, crestDb: 8, oobeDbmPerMHz: -13, towardSiteDb: 0 },
   // 1.1 MW, 1 us, about 1 kHz PRF, 12.5 rpm (4.8 s), 1.4 deg: MIT Lincoln Laboratory ATC reports. assumption: 34 dBi gain.
-  asr9: { type: 'radar', fMHz: 2800, bwMHz: 1, peakEirpDbm: dbmW(1.1e6) + 34, pulseUs: 1, prfHz: 1000, scanPeriodS: 4.8, beamwidthDeg: 1.4, sidelobeDb: -25, towardSiteDb: 0 },
+  asr9: { type: 'radar', fMHz: 2800, bwMHz: 1, peakEirpDbm: dbmW(1.1e6) + 34, pulseUs: 1, prfHz: 1000, scanPeriodS: 4.8, beamwidthDeg: 1.4, sidelobeDb: -25, towardSiteDb: 0, scanRotations: 1, hitRotations: 1 },
   // 25 kW, 1 us + 80 us pulses (81 us used) at 1000 Hz gives 8.1% duty, near 2.1 kW average (8.4%): FAA ASR-11 page,
   // Kratos datasheet. 12.5 rpm, 1.4 deg. assumption: 34 dBi gain.
-  asr11: { type: 'radar', fMHz: 2800, bwMHz: 1, peakEirpDbm: dbmW(25e3) + 34, pulseUs: 81, prfHz: 1000, scanPeriodS: 4.8, beamwidthDeg: 1.4, sidelobeDb: -25, towardSiteDb: 0 },
+  asr11: { type: 'radar', fMHz: 2800, bwMHz: 1, peakEirpDbm: dbmW(25e3) + 34, pulseUs: 81, prfHz: 1000, scanPeriodS: 4.8, beamwidthDeg: 1.4, sidelobeDb: -25, towardSiteDb: 0, scanRotations: 1, hitRotations: 1 },
   // 700 kW (650-750), 1.57 us, 45.5 dBi, 0.925 deg: NOAA ROC NEXRAD Technical Information.
   // assumption: PRF 1000 Hz (middle of 318-1304) and 20 s per rotation (volume scans vary).
-  wsr88d: { type: 'radar', fMHz: 2850, bwMHz: 1, peakEirpDbm: dbmW(700e3) + 45.5, pulseUs: 1.57, prfHz: 1000, scanPeriodS: 20, beamwidthDeg: 0.925, sidelobeDb: -25, towardSiteDb: 0 },
+  // assumption: a 17-rotation volume scan of the VCP 212 kind, whose two 0.5 deg rotations are the only ones that reach a
+  // nearby dish. From memory of the NEXRAD volume coverage patterns, not re-checked against the ROC.
+  wsr88d: { type: 'radar', fMHz: 2850, bwMHz: 1, peakEirpDbm: dbmW(700e3) + 45.5, pulseUs: 1.57, prfHz: 1000, scanPeriodS: 20, beamwidthDeg: 0.925, sidelobeDb: -25, towardSiteDb: 0, scanRotations: 17, hitRotations: 2 },
 };
 // A custom source of each type. assumption: 5G and radar start from the macro cell and ASR-9 presets, and CW from a
 // modest 60 dBm EIRP tone at 3700 MHz. CW has no bwMHz, so the cascade gives it a 1 kHz, non-noise-like block.
@@ -107,35 +109,61 @@ export function oobeBlock(i, site) {
   return block({ id: `oobe:${i.id}`, kind: 'oobe', label: `${i.id} out-of-band emission`, fHz: 4100e6, bwHz: 200e6, avgDbm, noiseLike: true, origin: i.id });
 }
 
-export const radarOutage = (i) => ({ dwellMs: (i.beamwidthDeg / 360) * i.scanPeriodS * 1000, everyS: i.scanPeriodS });
+// Share of rotations whose main beam sweeps the dish. A weather radar tilts up through a volume scan, so only its
+// lowest tilts reach a nearby dish. Older addresses without the fields count every rotation.
+export const hitShare = (i) => (i.scanRotations > 0 ? Math.min(1, (i.hitRotations ?? i.scanRotations) / i.scanRotations) : 1);
+// Share of time the main beam is on the dish.
+export const mainShareOf = (i) => (i.beamwidthDeg / 360) * hitShare(i);
+export const radarOutage = (i) => ({ dwellMs: (i.beamwidthDeg / 360) * i.scanPeriodS * 1000, everyS: i.scanPeriodS / hitShare(i) });
 
-// Time states: 'clear' (no radar sends), 'side:<id>' (that radar's side-lobe pulse alone), 'both:<id>+<id>' (two radars'
-// side-lobe pulses overlap) and 'main:<id>' (that radar's main beam alone). Interferer ids never hold ':' or '+' (url.js).
-// shortcut: a main-beam pass overlapping another radar's pulse is not a state, since that is rarer still.
+// Time states. Interferer ids never hold ':' or '+' (url.js).
+//   'clear'               no radar sends
+//   'side:<a>'            radar a's side-lobe pulse alone
+//   'main:<a>'            radar a's main-beam pulse alone
+//   'both:<a>+<b>'        side-lobe pulses of a and b overlap
+//   'mainSide:<a>+<b>'    a main-beam pulse of a overlaps a side-lobe pulse of b
+//   'mainMain:<a>+<b>'    main-beam pulses of a and b overlap
+// A radar whose main beam never sweeps the dish has no main-beam states.
+// shortcut: three radars at once are not states, since each pair is already rare.
+export const PAIR_KINDS = ['both', 'mainSide', 'mainMain'];
 export function stateNames(site) {
-  const ids = site.interferers.filter((i) => i.type === 'radar').map((i) => i.id);
-  const pairs = ids.flatMap((a, k) => ids.slice(k + 1).map((b) => `both:${a}+${b}`));
-  return ['clear', ...ids.map((id) => `side:${id}`), ...pairs, ...ids.map((id) => `main:${id}`)];
+  const radars = site.interferers.filter((i) => i.type === 'radar'), ids = radars.map((i) => i.id);
+  const hits = new Set(radars.filter((i) => hitShare(i) > 0).map((i) => i.id));
+  const pairs = ids.flatMap((a, k) => ids.slice(k + 1).flatMap((b) => [
+    `both:${a}+${b}`,
+    ...(hits.has(a) ? [`mainSide:${a}+${b}`] : []),
+    ...(hits.has(b) ? [`mainSide:${b}+${a}`] : []),
+    ...(hits.has(a) && hits.has(b) ? [`mainMain:${a}+${b}`] : []),
+  ]));
+  return ['clear', ...ids.map((id) => `side:${id}`), ...ids.filter((id) => hits.has(id)).map((id) => `main:${id}`), ...pairs];
 }
 export const stateKind = (state) => state.split(':')[0];
 export const stateRadars = (state) => (state === 'clear' ? [] : state.split(':')[1].split('+'));
+const MODES = { side: ['sidePulse'], main: ['mainPulse'], both: ['sidePulse', 'sidePulse'], mainSide: ['mainPulse', 'sidePulse'], mainMain: ['mainPulse', 'mainPulse'] };
 // What one radar sends in a site state, as the state interfererFeed takes.
 export function radarMode(state, id) {
-  if (!stateRadars(state).includes(id)) return 'clear';
-  return stateKind(state) === 'main' ? 'mainPulse' : 'sidePulse';
+  const k = stateRadars(state).indexOf(id);
+  return k < 0 ? 'clear' : MODES[stateKind(state)][k];
 }
 
-// How often two unsynchronized radars pulse at once. The share is the product of the duties, overlaps start
-// PRFa × PRFb × (τa + τb) times a second, and each lasts τa·τb / (τa + τb) on average.
-// assumption: the pulse timings drift past each other. Two locked radars with the same PRF overlap always or never.
-export function overlapOf(a, b) {
-  const da = dutyOf(a), db = dutyOf(b), share = da * db;
+// How often two unsynchronized radars pulse at once in the given modes. Pulses overlap a share duty·duty of the
+// time, starting PRFa × PRFb × (τa + τb) times a second, each lasting τa·τb / (τa + τb) on average. Each radar's
+// beam then has to be in its mode: on the dish (main share) or off it (1 − main share).
+// assumption: the pulse timings and the rotations drift past each other. Two locked radars with the same PRF overlap always or never.
+export function overlapOf(a, b, modes = ['sidePulse', 'sidePulse']) {
+  const beam = (i, m) => (m === 'mainPulse' ? mainShareOf(i) : 1 - mainShareOf(i)), f = beam(a, modes[0]) * beam(b, modes[1]);
+  const da = dutyOf(a), db = dutyOf(b), share = da * db * f;
   if (da >= 1 && db >= 1) return { share, perS: 0, us: Infinity };
-  if (da >= 1 || db >= 1) { const p = da >= 1 ? b : a; return { share, perS: p.prfHz, us: p.pulseUs }; } // a steady radar covers every pulse of the other
-  const perS = da * b.prfHz + db * a.prfHz;
+  if (da >= 1 || db >= 1) { const p = da >= 1 ? b : a; return { share, perS: p.prfHz * f, us: p.pulseUs }; } // a steady radar covers every pulse of the other
+  const perS = (da * b.prfHz + db * a.prfHz) * f;
   return { share, perS, us: (share / perS) * 1e6 };
 }
-// "for about 1.5 µs, 83 times a second", or "all the time" when both radars are steady.
-export const overlapText = ({ perS, us }) => (perS > 0
-  ? `for about ${+us.toPrecision(2)} µs, ${perS >= 1 ? `${Math.round(perS)} times a second` : `about once every ${+(1 / perS).toPrecision(2)} s`}`
-  : 'all the time');
+export const pairOverlap = (site, state) => {
+  const [a, b] = stateRadars(state).map((id) => site.interferers.find((i) => i.id === id));
+  return overlapOf(a, b, MODES[stateKind(state)]);
+};
+const every = (s) => (s < 120 ? `${+s.toPrecision(2)} s` : s < 7200 ? `${Math.round(s / 60)} minutes` : `${+(s / 3600).toPrecision(2)} hours`);
+// "for about 1.5 µs, 83 times a second", "for about 1.5 µs, about once every 23 minutes", or "all the time".
+export const overlapText = ({ perS, us, share }) => (perS > 0
+  ? `for about ${+us.toPrecision(2)} µs, ${perS >= 1 ? `${Math.round(perS)} times a second` : `about once every ${every(1 / perS)}`}`
+  : share > 0 ? 'all the time' : 'never');

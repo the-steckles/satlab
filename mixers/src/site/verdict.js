@@ -1,6 +1,6 @@
 import { RECEIVER_NAMES } from '../../../lib/receiver.js';
 import { runSite } from './cascade.js';
-import { overlapOf, overlapText, radarOutage, stateKind, stateNames, stateRadars } from './sources.js';
+import { overlapText, pairOverlap, radarOutage, stateKind, stateNames, stateRadars } from './sources.js';
 
 // Main-beam passes and two-radar overlaps never fail the site (spec, "Site verdict with radar"), so only these kinds are judged.
 const JUDGED = ['clear', 'side'];
@@ -12,10 +12,10 @@ function event(site, s, rx) {
   const r = stateRadars(s).map((id) => site.interferers.find((i) => i.id === id)), name = RECEIVER_NAMES[rx];
   if (stateKind(s) === 'main') {
     const o = radarOutage(r[0]);
-    return { state: s, kind: 'main', radars: stateRadars(s), ...o, text: `${name} for about ${Math.round(o.dwellMs)} ms once every ${o.everyS} s` };
+    return { state: s, kind: 'main', radars: stateRadars(s), ...o, text: `${name} for about ${Math.round(o.dwellMs)} ms once every ${+o.everyS.toPrecision(3)} s` };
   }
-  const o = overlapOf(r[0], r[1]);
-  return { state: s, kind: 'both', radars: stateRadars(s), ...o, text: `${name} ${overlapText(o)}` };
+  const o = pairOverlap(site, s);
+  return { state: s, kind: stateKind(s), radars: stateRadars(s), ...o, text: `${name} ${overlapText(o)}` };
 }
 
 // runs: { state: runSite(site, state) } for every state, when the caller already has them.

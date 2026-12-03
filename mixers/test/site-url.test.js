@@ -17,6 +17,14 @@ test('a site with edits round-trips deep-equal', () => {
   assert.deepEqual(decodeSite(str), site);
 });
 
+test('the radar tilt fields round-trip, and an address from before them gets the preset values', () => {
+  const site = structuredClone(DEFAULT_SITE);
+  site.interferers = [iff('wsr88d', 1, { scanRotations: 9, hitRotations: 3 })];
+  assert.deepEqual(decodeSite(encodeSite(site)), site);
+  const old = decodeSite(b64(JSON.stringify({ interferers: [{ preset: 'wsr88d', distanceM: 3000 }] })));
+  assert.deepEqual([old.interferers[0].scanRotations, old.interferers[0].hitRotations], [17, 2]);
+});
+
 test('the default site encodes to almost nothing', () => {
   assert.ok(encodeSite(DEFAULT_SITE).length < 8);
   assert.deepEqual(decodeSite(encodeSite(DEFAULT_SITE)), DEFAULT_SITE);

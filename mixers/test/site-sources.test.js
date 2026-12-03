@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gainDbi } from '../../lib/antenna.js';
 import {
-  DEFAULT_SITE, PRESETS, carrierFeedDbm, carrierOutOfBand, dutyOf, interfererFeed, oobeBlock, overlapOf, radarMode, radarOutage, stateKind, stateNames, stateRadars,
+  DEFAULT_SITE, PRESETS, carrierFeedDbm, carrierOutOfBand, dutyOf, interfererFeed, mainShareOf, oobeBlock, overlapOf, overlapText, radarMode, radarOutage, stateKind, stateNames, stateRadars,
 } from '../src/site/sources.js';
 
 const full = (name, over = {}) => ({
@@ -34,30 +34,62 @@ test('radar states', () => {
 
 test('two radars: one radar at a time, plus the pair together, and each radar has its own mode', () => {
   const site = { ...DEFAULT_SITE, interferers: [full('macro5g', { id: 'g' }), full('asr11', { id: 'a' }), full('wsr88d', { id: 'w' })] };
-  assert.deepEqual(stateNames(site), ['clear', 'side:a', 'side:w', 'both:a+w', 'main:a', 'main:w']);
+  assert.deepEqual(stateNames(site), ['clear', 'side:a', 'side:w', 'main:a', 'main:w', 'both:a+w', 'mainSide:a+w', 'mainSide:w+a', 'mainMain:a+w']);
   assert.equal(radarMode('side:a', 'a'), 'sidePulse');
   assert.equal(radarMode('side:a', 'w'), 'clear');
   assert.equal(radarMode('both:a+w', 'w'), 'sidePulse');
   assert.equal(radarMode('main:w', 'w'), 'mainPulse');
   assert.equal(radarMode('main:w', 'a'), 'clear');
-  assert.deepEqual(stateRadars('both:a+w'), ['a', 'w']);
+  assert.equal(radarMode('mainSide:w+a', 'w'), 'mainPulse');
+  assert.equal(radarMode('mainSide:w+a', 'a'), 'sidePulse');
+  assert.equal(radarMode('mainMain:a+w', 'a'), 'mainPulse');
+  assert.equal(radarMode('mainMain:a+w', 'w'), 'mainPulse');
+  assert.deepEqual(stateRadars('mainSide:w+a'), ['w', 'a']);
   assert.equal(stateKind('both:a+w'), 'both');
   assert.equal(stateKind('clear'), 'clear');
 });
 
-test('overlap of an ASR-11 and a WSR-88D: 0.0127% of the time, about 82.6 times a second, about 1.54 µs each', () => {
-  const o = overlapOf(PRESETS.asr11, PRESETS.wsr88d);
-  assert.ok(Math.abs(o.share - 0.081 * 0.00157) < 1e-9, o.share);
-  assert.ok(Math.abs(o.perS - 82.57) < 0.01, o.perS);
-  assert.ok(Math.abs(o.us - (81 * 1.57) / 82.57) < 0.01, o.us);
-  // A steady radar (duty 1) overlaps every pulse of the other, for the whole of each pulse.
-  const steady = overlapOf({ ...PRESETS.asr11, pulseUs: 2000 }, PRESETS.wsr88d);
-  assert.ok(Math.abs(steady.share - 0.00157) < 1e-9 && Math.abs(steady.perS - 1000) < 1e-9 && Math.abs(steady.us - 1.57) < 1e-9, JSON.stringify(steady));
+test('a radar whose main beam never sweeps the dish has no main-beam states', () => {
+  const site = { ...DEFAULT_SITE, interferers: [full('asr11', { id: 'a' }), full('wsr88d', { id: 'w', hitRotations: 0 })] };
+  assert.deepEqual(stateNames(site), ['clear', 'side:a', 'side:w', 'main:a', 'both:a+w', 'mainSide:a+w']);
 });
 
-test('ASR-9 outage dwell is about 18.7 ms', () => {
+// Beam shares: ASR-11 on the dish 1.4/360 of the time, the WSR-88D 0.925/360 on 2 of 17 rotations.
+const fa = 1.4 / 360, fw = (0.925 / 360) * (2 / 17), pulses = 0.081 * 1000 + 0.00157 * 1000;
+const close = (o, share, perS, us) => {
+  assert.ok(Math.abs(o.share / share - 1) < 1e-9, `share ${o.share} vs ${share}`);
+  assert.ok(Math.abs(o.perS / perS - 1) < 1e-9, `perS ${o.perS} vs ${perS}`);
+  assert.ok(Math.abs(o.us - us) < 1e-9, `us ${o.us} vs ${us}`);
+};
+
+test('overlap of an ASR-11 and a WSR-88D side-lobe pulses: 0.0127% of the time, about 82 times a second, about 1.54 µs each', () => {
+  const us = (81 * 1.57) / (81 + 1.57);
+  close(overlapOf(PRESETS.asr11, PRESETS.wsr88d), 0.081 * 0.00157 * (1 - fa) * (1 - fw), pulses * (1 - fa) * (1 - fw), us);
+  // A steady radar (duty 1) overlaps every pulse of the other, for the whole of each pulse.
+  close(overlapOf({ ...PRESETS.asr11, pulseUs: 2000 }, PRESETS.wsr88d), 0.00157 * (1 - fa) * (1 - fw), 1000 * (1 - fa) * (1 - fw), 1.57);
+});
+
+test('main-beam overlaps: ASR-11 main with a WSR-88D pulse every 3.1 s, the reverse every 40 s, both main beams every 2.9 hours', () => {
+  const us = (81 * 1.57) / (81 + 1.57);
+  const m = overlapOf(PRESETS.asr11, PRESETS.wsr88d, ['mainPulse', 'sidePulse']);
+  close(m, 0.081 * 0.00157 * fa * (1 - fw), pulses * fa * (1 - fw), us);
+  assert.equal(overlapText(m), 'for about 1.5 µs, about once every 3.1 s');
+  const r = overlapOf(PRESETS.wsr88d, PRESETS.asr11, ['mainPulse', 'sidePulse']);
+  close(r, 0.081 * 0.00157 * fw * (1 - fa), pulses * fw * (1 - fa), us);
+  assert.equal(overlapText(r), 'for about 1.5 µs, about once every 40 s');
+  const mm = overlapOf(PRESETS.asr11, PRESETS.wsr88d, ['mainPulse', 'mainPulse']);
+  close(mm, 0.081 * 0.00157 * fa * fw, pulses * fa * fw, us);
+  assert.equal(overlapText(mm), 'for about 1.5 µs, about once every 2.9 hours');
+});
+
+test('ASR-9 outage dwell is about 18.7 ms every 4.8 s, and the WSR-88D main beam reaches the dish once every 170 s', () => {
   assert.ok(Math.abs(radarOutage(PRESETS.asr9).dwellMs - 18.67) < 0.5);
   assert.equal(radarOutage(PRESETS.asr9).everyS, 4.8);
+  assert.equal(radarOutage(PRESETS.wsr88d).everyS, 170);
+  assert.ok(Math.abs(mainShareOf(PRESETS.wsr88d) - fw) < 1e-12);
+  // An address from before the tilt fields counts every rotation.
+  const { scanRotations, hitRotations, ...old } = PRESETS.wsr88d;
+  assert.equal(radarOutage(old).everyS, 20);
 });
 
 test('doubling distance lowers the feed level by 6.02 dB', () => {

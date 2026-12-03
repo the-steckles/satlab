@@ -1,4 +1,4 @@
-import { COLORS as C, prepare, ticks, verticalLabel } from '../../../lib/plot.js';
+import { COLORS as C, FONT, prepare, ticks, verticalLabel } from '../../../lib/plot.js';
 import { KINDS } from '../plots.js';
 
 // Shares the tone scenes' colors where the kinds match, so a product looks the same in both.
@@ -77,45 +77,61 @@ export function drawSiteSpectrum(canvas, { blocks, loHz, hiHz, floorDbmPerMHz, b
   ctx.restore();
 }
 
-export const pctText = (v) => `${v * 100 >= 1 ? (v * 100).toFixed(1) : (v * 100).toPrecision(2)}%`;
-export const TIMELINE_ROW = 60, TIMELINE_LINE = 14;
-// Short lines, so the text fits a phone-width canvas.
-export const timelineHeight = (radars, overlaps) => radars.length * TIMELINE_ROW + (2 * overlaps.length + 1) * TIMELINE_LINE + 6;
+export const pctText = (v) => (v > 0 && v * 100 < 1e-4 ? 'less than 0.0001%' : `${v * 100 >= 1 ? (v * 100).toFixed(1) : (v * 100).toPrecision(2)}%`);
+const LINE = 14, BAR = 12;
+
+// Splits text into lines no wider than `width` at word breaks.
+function wrapText(ctx, text, width) {
+  const out = [];
+  let cur = '';
+  for (const word of text.split(' ')) {
+    const next = cur ? `${cur} ${word}` : word;
+    if (cur && ctx.measureText(next).width > width) { out.push(cur); cur = word; } else cur = next;
+  }
+  return [...out, cur];
+}
 
 // One row per radar, each over that radar's own scan period: pulses all the way through and one main-beam dwell
-// (pulses not to scale). Lines below give each pair's overlaps and the time with no radar sending.
-export function drawRadarTimeline(canvas, { radars, overlaps, clearShare }) {
-  const { ctx, w } = prepare(canvas);
-  const l = 8, r = 8, bar = 12, pw = w - l - r;
-  radars.forEach(({ name, dwellMs, scanPeriodS, pulseUs, prfHz, share }, k) => {
-    const y = k * TIMELINE_ROW, top = y + 16;
-    ctx.fillStyle = C.text;
-    ctx.textAlign = 'left';
-    ctx.fillText(`${name}: one ${scanPeriodS} s scan`, l, y + 11);
-    ctx.fillStyle = '#1b2732';
-    ctx.fillRect(l, top, pw, bar);
-    ctx.strokeStyle = SITE_KINDS.interferer.color;
-    ctx.globalAlpha = 0.6;
-    ctx.beginPath();
-    for (let x = l + 3; x < l + pw; x += 6) { ctx.moveTo(x + 0.5, top); ctx.lineTo(x + 0.5, top + bar); }
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-    const dw = Math.max(4, (dwellMs / 1000 / scanPeriodS) * pw);
-    ctx.fillStyle = C.marker;
-    ctx.fillRect(l + pw / 2 - dw / 2, top - 3, dw, bar + 6);
-    ctx.fillStyle = C.axis;
-    ctx.fillText(`Side-lobe pulses ${pulseUs} µs every ${+(1000 / prfHz).toFixed(3)} ms, ${pctText(share.side)} of the time`, l, top + bar + 13);
-    ctx.fillText(`Main beam passes for ${Math.round(dwellMs)} ms every ${scanPeriodS} s, ${pctText(share.main)}`, l, top + bar + 13 + TIMELINE_LINE);
-  });
-  let y = radars.length * TIMELINE_ROW + 11;
-  ctx.textAlign = 'left';
-  for (const o of overlaps) {
-    ctx.fillStyle = C.text;
-    ctx.fillText(`${o.names[0]} and ${o.names[1]} together`, l, y);
-    ctx.fillStyle = C.axis;
-    ctx.fillText(`${pctText(o.share)} of the time, ${o.text}`, l, y + TIMELINE_LINE);
-    y += 2 * TIMELINE_LINE;
+// (pulses not to scale). `lines` follow: each pair's overlaps and the time with no radar sending.
+// The text wraps to the canvas width, and the canvas grows to fit it.
+export function drawRadarTimeline(canvas, { radars, lines }) {
+  const measure = canvas.getContext('2d');
+  measure.font = FONT;
+  const l = 8, r = 8, width = canvas.clientWidth - l - r;
+  const items = [];
+  for (const x of radars) {
+    items.push({ text: `${x.name}: one ${x.scanPeriodS} s rotation`, strong: true }, { bar: x });
+    items.push({ text: `Side-lobe pulses ${x.pulseUs} µs every ${+(1000 / x.prfHz).toFixed(3)} ms, ${pctText(x.share.side)} of the time` });
+    items.push({ text: x.hits > 0
+      ? `Main beam on the dish for ${Math.round(x.dwellMs)} ms, once every ${+x.everyS.toPrecision(3)} s${x.hits < 1 ? ` (${+(x.hits * 100).toPrecision(2)}% of rotations)` : ''}, ${pctText(x.share.main)} of the time`
+      : 'The main beam never sweeps the dish' });
   }
-  ctx.fillStyle = C.axis;
-  ctx.fillText(`No radar sends ${pctText(clearShare)} of the time`, l, y);
+  items.push(...lines);
+  const rows = items.map((it) => (it.bar ? it : { ...it, wrapped: wrapText(measure, it.text, width) }));
+  canvas.style.height = `${rows.reduce((h, it) => h + (it.bar ? BAR + 8 : it.wrapped.length * LINE), 0) + 6}px`;
+  const { ctx, w } = prepare(canvas), pw = w - l - r;
+  ctx.textAlign = 'left';
+  let y = 2;
+  for (const it of rows) {
+    if (it.bar) {
+      const top = y + 3;
+      ctx.fillStyle = '#1b2732';
+      ctx.fillRect(l, top, pw, BAR);
+      ctx.strokeStyle = SITE_KINDS.interferer.color;
+      ctx.globalAlpha = 0.6;
+      ctx.beginPath();
+      for (let x = l + 3; x < l + pw; x += 6) { ctx.moveTo(x + 0.5, top); ctx.lineTo(x + 0.5, top + BAR); }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      if (it.bar.hits > 0) {
+        const dw = Math.max(4, (it.bar.dwellMs / 1000 / it.bar.scanPeriodS) * pw);
+        ctx.fillStyle = C.marker;
+        ctx.fillRect(l + pw / 2 - dw / 2, top - 3, dw, BAR + 6);
+      }
+      y += BAR + 8;
+      continue;
+    }
+    ctx.fillStyle = it.strong ? C.text : C.axis;
+    for (const t of it.wrapped) { ctx.fillText(t, l, y + 10); y += LINE; }
+  }
 }
