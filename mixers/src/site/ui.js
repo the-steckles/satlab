@@ -385,10 +385,15 @@ export function mountSite({ suite, onLessonChange }) {
       grid.append(tl);
       if (i.feedDbm !== undefined) grid.append(field('Feed level (dBm)', numInput(i, 'feedDbm', 'interferer.feedDbm', `${k0}.feedDbm`)));
 
-      const g = peak, level = i.type === 'radar' ? g.peakDbm : g.avgDbm, d = Math.max(i.distanceM, 1), dh = i.heightM - site.dish.heightM;
+      const g = peak, d = Math.max(i.distanceM, 1), dh = i.heightM - site.dish.heightM;
       const arrivalEl = (Math.atan2(dh, d) * 180) / Math.PI;
-      const feedWhy = i.feedDbm !== undefined ? `Feed level typed in: ${fmt(level)} dBm.`
-        : `Feed = EIRP ${fmt(i.peakEirpDbm)} dBm${radar ? ` + radar elevation pattern ${paren(g.pattern.mainDb)} dB` : ` + toward the site ${fmt(i.towardSiteDb ?? 0)} dB`} − path ${fmt(g.pathDb)} dB + dish gain ${fmt(g.dishGainDbi)} dBi = ${fmt(level)} dBm. The path is free-space loss over ${fmt(Math.hypot(d, dh), 0)} m plus ${fmt(i.extraLossDb ?? 0)} dB extra loss and ${fmt(i.polLossDb ?? 3)} dB polarization loss.`;
+      // A two-pulse radar gets a feed level and a dish gain per pulse, since the dish gain changes with frequency.
+      const pulses = radar && channelsOf(i).length > 1
+        ? channelsOf(i).map((c) => ({ c, f: interfererFeed(c, site, 'mainPulse'), tag: `, ${c.pulseUs} µs pulse at ${fmt(c.fMHz, 0)} MHz` }))
+        : [{ c: i, f: g, tag: '' }];
+      const levelOf = (f) => (radar ? f.peakDbm : f.avgDbm);
+      const feedWhy = ({ f }) => (i.feedDbm !== undefined ? `Feed level typed in: ${fmt(levelOf(f))} dBm${pulses.length > 1 ? ', used for every pulse' : ''}.`
+        : `Feed = EIRP ${fmt(i.peakEirpDbm)} dBm${radar ? ` + radar elevation pattern ${paren(f.pattern.mainDb)} dB` : ` + toward the site ${fmt(i.towardSiteDb ?? 0)} dB`} − path ${fmt(f.pathDb)} dB + dish gain ${fmt(f.dishGainDbi)} dBi = ${fmt(levelOf(f))} dBm. The path is free-space loss over ${fmt(Math.hypot(d, dh), 0)} m plus ${fmt(i.extraLossDb ?? 0)} dB extra loss and ${fmt(i.polLossDb ?? 3)} dB polarization loss.`);
       // A two-pulse radar shows its first channel that sends in this state.
       const ids = radar ? channelsOf(i).map((c) => c.id) : [i.id], mine = (b) => ids.includes(b.id);
       const fb = r.nodes.feed.blocks.find(mine), out = r.nodes.lnaOut.blocks.find(mine);
@@ -403,7 +408,7 @@ export function mountSite({ suite, onLessonChange }) {
         Object.assign(dd, { title: why, tabIndex: 0 });
         dl.append(el('dt', name), dd);
       };
-      add(i.type === 'radar' ? 'Feed, main-beam peak' : 'Feed, average', `${fmt(level)} dBm`, feedWhy);
+      for (const p of pulses) add(`${radar ? 'Feed, main-beam peak' : 'Feed, average'}${p.tag}`, `${fmt(levelOf(p.f))} dBm`, feedWhy(p));
       add('Off-axis angle', `${fmt(g.offAxisDeg)}°`, `Angle between the dish pointing (azimuth ${fmt(site.dish.azDeg)}°, elevation ${fmt(site.dish.elDeg)}°) and the arrival direction (bearing ${fmt(i.bearingDeg)}°, elevation ${fmt(arrivalEl, 2)}°) = ${fmt(g.offAxisDeg)}°.`);
       if (radar) {
         const p = g.pattern, fan = i.elPattern !== 'pencil';
@@ -411,7 +416,7 @@ export function mountSite({ suite, onLessonChange }) {
           + (fan ? `Fan beam, read from the Kratos ASR-11 low-beam elevation chart: ${fmt(p.mainDb)} dB in the main beam, and side lobe ${fmt(i.sidelobeDb)} dB + ${paren(p.mainDb)} dB = ${fmt(p.sideDb)} dB.`
             : `Pencil beam: −12 × (${fmt(p.elDeg, 2)} ÷ ${fmt(i.beamwidthDeg, 3)})² dB, held at or above the NOAA WSR-88D one-way side-lobe envelope (−35 dB to 2°, −48 dB at 6°, −55 dB at 20°) = ${fmt(p.mainDb)} dB in the main beam. The side lobe stays at ${fmt(p.sideDb)} dB.`));
       }
-      add('Dish gain', `${fmt(g.dishGainDbi)} dBi`, `Dish gain at ${fmt(g.offAxisDeg)}° off axis for a ${fmt(site.dish.diameterM)} m dish at ${fmt(i.fMHz, 0)} MHz = ${fmt(g.dishGainDbi)} dBi.`);
+      for (const { c, f, tag } of pulses) add(`Dish gain${tag}`, `${fmt(f.dishGainDbi)} dBi`, `Dish gain at ${fmt(f.offAxisDeg)}° off axis for a ${fmt(site.dish.diameterM)} m dish at ${fmt(c.fMHz, 0)} MHz = ${fmt(f.dishGainDbi)} dBi.`);
       add('LNA roll-off', `${fmt(roll)} dB`, `Assumption: the LNA gain falls ${fmt(site.lna.oobSlopeDbPerGHz)} dB per GHz outside 3400 to 4200 MHz, up to 40 dB. Edit the roll-off on the LNA in the chain.`);
       add('LNA output', out ? `${fmt(out.avgDbm)} dBm` : '—', outWhy);
       if (o) add('Out-of-band emission at the feed', `${fmt(o.avgDbm)} dBm`, `Emission of ${fmt(i.oobeDbmPerMHz)} dBm per MHz over 4000 to 4200 MHz, through the same path and dish gain at 4100 MHz = ${fmt(o.avgDbm)} dBm. No filter at the site removes the emission.`);

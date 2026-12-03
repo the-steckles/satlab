@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { PRE_FILTERS, blockLossDb, block, dbmToMw, mwToDbm, overlapFraction } from '../src/site/blocks.js';
 import { DEFAULT_SITE, PRESETS, radarPattern, stateNames, stateRadars } from '../src/site/sources.js';
 import { runSite } from '../src/site/cascade.js';
+import { RECEIVER_NAMES } from '../../lib/receiver.js';
 import { REJECTION_STEP_DB, siteVerdict, rejectionNeeded } from '../src/site/verdict.js';
 
 const near = (a, b, tol) => assert.ok(Math.abs(a - b) <= tol, `expected ${b} ± ${tol}, got ${a}`);
@@ -140,6 +141,20 @@ test('two radars: the overlap is reported as an event and never fails the site',
     near(e.us, (80 * 1.57) / 81.57, 0.01);
     assert.match(e.text, /for about 1\.5 µs, 81 times a second$/);
     assert.equal(c.pass, ['clear', 'side:a.p1', 'side:a.p2', 'side:w'].every((st) => runs[st].carriers.find((x) => x.id === c.id).state === 'locked'));
+  }
+});
+
+test('one main-beam pass of a two-pulse radar is one outage, with the worse of the two pulses', () => {
+  // A typed +5 dBm feed level makes both ASR-11 pulses break lock in the main beam.
+  const s = site({ interferers: [full('asr11', { id: 'a', feedDbm: 5 })] });
+  const runs = Object.fromEntries(stateNames(s).map((st) => [st, runSite(s, st)])), v = siteVerdict(s, runs);
+  for (const c of v.carriers) {
+    const mains = c.events.filter((e) => e.kind === 'main');
+    assert.equal(mains.length, 1, mains.map((e) => e.text).join(' / '));
+    assert.deepEqual(mains[0].radars, ['a']);
+    assert.equal(mains[0].state, 'main:a');
+    const worse = ['main:a.p1', 'main:a.p2'].map((st) => runs[st].carriers.find((x) => x.id === c.id)).reduce((p, q) => (p.marginDb <= q.marginDb ? p : q));
+    assert.ok(mains[0].text.startsWith(RECEIVER_NAMES[worse.state]), mains[0].text);
   }
 });
 

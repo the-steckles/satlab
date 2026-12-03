@@ -21,14 +21,20 @@ function event(site, s, rx) {
 // runs: { state: runSite(site, state) } for every state, when the caller already has them.
 // Each carrier gets its receiver state per site state and the events the verdict reports.
 export function siteVerdict(site, runs = allRuns(site)) {
-  const keep = judged(site);
+  const keep = judged(site), parent = (id) => channelById(site, id)?.parentId ?? id;
   const carriers = runs.clear.carriers.map((row, k) => {
-    const byState = {}, events = [];
+    const byState = {}, events = [], mains = new Map();
     for (const [s, r] of Object.entries(runs)) {
       const x = r.carriers[k];
       byState[s] = x.state;
-      if (!keep.includes(s) && x.state !== 'locked') events.push(event(site, s, x.state));
+      if (keep.includes(s) || x.state === 'locked') continue;
+      // A two-pulse radar's pulses alternate through one main-beam pass, so the pass is one outage: the worse pulse, under the radar's own id.
+      if (stateKind(s) === 'main') {
+        const p = parent(stateRadars(s)[0]), m = mains.get(p);
+        if (!m || x.marginDb < m.marginDb) mains.set(p, { s, x, marginDb: x.marginDb });
+      } else events.push(event(site, s, x.state));
     }
+    for (const [p, { s, x }] of mains) events.unshift({ ...event(site, s, x.state), state: `main:${p}`, radars: [p] });
     return { id: row.id, pass: keep.every((s) => byState[s] === 'locked'), byState, events };
   });
   return { pass: carriers.every((c) => c.pass), carriers };
