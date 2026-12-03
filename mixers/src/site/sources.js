@@ -53,15 +53,16 @@ export const PRESETS = {
   // 1.4 deg: MIT Lincoln Laboratory ATC reports. The NTIA band report gives 0.13% duty against the 0.10% used here.
   // assumption: the ASR-11 elevation curve and 0 deg tilt, since no ASR-9 antenna sheet was found.
   asr9: { type: 'radar', fMHz: 2800, bwMHz: 4, peakEirpDbm: dbmW(1.4e6) - 2 + 33, pulseUs: 1, prfHz: 1000, scanPeriodS: 4.8, beamwidthDeg: 1.4, sidelobeDb: -43, towardSiteDb: 0,
-    scanRotations: 1, hitRotations: 1, elPattern: 'fan', tiltDeg: 0, heightM: 14 },
-  // ASR-11: 25 kW, 1 us + 80 us pulses (81 us used) at 1000 Hz gives 8.1% duty, near 2.1 kW average (8.4%): FAA ASR-11
-  // page, Kratos datasheet. 12.5 rpm. Kratos ASR-11 antenna sheet: low beam 33.5 dBi minimum (the radar transmits on the
-  // low beam), 1.35 deg azimuth beamwidth, and the low-beam elevation pattern in fanElevationDb. 2.8 MHz is the NTIA band
-  // report's long-pulse emission bandwidth, since the long pulse carries nearly all the energy.
-  // assumption: one frequency. A real ASR-11 sends its short and long pulses on two frequencies at least 30 MHz apart.
+    scanRotations: 1, hitRotations: 1, elPattern: 'fan', tiltDeg: 0, heightM: 14, pulse2Us: 0, pulse2OffsetMHz: 30, pulse2BwMHz: 1 },
+  // ASR-11: 25 kW, a 1 us and an 80 us pulse at 1000 Hz gives 8.1% duty, near 2.1 kW average (8.4%): FAA ASR-11 page,
+  // Kratos datasheet. 12.5 rpm. Kratos ASR-11 antenna sheet: low beam 33.5 dBi minimum (the radar transmits on the low
+  // beam), 1.35 deg azimuth beamwidth, and the low-beam elevation pattern in fanElevationDb. NTIA band report: "A short
+  // pulse is transmitted on one frequency followed by a long pulse transmitted on a second frequency", at least 30 MHz
+  // apart, with emission bandwidths of 5.1 MHz (short) and 2.8 MHz (long).
+  // assumption: the long pulse sits exactly 30 MHz above the short one, the minimum separation.
   // assumption: 0 deg tilt, so the chart's elevation axis is taken as elevation above the horizon.
-  asr11: { type: 'radar', fMHz: 2800, bwMHz: 2.8, peakEirpDbm: dbmW(25e3) - 2 + 33.5, pulseUs: 81, prfHz: 1000, scanPeriodS: 4.8, beamwidthDeg: 1.35, sidelobeDb: -43.5, towardSiteDb: 0,
-    scanRotations: 1, hitRotations: 1, elPattern: 'fan', tiltDeg: 0, heightM: 14 },
+  asr11: { type: 'radar', fMHz: 2800, bwMHz: 5.1, peakEirpDbm: dbmW(25e3) - 2 + 33.5, pulseUs: 1, prfHz: 1000, scanPeriodS: 4.8, beamwidthDeg: 1.35, sidelobeDb: -43.5, towardSiteDb: 0,
+    scanRotations: 1, hitRotations: 1, elPattern: 'fan', tiltDeg: 0, heightM: 14, pulse2Us: 80, pulse2OffsetMHz: 30, pulse2BwMHz: 2.8 },
   // WSR-88D: NOAA ROC NEXRAD Technical Information (dual-polarization era): 650-750 kW at the transmitter port (700 used),
   // 1.5-2.5 dB loss from transmitter to antenna (2 used), 1.52-1.62 us short pulse (1.57 used), 45.5 dB gain at 2850 MHz
   // including the radome, 0.925 deg beamwidth. NTIA band report: 5 MHz occupied bandwidth. NOAA requirements 5.4.12:
@@ -72,7 +73,7 @@ export const PRESETS = {
   // assumption: PRF 1000 Hz, inside the 318-1310 Hz range of NOAA requirements 5.4.5.
   // assumption: the higher tilts miss the dish entirely, which the pencil pattern supports, since 0.9 deg is already far off.
   wsr88d: { type: 'radar', fMHz: 2850, bwMHz: 5, peakEirpDbm: dbmW(700e3) - 2 + 45.5, pulseUs: 1.57, prfHz: 1000, scanPeriodS: 16, beamwidthDeg: 0.925, sidelobeDb: -55, towardSiteDb: 0,
-    scanRotations: 17, hitRotations: 2, elPattern: 'pencil', tiltDeg: 0.5, heightM: 27 },
+    scanRotations: 17, hitRotations: 2, elPattern: 'pencil', tiltDeg: 0.5, heightM: 27, pulse2Us: 0, pulse2OffsetMHz: 30, pulse2BwMHz: 5 },
 };
 // A custom source of each type. assumption: 5G and radar start from the macro cell and ASR-9 presets, and CW from a
 // modest 60 dBm EIRP tone at 3700 MHz. CW has no bwMHz, so the cascade gives it a 1 kHz, non-noise-like block.
@@ -182,11 +183,25 @@ export const radarOutage = (i) => ({ dwellMs: (i.beamwidthDeg / 360) * i.scanPer
 //   'mainMain:<a>+<b>'    main-beam pulses of a and b overlap
 // A radar whose main beam never sweeps the dish has no main-beam states.
 // shortcut: three radars at once are not states, since each pair is already rare.
+// A radar with a second pulse (pulse2Us > 0) sends that pulse right after the first, on its own frequency, so the two
+// never overlap in time. Each pulse is a channel: a radar-like object with its own id, frequency, pulse and bandwidth,
+// sharing the radar's power, beam and rotation. A one-pulse radar is its own one channel. Ids never hold '.' (url.js).
+export function channelsOf(i) {
+  if (i.type !== 'radar') return [];
+  if (!(i.pulse2Us > 0)) return [i];
+  const base = { ...i, parentId: i.id, pulse2Us: 0 };
+  return [{ ...base, id: `${i.id}.p1` },
+    { ...base, id: `${i.id}.p2`, fMHz: i.fMHz + i.pulse2OffsetMHz, pulseUs: i.pulse2Us, bwMHz: i.pulse2BwMHz }];
+}
+export const radarChannels = (site) => site.interferers.flatMap(channelsOf);
+export const channelById = (site, id) => radarChannels(site).find((c) => c.id === id);
+const parentOf = (c) => c.parentId ?? c.id;
+
 export const PAIR_KINDS = ['both', 'mainSide', 'mainMain'];
 export function stateNames(site) {
-  const radars = site.interferers.filter((i) => i.type === 'radar'), ids = radars.map((i) => i.id);
+  const radars = radarChannels(site), ids = radars.map((i) => i.id), parent = new Map(radars.map((c) => [c.id, parentOf(c)]));
   const hits = new Set(radars.filter((i) => hitShare(i) > 0).map((i) => i.id));
-  const pairs = ids.flatMap((a, k) => ids.slice(k + 1).flatMap((b) => [
+  const pairs = ids.flatMap((a, k) => ids.slice(k + 1).filter((b) => parent.get(a) !== parent.get(b)).flatMap((b) => [
     `both:${a}+${b}`,
     ...(hits.has(a) ? [`mainSide:${a}+${b}`] : []),
     ...(hits.has(b) ? [`mainSide:${b}+${a}`] : []),
@@ -216,7 +231,7 @@ export function overlapOf(a, b, modes = ['sidePulse', 'sidePulse']) {
   return { share, perS, us: (share / perS) * 1e6 };
 }
 export const pairOverlap = (site, state) => {
-  const [a, b] = stateRadars(state).map((id) => site.interferers.find((i) => i.id === id));
+  const [a, b] = stateRadars(state).map((id) => channelById(site, id));
   return overlapOf(a, b, MODES[stateKind(state)]);
 };
 const every = (s) => (s < 120 ? `${+s.toPrecision(2)} s` : s < 7200 ? `${Math.round(s / 60)} minutes` : `${+(s / 3600).toPrecision(2)} hours`);

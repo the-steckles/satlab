@@ -1,6 +1,6 @@
 import { RECEIVER_NAMES } from '../../../lib/receiver.js';
 import { runSite } from './cascade.js';
-import { overlapText, pairOverlap, radarOutage, stateKind, stateNames, stateRadars } from './sources.js';
+import { channelById, overlapText, pairOverlap, radarChannels, radarOutage, stateKind, stateNames, stateRadars } from './sources.js';
 
 // Main-beam passes and two-radar overlaps never fail the site (spec, "Site verdict with radar"), so only these kinds are judged.
 const JUDGED = ['clear', 'side'];
@@ -9,7 +9,7 @@ const allRuns = (site) => Object.fromEntries(stateNames(site).map((s) => [s, run
 
 // A carrier that is not Locked in a state the verdict does not judge. Text has no radar names, so the page adds them.
 function event(site, s, rx) {
-  const r = stateRadars(s).map((id) => site.interferers.find((i) => i.id === id)), name = RECEIVER_NAMES[rx];
+  const r = stateRadars(s).map((id) => channelById(site, id)), name = RECEIVER_NAMES[rx];
   if (stateKind(s) === 'main') {
     const o = radarOutage(r[0]);
     return { state: s, kind: 'main', radars: stateRadars(s), ...o, text: `${name} for about ${Math.round(o.dwellMs)} ms once every ${+o.everyS.toPrecision(3)} s` };
@@ -39,10 +39,10 @@ export const REJECTION_STEP_DB = 0.5;
 // runs: the unattenuated runs, reused for 0 dB. memo: shared across carriers of one site, because the attenuated
 // runs do not depend on the carrier.
 export function rejectionNeeded(site, carrierId, { runs, memo = new Map() } = {}) {
-  const radarIds = new Set(site.interferers.filter((i) => i.type === 'radar').map((i) => i.id));
+  const parent = new Map(radarChannels(site).map((c) => [c.id, c.parentId ?? c.id])), radarIds = new Set(parent.values());
   const run = (s, id, dB) => {
-    // A radar that sends nothing in this state is not changed by rejection at its frequency.
-    if (dB === 0 || (radarIds.has(id) && !stateRadars(s).includes(id))) return runs?.[s] ?? runSite(site, s);
+    // A radar none of whose pulses send in this state is not changed by rejection at its frequency.
+    if (dB === 0 || (radarIds.has(id) && !stateRadars(s).some((c) => parent.get(c) === id))) return runs?.[s] ?? runSite(site, s);
     const key = `${s}|${id}|${dB}`;
     if (!memo.has(key)) memo.set(key, runSite(site, s, { atten: { id, dB } }));
     return memo.get(key);

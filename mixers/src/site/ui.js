@@ -6,7 +6,7 @@ import { PRE_FILTERS, blockLossDb, dbmToMw, lnaOutOfBandDb, mwToDbm, overlapFrac
 import { runSite } from './cascade.js';
 import { SITE_KINDS, drawRadarTimeline, drawSiteSpectrum, pctText } from './plots.js';
 import {
-  DEFAULT_SITE, PAIR_KINDS, carrierFeedDbm, dutyOf, hitShare, interfererFeed, mainShareOf, oobeBlock, overlapText, pairOverlap, radarOutage,
+  DEFAULT_SITE, PAIR_KINDS, carrierFeedDbm, channelById, channelsOf, radarChannels, dutyOf, hitShare, interfererFeed, mainShareOf, oobeBlock, overlapText, pairOverlap, radarOutage,
   stateKind, stateNames, stateRadars,
 } from './sources.js';
 import { SITE_LESSONS, lessonSite } from './lessons.js';
@@ -50,7 +50,8 @@ const COMMON = [['fMHz', 'Center (MHz)'], ['peakEirpDbm', 'Peak EIRP (dBm)'],
 const BY_TYPE = {
   '5g': [['bwMHz', 'Bandwidth (MHz)'], ['towardSiteDb', 'Gain toward the site (dB)'], ['crestDb', 'Crest factor (dB)'], ['oobeDbmPerMHz', 'Out-of-band emission (dBm per MHz)']],
   radar: [['bwMHz', 'Bandwidth (MHz)'], ['pulseUs', 'Pulse width (µs)'], ['prfHz', 'PRF (Hz)'], ['scanPeriodS', 'Scan period (s)'], ['beamwidthDeg', 'Beamwidth (°)'], ['sidelobeDb', 'Side lobe (dB)'],
-    ['scanRotations', 'Rotations per scan cycle'], ['hitRotations', 'Rotations that sweep the dish'], ['tiltDeg', 'Antenna tilt (°)']],
+    ['scanRotations', 'Rotations per scan cycle'], ['hitRotations', 'Rotations that sweep the dish'], ['tiltDeg', 'Antenna tilt (°)'],
+    ['pulse2Us', 'Second pulse (µs), 0 for none'], ['pulse2OffsetMHz', 'Second pulse offset (MHz)'], ['pulse2BwMHz', 'Second pulse bandwidth (MHz)']],
   cw: [['towardSiteDb', 'Gain toward the site (dB)']],
 };
 const PRE_FIELDS = [['lossDb', 'Insertion loss (dB)'], ['stopDb', 'Stopband limit (dB below the passband)'], ['rejectionDb', 'Rejection at 3980 MHz (dB)']];
@@ -86,6 +87,8 @@ export function mountSite({ suite, onLessonChange }) {
       count[kind] = (count[kind] ?? 0) + 1;
       return [i.id, `${kind} ${count[kind]}`];
     }));
+    // A two-pulse radar's channels read "ASR-11 airport radar 1, 1 µs pulse".
+    for (const c of radarChannels(S.site)) if (c.parentId) names.set(c.id, `${names.get(c.parentId)}, ${c.pulseUs} µs pulse`);
   }
 
   function numInput(obj, key, rangeKey, k, ariaLabel) {
@@ -191,12 +194,13 @@ export function mountSite({ suite, onLessonChange }) {
     box.replaceChildren(...parts);
   }
 
-  const radarOf = (id) => S.site.interferers.find((i) => i.id === id);
+  const radarOf = (id) => channelById(S.site, id);
   // Share of time in each state, for radars whose pulse timings and rotations drift past each other.
   function shareOf(s) {
     const [a] = stateRadars(s).map(radarOf);
     return {
-      clear: () => S.site.interferers.filter((i) => i.type === 'radar').reduce((t, i) => t * (1 - dutyOf(i)), 1),
+      // A radar's own pulses take turns, so its duty is the sum of its channels'. Different radars are independent.
+      clear: () => S.site.interferers.reduce((t, i) => t * Math.max(0, 1 - channelsOf(i).reduce((d, c) => d + dutyOf(c), 0)), 1),
       side: () => dutyOf(a) * (1 - mainShareOf(a)),
       main: () => dutyOf(a) * mainShareOf(a),
     }[stateKind(s)]?.() ?? pairOverlap(S.site, s).share;
@@ -220,7 +224,7 @@ export function mountSite({ suite, onLessonChange }) {
     .reduce((w, s) => (w && Math.min(...runs[w].carriers.map((c) => c.marginDb)) <= Math.min(...runs[s].carriers.map((c) => c.marginDb)) ? w : s), null);
 
   function renderTabs(states, runs) {
-    const radars = S.site.interferers.filter((i) => i.type === 'radar');
+    const radars = radarChannels(S.site);
     $('siteTabsBox').hidden = !radars.length;
     if (!radars.length) return;
     // Under the radar rows: for each pair, how often each overlap happens.
@@ -385,7 +389,9 @@ export function mountSite({ suite, onLessonChange }) {
       const arrivalEl = (Math.atan2(dh, d) * 180) / Math.PI;
       const feedWhy = i.feedDbm !== undefined ? `Feed level typed in: ${fmt(level)} dBm.`
         : `Feed = EIRP ${fmt(i.peakEirpDbm)} dBm${radar ? ` + radar elevation pattern ${paren(g.pattern.mainDb)} dB` : ` + toward the site ${fmt(i.towardSiteDb ?? 0)} dB`} − path ${fmt(g.pathDb)} dB + dish gain ${fmt(g.dishGainDbi)} dBi = ${fmt(level)} dBm. The path is free-space loss over ${fmt(Math.hypot(d, dh), 0)} m plus ${fmt(i.extraLossDb ?? 0)} dB extra loss and ${fmt(i.polLossDb ?? 3)} dB polarization loss.`;
-      const fb = r.nodes.feed.blocks.find((b) => b.id === i.id), out = r.nodes.lnaOut.blocks.find((b) => b.id === i.id);
+      // A two-pulse radar shows its first channel that sends in this state.
+      const ids = radar ? channelsOf(i).map((c) => c.id) : [i.id], mine = (b) => ids.includes(b.id);
+      const fb = r.nodes.feed.blocks.find(mine), out = r.nodes.lnaOut.blocks.find(mine);
       const pre = fb ? blockLossDb(preFilterOf(site.preFilter, site.preFilterEdit[site.preFilter]).lossAtDb, fb) : 0;
       const roll = lnaOutOfBandDb(i.fMHz * 1e6, { slopeDbPerGHz: site.lna.oobSlopeDbPerGHz });
       const outWhy = fb && out
@@ -448,7 +454,7 @@ export function mountSite({ suite, onLessonChange }) {
         `RF = ${f}${f === mhz(m.rfHz) ? '' : ` = ${mhz(m.rfHz)}`} MHz. ${toIf} = ${mhz(b.fHz)} MHz.`, `Bandwidth = ${bw} = ${w(b)} MHz.`];
     }
     // A product exists only while every radar among its inputs is sending.
-    const radarIds = new Set(S.site.interferers.filter((i) => i.type === 'radar').map((i) => i.id));
+    const radarIds = new Set(radarChannels(S.site).map((c) => c.id));
     const when = (b) => {
       const ids = [...radarIds].filter((id) => b.math?.inputs.some((x) => x.label === id)).map((id) => names.get(id)); // site order, so a pair always reads the same
       return !ids.length ? 'Always' : ids.length === 1 ? `${ids[0]} pulse` : `${ids.join(' and ')} together`;

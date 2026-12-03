@@ -2,7 +2,7 @@
 import { RECEIVER_NAMES } from '../../../lib/receiver.js';
 import { runSite } from './cascade.js';
 import { preFilterOf } from './blocks.js';
-import { dutyOf, oobeBlock, radarOutage, stateNames } from './sources.js';
+import { channelsOf, dutyOf, oobeBlock, radarOutage, stateNames } from './sources.js';
 import { decodeSite, interfererDefault } from './url.js';
 import { rejectionNeeded, siteVerdict } from './verdict.js';
 
@@ -105,14 +105,17 @@ export const SITE_LESSONS = [
       const r9 = site.interferers.find((i) => i.type === 'radar'), out = results.verdict.carriers.flatMap((c) => c.events).find((e) => e.kind === 'main');
       const sideKey = `side:${r9.id}`, side = results.runs[sideKey].stages[0], main = results.runs[`main:${r9.id}`].stages[0], o = radarOutage(r9), duty = dutyOf;
       const alt = { ...site, interferers: site.interferers.map((i) => (i === r9 ? { ...interfererDefault('asr11', 1), distanceM: r9.distanceM, bearingDeg: r9.bearingDeg, heightM: r9.heightM } : i)) };
-      const r11 = alt.interferers.find((i) => i.preset === 'asr11'), altRes = siteResults(alt), altMain = worst(altRes, `main:${r11.id}`);
+      // The ASR-11 sends a short and a long pulse in turn, each its own channel, so its main beam is the worse of the two.
+      const r11 = alt.interferers.find((i) => i.preset === 'asr11'), altRes = siteResults(alt), ch = channelsOf(r11);
+      const altMain = ch.map((c) => worst(altRes, `main:${c.id}`)).reduce((a, b) => (a.marginDb <= b.marginDb ? a : b));
+      const longUs = Math.max(...ch.map((c) => c.pulseUs)), duty11 = ch.reduce((d, c) => d + duty(c), 0);
       return `An ASR-9 airport radar on a ${fmt(r9.heightM, 0)} m tower ${fmt(r9.distanceM, 0)} m away sweeps the radar beam past the site once every ${r9.scanPeriodS} s. The Radar time state tabs above the spectrum split each sweep into three states. Click each tab to see the chain and the Carriers table in that state. `
         + `Between pulses the radar sends nothing. During a side-lobe pulse the LNA input reaches ${fmt(side.inDbm)} dBm, and ${allLocked(results, sideKey) ? 'every carrier stays Locked' : 'not every carrier stays Locked'}. `
         + `For about ${Math.round(o.dwellMs)} ms per sweep the main beam points at the dish, and the LNA input reaches ${fmt(main.inDbm)} dBm, ${vsP1(main)}. `
         + `The LNA gain collapses, noise from later stages takes over, and the Outage column in the Carriers table reads "${out ? out.text : 'None'}". `
         + `The site still ${results.verdict.pass ? 'passes' : 'fails'}, because a main-beam pass never fails the site. The model treats each state as steady, which is pessimistic for a short pulse that the FEC can often ride through. `
         + `An ASR-11 in the same place peaks ${fmt(r9.peakEirpDbm - r11.peakEirpDbm)} dB lower, so the ASR-11 main beam leaves ${altMain.id} ${RECEIVER_NAMES[altMain.state]} with ${fmt(altMain.marginDb)} dB of margin. `
-        + `But an ASR-11 pulse lasts ${r11.pulseUs} µs against ${r9.pulseUs} µs, so ASR-11 pulses fill ${pct(duty(r11))}% of the time against ${pct(duty(r9))}% for the ASR-9. `
+        + `But the long ASR-11 pulse lasts ${longUs} µs against ${r9.pulseUs} µs, so ASR-11 pulses fill ${pct(duty11)}% of the time against ${pct(duty(r9))}% for the ASR-9. `
         + 'A long ASR-11 pulse wipes out many more symbols in a row, so a long pulse is much harder for the FEC to ride through. The model treats every pulse as steady, so the tables do not show that difference. '
         + `To see the ASR-11 tables, remove the ASR-9 in the Interferers section, add an ASR-11, and set the ASR-11 distance to ${fmt(r9.distanceM, 0)} m and height to ${fmt(r9.heightM, 0)} m.`;
     },
