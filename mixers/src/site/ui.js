@@ -6,11 +6,11 @@ import { PRE_FILTERS, blockLossDb, dbmToMw, lnaOutOfBandDb, mwToDbm, overlapFrac
 import { runSite } from './cascade.js';
 import { SITE_KINDS, drawRadarTimeline, drawSiteSpectrum, pctText } from './plots.js';
 import {
-  CUSTOM_TYPES, DEFAULT_SITE, PAIR_KINDS, PRESETS, carrierFeedDbm, dutyOf, hitShare, interfererFeed, mainShareOf, oobeBlock, overlapText, pairOverlap, radarOutage,
+  DEFAULT_SITE, PAIR_KINDS, carrierFeedDbm, channelById, channelsOf, radarChannels, dutyOf, hitShare, interfererFeed, mainShareOf, oobeBlock, overlapText, pairOverlap, radarOutage,
   stateKind, stateNames, stateRadars,
 } from './sources.js';
 import { SITE_LESSONS, lessonSite } from './lessons.js';
-import { MAX_CARRIERS, MAX_INTERFERERS, RANGES, decodeSite, encodeSite } from './url.js';
+import { MAX_CARRIERS, MAX_INTERFERERS, RANGES, decodeSite, encodeSite, interfererDefault } from './url.js';
 import { rejectionNeeded, siteVerdict } from './verdict.js';
 
 const $ = (id) => document.getElementById(id);
@@ -50,7 +50,8 @@ const COMMON = [['fMHz', 'Center (MHz)'], ['peakEirpDbm', 'Peak EIRP (dBm)'],
 const BY_TYPE = {
   '5g': [['bwMHz', 'Bandwidth (MHz)'], ['towardSiteDb', 'Gain toward the site (dB)'], ['crestDb', 'Crest factor (dB)'], ['oobeDbmPerMHz', 'Out-of-band emission (dBm per MHz)']],
   radar: [['bwMHz', 'Bandwidth (MHz)'], ['pulseUs', 'Pulse width (µs)'], ['prfHz', 'PRF (Hz)'], ['scanPeriodS', 'Scan period (s)'], ['beamwidthDeg', 'Beamwidth (°)'], ['sidelobeDb', 'Side lobe (dB)'],
-    ['scanRotations', 'Rotations per scan cycle'], ['hitRotations', 'Rotations that sweep the dish']],
+    ['scanRotations', 'Rotations per scan cycle'], ['hitRotations', 'Rotations that sweep the dish'], ['tiltDeg', 'Antenna tilt (°)'],
+    ['pulse2Us', 'Second pulse (µs), 0 for none'], ['pulse2OffsetMHz', 'Second pulse offset (MHz)'], ['pulse2BwMHz', 'Second pulse bandwidth (MHz)']],
   cw: [['towardSiteDb', 'Gain toward the site (dB)']],
 };
 const PRE_FIELDS = [['lossDb', 'Insertion loss (dB)'], ['stopDb', 'Stopband limit (dB below the passband)'], ['rejectionDb', 'Rejection at 3980 MHz (dB)']];
@@ -86,6 +87,8 @@ export function mountSite({ suite, onLessonChange }) {
       count[kind] = (count[kind] ?? 0) + 1;
       return [i.id, `${kind} ${count[kind]}`];
     }));
+    // A two-pulse radar's channels read "ASR-11 airport radar 1, 1 µs pulse".
+    for (const c of radarChannels(S.site)) if (c.parentId) names.set(c.id, `${names.get(c.parentId)}, ${c.pulseUs} µs pulse`);
   }
 
   function numInput(obj, key, rangeKey, k, ariaLabel) {
@@ -191,12 +194,13 @@ export function mountSite({ suite, onLessonChange }) {
     box.replaceChildren(...parts);
   }
 
-  const radarOf = (id) => S.site.interferers.find((i) => i.id === id);
+  const radarOf = (id) => channelById(S.site, id);
   // Share of time in each state, for radars whose pulse timings and rotations drift past each other.
   function shareOf(s) {
     const [a] = stateRadars(s).map(radarOf);
     return {
-      clear: () => S.site.interferers.filter((i) => i.type === 'radar').reduce((t, i) => t * (1 - dutyOf(i)), 1),
+      // A radar's own pulses take turns, so its duty is the sum of its channels'. Different radars are independent.
+      clear: () => S.site.interferers.reduce((t, i) => t * Math.max(0, 1 - channelsOf(i).reduce((d, c) => d + dutyOf(c), 0)), 1),
       side: () => dutyOf(a) * (1 - mainShareOf(a)),
       main: () => dutyOf(a) * mainShareOf(a),
     }[stateKind(s)]?.() ?? pairOverlap(S.site, s).share;
@@ -220,7 +224,7 @@ export function mountSite({ suite, onLessonChange }) {
     .reduce((w, s) => (w && Math.min(...runs[w].carriers.map((c) => c.marginDb)) <= Math.min(...runs[s].carriers.map((c) => c.marginDb)) ? w : s), null);
 
   function renderTabs(states, runs) {
-    const radars = S.site.interferers.filter((i) => i.type === 'radar');
+    const radars = radarChannels(S.site);
     $('siteTabsBox').hidden = !radars.length;
     if (!radars.length) return;
     // Under the radar rows: for each pair, how often each overlap happens.
@@ -370,14 +374,29 @@ export function mountSite({ suite, onLessonChange }) {
       });
       const tl = el('label');
       tl.append(typed, 'Type the feed level instead');
+      if (radar) {
+        const pat = el('select');
+        pat.append(new Option('Fan beam (airport radar)', 'fan'), new Option('Pencil beam (dish radar)', 'pencil'));
+        pat.value = i.elPattern ?? 'fan';
+        pat.dataset.k = `${k0}.elPattern`;
+        pat.addEventListener('change', () => { i.elPattern = pat.value; commit(); });
+        grid.append(field('Elevation pattern', pat));
+      }
       grid.append(tl);
       if (i.feedDbm !== undefined) grid.append(field('Feed level (dBm)', numInput(i, 'feedDbm', 'interferer.feedDbm', `${k0}.feedDbm`)));
 
-      const g = peak, level = i.type === 'radar' ? g.peakDbm : g.avgDbm, d = Math.max(i.distanceM, 1), dh = i.heightM - site.dish.heightM;
+      const g = peak, d = Math.max(i.distanceM, 1), dh = i.heightM - site.dish.heightM;
       const arrivalEl = (Math.atan2(dh, d) * 180) / Math.PI;
-      const feedWhy = i.feedDbm !== undefined ? `Feed level typed in: ${fmt(level)} dBm.`
-        : `Feed = EIRP ${fmt(i.peakEirpDbm)} dBm${radar ? '' : ` + toward the site ${fmt(i.towardSiteDb ?? 0)} dB`} − path ${fmt(g.pathDb)} dB + dish gain ${fmt(g.dishGainDbi)} dBi = ${fmt(level)} dBm. The path is free-space loss over ${fmt(Math.hypot(d, dh), 0)} m plus ${fmt(i.extraLossDb ?? 0)} dB extra loss and ${fmt(i.polLossDb ?? 3)} dB polarization loss.`;
-      const fb = r.nodes.feed.blocks.find((b) => b.id === i.id), out = r.nodes.lnaOut.blocks.find((b) => b.id === i.id);
+      // A two-pulse radar gets a feed level and a dish gain per pulse, since the dish gain changes with frequency.
+      const pulses = radar && channelsOf(i).length > 1
+        ? channelsOf(i).map((c) => ({ c, f: interfererFeed(c, site, 'mainPulse'), tag: `, ${c.pulseUs} µs pulse at ${fmt(c.fMHz, 0)} MHz` }))
+        : [{ c: i, f: g, tag: '' }];
+      const levelOf = (f) => (radar ? f.peakDbm : f.avgDbm);
+      const feedWhy = ({ f }) => (i.feedDbm !== undefined ? `Feed level typed in: ${fmt(levelOf(f))} dBm${pulses.length > 1 ? ', used for every pulse' : ''}.`
+        : `Feed = EIRP ${fmt(i.peakEirpDbm)} dBm${radar ? ` + radar elevation pattern ${paren(f.pattern.mainDb)} dB` : ` + toward the site ${fmt(i.towardSiteDb ?? 0)} dB`} − path ${fmt(f.pathDb)} dB + dish gain ${fmt(f.dishGainDbi)} dBi = ${fmt(levelOf(f))} dBm. The path is free-space loss over ${fmt(Math.hypot(d, dh), 0)} m plus ${fmt(i.extraLossDb ?? 0)} dB extra loss and ${fmt(i.polLossDb ?? 3)} dB polarization loss.`);
+      // A two-pulse radar shows its first channel that sends in this state.
+      const ids = radar ? channelsOf(i).map((c) => c.id) : [i.id], mine = (b) => ids.includes(b.id);
+      const fb = r.nodes.feed.blocks.find(mine), out = r.nodes.lnaOut.blocks.find(mine);
       const pre = fb ? blockLossDb(preFilterOf(site.preFilter, site.preFilterEdit[site.preFilter]).lossAtDb, fb) : 0;
       const roll = lnaOutOfBandDb(i.fMHz * 1e6, { slopeDbPerGHz: site.lna.oobSlopeDbPerGHz });
       const outWhy = fb && out
@@ -389,9 +408,15 @@ export function mountSite({ suite, onLessonChange }) {
         Object.assign(dd, { title: why, tabIndex: 0 });
         dl.append(el('dt', name), dd);
       };
-      add(i.type === 'radar' ? 'Feed, main-beam peak' : 'Feed, average', `${fmt(level)} dBm`, feedWhy);
+      for (const p of pulses) add(`${radar ? 'Feed, main-beam peak' : 'Feed, average'}${p.tag}`, `${fmt(levelOf(p.f))} dBm`, feedWhy(p));
       add('Off-axis angle', `${fmt(g.offAxisDeg)}°`, `Angle between the dish pointing (azimuth ${fmt(site.dish.azDeg)}°, elevation ${fmt(site.dish.elDeg)}°) and the arrival direction (bearing ${fmt(i.bearingDeg)}°, elevation ${fmt(arrivalEl, 2)}°) = ${fmt(g.offAxisDeg)}°.`);
-      add('Dish gain', `${fmt(g.dishGainDbi)} dBi`, `Dish gain at ${fmt(g.offAxisDeg)}° off axis for a ${fmt(site.dish.diameterM)} m dish at ${fmt(i.fMHz, 0)} MHz = ${fmt(g.dishGainDbi)} dBi.`);
+      if (radar) {
+        const p = g.pattern, fan = i.elPattern !== 'pencil';
+        add('Radar elevation pattern', `${fmt(p.mainDb)} dB`, `The dish sits ${fmt(Math.abs(p.elDeg), 2)}° ${p.elDeg < 0 ? 'below' : 'above'} the radar's ${fmt(i.tiltDeg ?? 0)}° tilt. `
+          + (fan ? `Fan beam, read from the Kratos ASR-11 low-beam elevation chart: ${fmt(p.mainDb)} dB in the main beam, and side lobe ${fmt(i.sidelobeDb)} dB + ${paren(p.mainDb)} dB = ${fmt(p.sideDb)} dB.`
+            : `Pencil beam: −12 × (${fmt(p.elDeg, 2)} ÷ ${fmt(i.beamwidthDeg, 3)})² dB, held at or above the NOAA WSR-88D one-way side-lobe envelope (−35 dB to 2°, −48 dB at 6°, −55 dB at 20°) = ${fmt(p.mainDb)} dB in the main beam. The side lobe stays at ${fmt(p.sideDb)} dB.`));
+      }
+      for (const { c, f, tag } of pulses) add(`Dish gain${tag}`, `${fmt(f.dishGainDbi)} dBi`, `Dish gain at ${fmt(f.offAxisDeg)}° off axis for a ${fmt(site.dish.diameterM)} m dish at ${fmt(c.fMHz, 0)} MHz = ${fmt(f.dishGainDbi)} dBi.`);
       add('LNA roll-off', `${fmt(roll)} dB`, `Assumption: the LNA gain falls ${fmt(site.lna.oobSlopeDbPerGHz)} dB per GHz outside 3400 to 4200 MHz, up to 40 dB. Edit the roll-off on the LNA in the chain.`);
       add('LNA output', out ? `${fmt(out.avgDbm)} dBm` : '—', outWhy);
       if (o) add('Out-of-band emission at the feed', `${fmt(o.avgDbm)} dBm`, `Emission of ${fmt(i.oobeDbmPerMHz)} dBm per MHz over 4000 to 4200 MHz, through the same path and dish gain at 4100 MHz = ${fmt(o.avgDbm)} dBm. No filter at the site removes the emission.`);
@@ -434,7 +459,7 @@ export function mountSite({ suite, onLessonChange }) {
         `RF = ${f}${f === mhz(m.rfHz) ? '' : ` = ${mhz(m.rfHz)}`} MHz. ${toIf} = ${mhz(b.fHz)} MHz.`, `Bandwidth = ${bw} = ${w(b)} MHz.`];
     }
     // A product exists only while every radar among its inputs is sending.
-    const radarIds = new Set(S.site.interferers.filter((i) => i.type === 'radar').map((i) => i.id));
+    const radarIds = new Set(radarChannels(S.site).map((c) => c.id));
     const when = (b) => {
       const ids = [...radarIds].filter((id) => b.math?.inputs.some((x) => x.label === id)).map((id) => names.get(id)); // site order, so a pair always reads the same
       return !ids.length ? 'Always' : ids.length === 1 ? `${ids[0]} pulse` : `${ids.join(' and ')} together`;
@@ -541,8 +566,8 @@ export function mountSite({ suite, onLessonChange }) {
     const [preset, type] = $('sitePreset').value.split(':'), ids = new Set(S.site.interferers.map((i) => i.id));
     let n = S.site.interferers.length + 1;
     while (ids.has(`${preset}-${n}`)) n++;
-    // Same defaults as url.js, so an unedited interferer stays short in the address.
-    S.site.interferers.push({ id: `${preset}-${n}`, preset, ...(type ? CUSTOM_TYPES[type] : PRESETS[preset]), distanceM: 2000, bearingDeg: 90, heightM: 30, extraLossDb: 0, polLossDb: 3 });
+    // The same defaults as the address, so an unedited interferer stays short in the address.
+    S.site.interferers.push(interfererDefault(preset, n, type));
     commit();
   });
   $('siteAddCarrier').addEventListener('click', () => {

@@ -4,7 +4,7 @@ import { voltsToDbm } from '../../../lib/tones.js';
 import { filterLossAtDb } from '../model.js';
 import { preFilterOf, block, blockLossDb, dbmToMw, mwToDbm, overlapFraction, waveguideLossDb, lnaOutOfBandDb } from './blocks.js';
 import { driveOf, limiterScale, mixBlocks, secondOrderProducts, stageGains, thirdOrderProducts } from './nonlinear.js';
-import { carrierFeedDbm, carrierOutOfBand, interfererFeed, oobeBlock, radarMode } from './sources.js';
+import { carrierFeedDbm, carrierOutOfBand, channelsOf, interfererFeed, oobeBlock, radarMode } from './sources.js';
 
 const K_MW = 1.380649e-20; // Boltzmann constant in mW/Hz/K
 const T0 = 290;
@@ -28,12 +28,15 @@ function feedBlocks(site, state, atten) {
     avgDbm: carrierFeedDbm(c, site), noiseLike: true,
   }));
   for (const i of site.interferers) {
-    const radar = i.type === 'radar', mode = radar ? radarMode(state, i.id) : 'clear';
-    const f = interfererFeed(i, site, mode), a = atten?.id === i.id ? atten.dB : 0;
-    // Each state is modeled as steady, so during a pulse the radar sits at its pulse peak.
-    const avg = radar && mode !== 'clear' ? f.peakDbm : f.avgDbm;
-    out.push(block({ id: i.id, kind: 'interferer', label: i.id, fHz: i.fMHz * 1e6, bwHz: i.bwMHz > 0 ? i.bwMHz * 1e6 : 1e3,
-      avgDbm: avg - a, peakDbm: f.peakDbm - a, noiseLike: i.type === '5g' }));
+    const a = atten?.id === i.id ? atten.dB : 0;
+    // A radar adds one block per pulse channel, and rejection added at the radar's site reaches every channel.
+    for (const c of i.type === 'radar' ? channelsOf(i) : [i]) {
+      const radar = c.type === 'radar', mode = radar ? radarMode(state, c.id) : 'clear', f = interfererFeed(c, site, mode);
+      // Each state is modeled as steady, so during a pulse the radar sits at its pulse peak.
+      const avg = radar && mode !== 'clear' ? f.peakDbm : f.avgDbm;
+      out.push(block({ id: c.id, kind: 'interferer', label: c.id, fHz: c.fMHz * 1e6, bwHz: c.bwMHz > 0 ? c.bwMHz * 1e6 : 1e3,
+        avgDbm: avg - a, peakDbm: f.peakDbm - a, noiseLike: c.type === '5g' }));
+    }
     const o = oobeBlock(i, site);
     if (o) out.push(o); // the added rejection never reaches the OOBE, because a site filter passes it
   }

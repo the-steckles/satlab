@@ -15,15 +15,20 @@ export const RANGES = {
   'carrier.fMHz': [100, 6000], 'carrier.rsMsps': [0.1, 500], 'carrier.rolloff': [0, 1], 'carrier.eirpDbw': [-20, 100], 'carrier.feedDbm': [-150, 60],
   'interferer.fMHz': [100, 6000], 'interferer.bwMHz': [0.1, 1000], 'interferer.peakEirpDbm': [-30, 160], 'interferer.crestDb': [0, 30],
   'interferer.oobeDbmPerMHz': [-100, 30], 'interferer.towardSiteDb': [-60, 60], 'interferer.pulseUs': [0.01, 10000], 'interferer.prfHz': [1, 100000],
-  'interferer.scanPeriodS': [0.1, 600], 'interferer.beamwidthDeg': [0.1, 360], 'interferer.sidelobeDb': [-80, 0], 'interferer.scanRotations': [1, 50], 'interferer.hitRotations': [0, 50],
+  'interferer.scanPeriodS': [0.1, 600], 'interferer.beamwidthDeg': [0.1, 360], 'interferer.sidelobeDb': [-80, 0], 'interferer.scanRotations': [1, 50], 'interferer.hitRotations': [0, 50], 'interferer.tiltDeg': [-10, 60],
+  'interferer.pulse2Us': [0, 10000], 'interferer.pulse2OffsetMHz': [-200, 200], 'interferer.pulse2BwMHz': [0.1, 1000],
   'interferer.distanceM': [1, 1e6], 'interferer.bearingDeg': [0, 360], 'interferer.heightM': [0, 5000], 'interferer.extraLossDb': [0, 100], 'interferer.polLossDb': [0, 40],
   'interferer.feedDbm': [-150, 60],
   'preFilter.lossDb': [0, 10], 'preFilter.stopDb': [10, 80], 'preFilter.rejectionDb': [10, 80],
 };
-const CHOICES = { 'carrier.modcod': Object.keys(MODCODS) };
+const CHOICES = { 'carrier.modcod': Object.keys(MODCODS), 'interferer.elPattern': ['fan', 'pencil'] };
 
 // A custom interferer's template comes from its type, every other one's from its preset.
-export const interfererDefault =(preset, n, type) => ({ id: `${preset}-${n}`, preset, ...(preset === 'custom' ? CUSTOM_TYPES[type] : PRESETS[preset]), distanceM: 2000, bearingDeg: 90, heightM: 30, extraLossDb: 0, polLossDb: 3 });
+// A radar preset carries its own typical tower height, every other source starts at 30 m.
+export const interfererDefault = (preset, n, type) => {
+  const t = preset === 'custom' ? CUSTOM_TYPES[type] : PRESETS[preset];
+  return { id: `${preset}-${n}`, preset, ...t, distanceM: 2000, bearingDeg: 90, heightM: t.heightM ?? 30, extraLossDb: 0, polLossDb: 3 };
+};
 const knownInterferer = (i) => i && typeof i.preset === 'string' && (i.preset === 'custom' ? typeof i.type === 'string' && Object.hasOwn(CUSTOM_TYPES, i.type) : Object.hasOwn(PRESETS, i.preset));
 const OPTIONAL = ['feedDbm'];
 

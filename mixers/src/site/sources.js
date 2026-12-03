@@ -29,7 +29,9 @@ export const DEFAULT_SITE = {
 };
 
 // Radar peakEirpDbm = transmit peak power + antenna gain. Radar bwMHz is about 1 / pulse width, rounded up to 1 MHz.
-// assumption (all radar antenna gains and bwMHz): not re-checked against the cited sources.
+// assumption (radar bwMHz): not re-checked against the cited sources.
+// Radar elPattern is 'fan' (an airport radar's shaped beam, see fanElevationDb) or 'pencil' (a dish's round beam), and
+// tiltDeg is the elevation the pattern's 0 deg points at.
 // 5G peakEirpDbm is the average EIRP over the block, and peak = average + crestDb (assumption: 8 dB OFDM crest factor).
 // 5G oobeDbmPerMHz is the 47 CFR 27.53(l)(1) cap of -13 dBm/MHz on emissions outside the licensee's band, which the
 // rule states as conducted power. assumption: used as EIRP, since the rule gives no EIRP limit into 4000-4200 MHz
@@ -39,16 +41,39 @@ export const PRESETS = {
   macro5g: { type: '5g', fMHz: 3750, bwMHz: 100, peakEirpDbm: dbmW(1640) + 20, crestDb: 8, oobeDbmPerMHz: -13, towardSiteDb: 0 },
   // assumption: 3GPP TS 38.104 Local Area BS class, 24 dBm per connector (from memory, not re-fetched), plus 6 dBi antenna.
   small5g: { type: '5g', fMHz: 3750, bwMHz: 100, peakEirpDbm: 30, crestDb: 8, oobeDbmPerMHz: -13, towardSiteDb: 0 },
-  // 1.1 MW, 1 us, about 1 kHz PRF, 12.5 rpm (4.8 s), 1.4 deg: MIT Lincoln Laboratory ATC reports. assumption: 34 dBi gain.
-  asr9: { type: 'radar', fMHz: 2800, bwMHz: 1, peakEirpDbm: dbmW(1.1e6) + 34, pulseUs: 1, prfHz: 1000, scanPeriodS: 4.8, beamwidthDeg: 1.4, sidelobeDb: -25, towardSiteDb: 0, scanRotations: 1, hitRotations: 1 },
-  // 25 kW, 1 us + 80 us pulses (81 us used) at 1000 Hz gives 8.1% duty, near 2.1 kW average (8.4%): FAA ASR-11 page,
-  // Kratos datasheet. 12.5 rpm, 1.4 deg. assumption: 34 dBi gain.
-  asr11: { type: 'radar', fMHz: 2800, bwMHz: 1, peakEirpDbm: dbmW(25e3) + 34, pulseUs: 81, prfHz: 1000, scanPeriodS: 4.8, beamwidthDeg: 1.4, sidelobeDb: -25, towardSiteDb: 0, scanRotations: 1, hitRotations: 1 },
-  // 700 kW (650-750), 1.57 us, 45.5 dBi, 0.925 deg: NOAA ROC NEXRAD Technical Information.
-  // assumption: PRF 1000 Hz (middle of 318-1304) and 20 s per rotation (volume scans vary).
-  // assumption: a 17-rotation volume scan of the VCP 212 kind, whose two 0.5 deg rotations are the only ones that reach a
-  // nearby dish. From memory of the NEXRAD volume coverage patterns, not re-checked against the ROC.
-  wsr88d: { type: 'radar', fMHz: 2850, bwMHz: 1, peakEirpDbm: dbmW(700e3) + 45.5, pulseUs: 1.57, prfHz: 1000, scanPeriodS: 20, beamwidthDeg: 0.925, sidelobeDb: -25, towardSiteDb: 0, scanRotations: 17, hitRotations: 2 },
+  // Sources: NTIA spectrum compendium "2700-2900 MHz" band report (1 March 2014), NOAA/NWS Radar Functional Requirements
+  // (September 2015), and NTIA TM-13-489, which quotes NTIA Manual 5.5.
+  // Every radar EIRP takes off the NTIA band report's typical 2 dB transmitter insertion loss.
+  // Side lobes: NTIA Manual 5.5 Criterion D (all fixed radars in 2.7-2.9 GHz) requires a rotating antenna's median gain in
+  // the horizontal plane to be -10 dBi or less, so sidelobeDb = -10 dBi - main-beam gain. That is a ceiling, so real
+  // side lobes may sit lower.
+  // Heights: the NTIA band report gives about 45 ft (14 m) for a typical ASR antenna and 90 ft (27 m) for NEXRAD.
+  //
+  // ASR-9: 1.4 MW, 33 dBi and 4 MHz emission bandwidth from the NTIA band report. 1 us, about 1 kHz PRF, 12.5 rpm (4.8 s),
+  // 1.4 deg: MIT Lincoln Laboratory ATC reports. The NTIA band report gives 0.13% duty against the 0.10% used here.
+  // assumption: the ASR-11 elevation curve and 0 deg tilt, since no ASR-9 antenna sheet was found.
+  asr9: { type: 'radar', fMHz: 2800, bwMHz: 4, peakEirpDbm: dbmW(1.4e6) - 2 + 33, pulseUs: 1, prfHz: 1000, scanPeriodS: 4.8, beamwidthDeg: 1.4, sidelobeDb: -43, towardSiteDb: 0,
+    scanRotations: 1, hitRotations: 1, elPattern: 'fan', tiltDeg: 0, heightM: 14, pulse2Us: 0, pulse2OffsetMHz: 30, pulse2BwMHz: 1 },
+  // ASR-11: 25 kW, a 1 us and an 80 us pulse at 1000 Hz gives 8.1% duty, near 2.1 kW average (8.4%): FAA ASR-11 page,
+  // Kratos datasheet. 12.5 rpm. Kratos ASR-11 antenna sheet: low beam 33.5 dBi minimum (the radar transmits on the low
+  // beam), 1.35 deg azimuth beamwidth, and the low-beam elevation pattern in fanElevationDb. NTIA band report: "A short
+  // pulse is transmitted on one frequency followed by a long pulse transmitted on a second frequency", at least 30 MHz
+  // apart, with emission bandwidths of 5.1 MHz (short) and 2.8 MHz (long).
+  // assumption: the long pulse sits exactly 30 MHz above the short one, the minimum separation.
+  // assumption: 0 deg tilt, so the chart's elevation axis is taken as elevation above the horizon.
+  asr11: { type: 'radar', fMHz: 2800, bwMHz: 5.1, peakEirpDbm: dbmW(25e3) - 2 + 33.5, pulseUs: 1, prfHz: 1000, scanPeriodS: 4.8, beamwidthDeg: 1.35, sidelobeDb: -43.5, towardSiteDb: 0,
+    scanRotations: 1, hitRotations: 1, elPattern: 'fan', tiltDeg: 0, heightM: 14, pulse2Us: 80, pulse2OffsetMHz: 30, pulse2BwMHz: 2.8 },
+  // WSR-88D: NOAA ROC NEXRAD Technical Information (dual-polarization era): 650-750 kW at the transmitter port (700 used),
+  // 1.5-2.5 dB loss from transmitter to antenna (2 used), 1.52-1.62 us short pulse (1.57 used), 45.5 dB gain at 2850 MHz
+  // including the radome, 0.925 deg beamwidth. NTIA band report: 5 MHz occupied bandwidth. NOAA requirements 5.4.12:
+  // two-way side lobes -70 dB first, -96 dB at 6 deg, -110 dB at 20 deg, so one-way -35, -48 and -55 dB (pencilDb).
+  // -55 dB also meets Criterion D (-10 dBi - 45.5 dBi). ROC VCP info sheet: VCP 212 scans 14 elevations with the lowest
+  // three (0.5, 0.9, 1.3 deg) scanned twice, 17 rotations, and the two 0.5 deg rotations are the lowest.
+  // 16 s per rotation: NOAA requirements section 5.6 gives a 3 to 5 minute volume, and 17 x 16 s = 4.5 minutes.
+  // assumption: PRF 1000 Hz, inside the 318-1310 Hz range of NOAA requirements 5.4.5.
+  // assumption: the higher tilts miss the dish entirely, which the pencil pattern supports, since 0.9 deg is already far off.
+  wsr88d: { type: 'radar', fMHz: 2850, bwMHz: 5, peakEirpDbm: dbmW(700e3) - 2 + 45.5, pulseUs: 1.57, prfHz: 1000, scanPeriodS: 16, beamwidthDeg: 0.925, sidelobeDb: -55, towardSiteDb: 0,
+    scanRotations: 17, hitRotations: 2, elPattern: 'pencil', tiltDeg: 0.5, heightM: 27, pulse2Us: 0, pulse2OffsetMHz: 30, pulse2BwMHz: 5 },
 };
 // A custom source of each type. assumption: 5G and radar start from the macro cell and ASR-9 presets, and CW from a
 // modest 60 dBm EIRP tone at 3700 MHz. CW has no bwMHz, so the cascade gives it a 1 kHz, non-noise-like block.
@@ -57,7 +82,6 @@ export const CUSTOM_TYPES = {
   radar: { ...PRESETS.asr9 },
   cw: { type: 'cw', fMHz: 3700, peakEirpDbm: 60, towardSiteDb: 0 },
 };
-// assumption (sidelobeDb -25): a typical first-sidelobe level relative to the main beam, not read from a source.
 // assumption (full interferer defaults): 2 km, bearing 90 deg, 30 m, no extra loss, 3 dB polarization loss are typical.
 // The caller adds { id, preset, distanceM: 2000, bearingDeg: 90, heightM: 30, extraLossDb: 0, polLossDb: 3 }.
 
@@ -83,9 +107,42 @@ function geometry(i, site, fMHz) {
   return { offAxisDeg: off, dishGainDbi, pathDb };
 }
 
+// Kratos ASR-11 antenna sheet, "Typical Low/High Beam Elevation Pattern at 2.8 GHz", low beam (the transmit beam):
+// [elevation deg, dB relative to the peak]. assumption: read by eye from the chart image, about ±2 dB, and held flat
+// outside the chart's -10 to 50 deg.
+const FAN_EL = [[-10, -32], [-5, -30], [-3.5, -22], [-2, -12], [-1, -5], [0, 0], [1, -1], [2, -2.5], [4, -5], [6, -7], [10, -9],
+  [15, -11], [20, -11.5], [25, -10.5], [30, -13], [35, -17], [40, -20], [45, -24], [50, -30]];
+export function fanElevationDb(deg) {
+  if (deg <= FAN_EL[0][0]) return FAN_EL[0][1];
+  const k = FAN_EL.findIndex(([x]) => x >= deg);
+  if (k < 0) return FAN_EL.at(-1)[1];
+  const [x0, y0] = FAN_EL[k - 1] ?? FAN_EL[k], [x1, y1] = FAN_EL[k];
+  return x1 === x0 ? y1 : y0 + ((deg - x0) / (x1 - x0)) * (y1 - y0);
+}
+
+// A pencil beam's one-way gain relative to its peak at `deg` off the beam axis: −12·(θ/beamwidth)² in the main lobe,
+// then the NOAA WSR-88D side-lobe envelope (one-way −35 dB to 2 deg, −48 dB at 6 deg, −55 dB at 20 deg, linear between),
+// with angles scaled by beamwidth / 0.925 deg for other beams, and never below farDb.
+export function pencilDb(deg, beamwidthDeg, farDb) {
+  const x = (Math.abs(deg) * 0.925) / beamwidthDeg, lerp = (x0, y0, x1, y1) => y0 + ((x - x0) / (x1 - x0)) * (y1 - y0);
+  const env = x <= 2 ? -35 : x <= 6 ? lerp(2, -35, 6, -48) : x <= 20 ? lerp(6, -48, 20, -55) : -55;
+  return Math.max(-12 * (deg / beamwidthDeg) ** 2, env, farDb);
+}
+
+// Radar gain toward the dish relative to the radar's peak, for the main beam pointing at the dish in azimuth and for a
+// side lobe. elDeg is the dish's elevation seen from the radar, minus the tilt.
+// A fan beam's vertical shape applies in every azimuth, so the side lobe gets it too. A pencil beam is round, so its
+// main beam follows pencilDb in elevation, and its side lobe stays at the side-lobe level.
+export function radarPattern(i, site) {
+  const elDeg = (Math.atan2(site.dish.heightM - i.heightM, Math.max(i.distanceM, 1)) * 180) / Math.PI - (i.tiltDeg ?? 0);
+  if (i.elPattern === 'pencil') return { elDeg, mainDb: pencilDb(elDeg, i.beamwidthDeg, i.sidelobeDb), sideDb: i.sidelobeDb };
+  const f = fanElevationDb(elDeg);
+  return { elDeg, mainDb: f, sideDb: i.sidelobeDb + f };
+}
+
 export function interfererFeed(i, site, state) {
   const g = geometry(i, site, i.fMHz);
-  const out = (avgDbm, peakDbm) => ({ avgDbm, peakDbm, ...g });
+  const out = (avgDbm, peakDbm, extra) => ({ avgDbm, peakDbm, ...g, ...extra });
   const radar = i.type === 'radar';
   if (radar && state === 'clear') return out(-Infinity, -Infinity);
   const gain = g.dishGainDbi - g.pathDb;
@@ -93,9 +150,10 @@ export function interfererFeed(i, site, state) {
     const avg = i.feedDbm ?? i.peakEirpDbm + (i.towardSiteDb ?? 0) + gain;
     return out(avg, avg + (i.crestDb ?? 0));
   }
-  // A typed radar level is the main-beam peak, so the side lobe still sits sidelobeDb below it.
-  const peak = (i.feedDbm ?? i.peakEirpDbm + gain) + (state === 'sidePulse' ? i.sidelobeDb : 0);
-  return out(peak + 10 * Math.log10(dutyOf(i)), peak);
+  // A typed radar level is the main-beam peak at the dish, so the side lobe keeps the pattern's side-to-main ratio.
+  const p = radarPattern(i, site), rel = state === 'sidePulse' ? p.sideDb : p.mainDb;
+  const peak = i.feedDbm !== undefined ? i.feedDbm + rel - p.mainDb : i.peakEirpDbm + gain + rel;
+  return out(peak + 10 * Math.log10(dutyOf(i)), peak, { pattern: p });
 }
 
 export function oobeBlock(i, site) {
@@ -125,11 +183,25 @@ export const radarOutage = (i) => ({ dwellMs: (i.beamwidthDeg / 360) * i.scanPer
 //   'mainMain:<a>+<b>'    main-beam pulses of a and b overlap
 // A radar whose main beam never sweeps the dish has no main-beam states.
 // shortcut: three radars at once are not states, since each pair is already rare.
+// A radar with a second pulse (pulse2Us > 0) sends that pulse right after the first, on its own frequency, so the two
+// never overlap in time. Each pulse is a channel: a radar-like object with its own id, frequency, pulse and bandwidth,
+// sharing the radar's power, beam and rotation. A one-pulse radar is its own one channel. Ids never hold '.' (url.js).
+export function channelsOf(i) {
+  if (i.type !== 'radar') return [];
+  if (!(i.pulse2Us > 0)) return [i];
+  const base = { ...i, parentId: i.id, pulse2Us: 0 };
+  return [{ ...base, id: `${i.id}.p1` },
+    { ...base, id: `${i.id}.p2`, fMHz: i.fMHz + i.pulse2OffsetMHz, pulseUs: i.pulse2Us, bwMHz: i.pulse2BwMHz }];
+}
+export const radarChannels = (site) => site.interferers.flatMap(channelsOf);
+export const channelById = (site, id) => radarChannels(site).find((c) => c.id === id);
+const parentOf = (c) => c.parentId ?? c.id;
+
 export const PAIR_KINDS = ['both', 'mainSide', 'mainMain'];
 export function stateNames(site) {
-  const radars = site.interferers.filter((i) => i.type === 'radar'), ids = radars.map((i) => i.id);
+  const radars = radarChannels(site), ids = radars.map((i) => i.id), parent = new Map(radars.map((c) => [c.id, parentOf(c)]));
   const hits = new Set(radars.filter((i) => hitShare(i) > 0).map((i) => i.id));
-  const pairs = ids.flatMap((a, k) => ids.slice(k + 1).flatMap((b) => [
+  const pairs = ids.flatMap((a, k) => ids.slice(k + 1).filter((b) => parent.get(a) !== parent.get(b)).flatMap((b) => [
     `both:${a}+${b}`,
     ...(hits.has(a) ? [`mainSide:${a}+${b}`] : []),
     ...(hits.has(b) ? [`mainSide:${b}+${a}`] : []),
@@ -159,7 +231,7 @@ export function overlapOf(a, b, modes = ['sidePulse', 'sidePulse']) {
   return { share, perS, us: (share / perS) * 1e6 };
 }
 export const pairOverlap = (site, state) => {
-  const [a, b] = stateRadars(state).map((id) => site.interferers.find((i) => i.id === id));
+  const [a, b] = stateRadars(state).map((id) => channelById(site, id));
   return overlapOf(a, b, MODES[stateKind(state)]);
 };
 const every = (s) => (s < 120 ? `${+s.toPrecision(2)} s` : s < 7200 ? `${Math.round(s / 60)} minutes` : `${+(s / 3600).toPrecision(2)} hours`);
