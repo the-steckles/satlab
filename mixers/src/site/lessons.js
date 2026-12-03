@@ -101,12 +101,12 @@ export const SITE_LESSONS = [
     show: ['siteTabsBox', 'siteCarrierBox'],
     set: (site) => add(site, 'asr9', 1, { distanceM: 1000 }),
     text: ({ site, results }) => {
-      const r9 = site.interferers.find((i) => i.type === 'radar'), out = results.verdict.carriers.find((c) => c.outage)?.outage;
-      const side = results.runs.sidePulse.stages[0], main = results.runs.mainPulse.stages[0], o = radarOutage(r9), duty = dutyOf;
+      const r9 = site.interferers.find((i) => i.type === 'radar'), out = results.verdict.carriers.flatMap((c) => c.events).find((e) => e.kind === 'main');
+      const sideKey = `side:${r9.id}`, side = results.runs[sideKey].stages[0], main = results.runs[`main:${r9.id}`].stages[0], o = radarOutage(r9), duty = dutyOf;
       const alt = { ...site, interferers: site.interferers.map((i) => (i === r9 ? { ...interfererDefault('asr11', 1), distanceM: r9.distanceM, bearingDeg: r9.bearingDeg, heightM: r9.heightM } : i)) };
-      const r11 = alt.interferers.find((i) => i.preset === 'asr11'), altRes = siteResults(alt), altMain = worst(altRes, 'mainPulse');
+      const r11 = alt.interferers.find((i) => i.preset === 'asr11'), altRes = siteResults(alt), altMain = worst(altRes, `main:${r11.id}`);
       return `An ASR-9 airport radar ${fmt(r9.distanceM, 0)} m away sweeps the radar beam past the site once every ${r9.scanPeriodS} s. The Radar time state tabs above the spectrum split each sweep into three states. Click each tab to see the chain and the Carriers table in that state. `
-        + `Between pulses the radar sends nothing. During a side-lobe pulse the LNA input reaches ${fmt(side.inDbm)} dBm, and ${allLocked(results, 'sidePulse') ? 'every carrier stays Locked' : 'not every carrier stays Locked'}. `
+        + `Between pulses the radar sends nothing. During a side-lobe pulse the LNA input reaches ${fmt(side.inDbm)} dBm, and ${allLocked(results, sideKey) ? 'every carrier stays Locked' : 'not every carrier stays Locked'}. `
         + `For about ${Math.round(o.dwellMs)} ms per sweep the main beam points at the dish, and the LNA input reaches ${fmt(main.inDbm)} dBm, ${vsP1(main)}. `
         + `The LNA gain collapses, noise from later stages takes over, and the Outage column in the Carriers table reads "${out ? out.text : 'None'}". `
         + `The site still ${results.verdict.pass ? 'passes' : 'fails'}, because a main-beam pass never fails the site. The model treats each state as steady, which is pessimistic for a short pulse that the FEC can often ride through. `

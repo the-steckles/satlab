@@ -87,7 +87,10 @@
   #siteTabs button { width:auto; flex:1 1 100px; margin:0; font-size:12px; }
   #siteTabs small { display:block; font-size:11px; opacity:.8; }
   #siteSpectrum { height:320px; }
-  #siteTimeline { height:84px; margin-bottom:8px; }
+  #siteTimeline { height:66px; margin-bottom:8px; }
+  #siteRadarPickBox { display:block; margin-bottom:10px; font-size:12px; }
+  #siteRadarPickBox[hidden] { display:none; }
+  #siteRadarPick { width:auto; margin-left:6px; }
   #siteChain .chainItem.active { border-color:var(--accent); }
   .scrollX { overflow-x:auto; }
   td input, td select { width:auto; margin:0 2px 0 0; padding:2px 4px; }
@@ -264,8 +267,9 @@
     </section>
     <section id="siteSpecBox">
       <div id="siteTabsBox"><h2>Radar time state</h2>
-        <canvas id="siteTimeline" role="img" aria-label="One radar scan period: side-lobe pulses throughout, one main-beam dwell, and the time between pulses"></canvas>
-        <div id="siteTabs" role="group" aria-label="Radar time states"></div></div>
+        <canvas id="siteTimeline" role="img" aria-label="One row per radar over one scan period: side-lobe pulses throughout and one main-beam dwell, then how often each pair of radars pulses together"></canvas>
+        <div id="siteTabs" role="group" aria-label="Radar time states"></div>
+        <label id="siteRadarPickBox" hidden>Radar shown <select id="siteRadarPick"></select></label></div>
       <div class="plotHead">
         <h2>Spectrum</h2>
         <label>Point <select id="siteNode"></select></label>
@@ -300,7 +304,7 @@
     <section id="siteProductBox">
       <h2>Products and spurs in the 950 to 1750 MHz IF band</h2>
       <div class="scrollX tableWrap" tabindex="0" role="region" aria-label="Products and spurs">
-        <table><thead><tr><th>Origin</th><th>Stage</th><th>IF (MHz)</th><th>BW (MHz)</th><th>Level (dBm)</th><th>Carrier hit</th></tr></thead><tbody id="siteProducts"></tbody></table>
+        <table><thead><tr><th>Origin</th><th>Stage</th><th>When</th><th>IF (MHz)</th><th>BW (MHz)</th><th>Level (dBm)</th><th>Carrier hit</th></tr></thead><tbody id="siteProducts"></tbody></table>
       </div>
       <p class="note formula" aria-live="polite">Tap or hover any underlined number to see its formula.</p>
     </section>

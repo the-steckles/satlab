@@ -77,28 +77,45 @@ export function drawSiteSpectrum(canvas, { blocks, loHz, hiHz, floorDbmPerMHz, b
   ctx.restore();
 }
 
-// One scan period of a radar: pulses all the way through, and one main-beam dwell. Pulses are not to scale.
-export function drawRadarTimeline(canvas, { name, dwellMs, scanPeriodS, pulseUs, prfHz, share }) {
+export const pctText = (v) => `${v * 100 >= 1 ? (v * 100).toFixed(1) : (v * 100).toPrecision(2)}%`;
+export const TIMELINE_ROW = 60, TIMELINE_LINE = 14;
+// Short lines, so the text fits a phone-width canvas.
+export const timelineHeight = (radars, overlaps) => radars.length * TIMELINE_ROW + (2 * overlaps.length + 1) * TIMELINE_LINE + 6;
+
+// One row per radar, each over that radar's own scan period: pulses all the way through and one main-beam dwell
+// (pulses not to scale). Lines below give each pair's overlaps and the time with no radar sending.
+export function drawRadarTimeline(canvas, { radars, overlaps, clearShare }) {
   const { ctx, w } = prepare(canvas);
-  const l = 8, r = 8, top = 18, bar = 18, pw = w - l - r, pct = (v) => `${v * 100 >= 1 ? (v * 100).toFixed(1) : (v * 100).toPrecision(2)}%`;
-  ctx.fillStyle = '#1b2732';
-  ctx.fillRect(l, top, pw, bar);
-  ctx.strokeStyle = SITE_KINDS.interferer.color;
-  ctx.globalAlpha = 0.6;
-  ctx.beginPath();
-  for (let x = l + 3; x < l + pw; x += 6) { ctx.moveTo(x + 0.5, top); ctx.lineTo(x + 0.5, top + bar); }
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-  const dw = Math.max(4, (dwellMs / 1000 / scanPeriodS) * pw), x0 = l + pw / 2 - dw / 2;
-  ctx.fillStyle = C.marker;
-  ctx.fillRect(x0, top - 4, dw, bar + 8);
-  ctx.fillStyle = C.text;
+  const l = 8, r = 8, bar = 12, pw = w - l - r;
+  radars.forEach(({ name, dwellMs, scanPeriodS, pulseUs, prfHz, share }, k) => {
+    const y = k * TIMELINE_ROW, top = y + 16;
+    ctx.fillStyle = C.text;
+    ctx.textAlign = 'left';
+    ctx.fillText(`${name}: one ${scanPeriodS} s scan`, l, y + 11);
+    ctx.fillStyle = '#1b2732';
+    ctx.fillRect(l, top, pw, bar);
+    ctx.strokeStyle = SITE_KINDS.interferer.color;
+    ctx.globalAlpha = 0.6;
+    ctx.beginPath();
+    for (let x = l + 3; x < l + pw; x += 6) { ctx.moveTo(x + 0.5, top); ctx.lineTo(x + 0.5, top + bar); }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    const dw = Math.max(4, (dwellMs / 1000 / scanPeriodS) * pw);
+    ctx.fillStyle = C.marker;
+    ctx.fillRect(l + pw / 2 - dw / 2, top - 3, dw, bar + 6);
+    ctx.fillStyle = C.axis;
+    ctx.fillText(`Side-lobe pulses ${pulseUs} µs every ${+(1000 / prfHz).toFixed(3)} ms, ${pctText(share.side)} of the time`, l, top + bar + 13);
+    ctx.fillText(`Main beam passes for ${Math.round(dwellMs)} ms every ${scanPeriodS} s, ${pctText(share.main)}`, l, top + bar + 13 + TIMELINE_LINE);
+  });
+  let y = radars.length * TIMELINE_ROW + 11;
   ctx.textAlign = 'left';
-  ctx.fillText(`${name}: one ${scanPeriodS} s scan`, l, 12);
-  ctx.textAlign = 'center';
-  ctx.fillText(`Main beam passes for ${Math.round(dwellMs)} ms every ${scanPeriodS} s`, Math.max(l + 90, Math.min(l + pw - 90, l + pw / 2)), top + bar + 14);
+  for (const o of overlaps) {
+    ctx.fillStyle = C.text;
+    ctx.fillText(`${o.names[0]} and ${o.names[1]} together`, l, y);
+    ctx.fillStyle = C.axis;
+    ctx.fillText(`${pctText(o.share)} of the time, ${o.text}`, l, y + TIMELINE_LINE);
+    y += 2 * TIMELINE_LINE;
+  }
   ctx.fillStyle = C.axis;
-  ctx.textAlign = 'left';
-  ctx.fillText(`Side-lobe pulses ${pulseUs} µs every ${+(1000 / prfHz).toFixed(3)} ms, ${pct(share.sidePulse)}`, l, top + bar + 28);
-  ctx.fillText(`Main-beam pulses ${pct(share.mainPulse)}, between pulses ${pct(share.clear)}`, l, top + bar + 42);
+  ctx.fillText(`No radar sends ${pctText(clearShare)} of the time`, l, y);
 }

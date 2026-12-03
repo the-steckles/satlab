@@ -109,5 +109,33 @@ export function oobeBlock(i, site) {
 
 export const radarOutage = (i) => ({ dwellMs: (i.beamwidthDeg / 360) * i.scanPeriodS * 1000, everyS: i.scanPeriodS });
 
-// shortcut: all radars pulse together in a pulse state, which is pessimistic, split the states per radar if that matters.
-export const stateNames = (site) => (site.interferers.some((i) => i.type === 'radar') ? ['clear', 'sidePulse', 'mainPulse'] : ['clear']);
+// Time states: 'clear' (no radar sends), 'side:<id>' (that radar's side-lobe pulse alone), 'both:<id>+<id>' (two radars'
+// side-lobe pulses overlap) and 'main:<id>' (that radar's main beam alone). Interferer ids never hold ':' or '+' (url.js).
+// shortcut: a main-beam pass overlapping another radar's pulse is not a state, since that is rarer still.
+export function stateNames(site) {
+  const ids = site.interferers.filter((i) => i.type === 'radar').map((i) => i.id);
+  const pairs = ids.flatMap((a, k) => ids.slice(k + 1).map((b) => `both:${a}+${b}`));
+  return ['clear', ...ids.map((id) => `side:${id}`), ...pairs, ...ids.map((id) => `main:${id}`)];
+}
+export const stateKind = (state) => state.split(':')[0];
+export const stateRadars = (state) => (state === 'clear' ? [] : state.split(':')[1].split('+'));
+// What one radar sends in a site state, as the state interfererFeed takes.
+export function radarMode(state, id) {
+  if (!stateRadars(state).includes(id)) return 'clear';
+  return stateKind(state) === 'main' ? 'mainPulse' : 'sidePulse';
+}
+
+// How often two unsynchronized radars pulse at once. The share is the product of the duties, overlaps start
+// PRFa × PRFb × (τa + τb) times a second, and each lasts τa·τb / (τa + τb) on average.
+// assumption: the pulse timings drift past each other. Two locked radars with the same PRF overlap always or never.
+export function overlapOf(a, b) {
+  const da = dutyOf(a), db = dutyOf(b), share = da * db;
+  if (da >= 1 && db >= 1) return { share, perS: 0, us: Infinity };
+  if (da >= 1 || db >= 1) { const p = da >= 1 ? b : a; return { share, perS: p.prfHz, us: p.pulseUs }; } // a steady radar covers every pulse of the other
+  const perS = da * b.prfHz + db * a.prfHz;
+  return { share, perS, us: (share / perS) * 1e6 };
+}
+// "for about 1.5 µs, 83 times a second", or "all the time" when both radars are steady.
+export const overlapText = ({ perS, us }) => (perS > 0
+  ? `for about ${+us.toPrecision(2)} µs, ${perS >= 1 ? `${Math.round(perS)} times a second` : `about once every ${+(1 / perS).toPrecision(2)} s`}`
+  : 'all the time');

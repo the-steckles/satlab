@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PRE_FILTERS, blockLossDb, block, dbmToMw, mwToDbm, overlapFraction } from '../src/site/blocks.js';
-import { DEFAULT_SITE, PRESETS, stateNames } from '../src/site/sources.js';
+import { DEFAULT_SITE, PRESETS, stateNames, stateRadars } from '../src/site/sources.js';
 import { runSite } from '../src/site/cascade.js';
 import { REJECTION_STEP_DB, siteVerdict, rejectionNeeded } from '../src/site/verdict.js';
 
@@ -79,18 +79,67 @@ test('step 4: a 5G cell at 200 m with a high out-of-band emission fails a carrie
 test('step 5: ASR-9 at 1 km has three states, main pulse < side pulse < clear, and the main beam is an outage only', () => {
   // ASR-9 at 2800 MHz moved from 2 km to 1 km: at 2 km the main-beam pulse still leaves every carrier locked.
   const s = site({ interferers: [full('asr9', { distanceM: 1000 })] });
-  assert.deepEqual(stateNames(s), ['clear', 'sidePulse', 'mainPulse']);
+  assert.deepEqual(stateNames(s), ['clear', 'side:asr9', 'main:asr9']);
   const m = Object.fromEntries(stateNames(s).map((st) => [st, runSite(s, st).carriers]));
   m.clear.forEach((c, k) => {
-    assert.ok(m.mainPulse[k].esN0Db < m.sidePulse[k].esN0Db, `main ${m.mainPulse[k].esN0Db} side ${m.sidePulse[k].esN0Db}`);
-    assert.ok(m.sidePulse[k].esN0Db < c.esN0Db, `side ${m.sidePulse[k].esN0Db} clear ${c.esN0Db}`);
+    assert.ok(m['main:asr9'][k].esN0Db < m['side:asr9'][k].esN0Db, `main ${m['main:asr9'][k].esN0Db} side ${m['side:asr9'][k].esN0Db}`);
+    assert.ok(m['side:asr9'][k].esN0Db < c.esN0Db, `side ${m['side:asr9'][k].esN0Db} clear ${c.esN0Db}`);
   });
   const v = siteVerdict(s);
   for (const c of v.carriers) {
-    assert.equal(c.pass, c.byState.clear === 'locked' && c.byState.sidePulse === 'locked');
-    assert.ok(c.outage, 'main beam gives an outage');
-    near(c.outage.dwellMs, 18.7, 0.1);
+    assert.equal(c.pass, c.byState.clear === 'locked' && c.byState['side:asr9'] === 'locked');
+    const [e] = c.events;
+    assert.equal(e?.kind, 'main', 'main beam gives an outage');
+    near(e.dwellMs, 18.7, 0.1);
+    assert.deepEqual(e.radars, ['asr9']);
   }
+});
+
+// The screenshot site: an ASR-11 and a WSR-88D 2.5 km away on bearing 219 deg, plus the 5G macro cell at 4 km.
+const twoRadars = () => site({ interferers: [macro, full('asr11', { id: 'a', distanceM: 2500, bearingDeg: 219 }), full('wsr88d', { id: 'w', distanceM: 2500, bearingDeg: 219 })] });
+const triples = (r, ids) => r.nodes.lnaOut.blocks.filter((b) => b.math?.rule === 'triple' && ids.every((id) => b.math.inputs.some((x) => x.label === id)));
+
+test('two radars: radar + radar products appear only while both pulse, with the 5G cell and with each carrier', () => {
+  const s = twoRadars(), both = runSite(s, 'both:a+w');
+  for (const st of ['clear', 'side:a', 'side:w', 'main:a', 'main:w']) assert.equal(triples(runSite(s, st), ['a', 'w']).length, 0, st);
+  // 5G + WSR − ASR at 3800 MHz, and each carrier + WSR − ASR, 50 MHz above the carrier.
+  const g = triples(both, ['macro5g', 'a', 'w']);
+  assert.ok(g.some((b) => Math.abs(b.fHz - 3800e6) < 1), g.map((b) => b.fHz).join());
+  for (const c of DEFAULT_SITE.carriers) assert.ok(triples(both, ['a', 'w']).some((b) => Math.abs(b.fHz - (c.fMHz + 50) * 1e6) < 1), `${c.fMHz}`);
+  // Each triple beat is the sum of its three LNA input levels − 2·IIP3 + 6, with no Gaussian term.
+  const t = g.find((b) => Math.abs(b.fHz - 3800e6) < 1);
+  near(t.math.rawDbm, t.math.inputs.reduce((sum, x) => sum + x.dBm, 0) - 2 * t.math.ipDbm + 6, 1e-9);
+  // 5G with one radar: 2·5G − radar and 5G + carrier − radar show up in that radar's side-lobe pulse.
+  const one = runSite(s, 'side:a').nodes.lnaOut.blocks;
+  assert.ok(one.some((b) => b.id === 'lna:im3:macro5g:a'));
+  assert.ok(triples(runSite(s, 'side:a'), ['macro5g', 'a']).length > 0);
+});
+
+test('two radars: the overlap is reported as an event and never fails the site', () => {
+  const s = twoRadars(), runs = Object.fromEntries(stateNames(s).map((st) => [st, runSite(s, st)]));
+  // Force a failure only in the overlap state, so the verdict's handling of it is pinned.
+  runs['both:a+w'] = { ...runs['both:a+w'], carriers: runs['both:a+w'].carriers.map((c) => ({ ...c, state: 'fecFail', marginDb: -0.5 })) };
+  const v = siteVerdict(s, runs);
+  for (const c of v.carriers) {
+    const e = c.events.find((x) => x.kind === 'both');
+    assert.deepEqual(e.radars, ['a', 'w']);
+    near(e.us, 1.54, 0.01);
+    assert.match(e.text, /for about 1\.5 µs, 83 times a second$/);
+    assert.equal(c.worst.both.state, 'both:a+w');
+    assert.equal(c.pass, ['clear', 'side:a', 'side:w'].every((st) => runs[st].carriers.find((x) => x.id === c.id).state === 'locked'));
+  }
+});
+
+test('rejection needed: a radar is only attenuated in the states where it sends', () => {
+  // A 5G cell at 300 m with a low emission fails every carrier in every state, so every radar is searched.
+  const s = site({ interferers: [full('macro5g', { distanceM: 300, oobeDbmPerMHz: -60 }), ...twoRadars().interferers.slice(1)] });
+  const runs = Object.fromEntries(stateNames(s).map((st) => [st, runSite(s, st)])), memo = new Map();
+  rejectionNeeded(s, 'c1', { runs, memo });
+  for (const key of memo.keys()) {
+    const [st, id] = key.split('|');
+    if (id !== 'macro5g') assert.ok(stateRadars(st).includes(id), key);
+  }
+  assert.ok([...memo.keys()].some((k) => k.endsWith('|a|' + k.split('|')[2]) && k.startsWith('side:a')), 'the ASR-11 is searched in its own pulse');
 });
 
 test('step 6: two CW signals make an im3 at 4020 MHz that costs the carrier there margin', () => {

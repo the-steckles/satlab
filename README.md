@@ -48,7 +48,11 @@ This analyzer is a simulation. It works out each point from equations, so some r
 The C-band site works out average power in blocks of spectrum, not waveforms. It simplifies the rest:
 
 - Each radar time state is modeled as steady. A microsecond pulse counts the same as a steady signal at the pulse's peak, which is pessimistic, because real FEC can often ride through a short pulse.
-- All radars pulse together, so two radars on one site are judged by their combined pulses.
+- Radars pulse one at a time, plus a "Two radars at once" state for each pair. The overlap figures assume the two pulse timings drift past each other. Two locked radars with the same PRF would overlap always or never. Overlaps and main-beam passes are reported, and never fail the site.
+- A main-beam pass overlapping another radar's pulse is not modeled, because it is rarer still.
+- Every rotation sweeps the radar's main beam past the dish. That holds for an airport radar's tall fan beam. A WSR-88D tilts up through several elevations in each volume scan, so only its lowest tilts reach a nearby dish, and the model overstates how often the WSR-88D main beam hits.
+- The side-lobe pulse uses one radar side-lobe level for every direction the radar is not pointing at the site. The dish side lobe toward the radar comes from the dish pattern at the real off-axis angle.
+- Noise-like signals such as 5G are treated as Gaussian. That puts a 2·A − B product 3 dB above the two-tone formula when A is noise-like. The mixer spur table does not add that correction.
 - No products above third order are modeled, except the mixer spurs.
 - Products do not mix again with each other. There are no products of products.
 - The cubic formulas overstate products past P1dB. Each product is capped at the stage's saturation level, which bounds the error.

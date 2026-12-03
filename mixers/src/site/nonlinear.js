@@ -82,8 +82,11 @@ export function thirdOrderProducts(blocks, iip3Dbm, { satInDbm = Infinity } = {}
   const push = collect(out, satInDbm);
   src.forEach((a, i) => src.forEach((b, j) => {
     if (i === j) return;
+    // A noise-like (Gaussian) a has E|a|⁴ = 2P², so its a²·b* term sits 3.01 dB above the two-tone formula.
+    // A triple beat's inputs are independent, so the triple beat keeps the plain +6 dB.
+    const gaussDb = a.noiseLike ? SELF_DB : 0;
     push('im3', `im3:${a.id}:${b.id}`, `2·${a.label} − ${b.label}`, 2 * a.fHz - b.fHz, 2 * a.bwHz + b.bwHz,
-      2 * a.avgDbm + b.avgDbm - 2 * iip3Dbm, a.noiseLike || b.noiseLike, { rule: 'im3', inputs: [inp(a), inp(b)], ipDbm: iip3Dbm });
+      2 * a.avgDbm + b.avgDbm - 2 * iip3Dbm + gaussDb, a.noiseLike || b.noiseLike, { rule: 'im3', inputs: [inp(a), inp(b)], ipDbm: iip3Dbm, gaussDb });
     src.forEach((c, k) => {
       if (j <= i || k === i || k === j) return;
       push('im3', `im3:${a.id}:${b.id}:${c.id}`, `${a.label} + ${b.label} − ${c.label}`, a.fHz + b.fHz - c.fHz,
@@ -110,7 +113,8 @@ export function secondOrderProducts(blocks, iip2Dbm, { satInDbm = Infinity } = {
   const src = blocks.filter((b) => SOURCE_KINDS.has(b.kind)), out = [];
   const push = collect(out, satInDbm);
   src.forEach((a, i) => {
-    push('im2', `im2:${a.id}:2`, `2·${a.label}`, 2 * a.fHz, 2 * a.bwHz, 2 * a.avgDbm - iip2Dbm - 6, a.noiseLike, { rule: 'im2x2', inputs: [inp(a)], ipDbm: iip2Dbm });
+    const gaussDb = a.noiseLike ? 10 * Math.log10(2) : 0; // same E|a|⁴ = 2P² as the 2·a − b product
+    push('im2', `im2:${a.id}:2`, `2·${a.label}`, 2 * a.fHz, 2 * a.bwHz, 2 * a.avgDbm - iip2Dbm - 6 + gaussDb, a.noiseLike, { rule: 'im2x2', inputs: [inp(a)], ipDbm: iip2Dbm, gaussDb });
     src.forEach((b, j) => {
       if (j <= i) return;
       const p = a.avgDbm + b.avgDbm - iip2Dbm, bw = a.bwHz + b.bwHz, nl = a.noiseLike || b.noiseLike;

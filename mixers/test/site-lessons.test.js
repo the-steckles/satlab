@@ -87,15 +87,15 @@ test('step 5: an ASR-9 against an ASR-11, with the three states and the outage l
   const s = lessonSite(4), r = siteResults(s), t = textOf(4);
   const radar = s.interferers.find((i) => i.type === 'radar');
   assert.equal(radar.preset, 'asr9');
-  assert.deepEqual(Object.keys(r.runs), ['clear', 'sidePulse', 'mainPulse']);
+  assert.deepEqual(Object.keys(r.runs), ['clear', `side:${radar.id}`, `main:${radar.id}`]);
   assert.ok(r.verdict.pass, 'the main-beam pass never fails the site');
-  const outage = r.verdict.carriers.find((c) => c.outage)?.outage;
+  const outage = r.verdict.carriers.flatMap((c) => c.events).find((e) => e.kind === 'main');
   assert.ok(outage, 'the main beam breaks lock');
   assert.ok(t.includes(`${Math.round(radarOutage(radar).dwellMs)} ms`), t);
   assert.ok(t.includes(outage.text), t);
   assert.match(t, /ASR-11/);
   assert.match(t, /harder for the FEC to ride through/);
-  assert.ok(t.includes(fmt(r.runs.mainPulse.stages[0].inDbm)) && t.includes(fmt(r.runs.sidePulse.stages[0].inDbm)), t);
+  assert.ok(t.includes(fmt(r.runs[`main:${radar.id}`].stages[0].inDbm)) && t.includes(fmt(r.runs[`side:${radar.id}`].stages[0].inDbm)), t);
 });
 
 test('step 6: two interferers make an in-band third-order product that fails the site', () => {

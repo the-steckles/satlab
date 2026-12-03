@@ -4,7 +4,7 @@ import { voltsToDbm } from '../../../lib/tones.js';
 import { filterLossAtDb } from '../model.js';
 import { preFilterOf, block, blockLossDb, dbmToMw, mwToDbm, overlapFraction, waveguideLossDb, lnaOutOfBandDb } from './blocks.js';
 import { driveOf, limiterScale, mixBlocks, secondOrderProducts, stageGains, thirdOrderProducts } from './nonlinear.js';
-import { carrierFeedDbm, carrierOutOfBand, interfererFeed, oobeBlock } from './sources.js';
+import { carrierFeedDbm, carrierOutOfBand, interfererFeed, oobeBlock, radarMode } from './sources.js';
 
 const K_MW = 1.380649e-20; // Boltzmann constant in mW/Hz/K
 const T0 = 290;
@@ -23,15 +23,15 @@ const imageLossDb = (fHz) => filterLossAtDb({ centerMHz: Math.sqrt(3400 * 4200),
 export const carriersOf = (site) => site.carriers.map((c, k) => ({ ...c, id: c.id ?? `c${k + 1}` }));
 
 function feedBlocks(site, state, atten) {
-  const pulse = state !== 'clear';
   const out = carriersOf(site).map((c) => block({
     id: c.id, kind: 'carrier', label: `${c.fMHz} MHz carrier`, fHz: c.fMHz * 1e6, bwHz: c.rsMsps * 1e6 * (1 + c.rolloff),
     avgDbm: carrierFeedDbm(c, site), noiseLike: true,
   }));
   for (const i of site.interferers) {
-    const f = interfererFeed(i, site, state), a = atten?.id === i.id ? atten.dB : 0;
+    const radar = i.type === 'radar', mode = radar ? radarMode(state, i.id) : 'clear';
+    const f = interfererFeed(i, site, mode), a = atten?.id === i.id ? atten.dB : 0;
     // Each state is modeled as steady, so during a pulse the radar sits at its pulse peak.
-    const avg = pulse && i.type === 'radar' ? f.peakDbm : f.avgDbm;
+    const avg = radar && mode !== 'clear' ? f.peakDbm : f.avgDbm;
     out.push(block({ id: i.id, kind: 'interferer', label: i.id, fHz: i.fMHz * 1e6, bwHz: i.bwMHz > 0 ? i.bwMHz * 1e6 : 1e3,
       avgDbm: avg - a, peakDbm: f.peakDbm - a, noiseLike: i.type === '5g' }));
     const o = oobeBlock(i, site);

@@ -4,8 +4,10 @@ import { atmosphericLossDb, fsplDb, slantRangeKm } from '../../../lib/path.js';
 import { RECEIVER_NAMES } from '../../../lib/receiver.js';
 import { PRE_FILTERS, blockLossDb, dbmToMw, lnaOutOfBandDb, mwToDbm, overlapFraction, preFilterOf } from './blocks.js';
 import { runSite } from './cascade.js';
-import { SITE_KINDS, drawRadarTimeline, drawSiteSpectrum } from './plots.js';
-import { CUSTOM_TYPES, DEFAULT_SITE, PRESETS, carrierFeedDbm, dutyOf, interfererFeed, oobeBlock, radarOutage, stateNames } from './sources.js';
+import { SITE_KINDS, drawRadarTimeline, drawSiteSpectrum, pctText, timelineHeight } from './plots.js';
+import {
+  CUSTOM_TYPES, DEFAULT_SITE, PRESETS, carrierFeedDbm, dutyOf, interfererFeed, oobeBlock, overlapOf, overlapText, radarOutage, stateKind, stateNames, stateRadars,
+} from './sources.js';
 import { SITE_LESSONS, lessonSite } from './lessons.js';
 import { MAX_CARRIERS, MAX_INTERFERERS, RANGES, decodeSite, encodeSite } from './url.js';
 import { rejectionNeeded, siteVerdict } from './verdict.js';
@@ -26,7 +28,7 @@ const kindName = (i) => (i.preset === 'custom' ? CUSTOM_NAMES[i.type] : PRESET_N
 const LO_MHZ = 2450;
 const mhz = (hz) => fmt(hz / 1e6);
 const paren = (v) => (v < 0 ? `(${fmt(v)})` : fmt(v));
-const STATE_NAMES = { clear: 'Between pulses', sidePulse: 'Side-lobe pulse', mainPulse: 'Main-beam pulse' };
+const KIND_NAMES = { clear: 'Between pulses', side: 'Side-lobe pulse', both: 'Two radars at once', main: 'Main-beam pulse' };
 const VIEWS = {
   feed: { name: 'Feed', lo: 2500e6, hi: 4500e6, band: [3400e6, 4200e6] },
   lnaOut: { name: 'LNA output', lo: 2500e6, hi: 4500e6, band: [3400e6, 4200e6] },
@@ -185,23 +187,55 @@ export function mountSite({ suite, onLessonChange }) {
     box.replaceChildren(...parts);
   }
 
-  function renderTabs(states) {
-    const radar = S.site.interferers.find((i) => i.type === 'radar');
-    $('siteTabsBox').hidden = !radar;
-    if (!radar) return;
-    // shortcut: fractions use the first radar, because every radar pulses together in this model (see stateNames).
-    const duty = dutyOf(radar), main = duty * (radar.beamwidthDeg / 360);
-    const share = { clear: 1 - duty, sidePulse: duty - main, mainPulse: main };
-    drawRadarTimeline($('siteTimeline'), { name: names.get(radar.id), dwellMs: radarOutage(radar).dwellMs, scanPeriodS: radar.scanPeriodS, pulseUs: radar.pulseUs, prfHz: radar.prfHz, share });
-    $('siteTabs').replaceChildren(...states.map((s) => {
-      const b = el('button', STATE_NAMES[s]);
-      const pct = share[s] * 100;
-      b.append(el('small', `${pct >= 1 ? pct.toFixed(1) : pct.toPrecision(2)}% of the time`));
-      b.classList.toggle('active', s === S.state);
-      b.setAttribute('aria-pressed', s === S.state);
+  const radarOf = (id) => S.site.interferers.find((i) => i.id === id);
+  const mainShare = (i) => dutyOf(i) * (i.beamwidthDeg / 360);
+  // Share of time in each state, for radars whose pulse timings drift past each other.
+  function shareOf(s) {
+    const [a, b] = stateRadars(s).map(radarOf);
+    return {
+      clear: () => S.site.interferers.filter((i) => i.type === 'radar').reduce((t, i) => t * (1 - dutyOf(i)), 1),
+      side: () => dutyOf(a) - mainShare(a),
+      both: () => overlapOf(a, b).share,
+      main: () => mainShare(a),
+    }[stateKind(s)]();
+  }
+  // A phrase for a state that reads inside a sentence, such as "C is −60 dBm during the ASR-9 side-lobe pulse".
+  function statePhrase(s) {
+    const [a, b] = stateRadars(s).map((id) => names.get(id));
+    return { clear: 'between pulses', side: `during the ${a} side-lobe pulse`, both: `while ${a} and ${b} pulse together`, main: `during the ${a} main-beam pass` }[stateKind(s)];
+  }
+  // The state of a kind with the lowest carrier margin, which the tab opens first.
+  const worstOf = (runs, kind) => Object.keys(runs).filter((s) => stateKind(s) === kind)
+    .reduce((w, s) => (w && Math.min(...runs[w].carriers.map((c) => c.marginDb)) <= Math.min(...runs[s].carriers.map((c) => c.marginDb)) ? w : s), null);
+
+  function renderTabs(states, runs) {
+    const radars = S.site.interferers.filter((i) => i.type === 'radar');
+    $('siteTabsBox').hidden = !radars.length;
+    if (!radars.length) return;
+    const pairs = states.filter((s) => stateKind(s) === 'both').map((s) => {
+      const [a, b] = stateRadars(s).map(radarOf), o = overlapOf(a, b);
+      return { names: [names.get(a.id), names.get(b.id)], share: o.share, text: overlapText(o) };
+    });
+    const canvas = $('siteTimeline');
+    canvas.style.height = `${timelineHeight(radars, pairs)}px`;
+    drawRadarTimeline(canvas, {
+      radars: radars.map((i) => ({ name: names.get(i.id), dwellMs: radarOutage(i).dwellMs, scanPeriodS: i.scanPeriodS, pulseUs: i.pulseUs, prfHz: i.prfHz, share: { side: shareOf(`side:${i.id}`), main: shareOf(`main:${i.id}`) } })),
+      overlaps: pairs, clearShare: shareOf('clear'),
+    });
+    const kinds = Object.keys(KIND_NAMES).filter((k) => states.some((s) => stateKind(s) === k)), now = stateKind(S.state);
+    $('siteTabs').replaceChildren(...kinds.map((k) => {
+      const s = k === now ? S.state : worstOf(runs, k), b = el('button', KIND_NAMES[k]);
+      b.append(el('small', `${pctText(shareOf(s))} of the time`));
+      b.classList.toggle('active', k === now);
+      b.setAttribute('aria-pressed', k === now);
       b.addEventListener('click', () => { S.state = s; render(); });
       return b;
     }));
+    // More than one radar or pair in this kind: choose which one the chain, spectrum and tables show.
+    const same = states.filter((s) => stateKind(s) === now), pick = $('siteRadarPick');
+    $('siteRadarPickBox').hidden = same.length < 2;
+    pick.replaceChildren(...same.map((s) => new Option(stateRadars(s).map((id) => names.get(id)).join(' and '), s)));
+    pick.value = S.state;
   }
 
   function renderSpectrum(r) {
@@ -216,11 +250,22 @@ export function mountSite({ suite, onLessonChange }) {
     return `Feed = EIRP ${fmt(c.eirpDbw)} dBW + 30 − free-space loss ${fmt(path)} dB − atmosphere ${fmt(atm, 2)} dB + dish gain ${fmt(g)} dBi = ${fmt(feed)} dBm.`;
   }
 
+  // Every main-beam pass and two-radar overlap that costs the carrier the lock. None of them fails the site.
+  function outageCell(events) {
+    if (!events.length) return cell('None');
+    const named = (e) => `${e.text}, ${statePhrase(e.state)}`;
+    const why = (e) => (e.kind === 'main'
+      ? `The ${names.get(e.radars[0])} main beam passes for about ${fmt(e.dwellMs, 0)} ms = beamwidth ÷ 360 × scan period.`
+      : `Overlap share = duty × duty = ${pctText(e.share)}. Overlaps per second = PRF × PRF × (pulse + pulse) = ${fmt(e.perS)}. Each lasts pulse × pulse ÷ (pulse + pulse) = ${fmt(e.us, 2)} µs. Assumption: the two pulse timings drift past each other.`);
+    return cell(events.map(named).join('. '), `${events.map(why).join(' ')} Main-beam passes and overlaps never fail the site.`);
+  }
+
   function renderCarriers(runs, r, verdict) {
-    const { site } = S, states = Object.keys(runs);
+    const { site } = S, states = Object.keys(runs), kinds = Object.keys(KIND_NAMES).filter((k) => states.some((s) => stateKind(s) === k));
     $('siteCarrierHead').replaceChildren(row(['Carrier', 'f (MHz)', 'Rs (Msps)', 'MODCOD', 'Level', 'C (dBm)', 'N (dBm)', 'I (dBm)', 'C/(N+I) (dB)', 'Need (dB)', 'Margin (dB)',
-      ...states.map((s) => (states.length > 1 ? STATE_NAMES[s] : 'State')), 'Outage', ''].map((t) => el('th', t))));
-    $('siteCarrierNote').textContent = states.length > 1 ? `C, N, I, C/(N+I) and margin are for the ${STATE_NAMES[S.state].toLowerCase()} state, chosen in the tabs above the spectrum.` : '';
+      ...kinds.map((k) => (kinds.length > 1 ? KIND_NAMES[k] : 'State')), 'Outage', ''].map((t) => el('th', t))));
+    $('siteCarrierNote').textContent = states.length > 1
+      ? `C, N, I, C/(N+I) and margin show the time state chosen in the tabs above the spectrum: ${statePhrase(S.state)}. Each state column shows the worst radar or pair of radars.` : '';
     $('siteCarriers').replaceChildren(...site.carriers.map((c, k) => {
       const x = r.carriers[k], feed = carrierFeedDbm(c, site), k0 = `carrier.${k}`;
       const modcod = el('select');
@@ -255,17 +300,17 @@ export function mountSite({ suite, onLessonChange }) {
         cell(fmt(x.esN0Db), `C/(N+I) = C − (N + I) = ${fmt(x.cDbm)} − ${fmt(nPlusI)} = ${fmt(x.esN0Db)} dB, read as Es/(N+I) in the symbol-rate bandwidth.`),
         cell(fmt(x.needDb, 2), `Need = the Es/N0 a ${c.modcod} carrier needs for quasi-error-free DVB-S2 (ETSI EN 302 307-1): ${fmt(x.needDb, 2)} dB.`),
         cell(fmt(x.marginDb), `Margin = C/(N+I) − need = ${fmt(x.esN0Db)} − ${fmt(x.needDb, 2)} = ${fmt(x.marginDb)} dB.`),
-        ...states.map((s) => {
-          const st = runs[s].carriers[k];
-          return cell(RECEIVER_NAMES[st.state], `${STATE_NAMES[s]}: margin ${fmt(st.marginDb)} dB, so ${RECEIVER_NAMES[st.state]}. ${STATE_RULE}`);
+        ...kinds.map((kind) => {
+          const w = verdict.carriers[k].worst[kind];
+          return cell(RECEIVER_NAMES[w.rx], `Worst ${statePhrase(w.state)}: margin ${fmt(w.marginDb)} dB, so ${RECEIVER_NAMES[w.rx]}. ${STATE_RULE}`);
         }),
-        cell(verdict.carriers[k].outage?.text ?? 'None', verdict.carriers[k].outage ? `The main beam passes for about ${fmt(verdict.carriers[k].outage.dwellMs, 0)} ms = beamwidth ÷ 360 × scan period. The main-beam pass never fails the site.` : undefined),
+        outageCell(verdict.carriers[k].events),
         wrap(remove),
       ]);
     }));
     $('siteAddCarrier').disabled = site.carriers.length >= MAX_CARRIERS;
     const failing = verdict.carriers.filter((c) => !c.pass).map((c) => c.id);
-    const judged = states.length > 1 ? ' between pulses and during side-lobe pulses' : '';
+    const judged = states.length < 2 ? '' : kinds.includes('both') ? ' between pulses and during each radar’s side-lobe pulses' : ' between pulses and during side-lobe pulses';
     $('siteVerdict').textContent = verdict.pass
       ? `The site passes. Every carrier is Locked${judged}.`
       : `The site fails. ${failing.join(', ')} ${failing.length > 1 ? 'are' : 'is'} not Locked${judged}. The Rejection needed section below shows what a filter could recover.`;
@@ -305,8 +350,8 @@ export function mountSite({ suite, onLessonChange }) {
       const pre = fb ? blockLossDb(preFilterOf(site.preFilter, site.preFilterEdit[site.preFilter]).lossAtDb, fb) : 0;
       const roll = lnaOutOfBandDb(i.fMHz * 1e6, { slopeDbPerGHz: site.lna.oobSlopeDbPerGHz });
       const outWhy = fb && out
-        ? `LNA output = ${fmt(fb.avgDbm)} dBm after the feed waveguide − pre-filter ${fmt(pre)} dB − LNA out-of-band roll-off ${fmt(roll)} dB + LNA gain ${fmt(site.lna.gainDb)} dB, with ${fmt(fb.avgDbm - pre - roll + site.lna.gainDb - out.avgDbm, 2)} dB of compression = ${fmt(out.avgDbm)} dBm in the ${STATE_NAMES[S.state].toLowerCase()} state.`
-        : radar ? 'The radar sends nothing between pulses. Choose a pulse state in the tabs above the spectrum.' : 'This source has no finite level at the feed.';
+        ? `LNA output = ${fmt(fb.avgDbm)} dBm after the feed waveguide − pre-filter ${fmt(pre)} dB − LNA out-of-band roll-off ${fmt(roll)} dB + LNA gain ${fmt(site.lna.gainDb)} dB, with ${fmt(fb.avgDbm - pre - roll + site.lna.gainDb - out.avgDbm, 2)} dB of compression = ${fmt(out.avgDbm)} dBm ${statePhrase(S.state)}.`
+        : radar ? `This radar sends nothing ${statePhrase(S.state)}. Choose a state with this radar in the tabs above the spectrum.` : 'This source has no finite level at the feed.';
       const dl = el('dl'), o = oobeBlock(i, site);
       const add = (name, value, why) => {
         const dd = el('dd', value, 'f');
@@ -345,10 +390,10 @@ export function mountSite({ suite, onLessonChange }) {
       }
       const [a, c, d] = m.inputs, ip = paren(m.ipDbm);
       const [level, f, bw] = {
-        im3: () => [`2 × ${P(a)} + ${P(c)} − 2 × ${ip}`, `2 × ${F(a)} − ${F(c)}`, `2 × ${B(a)} + ${B(c)}`],
+        im3: () => [`2 × ${P(a)} + ${P(c)} − 2 × ${ip}${m.gaussDb ? ' + 3.01 for a noise-like doubled input' : ''}`, `2 × ${F(a)} − ${F(c)}`, `2 × ${B(a)} + ${B(c)}`],
         triple: () => [`${P(a)} + ${P(c)} + ${P(d)} − 2 × ${ip} + 6`, `${F(a)} + ${F(c)} − ${F(d)}`, `${B(a)} + ${B(c)} + ${B(d)}`],
         self: () => [`3 × ${P(a)} − 2 × ${ip} + 3.01 + share ${paren(m.shareDb)}`, m.offset ? `${F(a)} ${m.offset < 0 ? '−' : '+'} 0.75 × ${B(a)}` : F(a), m.offset ? `${B(a)} ÷ 2` : B(a)],
-        im2x2: () => [`2 × ${P(a)} − ${ip} − 6`, `2 × ${F(a)}`, `2 × ${B(a)}`],
+        im2x2: () => [`2 × ${P(a)} − ${ip} − 6${m.gaussDb ? ' + 3.01 for a noise-like input' : ''}`, `2 × ${F(a)}`, `2 × ${B(a)}`],
         im2sum: () => [`${P(a)} + ${P(c)} − ${ip}`, `${F(a)} + ${F(c)}`, `${B(a)} + ${B(c)}`],
         im2diff: () => [`${P(a)} + ${P(c)} − ${ip}`, `|${F(a)} − ${F(c)}|`, `${B(a)} + ${B(c)}`],
       }[m.rule](); // functions, so only the matching rule reads its inputs
@@ -357,6 +402,12 @@ export function mountSite({ suite, onLessonChange }) {
       return [`At the ${stageOf(b)} input: ${level} = ${fmt(m.rawDbm)} dBm${cap}. At the IF: ${fmt(b.avgDbm)} dBm after the gain and losses that follow. ${inputs}`,
         `RF = ${f}${f === mhz(m.rfHz) ? '' : ` = ${mhz(m.rfHz)}`} MHz. ${toIf} = ${mhz(b.fHz)} MHz.`, `Bandwidth = ${bw} = ${w(b)} MHz.`];
     }
+    // A product exists only while every radar among its inputs is sending.
+    const radarIds = new Set(S.site.interferers.filter((i) => i.type === 'radar').map((i) => i.id));
+    const when = (b) => {
+      const ids = [...radarIds].filter((id) => b.math?.inputs.some((x) => x.label === id)).map((id) => names.get(id)); // site order, so a pair always reads the same
+      return !ids.length ? 'Always' : ids.length === 1 ? `${ids[0]} pulse` : `${ids.join(' and ')} together`;
+    };
     // Only what reaches the modem's 950 to 1750 MHz band can hurt a carrier.
     const list = node.blocks.filter((b) => !['carrier', 'interferer', 'oobe'].includes(b.kind) && overlapFraction(b, 950e6, 1750e6) > 0)
       .filter((b) => b.avgDbm >= node.noiseDbmPerHz + 10 * Math.log10(b.bwHz) - 20)
@@ -367,11 +418,11 @@ export function mountSite({ suite, onLessonChange }) {
       sw.style.background = SITE_KINDS[b.kind]?.color;
       const name = cell(nice(b.origin ?? b.label), `${SITE_KINDS[b.kind]?.name}, made in the ${stageOf(b)}.`), [level, f, bw] = formulas(b);
       name.prepend(sw);
-      return row([name, cell(stageOf(b)), cell(mhz(b.fHz), f), cell(w(b), bw), cell(fmt(b.avgDbm), level), cell(hits.length ? `Lands on ${hits.join(', ')}` : 'None')]);
+      return row([name, cell(stageOf(b)), cell(when(b)), cell(mhz(b.fHz), f), cell(w(b), bw), cell(fmt(b.avgDbm), level), cell(hits.length ? `Lands on ${hits.join(', ')}` : 'None')]);
     });
     if (!rows.length) {
       const td = el('td', 'No products or spurs within 20 dB of the noise floor in the 950 to 1750 MHz IF band.');
-      td.colSpan = 6;
+      td.colSpan = 7;
       rows.push(row([td]));
     }
     $('siteProducts').replaceChildren(...rows);
@@ -434,7 +485,7 @@ export function mountSite({ suite, onLessonChange }) {
     const m = modelOf(S.site), { runs, verdict } = m, r = runs[S.state];
     renderChain(r);
     renderStage(r);
-    renderTabs(states);
+    renderTabs(states, runs);
     renderSpectrum(r);
     renderCarriers(runs, r, verdict);
     renderInterferers(r);
@@ -453,6 +504,7 @@ export function mountSite({ suite, onLessonChange }) {
   }));
   $('siteNode').append(...Object.entries(VIEWS).map(([k, v]) => new Option(v.name, k)));
   $('siteNode').addEventListener('change', (e) => { S.node = e.target.value; render(); });
+  $('siteRadarPick').addEventListener('change', (e) => { S.state = e.target.value; render(); });
   $('sitePreset').append(...Object.entries(PRESET_NAMES).map(([k, n]) => new Option(n, k)), ...Object.entries(CUSTOM_NAMES).map(([t, n]) => new Option(n, `custom:${t}`)));
   $('siteAddInterferer').addEventListener('click', () => {
     const [preset, type] = $('sitePreset').value.split(':'), ids = new Set(S.site.interferers.map((i) => i.id));
