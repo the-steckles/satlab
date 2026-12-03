@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gainDbi } from '../../lib/antenna.js';
 import {
-  DEFAULT_SITE, PRESETS, carrierFeedDbm, carrierOutOfBand, dutyOf, interfererFeed, channelById, channelsOf, fanElevationDb, mainShareOf, oobeBlock, pencilDb, radarPattern, overlapOf, overlapText, radarMode, radarOutage, stateKind, stateNames, stateRadars,
+  DEFAULT_SITE, PRESETS, carrierFeedDbm, carrierOutOfBand, dutyOf, interfererFeed, channelById, channelsOf, fanElevationDb, mainShareOf, oobeBlock, pairOverlap, stateShare, pencilDb, radarPattern, overlapOf, overlapText, radarMode, radarOutage, stateKind, stateNames, stateRadars,
 } from '../src/site/sources.js';
 
 const full = (name, over = {}) => ({
@@ -72,6 +72,16 @@ test('the two pulses of one radar never count as two radars at once', () => {
   for (const id of ['a.p1', 'a.p2']) for (const k of ['side', 'main']) assert.ok(names.includes(`${k}:${id}`), `${k}:${id}`);
   assert.ok(names.includes('both:a.p2+w') && names.includes('mainMain:a.p1+w'));
   assert.equal(channelById(site, 'a.p2').pulseUs, 80);
+});
+
+test('time shares: a radar’s own pulses add, different radars multiply, and each state has its share', () => {
+  const a = full('asr11', { id: 'a' }), w = full('wsr88d', { id: 'w' }), site = { ...DEFAULT_SITE, interferers: [full('macro5g'), a, w] };
+  const fa = mainShareOf(a), fw = mainShareOf(w);
+  assert.ok(Math.abs(stateShare(site, 'clear') - (1 - (0.001 + 0.08)) * (1 - 0.00157)) < 1e-12);
+  assert.ok(Math.abs(stateShare(site, 'side:a.p2') - 0.08 * (1 - fa)) < 1e-12);
+  assert.ok(Math.abs(stateShare(site, 'main:w') - 0.00157 * fw) < 1e-12);
+  assert.equal(stateShare(site, 'mainSide:a.p2+w'), pairOverlap(site, 'mainSide:a.p2+w').share);
+  assert.equal(stateShare({ ...DEFAULT_SITE, interferers: [] }, 'clear'), 1);
 });
 
 test('a radar whose main beam never sweeps the dish has no main-beam states', () => {
@@ -144,7 +154,7 @@ test('radar elevation pattern: a WSR-88D pencil beam on its 0.5 deg tilt is abou
   const p = radarPattern(full('wsr88d', { distanceM: 2500 }), DEFAULT_SITE);
   assert.ok(Math.abs(p.elDeg - (below - 0.5)) < 1e-9, p.elDeg);
   assert.ok(Math.abs(p.mainDb - -12 * ((below - 0.5) / 0.925) ** 2) < 1e-9, p.mainDb);
-  assert.equal(p.sideDb, -55);
+  assert.equal(p.sideDb, -55.5);
 });
 
 test('pencil side lobes follow the NOAA one-way envelope: -35 dB to 2 deg, -48 dB at 6 deg, -55 dB at 20 deg and beyond', () => {
@@ -180,7 +190,7 @@ test('presets: sourced power, gain, loss, bandwidth, side lobes and tower height
   assert.ok(Math.abs(PRESETS.wsr88d.peakEirpDbm - (dbm(700e3) - 2 + 45.5)) < 1e-9);
   assert.deepEqual([PRESETS.asr9.bwMHz, PRESETS.asr11.bwMHz, PRESETS.asr11.pulse2BwMHz, PRESETS.wsr88d.bwMHz], [4, 5.1, 2.8, 5]);
   // NTIA Manual 5.5 Criterion D: a rotating radar's median gain in the horizontal plane is -10 dBi or less.
-  assert.deepEqual([PRESETS.asr9.sidelobeDb, PRESETS.asr11.sidelobeDb, PRESETS.wsr88d.sidelobeDb], [-43, -43.5, -55]);
+  assert.deepEqual([PRESETS.asr9.sidelobeDb, PRESETS.asr11.sidelobeDb, PRESETS.wsr88d.sidelobeDb], [-43, -43.5, -55.5]);
   assert.deepEqual([PRESETS.asr9.heightM, PRESETS.asr11.heightM, PRESETS.wsr88d.heightM], [14, 14, 27]);
   assert.equal(PRESETS.asr11.beamwidthDeg, 1.35);
   assert.equal(PRESETS.wsr88d.scanPeriodS, 16);

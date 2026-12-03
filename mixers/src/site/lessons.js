@@ -4,10 +4,9 @@ import { runSite } from './cascade.js';
 import { preFilterOf } from './blocks.js';
 import { channelsOf, dutyOf, oobeBlock, radarOutage, stateNames } from './sources.js';
 import { decodeSite, interfererDefault } from './url.js';
+import { fmt, pctText } from './format.js';
 import { rejectionNeeded, siteVerdict } from './verdict.js';
 
-const fmt = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d).replace('-', '−') : '—'); // same as the panel tables
-const pct = (v) => (v * 100 >= 1 ? (v * 100).toFixed(1) : (v * 100).toPrecision(2));
 const KIND_WORDS = { spur: 'a mixer spur', im3: 'a third-order product', triple: 'a triple beat', self: 'spectral regrowth', oobe: 'out-of-band emission', im2: 'a second-order product' };
 const kindWords = (k) => KIND_WORDS[k] ?? 'interference';
 
@@ -115,7 +114,7 @@ export const SITE_LESSONS = [
         + `The LNA gain collapses, noise from later stages takes over, and the Outage column in the Carriers table reads "${out ? out.text : 'None'}". `
         + `The site still ${results.verdict.pass ? 'passes' : 'fails'}, because a main-beam pass never fails the site. The model treats each state as steady, which is pessimistic for a short pulse that the FEC can often ride through. `
         + `An ASR-11 in the same place peaks ${fmt(r9.peakEirpDbm - r11.peakEirpDbm)} dB lower, so the ASR-11 main beam leaves ${altMain.id} ${RECEIVER_NAMES[altMain.state]} with ${fmt(altMain.marginDb)} dB of margin. `
-        + `But the long ASR-11 pulse lasts ${longUs} µs against ${r9.pulseUs} µs, so ASR-11 pulses fill ${pct(duty11)}% of the time against ${pct(duty(r9))}% for the ASR-9. `
+        + `But the long ASR-11 pulse lasts ${longUs} µs against ${r9.pulseUs} µs, so ASR-11 pulses fill ${pctText(duty11)} of the time against ${pctText(duty(r9))} for the ASR-9. `
         + 'A long ASR-11 pulse wipes out many more symbols in a row, so a long pulse is much harder for the FEC to ride through. The model treats every pulse as steady, so the tables do not show that difference. '
         + `To see the ASR-11 tables, remove the ASR-9 in the Interferers section, add an ASR-11, and set the ASR-11 distance to ${fmt(r9.distanceM, 0)} m and height to ${fmt(r9.heightM, 0)} m.`;
     },

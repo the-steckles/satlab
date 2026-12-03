@@ -4,9 +4,10 @@ import { atmosphericLossDb, fsplDb, slantRangeKm } from '../../../lib/path.js';
 import { RECEIVER_NAMES } from '../../../lib/receiver.js';
 import { PRE_FILTERS, blockLossDb, dbmToMw, lnaOutOfBandDb, mwToDbm, overlapFraction, preFilterOf } from './blocks.js';
 import { runSite } from './cascade.js';
-import { SITE_KINDS, drawRadarTimeline, drawSiteSpectrum, pctText } from './plots.js';
+import { SITE_KINDS, drawRadarTimeline, drawSiteSpectrum } from './plots.js';
+import { fmt, pctText } from './format.js';
 import {
-  DEFAULT_SITE, PAIR_KINDS, carrierFeedDbm, channelById, channelsOf, radarChannels, dutyOf, hitShare, interfererFeed, mainShareOf, oobeBlock, overlapText, pairOverlap, radarOutage,
+  DEFAULT_SITE, PAIR_KINDS, carrierFeedDbm, channelsOf, radarChannels, hitShare, interfererFeed, oobeBlock, overlapText, pairOverlap, radarOutage, stateShare,
   stateKind, stateNames, stateRadars,
 } from './sources.js';
 import { SITE_LESSONS, lessonSite } from './lessons.js';
@@ -20,7 +21,6 @@ const el = (tag, text, cls) => {
   if (cls) e.className = cls;
   return e;
 };
-const fmt = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d).replace('-', '−') : '—');
 const sumDbm = (...dbm) => mwToDbm(dbm.reduce((t, v) => t + dbmToMw(v), 0));
 
 const PRESET_NAMES = { macro5g: '5G macro cell', small5g: '5G small cell', asr9: 'ASR-9 airport radar', asr11: 'ASR-11 airport radar', wsr88d: 'WSR-88D weather radar' };
@@ -194,17 +194,7 @@ export function mountSite({ suite, onLessonChange }) {
     box.replaceChildren(...parts);
   }
 
-  const radarOf = (id) => channelById(S.site, id);
-  // Share of time in each state, for radars whose pulse timings and rotations drift past each other.
-  function shareOf(s) {
-    const [a] = stateRadars(s).map(radarOf);
-    return {
-      // A radar's own pulses take turns, so its duty is the sum of its channels'. Different radars are independent.
-      clear: () => S.site.interferers.reduce((t, i) => t * Math.max(0, 1 - channelsOf(i).reduce((d, c) => d + dutyOf(c), 0)), 1),
-      side: () => dutyOf(a) * (1 - mainShareOf(a)),
-      main: () => dutyOf(a) * mainShareOf(a),
-    }[stateKind(s)]?.() ?? pairOverlap(S.site, s).share;
-  }
+  const shareOf = (s) => stateShare(S.site, s);
   // A phrase for a state that reads inside a sentence, such as "C is −60 dBm during the ASR-9 side-lobe pulse".
   function statePhrase(s) {
     const [a, b] = stateRadars(s).map((id) => names.get(id));
@@ -245,7 +235,7 @@ export function mountSite({ suite, onLessonChange }) {
     drawRadarTimeline($('siteTimeline'), {
       radars: radars.map((i) => {
         const o = radarOutage(i);
-        return { name: names.get(i.id), dwellMs: o.dwellMs, everyS: o.everyS, hits: hitShare(i), scanPeriodS: i.scanPeriodS, pulseUs: i.pulseUs, prfHz: i.prfHz, share: { side: shareOf(`side:${i.id}`), main: dutyOf(i) * mainShareOf(i) } };
+        return { name: names.get(i.id), dwellMs: o.dwellMs, everyS: o.everyS, hits: hitShare(i), scanPeriodS: i.scanPeriodS, pulseUs: i.pulseUs, prfHz: i.prfHz, share: { side: shareOf(`side:${i.id}`), main: shareOf(`main:${i.id}`) } };
       }),
       lines,
     });
