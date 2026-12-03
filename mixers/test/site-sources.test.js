@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gainDbi } from '../../lib/antenna.js';
 import {
-  DEFAULT_SITE, PRESETS, carrierFeedDbm, carrierOutOfBand, dutyOf, interfererFeed, mainShareOf, oobeBlock, overlapOf, overlapText, radarMode, radarOutage, stateKind, stateNames, stateRadars,
+  DEFAULT_SITE, PRESETS, carrierFeedDbm, carrierOutOfBand, dutyOf, interfererFeed, fanElevationDb, mainShareOf, oobeBlock, radarPattern, overlapOf, overlapText, radarMode, radarOutage, stateKind, stateNames, stateRadars,
 } from '../src/site/sources.js';
 
 const full = (name, over = {}) => ({
@@ -54,8 +54,8 @@ test('a radar whose main beam never sweeps the dish has no main-beam states', ()
   assert.deepEqual(stateNames(site), ['clear', 'side:a', 'side:w', 'main:a', 'both:a+w', 'mainSide:a+w']);
 });
 
-// Beam shares: ASR-11 on the dish 1.4/360 of the time, the WSR-88D 0.925/360 on 2 of 17 rotations.
-const fa = 1.4 / 360, fw = (0.925 / 360) * (2 / 17), pulses = 0.081 * 1000 + 0.00157 * 1000;
+// Beam shares: ASR-11 on the dish 1.35/360 of the time, the WSR-88D 0.925/360 on 2 of 17 rotations.
+const fa = 1.35 / 360, fw = (0.925 / 360) * (2 / 17), pulses = 0.081 * 1000 + 0.00157 * 1000;
 const close = (o, share, perS, us) => {
   assert.ok(Math.abs(o.share / share - 1) < 1e-9, `share ${o.share} vs ${share}`);
   assert.ok(Math.abs(o.perS / perS - 1) < 1e-9, `perS ${o.perS} vs ${perS}`);
@@ -69,17 +69,17 @@ test('overlap of an ASR-11 and a WSR-88D side-lobe pulses: 0.0127% of the time, 
   close(overlapOf({ ...PRESETS.asr11, pulseUs: 2000 }, PRESETS.wsr88d), 0.00157 * (1 - fa) * (1 - fw), 1000 * (1 - fa) * (1 - fw), 1.57);
 });
 
-test('main-beam overlaps: ASR-11 main with a WSR-88D pulse every 3.1 s, the reverse every 40 s, both main beams every 2.9 hours', () => {
+test('main-beam overlaps: ASR-11 main with a WSR-88D pulse every 3.2 s, the reverse every 40 s, both main beams every 3 hours', () => {
   const us = (81 * 1.57) / (81 + 1.57);
   const m = overlapOf(PRESETS.asr11, PRESETS.wsr88d, ['mainPulse', 'sidePulse']);
   close(m, 0.081 * 0.00157 * fa * (1 - fw), pulses * fa * (1 - fw), us);
-  assert.equal(overlapText(m), 'for about 1.5 µs, about once every 3.1 s');
+  assert.equal(overlapText(m), 'for about 1.5 µs, about once every 3.2 s');
   const r = overlapOf(PRESETS.wsr88d, PRESETS.asr11, ['mainPulse', 'sidePulse']);
   close(r, 0.081 * 0.00157 * fw * (1 - fa), pulses * fw * (1 - fa), us);
   assert.equal(overlapText(r), 'for about 1.5 µs, about once every 40 s');
   const mm = overlapOf(PRESETS.asr11, PRESETS.wsr88d, ['mainPulse', 'mainPulse']);
   close(mm, 0.081 * 0.00157 * fa * fw, pulses * fa * fw, us);
-  assert.equal(overlapText(mm), 'for about 1.5 µs, about once every 2.9 hours');
+  assert.equal(overlapText(mm), 'for about 1.5 µs, about once every 3 hours');
 });
 
 test('ASR-9 outage dwell is about 18.7 ms every 4.8 s, and the WSR-88D main beam reaches the dish once every 170 s', () => {
@@ -90,6 +90,53 @@ test('ASR-9 outage dwell is about 18.7 ms every 4.8 s, and the WSR-88D main beam
   // An address from before the tilt fields counts every rotation.
   const { scanRotations, hitRotations, ...old } = PRESETS.wsr88d;
   assert.equal(radarOutage(old).everyS, 20);
+});
+
+test('the ASR fan-beam elevation curve: peak at 0 deg, steep lower edge, held flat outside the chart', () => {
+  assert.equal(fanElevationDb(0), 0);
+  assert.equal(fanElevationDb(-5), -30);
+  assert.equal(fanElevationDb(-40), fanElevationDb(-10));
+  assert.equal(fanElevationDb(80), fanElevationDb(50));
+  for (let x = -5; x < 0; x += 0.25) assert.ok(fanElevationDb(x) < fanElevationDb(x + 0.25), `${x}`);
+  assert.ok(Math.abs(fanElevationDb(-0.5) - -2.5) < 1e-9); // halfway between the -1 and 0 deg points
+});
+
+// The screenshot geometry: radar on a 30 m tower 2.5 km away, dish 5 m up, so the dish sits 0.573 deg below the radar.
+const below = (Math.atan2(5 - 30, 2500) * 180) / Math.PI;
+
+test('radar elevation pattern: an ASR-11 fan beam at 0.57 deg below the radar is about 2.9 dB down', () => {
+  const p = radarPattern(full('asr11', { distanceM: 2500 }), DEFAULT_SITE);
+  assert.ok(Math.abs(p.elDeg - below) < 1e-9, p.elDeg);
+  assert.ok(Math.abs(p.mainDb - fanElevationDb(below)) < 1e-9 && p.mainDb < -2 && p.mainDb > -4, p.mainDb);
+  assert.ok(Math.abs(p.sideDb - (-25 + p.mainDb)) < 1e-9, p.sideDb);
+  // A tilted antenna moves the curve: tilting up 2 deg puts the dish 2.57 deg below boresight, far down the lower edge.
+  assert.ok(radarPattern(full('asr11', { distanceM: 2500, tiltDeg: 2 }), DEFAULT_SITE).mainDb < -12);
+});
+
+test('radar elevation pattern: a WSR-88D pencil beam on its 0.5 deg tilt is about 16 dB down at the same place, and never below the side lobe', () => {
+  const p = radarPattern(full('wsr88d', { distanceM: 2500 }), DEFAULT_SITE);
+  assert.ok(Math.abs(p.elDeg - (below - 0.5)) < 1e-9, p.elDeg);
+  assert.ok(Math.abs(p.mainDb - -12 * ((below - 0.5) / 0.925) ** 2) < 1e-9, p.mainDb);
+  assert.equal(p.sideDb, -25);
+  assert.equal(radarPattern(full('wsr88d', { distanceM: 500 }), DEFAULT_SITE).mainDb, -25);
+});
+
+test('radar feed levels carry the elevation pattern, and a typed level stays the main-beam peak', () => {
+  const r = full('asr11', { distanceM: 2500 }), p = radarPattern(r, DEFAULT_SITE);
+  const main = interfererFeed(r, DEFAULT_SITE, 'mainPulse'), side = interfererFeed(r, DEFAULT_SITE, 'sidePulse');
+  assert.ok(Math.abs(main.peakDbm - (r.peakEirpDbm + main.dishGainDbi - main.pathDb + p.mainDb)) < 1e-9);
+  assert.ok(Math.abs(main.peakDbm - side.peakDbm - (p.mainDb - p.sideDb)) < 1e-9);
+  const typed = { ...r, feedDbm: -20 };
+  assert.equal(interfererFeed(typed, DEFAULT_SITE, 'mainPulse').peakDbm, -20);
+  assert.ok(Math.abs(interfererFeed(typed, DEFAULT_SITE, 'sidePulse').peakDbm - (-20 + p.sideDb - p.mainDb)) < 1e-9);
+});
+
+test('presets: ASR-11 from the Kratos sheet, WSR-88D EIRP after 2 dB of transmitter-to-antenna loss', () => {
+  assert.ok(Math.abs(PRESETS.asr11.peakEirpDbm - (10 * Math.log10(25e3) + 30 + 33.5)) < 1e-9);
+  assert.equal(PRESETS.asr11.beamwidthDeg, 1.35);
+  assert.ok(Math.abs(PRESETS.wsr88d.peakEirpDbm - (10 * Math.log10(700e3) + 30 - 2 + 45.5)) < 1e-9);
+  assert.deepEqual([PRESETS.asr9.elPattern, PRESETS.asr11.elPattern, PRESETS.wsr88d.elPattern], ['fan', 'fan', 'pencil']);
+  assert.deepEqual([PRESETS.asr11.tiltDeg, PRESETS.wsr88d.tiltDeg], [0, 0.5]);
 });
 
 test('doubling distance lowers the feed level by 6.02 dB', () => {

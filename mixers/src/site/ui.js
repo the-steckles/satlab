@@ -50,7 +50,7 @@ const COMMON = [['fMHz', 'Center (MHz)'], ['peakEirpDbm', 'Peak EIRP (dBm)'],
 const BY_TYPE = {
   '5g': [['bwMHz', 'Bandwidth (MHz)'], ['towardSiteDb', 'Gain toward the site (dB)'], ['crestDb', 'Crest factor (dB)'], ['oobeDbmPerMHz', 'Out-of-band emission (dBm per MHz)']],
   radar: [['bwMHz', 'Bandwidth (MHz)'], ['pulseUs', 'Pulse width (µs)'], ['prfHz', 'PRF (Hz)'], ['scanPeriodS', 'Scan period (s)'], ['beamwidthDeg', 'Beamwidth (°)'], ['sidelobeDb', 'Side lobe (dB)'],
-    ['scanRotations', 'Rotations per scan cycle'], ['hitRotations', 'Rotations that sweep the dish']],
+    ['scanRotations', 'Rotations per scan cycle'], ['hitRotations', 'Rotations that sweep the dish'], ['tiltDeg', 'Antenna tilt (°)']],
   cw: [['towardSiteDb', 'Gain toward the site (dB)']],
 };
 const PRE_FIELDS = [['lossDb', 'Insertion loss (dB)'], ['stopDb', 'Stopband limit (dB below the passband)'], ['rejectionDb', 'Rejection at 3980 MHz (dB)']];
@@ -370,13 +370,21 @@ export function mountSite({ suite, onLessonChange }) {
       });
       const tl = el('label');
       tl.append(typed, 'Type the feed level instead');
+      if (radar) {
+        const pat = el('select');
+        pat.append(new Option('Fan beam (airport radar)', 'fan'), new Option('Pencil beam (dish radar)', 'pencil'));
+        pat.value = i.elPattern ?? 'fan';
+        pat.dataset.k = `${k0}.elPattern`;
+        pat.addEventListener('change', () => { i.elPattern = pat.value; commit(); });
+        grid.append(field('Elevation pattern', pat));
+      }
       grid.append(tl);
       if (i.feedDbm !== undefined) grid.append(field('Feed level (dBm)', numInput(i, 'feedDbm', 'interferer.feedDbm', `${k0}.feedDbm`)));
 
       const g = peak, level = i.type === 'radar' ? g.peakDbm : g.avgDbm, d = Math.max(i.distanceM, 1), dh = i.heightM - site.dish.heightM;
       const arrivalEl = (Math.atan2(dh, d) * 180) / Math.PI;
       const feedWhy = i.feedDbm !== undefined ? `Feed level typed in: ${fmt(level)} dBm.`
-        : `Feed = EIRP ${fmt(i.peakEirpDbm)} dBm${radar ? '' : ` + toward the site ${fmt(i.towardSiteDb ?? 0)} dB`} − path ${fmt(g.pathDb)} dB + dish gain ${fmt(g.dishGainDbi)} dBi = ${fmt(level)} dBm. The path is free-space loss over ${fmt(Math.hypot(d, dh), 0)} m plus ${fmt(i.extraLossDb ?? 0)} dB extra loss and ${fmt(i.polLossDb ?? 3)} dB polarization loss.`;
+        : `Feed = EIRP ${fmt(i.peakEirpDbm)} dBm${radar ? ` + radar elevation pattern ${paren(g.pattern.mainDb)} dB` : ` + toward the site ${fmt(i.towardSiteDb ?? 0)} dB`} − path ${fmt(g.pathDb)} dB + dish gain ${fmt(g.dishGainDbi)} dBi = ${fmt(level)} dBm. The path is free-space loss over ${fmt(Math.hypot(d, dh), 0)} m plus ${fmt(i.extraLossDb ?? 0)} dB extra loss and ${fmt(i.polLossDb ?? 3)} dB polarization loss.`;
       const fb = r.nodes.feed.blocks.find((b) => b.id === i.id), out = r.nodes.lnaOut.blocks.find((b) => b.id === i.id);
       const pre = fb ? blockLossDb(preFilterOf(site.preFilter, site.preFilterEdit[site.preFilter]).lossAtDb, fb) : 0;
       const roll = lnaOutOfBandDb(i.fMHz * 1e6, { slopeDbPerGHz: site.lna.oobSlopeDbPerGHz });
@@ -391,6 +399,12 @@ export function mountSite({ suite, onLessonChange }) {
       };
       add(i.type === 'radar' ? 'Feed, main-beam peak' : 'Feed, average', `${fmt(level)} dBm`, feedWhy);
       add('Off-axis angle', `${fmt(g.offAxisDeg)}°`, `Angle between the dish pointing (azimuth ${fmt(site.dish.azDeg)}°, elevation ${fmt(site.dish.elDeg)}°) and the arrival direction (bearing ${fmt(i.bearingDeg)}°, elevation ${fmt(arrivalEl, 2)}°) = ${fmt(g.offAxisDeg)}°.`);
+      if (radar) {
+        const p = g.pattern, fan = i.elPattern !== 'pencil';
+        add('Radar elevation pattern', `${fmt(p.mainDb)} dB`, `The dish sits ${fmt(Math.abs(p.elDeg), 2)}° ${p.elDeg < 0 ? 'below' : 'above'} the radar's ${fmt(i.tiltDeg ?? 0)}° tilt. `
+          + (fan ? `Fan beam, read from the Kratos ASR-11 low-beam elevation chart: ${fmt(p.mainDb)} dB in the main beam, and side lobe ${fmt(i.sidelobeDb)} dB + ${paren(p.mainDb)} dB = ${fmt(p.sideDb)} dB.`
+            : `Pencil beam: −12 × (${fmt(p.elDeg, 2)} ÷ ${fmt(i.beamwidthDeg, 3)})² dB, held at or above the side lobe = ${fmt(p.mainDb)} dB in the main beam. The side lobe stays at ${fmt(p.sideDb)} dB.`));
+      }
       add('Dish gain', `${fmt(g.dishGainDbi)} dBi`, `Dish gain at ${fmt(g.offAxisDeg)}° off axis for a ${fmt(site.dish.diameterM)} m dish at ${fmt(i.fMHz, 0)} MHz = ${fmt(g.dishGainDbi)} dBi.`);
       add('LNA roll-off', `${fmt(roll)} dB`, `Assumption: the LNA gain falls ${fmt(site.lna.oobSlopeDbPerGHz)} dB per GHz outside 3400 to 4200 MHz, up to 40 dB. Edit the roll-off on the LNA in the chain.`);
       add('LNA output', out ? `${fmt(out.avgDbm)} dBm` : '—', outWhy);

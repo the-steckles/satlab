@@ -26,7 +26,8 @@ const allLocked = (results, state = 'clear') => results.runs[state].carriers.eve
 
 // Interferers carry the same defaults as the Add button, so the page address stays short.
 const add = (site, preset, n, change) => ({ ...site, interferers: [...site.interferers, { ...interfererDefault(preset, n), ...change }] });
-// Geometry chosen so each step shows what its text says: the macro cell is at P1dB near 4 km, and the ASR-9 breaks lock near 1 km.
+// Geometry chosen so each step shows what its text says: the macro cell is at P1dB near 4 km, and the ASR-9 main beam
+// breaks lock at 700 m from a 15 m tower. From a 30 m tower the dish sits too far down the radar's lower beam edge.
 const nextDoor = (site) => add(site, 'macro5g', 1, { distanceM: 4000 });
 const filtered = (site) => ({ ...nextDoor(site), preFilter: 'band40' });
 
@@ -99,13 +100,13 @@ export const SITE_LESSONS = [
     title: 'An airport radar sweeping past',
     stage: 'lna',
     show: ['siteTabsBox', 'siteCarrierBox'],
-    set: (site) => add(site, 'asr9', 1, { distanceM: 1000 }),
+    set: (site) => add(site, 'asr9', 1, { distanceM: 700, heightM: 15 }),
     text: ({ site, results }) => {
       const r9 = site.interferers.find((i) => i.type === 'radar'), out = results.verdict.carriers.flatMap((c) => c.events).find((e) => e.kind === 'main');
       const sideKey = `side:${r9.id}`, side = results.runs[sideKey].stages[0], main = results.runs[`main:${r9.id}`].stages[0], o = radarOutage(r9), duty = dutyOf;
       const alt = { ...site, interferers: site.interferers.map((i) => (i === r9 ? { ...interfererDefault('asr11', 1), distanceM: r9.distanceM, bearingDeg: r9.bearingDeg, heightM: r9.heightM } : i)) };
       const r11 = alt.interferers.find((i) => i.preset === 'asr11'), altRes = siteResults(alt), altMain = worst(altRes, `main:${r11.id}`);
-      return `An ASR-9 airport radar ${fmt(r9.distanceM, 0)} m away sweeps the radar beam past the site once every ${r9.scanPeriodS} s. The Radar time state tabs above the spectrum split each sweep into three states. Click each tab to see the chain and the Carriers table in that state. `
+      return `An ASR-9 airport radar on a ${fmt(r9.heightM, 0)} m tower ${fmt(r9.distanceM, 0)} m away sweeps the radar beam past the site once every ${r9.scanPeriodS} s. The Radar time state tabs above the spectrum split each sweep into three states. Click each tab to see the chain and the Carriers table in that state. `
         + `Between pulses the radar sends nothing. During a side-lobe pulse the LNA input reaches ${fmt(side.inDbm)} dBm, and ${allLocked(results, sideKey) ? 'every carrier stays Locked' : 'not every carrier stays Locked'}. `
         + `For about ${Math.round(o.dwellMs)} ms per sweep the main beam points at the dish, and the LNA input reaches ${fmt(main.inDbm)} dBm, ${vsP1(main)}. `
         + `The LNA gain collapses, noise from later stages takes over, and the Outage column in the Carriers table reads "${out ? out.text : 'None'}". `
@@ -113,7 +114,7 @@ export const SITE_LESSONS = [
         + `An ASR-11 in the same place peaks ${fmt(r9.peakEirpDbm - r11.peakEirpDbm)} dB lower, so the ASR-11 main beam leaves ${altMain.id} ${RECEIVER_NAMES[altMain.state]} with ${fmt(altMain.marginDb)} dB of margin. `
         + `But an ASR-11 pulse lasts ${r11.pulseUs} µs against ${r9.pulseUs} µs, so ASR-11 pulses fill ${pct(duty(r11))}% of the time against ${pct(duty(r9))}% for the ASR-9. `
         + 'A long ASR-11 pulse wipes out many more symbols in a row, so a long pulse is much harder for the FEC to ride through. The model treats every pulse as steady, so the tables do not show that difference. '
-        + `To see the ASR-11 tables, remove the ASR-9 in the Interferers section, add an ASR-11 and set the ASR-11 distance to ${fmt(r9.distanceM, 0)} m.`;
+        + `To see the ASR-11 tables, remove the ASR-9 in the Interferers section, add an ASR-11, and set the ASR-11 distance to ${fmt(r9.distanceM, 0)} m and height to ${fmt(r9.heightM, 0)} m.`;
     },
   },
   {

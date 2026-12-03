@@ -52,6 +52,8 @@ The C-band site works out average power in blocks of spectrum, not waveforms. It
 - Three or more radars pulsing at once are not modeled, since each pair is already rare.
 - Each radar sets how many rotations make up its scan cycle and how many of those sweep the dish. Airport radars sweep the dish on every rotation with their tall fan beam. The WSR-88D preset assumes 2 of 17 rotations, the two lowest tilts of a VCP 212 kind of volume scan. That count is from memory of the NEXRAD scan patterns, not checked against the Radar Operations Center. The main-beam model is all or nothing: a rotation either sweeps the dish fully or misses it.
 - The side-lobe pulse uses one radar side-lobe level for every direction the radar is not pointing at the site. The dish side lobe toward the radar comes from the dish pattern at the real off-axis angle.
+- The radar's elevation pattern sets how much of the main beam reaches the dish, from the angle between the radar's tilt and the dish. Airport radars use the low-beam elevation curve from the Kratos ASR-11 antenna sheet, read by eye from the chart, about ±2 dB. The ASR-9 borrows that curve, because no ASR-9 antenna sheet was found. A fan beam's vertical shape also lowers its side lobes. The WSR-88D uses a round pencil beam, −12·(angle ÷ beamwidth)² dB, held at or above the side-lobe level.
+- A radar on a tall tower can miss a low dish with its main beam. With the default 5 m dish, an ASR-9 on a 30 m tower never breaks lock, because the dish sits on the radar's steep lower beam edge. The same radar on a 15 m tower 700 m away does.
 - Noise-like signals such as 5G are treated as Gaussian. That puts a 2·A − B product 3 dB above the two-tone formula when A is noise-like. The mixer spur table does not add that correction.
 - No products above third order are modeled, except the mixer spurs.
 - Products do not mix again with each other. There are no products of products.
@@ -60,7 +62,7 @@ The C-band site works out average power in blocks of spectrum, not waveforms. It
 - The mixer spur table uses typical values for a double-balanced mixer, not a specific part.
 - The path is free-space loss plus an extra loss you set. There is no terrain model.
 - The 5G out-of-band emission level uses the FCC conducted limit as if it were EIRP. That is an assumption, because the rule gives no EIRP limit inside 4000 to 4200 MHz.
-- LNA damage from strong pulses is not modeled. The ASR-9 main beam at 1 km puts a peak of about +7 dBm on the LNA input connector, near or above the damage rating of a real C-band LNA. The LNA input on the panel reads lower, because the model applies the LNA out-of-band roll-off before that reading.
+- LNA damage from strong pulses is not modeled. The ASR-9 main beam in step 5, 700 m away on a 15 m tower, puts a peak of about +6 dBm on the LNA input connector, near or above the damage rating of a real C-band LNA. The LNA input on the panel reads lower, because the model applies the LNA out-of-band roll-off before that reading.
 
 ## Report a problem
 

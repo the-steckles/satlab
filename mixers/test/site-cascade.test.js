@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PRE_FILTERS, blockLossDb, block, dbmToMw, mwToDbm, overlapFraction } from '../src/site/blocks.js';
-import { DEFAULT_SITE, PRESETS, stateNames, stateRadars } from '../src/site/sources.js';
+import { DEFAULT_SITE, PRESETS, radarPattern, stateNames, stateRadars } from '../src/site/sources.js';
 import { runSite } from '../src/site/cascade.js';
 import { REJECTION_STEP_DB, siteVerdict, rejectionNeeded } from '../src/site/verdict.js';
 
@@ -76,9 +76,9 @@ test('step 4: a 5G cell at 200 m with a high out-of-band emission fails a carrie
   assert.deepEqual({ dB: entry.dB, reason: entry.reason }, { dB: null, reason: 'oobe' });
 });
 
-test('step 5: ASR-9 at 1 km has three states, main pulse < side pulse < clear, and the main beam is an outage only', () => {
-  // ASR-9 at 2800 MHz moved from 2 km to 1 km: at 2 km the main-beam pulse still leaves every carrier locked.
-  const s = site({ interferers: [full('asr9', { distanceM: 1000 })] });
+test('step 5: ASR-9 at 700 m on a 15 m tower has three states, main pulse < side pulse < clear, and the main beam is an outage only', () => {
+  // From a 30 m tower the dish sits too far down the radar's lower beam edge for the main beam to break lock at any distance.
+  const s = site({ interferers: [full('asr9', { distanceM: 700, heightM: 15 })] });
   assert.deepEqual(stateNames(s), ['clear', 'side:asr9', 'main:asr9']);
   const m = Object.fromEntries(stateNames(s).map((st) => [st, runSite(s, st).carriers]));
   m.clear.forEach((c, k) => {
@@ -109,10 +109,14 @@ test('two radars: radar + radar products appear only while both pulse, with the 
   // Each triple beat is the sum of its three LNA input levels − 2·IIP3 + 6, with no Gaussian term.
   const t = g.find((b) => Math.abs(b.fHz - 3800e6) < 1);
   near(t.math.rawDbm, t.math.inputs.reduce((sum, x) => sum + x.dBm, 0) - 2 * t.math.ipDbm + 6, 1e-9);
-  // A main beam lifts that radar 25 dB, so the triple beat rises with it, until the cap at saturation.
+  // A main beam lifts that radar by its pattern's main-to-side ratio, and the uncapped triple beat rises by the same dB:
+  // 25 dB for the ASR-11 fan beam, less for the WSR-88D pencil beam, whose main beam is already off the dish in elevation.
   const level = (st) => triples(runSite(s, st), ['macro5g', 'a', 'w']).find((b) => Math.abs(b.fHz - 3800e6) < 1).math.rawDbm;
-  assert.ok(level('mainSide:a+w') > level('both:a+w') + 20, `${level('mainSide:a+w')} vs ${level('both:a+w')}`);
-  assert.ok(level('mainMain:a+w') > level('mainSide:a+w') + 20, `${level('mainMain:a+w')} vs ${level('mainSide:a+w')}`);
+  const rise = (i) => { const p = radarPattern(i, s); return p.mainDb - p.sideDb; };
+  const [, a, w] = s.interferers;
+  near(level('mainSide:a+w') - level('both:a+w'), rise(a), 1e-6);
+  near(level('mainMain:a+w') - level('mainSide:a+w'), rise(w), 1e-6);
+  assert.ok(rise(w) > 0 && rise(w) < rise(a), `${rise(w)} vs ${rise(a)}`);
   // 5G with one radar: 2·5G − radar and 5G + carrier − radar show up in that radar's side-lobe pulse.
   const one = runSite(s, 'side:a').nodes.lnaOut.blocks;
   assert.ok(one.some((b) => b.id === 'lna:im3:macro5g:a'));
