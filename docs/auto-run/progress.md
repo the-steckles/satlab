@@ -34,8 +34,12 @@ The owner's request (2026-12-04): finish the analyzer, then rework every remaini
   - Learn round 3: the stand-in picked 15 of 16 findings. It skipped #11 because the owner chose "also called the noise bandwidth or effective bandwidth". All 15 are fixed on `auto/analyzer`.
   - Station and Watch round 3: the stand-in picked all 15 findings, including carrier numbers on the Watch screen, a wider margin for Log reading, the five-part how-to, and "set the Span first". All are fixed and pushed.
   - Learn round 4: a confirming review found 2 important and 10 minor items. The stand-in picked 11 and skipped one, lesson 16's looser check, under the owner's any-sensible-order rule. All 11 are fixed. Their browser checks and the upload wait for the Station and Watch round 4 review, which is running.
+  - Station and Watch round 4: all 16 fixed, including a Watch Set up that averages Trace 1 after freezing Trace 2, and the open-line note at a DC-fed Rx line.
+  - Learn round 5, the cap: 4 important and 10 minor findings. The stand-in fixed 12, skipped 1 and gave 2 to the owner. Lesson 17's pass margin widened to ±1.5 dB, and lesson 18 gained a recovery hint.
   - Note: one reviewer was stopped by low memory. Keep browser sessions short.
 
 ## For the owner
 
-(nothing yet)
+- Spectrum Analyzer Lab, lesson 15: when Δ1 sits close to 1R, the "Δ1" and "1R" labels overlap. Moving labels needs someone to look at the screen, and the Learn loop had reached its cap.
+- Spectrum Analyzer Lab, lesson 21: typing a Center at full span shows Center 13.240 GHz and Start 9 kHz, which looks odd. This is instrument behavior, and changing it should be reviewed on screen.
+- Spectrum Analyzer Lab, Learn round 5: the fixes made after the final (5th) confirming review were checked by tests and the builder's browser runs, but no fresh reviewer has read them.

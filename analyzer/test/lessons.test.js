@@ -140,6 +140,19 @@ test('bw3db needs the Delta pair about one symbol rate apart, on matching −3 d
   assert.equal(l.done(bwView(0.52e6), set('sweep:chbw:1150000', 'sweep:chbw:1050000')), true, 'widths within 5% count');
 });
 
+test('bw3db accepts a Delta pair read −2.5 dB from the PEAK spike, about 1.6 dB under the flat top', () => {
+  const l = LESSONS.find((x) => x.id === 'bw3db'), seen = set('sweep:chbw:1200000', 'sweep:chbw:1000000');
+  assert.equal(l.done(bwView(0.479e6), seen), true);
+});
+
+test('fftspeed hints how to recover when FFT comes before 3 s of Swept', () => {
+  const l = LESSONS.find((x) => x.id === 'fftspeed');
+  const v = (type, sweptS) => make({ s: { centerHz: F, spanHz: 100e3, rbwAuto: false, rbwHz: 100, sweepType: type }, sweptS });
+  assert.match(l.progress(v('fft', 1)), /Sweep Type until it shows Swept/);
+  assert.equal(l.progress(v('swept', 1)), '');
+  assert.equal(l.progress(v('fft', 4)), '');
+});
+
 test('search refuses a lucky PEAK before the Res BW is lowered', () => {
   const l = LESSONS.find((x) => x.id === 'search'), [[st, seen]] = CASES.search();
   const wide = { ...st, c: { ...st.c, rbwHz: 300e3 } };
