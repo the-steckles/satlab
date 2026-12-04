@@ -30,7 +30,9 @@ The owner's request (2026-12-04): finish the analyzer, then rework every remaini
 
 ## Status
 
-- Spectrum Analyzer Lab: in progress. Learn round 2 fixes confirmed, with 16 new findings open. The Station and Watch confirming review is running.
+- Spectrum Analyzer Lab: in progress.
+  - Learn round 3: the stand-in picked 15 of 16 findings. It skipped #11 because the owner chose "also called the noise bandwidth or effective bandwidth". All 15 are fixed on `auto/analyzer`.
+  - The Station and Watch confirming review was killed by a session interruption and has been restarted. The preview upload waits for it.
 
 ## For the owner
 
