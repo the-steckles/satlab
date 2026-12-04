@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseEntry, createUndo, MENUS, PARAMS, HARD_KEYS, afterHardKey } from '../src/panel.js';
-import { DEFAULTS, couple, displayDbm, FREQ_MIN_HZ, FREQ_MAX_HZ } from '../src/settings.js';
+import { parseEntry, createUndo, MENUS, PARAMS, HARD_KEYS, afterHardKey, stepOf } from '../src/panel.js';
+import { DEFAULTS, couple, displayDbm, FREQ_MIN_HZ, FREQ_MAX_HZ, POINTS } from '../src/settings.js';
 
 test('parseEntry applies units, default units and rejects out-of-range', () => {
   assert.equal(parseEntry('14.25', 'GHz', PARAMS.center), 14.25e9);
@@ -112,4 +112,14 @@ test('DET menu has Auto, Normal, Peak, Sample, Average and Avg Type Auto/Log/Pow
   const seen = [];
   for (let i = 0; i < 3; i++) { s = avgType.toggle(s, couple(s)); seen.push(s.avgType, at('Avg Type', s)); }
   assert.deepEqual(seen, ['log', 'Log', 'power', 'Power', 'auto', 'Auto (Log)']);
+});
+
+test('the knob moves a marker one screen point, and the step keys one column', () => {
+  const s = { ...DEFAULTS, spanHz: 5e6 };
+  assert.equal(PARAMS.mkrFreq.knobStep(s), 5e6 / (POINTS - 1));
+  assert.equal(PARAMS.mkrFreq.stepKey(s), 5e6 / 10);
+  // other settings: the step keys move as far as the knob
+  assert.equal(stepOf(PARAMS.center, s, true), PARAMS.center.knobStep(s));
+  assert.equal(stepOf(PARAMS.mkrFreq, s, false), PARAMS.mkrFreq.knobStep(s));
+  assert.equal(stepOf(PARAMS.mkrFreq, s, true), 5e5);
 });

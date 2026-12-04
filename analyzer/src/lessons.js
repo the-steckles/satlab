@@ -90,9 +90,9 @@ const TAGS = {
   detectors: T('detector display-point', 'span rbw peak-search test-tone auto-setting noise-floor'),
   avgtype: T('log-power-average db-per-div', 'detector noise-floor'),
   burst: T('burst trace-mode max-hold', 'trace noise-floor'),
-  markers: T('delta-marker noise-marker', 'marker peak-search rbw detector log-power-average noise-floor'),
+  markers: T('delta-marker noise-marker step-keys', 'marker peak-search rbw detector log-power-average noise-floor display-point'),
   chpower: T('carrier symbol-rate roll-off channel-power occupied-bandwidth','vbw detector log-power-average marker peak-search filter rbw manual-setting'),
-  bw3db: T('3db-bandwidth cn', 'carrier symbol-rate roll-off occupied-bandwidth channel-power noise-floor marker peak-search delta-marker'),
+  bw3db: T('3db-bandwidth cn', 'carrier symbol-rate roll-off occupied-bandwidth channel-power noise-floor marker peak-search delta-marker step-keys'),
   fftspeed: T('fft', 'sweep-time rbw noise-floor spectrum filter span auto-setting'),
   fftweak: T('', 'fft carrier noise-floor marker test-tone'),
   search: T('start-stop', 'span rbw sweep-time noise-floor peak-search'),
@@ -231,7 +231,7 @@ export const LESSONS = [
   L('markers', 'Delta and noise markers', ['PEAK', 'MKR'],
     {
       what: 'This step has two separate parts. Part 1 uses a Delta marker, which reads the difference between a reference point and the marker itself. After you press the Delta softkey, a hollow diamond marks the reference point on the trace, with the label 1R just under that diamond. Part 2 uses a Noise marker, which reads the noise floor as power per hertz (dBm/Hz). A reading per hertz stays the same when the Res BW changes. Both readings show in the marker readout, at the top-right of the analyzer screen.',
-      do: `Part 1, Delta marker: press PEAK, then MKR, then the Delta softkey, ${SK}. Δ1 starts on 1R and reads 0 Hz and 0 dB. Turn the knob to move Δ1 down the side of the tone. Part 2, Noise marker: press the Marker 2 softkey, turn the knob to move Marker 2 well away from the tone onto the noise floor, and press the Noise softkey. The Off softkey removes the selected marker.`,
+      do: `Part 1, Delta marker: press PEAK, then MKR, then the Delta softkey, ${SK}. Δ1 starts on 1R and reads 0 Hz and 0 dB. The ▲ and ▼ step keys, just below the knob, move a marker one column at a time. The knob moves a marker one screen point at a time. Turn the knob to move Δ1 down the side of the tone. Part 2, Noise marker: press the Marker 2 softkey, press ▲ to move Marker 2 well away from the tone onto the noise floor, and press the Noise softkey. The Off softkey removes the selected marker.`,
       after: 'Part 1: Δ1 read its distance in frequency and its level below the tone. Part 2: Marker 2 reads about −140 dBm/Hz. A Noise marker switches the detector to averaged power, and the Det label at the top-left of the analyzer screen shows Det Avg Pwr (Noise Mkr). Averaged power gives the true level of the noise floor. Many analyzers keep the Noise marker under a Marker Function key.',
     },
     (st) => {
@@ -254,7 +254,7 @@ export const LESSONS = [
   L('bw3db', '3 dB bandwidth', ['PEAK', 'MKR', 'MEAS'],
     {
       what: 'The same kind of carrier fills the center of the analyzer screen: 1 million symbols a second with a 20% roll-off. This time the carrier’s flat top sits only 10 dB above the noise floor, about what a satellite downlink gives. The last step measured the occupied bandwidth, 1.2 MHz, the full width the carrier needs clear of other carriers. A carrier has a second width. The 3 dB bandwidth, also called the noise bandwidth or effective bandwidth, is the width between the two points 3 dB below the flat top. The 3 dB bandwidth equals the symbol rate.',
-      do: `Part 1: press PEAK and note the flat top’s level in the marker readout, at the top-right of the analyzer screen. Turn the knob to move Marker 1 down the left side of the carrier until Marker 1 reads 3 dB below that level. Press MKR, then the Delta softkey, ${SK}. Turn the knob to move Δ1 across to the right side until Δ1 reads 0 dB. Part 2: press MEAS, then the Channel Power softkey. Set Channel BW to 1.2 MHz and wait for a sweep, then set 1 MHz and wait for another sweep.`,
+      do: `Part 1: press PEAK, then MKR, then the Delta softkey, ${SK}. Δ1 starts on the peak and reads 0 dB in the marker readout, at the top-right of the analyzer screen. Move Δ1 down the left side of the carrier until Δ1 reads −3 dB. Press the Delta softkey again to move the reference there. Then move Δ1 across the carrier until Δ1 reads 0 dB. Use ▲ and ▼ for big moves and the knob for fine ones. Part 2: press MEAS, then the Channel Power softkey. Set Channel BW to 1.2 MHz and wait for a sweep, then set 1 MHz and wait for another sweep.`,
       after: 'Part 1: the ΔMkr1 readout shows about 1 MHz, the symbol rate. The noise floor adds a little to the carrier’s sides, so the width reads slightly over 1 MHz. Part 2: Ch Pwr in 1 MHz reads only about 0.2 dB below Ch Pwr in 1.2 MHz, because the sloping sides are wide but hold little power. The extra 0.2 MHz also holds 20% more noise, so a C/N (carrier-to-noise ratio) worked out in the occupied bandwidth reads about 0.6 dB low. Work out noise and C/N in the 3 dB bandwidth, and keep the occupied bandwidth clear of other carriers.',
     },
     (st, seen) => delta3dB(st) && chSwept(seen, 1.2e6) && chSwept(seen, 1e6),

@@ -94,9 +94,13 @@ export const PARAMS = {
   mkrFreq: P('markers', 'Mkr Freq', 'Hz', 'MHz', FREQ_MIN_HZ, FREQ_MAX_HZ, {
     get: (s, c, ui) => (mk(s, ui) ? freqOf(mk(s, ui).idx, s) : s.centerHz),
     set: (s, v, ui) => setMarker(s, ui.marker ?? 0, { idx: Math.min(POINTS - 1, Math.max(0, Math.round(((v - (s.centerHz - s.spanHz / 2)) / s.spanHz) * (POINTS - 1)))) }),
-    knobStep: (s) => s.spanHz / 100,
+    // As on a bench analyzer: the knob nudges the marker one screen point, the step keys jump one column.
+    knobStep: (s) => s.spanHz / (POINTS - 1), stepKey: (s) => s.spanHz / 10,
   }),
 };
+
+// How far one knob click (big = false) or one ▲/▼ step key press (big = true) moves a linear setting.
+export const stepOf = (p, s, big) => (big && p.stepKey ? p.stepKey(s) : p.knobStep(s));
 
 // ---- menus -----------------------------------------------------------------
 // pressed: a param key while it is the knob's job; toggles are never pressed.
@@ -235,6 +239,7 @@ const STYLE = `
 #hardkeys button.spot{outline:2px solid #ffd35c;outline-offset:1px}
 #hardkeys,#keypad,#pu{flex:none}
 #knob{touch-action:none;cursor:ns-resize;width:88px!important;height:88px!important;margin:6px auto!important}
+#steps{flex:none;display:flex;justify-content:center;gap:8px;margin:-2px 0 6px}#steps button{width:44px;height:28px;padding:0;font-size:13px;background:#2a313a}
 #keypad{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:32px;gap:4px}
 #keypad button.unit{background:#1d6b4f;border-color:#2c9a73}
 #keypad button.unit:disabled{background:#2a313a;border-color:var(--line);color:#5d6b76;cursor:default}
@@ -315,11 +320,11 @@ export function mountPanel({ getState, onChange, onAction }) {
   };
 
   // ---- knob
-  const turn = (dir) => {
+  const turn = (dir, big = false) => {
     const p = ui.active;
     const { s, c } = getState();
     const v = p.get(s, c, ui);
-    const n = p.next ? p.next(v, dir) : v + dir * p.knobStep(s);
+    const n = p.next ? p.next(v, dir) : v + dir * stepOf(p, s, big);
     if (n == null) return;
     ui.entry = '';
     commit(p.set(s, Math.min(p.max, Math.max(p.min, n)), ui, c));
@@ -333,6 +338,12 @@ export function mountPanel({ getState, onChange, onAction }) {
   });
   const stopDrag = () => { dragY = null; };
   knob.addEventListener('pointerup', stopDrag); knob.addEventListener('pointercancel', stopDrag);
+  // ▲/▼ step keys under the knob: big steps, the knob does the fine ones.
+  const steps = el('div'); steps.id = 'steps';
+  for (const [label, dir, name] of [['▼', -1, 'Step down'], ['▲', 1, 'Step up']]) {
+    const b = el('button', null, label); b.setAttribute('aria-label', name); b.onclick = () => turn(dir, true); steps.append(b);
+  }
+  knob.after(steps);
 
   // ---- hard keys
   const hardBtns = {};
@@ -376,6 +387,7 @@ export function mountPanel({ getState, onChange, onAction }) {
     else if (e.key === 'Enter' && ui.entry) endEntry(null);
     else if (e.key === 'Escape') { ui.entry = ''; render(); }
     else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') turn(e.key === 'ArrowUp' ? 1 : -1);
+    else if (e.key === 'PageUp' || e.key === 'PageDown') turn(e.key === 'PageUp' ? 1 : -1, true);
     else return;
     e.preventDefault();
   });
