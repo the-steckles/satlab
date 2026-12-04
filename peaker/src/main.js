@@ -585,7 +585,7 @@ function renderMotion(d) {
   if (S.motionKey !== key) {
     S.motionKey = key;
     S.motion = dailyMotion(S.satrec, S.station, simDate());
-    suite.text($('motionText'), trackingAdvice(S.motion.peakDeg, S.beamwidth));
+    suite.text($('motionText'), trackingAdvice(S.motion.peakDeg, S.beamwidth, isInclinedGeo(S.omm)));
   }
   const offset = (az, el) => ({ x: (((az - S.motion.centerAz + 540) % 360) - 180) * Math.cos((S.motion.centerEl * Math.PI) / 180), y: el - S.motion.centerEl });
   drawMotion($('motionPlot'), { rows: S.motion.rows, beamDeg: S.beamwidth, antenna: offset(S.az, S.el), sat: offset(d.l.az, d.l.el), showBeam: tab !== 'learn' || shown.has('beam') });

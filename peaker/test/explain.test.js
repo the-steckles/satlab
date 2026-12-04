@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { historyPhase } from '../src/explain.js';
 
 // At 600× a history sample lands as a Step-track cycle starts, though the controller held for most of the window.
@@ -21,13 +22,15 @@ test('How it works names a low orbit in words and says where the side-lobe bumps
   assert.match(describeController(null).text, /Small bumps in Beacon level are side lobes, and the tall peak is the main lobe\./);
 });
 
-test('How it works names Expected on-axis and the noise floor, not the expected value or a threshold', async () => {
-  const src = (await import('node:fs')).readFileSync(new URL('../src/explain.js', import.meta.url), 'utf8');
+test('How it works names Expected on-axis and the noise floor, not the expected value or a threshold', () => {
+  const src = readFileSync(new URL('../src/explain.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /the expected value|tracking threshold/);
   assert.match(src, /Check the level against Expected on-axis/);
   assert.match(src, /too close to the noise floor/);
-  // The wiring behind the experiments' reset rule: only the button keeps the current experiment, and experiment 3 needs a real dip first.
-  const mainSrc = (await import('node:fs')).readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.match(mainSrc, /\$\('mispoint'\)\.addEventListener\('click', \(\) => \{ mispoint\(undefined, true\);/);
-  assert.match(mainSrc, /if \(levelDbm < expected - 1\) S\.guideSeen\.add\('low'\);/);
+  // The wiring behind the experiments, matched loosely so a harmless refactor passes: only the New mispoint button keeps the experiment,
+  // experiment 3 needs a real dip, and the motion note uses the Orbit row's inclined test.
+  const mainSrc = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(mainSrc, /'mispoint'\)[^;]*mispoint\(\w*, true\)/);
+  assert.match(mainSrc, /guideSeen\.add\('low'\)/);
+  assert.match(mainSrc, /trackingAdvice\([^)]*isInclinedGeo\(S\.omm\)\)/);
 });

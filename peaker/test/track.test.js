@@ -86,6 +86,20 @@ test('step-track holds a moving LEO target', () => {
   assert.ok(worst < HP * 0.6, `worst ${worst}, beamwidth ${HP}`);
 });
 
+// Learn step 14's Do: at 600× the cycle countdown, set once per sweep, always catches a cycle starting, yet Step-track holds about half the time.
+test('at 600× each sweep ends as a Step-track cycle starts, and the hold fills about half of each sweep', () => {
+  const rng = seeded(7), sat = { az: 180, el: 45 }, read = sensor(sat, rng), { ticks, tickS } = controlTicks(600, 1 / 30);
+  const t = createStepTrack({ az: 180, el: 45, beamwidthDeg: HP, noiseDbm: NOISE, dwell: dwellTicks(1.5, tickS), intervalS: 20 });
+  let held = 0, endsWaiting = 0;
+  for (let sweep = 0; sweep < 30; sweep++) {
+    for (let i = 0; i < ticks; i++) { t.advance(tickS); t.update(read(t.target())); if (t.waiting) held++; }
+    if (t.waiting) endsWaiting++;
+  }
+  assert.equal(endsWaiting, 0, 'the countdown line would show Next az/el cycle in … s');
+  const share = held / (30 * ticks);
+  assert.ok(share > 0.4 && share < 0.65, `held ${share}`);
+});
+
 test('step-track runs one cycle per interval and holds still between cycles', () => {
   const rng = seeded(21);
   const sat = { az: 100, el: 30 };
@@ -204,11 +218,20 @@ test('step-track holds still on noise and resumes when the signal returns', () =
 test('the experiments advance one at a time and never move back', () => {
   const r = { cnDb: -5, levelDbm: -140, expectedDbm: -114, stillS: 0, seen: new Set(), holding: false, program: false, fixedLossDb: 0 };
   // Everything true at once still finishes only the current experiment.
-  const all = { ...r, cnDb: 30, levelDbm: -114, stillS: 5, seen: new Set(['step', 'peaked', 'low']), holding: true, program: true, fixedLossDb: 2 };
+  const all = { ...r, cnDb: 30, levelDbm: -114, stillS: 5, seen: new Set(['jog', 'step', 'peaked', 'low']), holding: true, program: true, fixedLossDb: 2 };
   for (let i = 0; i < 5; i++) assert.equal(guideProgress(i, all), i + 1);
   assert.equal(guideProgress(5, r), 5);
   assert.equal(guideProgress(0, r), 0);
-  assert.equal(guideProgress(0, { ...r, cnDb: 7, levelDbm: -125 }), 1);
+  assert.equal(guideProgress(0, { ...r, cnDb: 7, levelDbm: -125, seen: new Set(['jog']) }), 1);
+});
+
+// A random start can already show the beacon, and the experiment asks for a search or Go to predicted.
+test('experiment 1 needs a jog or Go to predicted since it began', () => {
+  const r = { cnDb: 7, levelDbm: -125, expectedDbm: -114, seen: new Set() };
+  assert.equal(guideProgress(0, r), 0);
+  assert.equal(guideProgress(0, { ...r, seen: new Set(['goPredicted']) }), 1);
+  assert.equal(guideProgress(0, { ...r, seen: new Set(['jog']) }), 1);
+  assert.equal(guideProgress(0, { ...r, cnDb: 5, seen: new Set(['jog']) }), 0);
 });
 
 test('experiment 2 waits for the dish to stand still 2 s on the main lobe', () => {
@@ -287,4 +310,14 @@ test('the lobe check and tracking advice follow the readings', () => {
   assert.match(trackingAdvice(0.01, 0.7), /does not need tracking/);
   assert.match(trackingAdvice(3.3, 0.7), /needs program track or step-track/);
   assert.match(trackingAdvice(0.1, 0.69), /up to 1\.0 dB/, 'uses the peak-to-peak swing');
+});
+
+// The note follows the Orbit row: only an inclined satellite gets the figure-8 text.
+test('the tracking advice calls a satellite inclined only when Orbit does', () => {
+  const kept = trackingAdvice(0.02, 0.69, false);
+  assert.equal(kept, "This satellite's operator still corrects the orbit, so the satellite moves only 0.02° from its average position, against a 0.69° beam. A fixed dish stays peaked, so this satellite needs no tracking.");
+  assert.match(trackingAdvice(0.02, 0.69, true), /inclined satellite[^]*figure-8[^]*does not need tracking/);
+  assert.match(trackingAdvice(1.95, 0.69, true), /figure-8[^]*needs program track or step-track/);
+  // A very large dish on a station-kept satellite: the loss advice still applies.
+  assert.match(trackingAdvice(0.05, 0.05, false), /^This satellite's operator still corrects the orbit[^]*needs program track or step-track/);
 });

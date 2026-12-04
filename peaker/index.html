@@ -36,6 +36,7 @@
   .plots { min-width:0; }
   .plots section { display:flex; flex-direction:column; min-height:0; }
   #specWrap { flex:3; } #wfWrap { flex:2; }
+  #waterfall { min-height:140px; } /* room for the rotated Time label and three time ticks */
   canvas { display:block; width:100%; flex:1; min-height:0; border-radius:3px; }
   #patternPlot { height:190px; flex:none; }
   #motionPlot { height:220px; flex:none; }
@@ -152,7 +153,7 @@
 </div>
 <main>
   <div class="col">
-    <p class="note" id="pointingIntro" data-row="pointingIntro">Pointing opens on the satellite, among those with a published beacon, that stands highest in the sky from your station when you open Pointing. Changing the station later keeps that satellite.</p>
+    <p class="note" id="pointingIntro" data-row="pointingIntro">Pointing opens on the satellite with a published beacon that stands highest in the sky from the station in the Ground station box (Washington, DC to start) when you open Pointing. A new station keeps that satellite. Changing the satellite or station starts the experiments again, except the last one.</p>
     <section id="guideBox" data-row="experiments">
       <h2>Experiments</h2>
       <ol id="guide"></ol>
@@ -169,7 +170,7 @@
         <dt>NORAD</dt><dd id="rNorad">–</dd><dt>Orbit</dt><dd id="rOrbit">–</dd><dt>Elements</dt><dd id="rEpoch">–</dd>
       </dl>
       <p class="note" id="nNorad" data-row="satellite">NORAD is the satellite&rsquo;s number in the public catalog of objects in orbit.</p>
-      <p class="note" id="nOrbit" data-row="satellite">Orbit: Inclined GEO is a geostationary orbit that has tilted, and the number is the tilt. Geostationary is an untilted one.</p>
+      <p class="note" id="nOrbit" data-row="satellite">Orbit: Inclined GEO (geostationary) is a geostationary orbit that has tilted, and the number is the tilt. Geostationary is an untilted one.</p>
       <p class="note" id="nElements" data-row="satellite">Elements is the time of the orbit data that Predicted Az and Predicted El come from, and older orbit data predicts the satellite less well.</p>
     </section>
     <section data-row="station">
