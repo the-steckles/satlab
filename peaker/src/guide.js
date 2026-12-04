@@ -34,7 +34,7 @@ export function lobeCheck(levelDbm, expectedDbm, cnDb) {
 export function trackingAdvice(peakDeg, beamDeg) {
   // A dish is peaked at one moment, possibly at one end of the track, so the worst offset is the full peak-to-peak swing.
   const lossDb = 12 * ((2 * peakDeg) / beamDeg) ** 2;
-  const why = `Gravity from the Sun and Moon slowly tilts a geostationary orbit. Station-keeping fuel corrects this, and an inclined satellite is one whose operator has stopped correcting it to extend its life. It then traces a narrow daily figure-8, mostly north and south. This one moves up to ${peakDeg.toFixed(2)}° from its average position, against a ${beamDeg.toFixed(2)}° beam.`;
+  const why = `Gravity from the Sun and Moon slowly tilts a geostationary orbit. Station-keeping fuel corrects this, and an inclined satellite is one whose operator has stopped correcting it to extend its life. It then traces a narrow daily figure-8, mostly north and south, which the plot shows as a slanted line unless the satellite is due south. This one moves up to ${peakDeg.toFixed(2)}° from its average position, against a ${beamDeg.toFixed(2)}° beam.`;
   if (lossDb < 0.5) return `${why} Even peaked at one end of that swing, a fixed mount loses under 0.5 dB, so it does not need tracking.`;
   if (lossDb < 3) return `${why} A fixed mount peaked at one end of that swing would lose up to ${lossDb.toFixed(1)} dB at the other. Step-track or periodic repeaking is worthwhile if your margin is thin.`;
   return `${why} The satellite leaves the beam of a fixed mount during the day, so this antenna needs program track or step-track.`;
