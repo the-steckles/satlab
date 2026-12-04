@@ -58,6 +58,9 @@
   #lessonTitle, #siteLessonTitle { font-size:15px; margin:0 0 4px; }
   #lessonText { margin:0 0 8px; font-size:13px; min-height:112px; }
   #siteLessonText { margin:0 0 8px; font-size:13px; }
+  #siteLessonText > p { margin:0 0 4px; }
+  #siteAfterBox { color:var(--accent); }
+  #siteCarriers .note { white-space:normal; min-width:16em; }
   .lessonNav { display:flex; align-items:center; gap:6px; }
   .lessonNav button { width:auto; margin:0; }
   #lessonRestore, #siteLessonRestore { width:auto; margin:4px 0 8px; }
@@ -285,7 +288,11 @@
     <section id="siteLessonBox">
       <h2>Guided experiment: C-band site</h2>
       <h3 id="siteLessonTitle"></h3>
-      <p id="siteLessonText" aria-live="polite"></p>
+      <div id="siteLessonText" aria-live="polite">
+        <p><b>What&rsquo;s happening:</b> <span id="siteWhat"></span></p>
+        <p><b>Do:</b> <span id="siteDo"></span></p>
+        <p id="siteAfterBox"><b>What you&rsquo;ll see:</b> <span id="siteAfter"></span></p>
+      </div>
       <p class="note" id="siteLessonChanged" hidden>You changed this setup, so the text may not match. <button id="siteLessonRestore">Restore lesson settings</button></p>
       <div class="lessonNav">
         <button id="siteLessonBack">Back</button>

@@ -14,6 +14,11 @@ export function overlapFraction(b, loHz, hiHz) {
   return Math.min(1, Math.max(0, (hi - lo) / b.bwHz));
 }
 
+// The rows of the Products and spurs table: what reaches the modem's 950 to 1750 MHz band, within 20 dB of the noise floor, strongest first.
+export const productList = (node) => node.blocks.filter((b) => !['carrier', 'interferer', 'oobe'].includes(b.kind) && overlapFraction(b, 950e6, 1750e6) > 0)
+  .filter((b) => b.avgDbm >= node.noiseDbmPerHz + 10 * Math.log10(b.bwHz) - 20)
+  .sort((a, b) => b.avgDbm - a.avgDbm).slice(0, 40);
+
 // Inverts filterEdges: the 3 dB edges are geometric around the center and bwMHz apart.
 // assumption: 0.3 dB passband loss and 5 poles are typical for a C-band cavity filter, not taken from a datasheet.
 const LOSS_DB = 0.3;

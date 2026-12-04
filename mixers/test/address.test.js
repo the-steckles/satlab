@@ -9,7 +9,7 @@ const cases = [
   ['?scene=satTx&lesson=3', 'scenes', 'satTx', 2], ['?scene=groundUp', 'scenes', 'groundUp', 0], ['?scene=bench&lesson=13', 'scenes', 'bench', 0],
   ['?scene=site&lesson=5&site=abc', 'site', 'bench', 4], ['?tab=scenes', 'scenes', 'bench', 0], ['?tab=learn&scene=satTx&lesson=1', 'learn', 'satTx', 0],
   ['?tab=site', 'site', 'bench', 0], ['?tab=bogus&scene=groundUp', 'scenes', 'groundUp', 0],
-  ['?tab=site&lesson=3&site=abc', 'site', 'bench', 2],
+  ['?tab=site&lesson=3&site=abc', 'site', 'bench', 2], ['?scene=site&lesson=6&site=abc', 'site', 'bench', 5], ['?scene=site&lesson=7&site=abc', 'site', 'bench', 6],
   ['?lesson=3', 'learn', 'bench', 2], ['?lesson=lo', 'learn', 'bench', 1], ['?scene=bogus&lesson=3', 'learn', 'bench', 2],
   ['?tab=learn&scene=satTx&lesson=3', 'learn', 'satTx', 2], ['?lesson=16', 'learn', 'bench', 15], ['?lesson=buc', 'learn', 'bench', 15],
 ];

@@ -54,7 +54,7 @@ Learn's state is its own, separate from the Scenes tab's (stand-in). Steps 1 to 
 | Intercepts | Input IP3 15.0 dBm. Output IP3 7.6 dBm at the Output filter, 8.1 dBm at the Mixer |
 | Input P1dB, one tone | 6.1 dBm. At +8 dBm Actual gain is −8.8 dB against −7.4 dB small-signal |
 | LO drive −3 dBm | conversion loss 11.4 dB (+4.0), Input IP3 5.0 dBm (−10), Input P1dB −3.9 dBm |
-| LO 5150 MHz, LO − F1 | 1200 MHz, inverted, image 6350 MHz. LO 5150 is the C-band LNB the site uses |
+| LO 5150 MHz, LO − F1 | 1200 MHz, inverted, image 6350 MHz. LO 5150 is the C-band LNB of Learn steps 13 and 14. The site uses a 2450 MHz low-side downconverter |
 | Ground down, C-band | −95 dBm at the feed, −40 at the LNA, −48.4 after the LNB mixer, −23.9 dBm at 1200 MHz out. Gain 71.1 dB, noise figure 0.8 dB |
 | Image −85 dBm at 6350 MHz | filters in: −49.0 dBc. Filters out: +10.0 dBc, and the noise figure rises to 3.8 dB |
 | Ground up (defaults) | two −30 dBm tones at 1200 MHz, LO 13050 MHz, 14250 MHz out. IF amp −10.0, BUC mixer −17.5, Tx band filter −18.5, HPA +36.4 dBm per tone. IM3 −42.2 dBc |

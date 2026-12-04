@@ -8,7 +8,7 @@ import { carrierFeedDbm, carrierOutOfBand, channelsOf, interfererFeed, oobeBlock
 
 const K_MW = 1.380649e-20; // Boltzmann constant in mW/Hz/K
 const T0 = 290;
-const LO_HZ = 2450e6;
+export const LO_HZ = 2450e6;
 // shortcut: one noise density for the whole band, with filter losses read at 4100 MHz; carry noise per carrier if skirt loss matters.
 const NOISE_REF_HZ = 4100e6;
 const fromDb = (d) => 10 ** (d / 10);

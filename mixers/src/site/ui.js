@@ -2,15 +2,15 @@ import { gainDbi } from '../../../lib/antenna.js';
 import { MODCODS } from '../../../lib/modcods.js';
 import { atmosphericLossDb, fsplDb, slantRangeKm } from '../../../lib/path.js';
 import { RECEIVER_NAMES } from '../../../lib/receiver.js';
-import { PRE_FILTERS, blockLossDb, dbmToMw, lnaOutOfBandDb, mwToDbm, overlapFraction, preFilterOf } from './blocks.js';
-import { runSite } from './cascade.js';
+import { PRE_FILTERS, blockLossDb, dbmToMw, lnaOutOfBandDb, mwToDbm, overlapFraction, preFilterOf, productList } from './blocks.js';
+import { LO_HZ, runSite } from './cascade.js';
 import { SITE_KINDS, drawRadarTimeline, drawSiteSpectrum } from './plots.js';
 import { fmt, pctText } from './format.js';
 import {
   DEFAULT_SITE, PAIR_KINDS, carrierFeedDbm, channelsOf, radarChannels, hitShare, interfererFeed, oobeBlock, overlapText, pairOverlap, radarOutage, stateShare,
   stateKind, stateNames, stateRadars,
 } from './sources.js';
-import { SITE_LESSONS, lessonSite } from './lessons.js';
+import { SITE_LESSONS, lessonSite, stepText } from './lessons.js';
 import { MAX_CARRIERS, MAX_INTERFERERS, RANGES, decodeSite, encodeSite, interfererDefault } from './url.js';
 import { rejectionNeeded, siteVerdict } from './verdict.js';
 
@@ -26,7 +26,7 @@ const sumDbm = (...dbm) => mwToDbm(dbm.reduce((t, v) => t + dbmToMw(v), 0));
 const PRESET_NAMES = { macro5g: '5G macro cell', small5g: '5G small cell', asr9: 'ASR-9 airport radar', asr11: 'ASR-11 airport radar', wsr88d: 'WSR-88D weather radar' };
 const CUSTOM_NAMES = { '5g': 'Custom 5G', radar: 'Custom pulsed radar', cw: 'Custom CW' };
 const kindName = (i) => (i.preset === 'custom' ? CUSTOM_NAMES[i.type] : PRESET_NAMES[i.preset]);
-const LO_MHZ = 2450;
+const LO_MHZ = LO_HZ / 1e6;
 const mhz = (hz) => fmt(hz / 1e6);
 const paren = (v) => (v < 0 ? `(${fmt(v)})` : fmt(v));
 // One tab per group of time states. The three two-radar kinds share one tab, with the Radar shown list to choose.
@@ -54,8 +54,10 @@ const BY_TYPE = {
     ['pulse2Us', 'Second pulse (µs), 0 for none'], ['pulse2OffsetMHz', 'Second pulse offset (MHz)'], ['pulse2BwMHz', 'Second pulse bandwidth (MHz)']],
   cw: [['towardSiteDb', 'Gain toward the site (dB)']],
 };
-// Fields whose names trap a newcomer, each with a note under the field. Crest factor links to the glossary.
+// Fields whose names trap a newcomer, each with a note under the field. Crest factor and EIRP link to the glossary.
+const EIRP_NOTE = 'EIRP: transmit power plus the antenna’s gain toward the direction of the beam.';
 const FIELD_NOTES = {
+  peakEirpDbm: EIRP_NOTE,
   polLossDb: 'Polarization loss: how much weaker the interferer arrives because the interferer’s waves are turned at a different angle from the dish’s feed.',
   crestDb: 'Crest factor: how far the interferer’s peaks rise above the interferer’s average power.',
   prfHz: 'PRF, the pulse repetition frequency: how many pulses the radar sends each second.',
@@ -63,7 +65,7 @@ const FIELD_NOTES = {
 const PRE_FIELDS = [['lossDb', 'Insertion loss (dB)'], ['stopDb', 'Stopband limit (dB below the passband)'], ['rejectionDb', 'Rejection at 3980 MHz (dB)']];
 const OIP3_NOTE = 'Real parts seldom have OIP3 this far from P1dB + 10 dB.';
 const OOBE_TEXT = 'A filter at your site can’t fix this. Out-of-band emission from a 5G transmitter lands inside your receive band, so the emission must be reduced at the source.';
-const STATE_RULE = "Locked needs at least 1 dB of margin. Marginal is 0 to 1 dB. Below the need, the receiver's error correction fails. Below −3 dB the demodulator loses the carrier.";
+const STATE_RULE = "Locked needs at least 1 dB of margin. Marginal is 0 to 1 dB. Below the need, the receiver's error correction fails. When C/(N+I) itself falls below −3 dB, the demodulator loses the carrier.";
 
 const getPath = (o, path) => path.split('.').reduce((x, k) => x[k], o);
 
@@ -288,7 +290,7 @@ export function mountSite({ suite, onLessonChange }) {
     return cell(shown, `${more > 0 ? `${sorted.map(named).join('. ')}. ` : ''}${sorted.map(why).join(' ')} Main-beam passes and overlaps never fail the site.`);
   }
 
-  function renderCarriers(runs, r, verdict) {
+  function renderCarriers(runs, r, verdict, rejection) {
     const { site } = S, states = Object.keys(runs), kinds = Object.keys(KIND_NAMES).filter((k) => states.some((s) => tabOf(s) === k));
     // The worst state in a tab for carrier k, by margin.
     const worstIn = (k, tab) => states.filter((s) => tabOf(s) === tab).map((s) => ({ key: s, row: runs[s].carriers[k] }))
@@ -316,6 +318,13 @@ export function mountSite({ suite, onLessonChange }) {
       });
       const level = typed ? numInput(c, 'feedDbm', 'carrier.feedDbm', `${k0}.feedDbm`, `${x.id} feed level (dBm)`) : numInput(c, 'eirpDbw', 'carrier.eirpDbw', `${k0}.eirpDbw`, `${x.id} EIRP (dBW)`);
       level.title = carrierFeedFormula(c, feed);
+      // One EIRP note in the Level column, under the first carrier set by EIRP, so the table stays short.
+      const levelCell = wrap(level, mode);
+      if (!typed && site.carriers.findIndex((y) => y.feedDbm === undefined) === k) {
+        const note = el('p', undefined, 'note');
+        suite.text(note, EIRP_NOTE);
+        levelCell.append(note);
+      }
       const remove = el('button', 'Remove');
       remove.setAttribute('aria-label', `Remove ${x.id}`);
       remove.disabled = site.carriers.length <= 1;
@@ -324,7 +333,7 @@ export function mountSite({ suite, onLessonChange }) {
       const where = x.noSignal ? ' This carrier has no signal at the IF, because the carrier sits on the LO or the feed level of the carrier is not finite.' : x.outOfBand ? ' The carrier is outside the 3400 to 4200 MHz receive band.' : '';
       return row([
         cell(x.id, `Carrier ${x.id}.${where}`),
-        wrap(numInput(c, 'fMHz', 'carrier.fMHz', `${k0}.fMHz`, `${x.id} frequency (MHz)`)), wrap(numInput(c, 'rsMsps', 'carrier.rsMsps', `${k0}.rsMsps`, `${x.id} symbol rate (Msps)`)), wrap(modcod), wrap(level, mode),
+        wrap(numInput(c, 'fMHz', 'carrier.fMHz', `${k0}.fMHz`, `${x.id} frequency (MHz)`)), wrap(numInput(c, 'rsMsps', 'carrier.rsMsps', `${k0}.rsMsps`, `${x.id} symbol rate (Msps)`)), wrap(modcod), levelCell,
         cell(fmt(x.cDbm), `C = ${fmt(x.cDbm)} dBm at the IF. ${carrierFeedFormula(c, feed)} The chain then adds ${fmt(x.cDbm - feed)} dB.${where}`),
         cell(fmt(x.nDbm), `N = k × Tsys × Rs, carried to the IF = ${fmt(x.nDbm)} dBm. Tsys is ${fmt(r.tsysK)} K at the feed and Rs is ${fmt(c.rsMsps, 2)} Msps.`),
         cell(fmt(x.iDbm), terms.length ? `I = ${fmt(x.iDbm)} dBm, the sum of ${terms.join(', ')}${x.iBreakdown.length > 3 ? `, and ${x.iBreakdown.length - 3} more` : ''}. Each term counts only the part of the block that overlaps the carrier, in the symbol-rate bandwidth.` : 'I: nothing overlaps this carrier.'),
@@ -342,9 +351,13 @@ export function mountSite({ suite, onLessonChange }) {
     $('siteAddCarrier').disabled = site.carriers.length >= MAX_CARRIERS;
     const failing = verdict.carriers.filter((c) => !c.pass).map((c) => c.id);
     const judged = states.length < 2 ? '' : kinds.includes('pair') ? ' between pulses and during each radar’s side-lobe pulses' : ' between pulses and during side-lobe pulses';
+    // A filter can't help when every failing carrier is held down only by out-of-band emission.
+    const oobeOnly = failing.every((id) => rejection.get(id).length && rejection.get(id).every((x) => x.reason === 'oobe'));
+    const tail = oobeOnly ? 'No filter at the site can remove out-of-band emission. The Rejection needed section below says so for each carrier.'
+      : 'The Rejection needed section below shows what a filter could recover.';
     $('siteVerdict').textContent = verdict.pass
       ? `The site passes. Every carrier is Locked${judged}.`
-      : `The site fails. ${failing.join(', ')} ${failing.length > 1 ? 'are' : 'is'} not Locked${judged}. The Rejection needed section below shows what a filter could recover.`;
+      : `The site fails. ${failing.join(', ')} ${failing.length > 1 ? 'are' : 'is'} not Locked${judged}. ${tail}`;
     $('siteVerdict').className = verdict.pass ? 'verdict pass' : 'verdict fail';
   }
 
@@ -423,7 +436,8 @@ export function mountSite({ suite, onLessonChange }) {
       for (const { c, f, tag } of pulses) add(`Dish gain${tag}`, `${fmt(f.dishGainDbi)} dBi`, `Dish gain at ${fmt(f.offAxisDeg)}° off axis for a ${fmt(site.dish.diameterM)} m dish at ${fmt(c.fMHz, 0)} MHz = ${fmt(f.dishGainDbi)} dBi.`);
       add('LNA roll-off', `${fmt(roll)} dB`, `Assumption: the LNA gain falls ${fmt(site.lna.oobSlopeDbPerGHz)} dB per GHz outside 3400 to 4200 MHz, up to 40 dB. Edit the roll-off on the LNA in the chain.`);
       add('LNA output', out ? `${fmt(out.avgDbm)} dBm` : '—', outWhy);
-      if (o) add('Out-of-band emission at the feed', `${fmt(o.avgDbm)} dBm`, `Emission of ${fmt(i.oobeDbmPerMHz)} dBm per MHz over 4000 to 4200 MHz, through the same path and dish gain at 4100 MHz = ${fmt(o.avgDbm)} dBm. No filter at the site removes the emission.`);
+      if (o) add('Out-of-band emission at the feed', `${fmt(o.avgDbm)} dBm`, `Emission of ${fmt(i.oobeDbmPerMHz)} dBm per MHz over 4000 to 4200 MHz, through the same path and dish gain at 4100 MHz = ${fmt(o.avgDbm)} dBm. No filter at the site removes the emission. `
+        + 'Assumption: the −13 dBm per MHz default is a regulatory limit on conducted power at the transmitter, used here as if the limit were EIRP.');
       card.append(head, grid, dl);
       return card;
     }));
@@ -469,10 +483,7 @@ export function mountSite({ suite, onLessonChange }) {
       return !ids.length ? 'Always' : ids.length === 1 ? `${ids[0]} pulse` : `${ids.join(' and ')} together`;
     };
     // Only what reaches the modem's 950 to 1750 MHz band can hurt a carrier.
-    const list = node.blocks.filter((b) => !['carrier', 'interferer', 'oobe'].includes(b.kind) && overlapFraction(b, 950e6, 1750e6) > 0)
-      .filter((b) => b.avgDbm >= node.noiseDbmPerHz + 10 * Math.log10(b.bwHz) - 20)
-      .sort((a, b) => b.avgDbm - a.avgDbm).slice(0, 40);
-    const rows = list.map((b) => {
+    const rows = productList(node).map((b) => {
       const hits = carriers.filter((c) => overlapFraction(b, c.fHz - c.bwHz / 2, c.fHz + c.bwHz / 2) > 0).map((c) => c.id);
       const sw = el('i');
       sw.style.background = SITE_KINDS[b.kind]?.color;
@@ -504,15 +515,14 @@ export function mountSite({ suite, onLessonChange }) {
     $('siteRejection').replaceChildren(...items.map((t) => el('li', t)));
   }
 
-  function renderLesson(m) {
-    const l = SITE_LESSONS[S.lesson];
+  // Each step's text comes from the step's own setup, so a changed site never blanks the text. Worked out once per step.
+  const texts = {};
+  function renderLesson() {
+    const l = SITE_LESSONS[S.lesson], t = texts[S.lesson] ??= stepText(S.lesson);
     $('siteLessonTitle').textContent = l.title;
-    if (!(S.lesson in m.text)) { // some steps run the model again, so each step's text is worked out once per site
-      try { m.text[S.lesson] = l.text({ site: S.site, results: { runs: m.runs, verdict: m.verdict } }); } catch { // the step reads carriers the learner may have removed
-        m.text[S.lesson] = 'This step talks about carriers or interferers that are no longer in the setup. Use Restore lesson settings to bring the carriers and interferers back.';
-      }
-    }
-    suite.text($('siteLessonText'), m.text[S.lesson]);
+    suite.text($('siteWhat'), t.what);
+    suite.text($('siteDo'), t.do);
+    suite.text($('siteAfter'), t.after);
     $('siteLessonChanged').hidden = encodeSite(S.site) === encodeSite(lessonSite(S.lesson));
     $('siteLessonPos').textContent = `${S.lesson + 1} of ${SITE_LESSONS.length}`;
     $('siteLessonBack').disabled = S.lesson === 0;
@@ -533,7 +543,7 @@ export function mountSite({ suite, onLessonChange }) {
     if (model.key === key) return model;
     const runs = Object.fromEntries(stateNames(site).map((s) => [s, runSite(site, s)])), verdict = siteVerdict(site, runs), memo = new Map();
     const rejection = new Map(verdict.carriers.filter((c) => !c.pass).map((c) => [c.id, rejectionNeeded(site, c.id, { runs, memo })]));
-    model = { key, runs, verdict, rejection, text: {} };
+    model = { key, runs, verdict, rejection };
     return model;
   }
 
@@ -547,11 +557,11 @@ export function mountSite({ suite, onLessonChange }) {
     renderStage(r);
     renderTabs(states, runs);
     renderSpectrum(r);
-    renderCarriers(runs, r, verdict);
+    renderCarriers(runs, r, verdict, m.rejection);
     renderInterferers(r);
     renderProducts(r);
     renderRejection(m);
-    renderLesson(m);
+    renderLesson();
     if (keep) document.querySelector(`#siteBox [data-k="${CSS.escape(keep)}"]`)?.focus();
   }
 
