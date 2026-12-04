@@ -32,7 +32,7 @@ The owner's request (2026-12-04): finish the analyzer, then rework every remaini
 
 - Spectrum Analyzer Lab: done. Both clarity loops reached their cap of 5 rounds. Merged into `overnight/simulators-auto`. Summary in `summary.md`.
 - Peaker: done. Built in 7 tasks (subagent-driven), a whole-branch review and one fix wave, 3 QA rounds (the third found nothing to fix), then both clarity loops (Learn and Pointing) to their cap of 5 rounds. Merged into `overnight/simulators-auto`. Preview: https://auto-peaker-qa-satlab.restless-rice-0a8b.workers.dev/peaker/
-- Mixer Lab: next.
+- Mixer Lab: in progress on `auto/mixer`. Brainstorm done with a fresh stand-in (tabs Learn | Scenes | C-band site, 16 Learn steps on a fixed C-band scenario, all 28 lessons kept as experiments). Design approved by the stand-in (8f8f6c3, after 3 changes: step 2 only uses lab 1's mixer, the C-band site introduces C/(N+I) and link margin with plain words for Es/N0, MODCOD and FEC, and the owner items below). Build plan being written.
 - Analyzer history:
   - Learn round 3: the stand-in picked 15 of 16 findings. It skipped #11 because the owner chose "also called the noise bandwidth or effective bandwidth". All 15 are fixed on `auto/analyzer`.
   - Station and Watch round 3: the stand-in picked all 15 findings, including carrier numbers on the Watch screen, a wider margin for Log reading, the five-part how-to, and "set the Span first". All are fixed and pushed.
@@ -43,6 +43,7 @@ The owner's request (2026-12-04): finish the analyzer, then rework every remaini
 
 ## For the owner
 
+- Mixer Lab, C-band site (stand-in): the site already in the new style gets small text swaps so the concept walk passes. Site step 1 now introduces C/(N+I) and link margin, and Es/N0, MODCOD and FEC become plain words. The glossary entries for IP3, Compression and Saturation are reworded so the concepts can take their text. Both change text you approved earlier.
 - Peaker Pointing, clarity round 5 (cap): a station change outside the Americas keeps a satellite that is below the horizon there. The fix made is text only: the intro now says to go back to Washington, DC or type a visible satellite. Decide whether Pointing should instead re-pick the highest visible satellite on a station change, which would change today's expert behavior. The round-5 fixes were made without a fresh review.
 
 - Peaker Learn, clarity round 5 (cap): left without a fix. (1) Step 4's What's happening introduces Go to predicted, the tracking receiver, Beacon level and C/N in 3 kHz in one paragraph. A Part 1/Part 2 split would help, but it is a restructure with no confirming review left. (2) Step 7 could mention that the button then reads "Hide offset", and could point to the beam circle sitting off the dot. The round-5 text fixes were made without a fresh review.
