@@ -38,8 +38,12 @@ test('the experiment counts and outbound links stay', () => {
   assert.equal(LESSONS.satTx[2].title, 'Into saturation'); assert.equal(LESSONS.satTx[2].see.href, '/interference/?lesson=11');
 });
 
-test('every experiment carries the tags from the plan table', () => {
-  const tags = (scene) => LESSONS[scene].map((l) => [l.introduces, l.uses]);
+// The ids each text relies on beyond the plan table (controller ruling, fix round 1). Each is introduced in Learn.
+const ADDED = { bench: { 3: ['dbc'], 8: ['intermodulation'], 11: ['lo', 'two-tone-test'] }, groundUp: { 1: ['buc'], 2: ['buc'] }, satRx: { 0: ['lo'], 2: ['image'], 3: ['lo'] },
+  groundDown: { 0: ['lo', 'l-band'], 1: ['lnb'], 2: ['lna', 'lnb'], 3: ['lo', 'l-band'] } };
+test('every experiment carries the tags from the plan table, plus the ids its text relies on', () => {
+  const tags = (scene) => LESSONS[scene].map((l, k) => [l.introduces, l.uses.filter((id) => !ADDED[scene]?.[k]?.includes(id))]);
+  for (const [scene, at] of Object.entries(ADDED)) for (const [k, ids] of Object.entries(at)) assert.deepEqual(LESSONS[scene][k].uses.slice(-ids.length), ids, `${scene} ${+k + 1}`);
   assert.deepEqual(tags('bench'), [
     [[], ['sum-difference', 'lo']], [[], ['sum-difference', 'filter', 'if']], [['insertion-loss'], ['filter', 'spur', 'dbc']], [[], ['image', 'image-filter', 'lo']],
     [[], ['lo-leakage', 'balanced-mixer', 'spur', 'dbc']], [[], ['balanced-mixer', 'spur', 'lo']], [[], ['lo-drive', 'conversion-loss', 'ip3']], [[], ['two-tone-test', 'intermodulation', 'dbc']],
@@ -51,6 +55,13 @@ test('every experiment carries the tags from the plan table', () => {
   assert.deepEqual(tags('groundDown'), [[[], ['lnb', 'noise-figure', 'lna']], [[], ['image', 'image-filter', 'dbc']], [[], ['image-filter', 'image']], [[], ['lnb', 'high-side-lo', 'spectral-inversion', 'image']]]);
   // C8: Sat receive 1 keeps the word, so transponder is introduced there and used in Sat receive 4.
   assert.match(rendered('satRx', 0), /\btransponder\b/); assert.match(rendered('satRx', 3), /\btransponder\b/);
+});
+// How each concept shows in a text. By default the id's words, with a hyphen or a space between them.
+const TERM = { 'sum-difference': /\bsum\b|\bdifference\b/, if: /\bIF\b/ };
+test('every concept an experiment uses appears in the experiment text', () => {
+  for (const [scene, list] of Object.entries(LESSONS)) list.forEach((l, k) => {
+    for (const id of l.uses) assert.match(rendered(scene, k), TERM[id] ?? new RegExp(`\\b${id.split('-').join('[- ]')}`, 'i'), `${scene} ${k + 1} uses ${id}`);
+  });
 });
 test('the rewrite keeps every title, set, span and see, and adds only the show ids the text needs', () => {
   assert.deepEqual(Object.values(LESSONS).flat().map((l) => l.title), ['Sum and difference', 'You choose the product', 'Filter the difference', 'What an image is', 'Why balance matters', 'Double-balanced mixer',
