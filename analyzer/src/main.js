@@ -8,6 +8,7 @@ import { BENCH_DEFAULTS, benchInput, mountGenerator } from './bench.js';
 import { mountPanel, PARAMS } from './panel.js';
 import { LESSONS, mergeGen, floorDb } from './lessons.js';
 import { sweepEvents, restartPlan, lessonFromSearch, tabFromSearch, TABS } from './learn.js';
+import { mountLearn } from '../../lib/learn.js';
 import { mountStation } from './stationui.js';
 import { mountWatch, carrierLabels } from './watch.js';
 import { drawScreen, PLOT, fmtCenter, fmtHz, fmtTime } from './screen.js';
@@ -34,13 +35,13 @@ const show = (tab) => {
   document.body.dataset.tab = tab;
   // Each tab has its own address, so a refresh reopens the tab the learner is on.
   // The lesson rides along, so a refresh on another tab still returns to the same Learn step.
-  writeLesson(learn.i, tab === 'learn' ? {} : { tab });
+  writeLesson(lesson.i, tab === 'learn' ? {} : { tab });
   setToggle();
   for (const t of TABS) $(`tab-${t}`).setAttribute('aria-pressed', String(t === tab));
   if (tab === 'watch') watch.enter();
   if (tab === 'station') station.enter();
   if (tab === 'bench' || tab === 'learn') setInputSource(tab === 'learn' ? learnSource : benchSource);
-  panel.highlight(tab === 'learn' ? LESSONS[learn.i].keys : []);
+  panel.highlight(tab === 'learn' ? lesson.step.keys : []);
 };
 for (const t of TABS) $(`tab-${t}`).addEventListener('click', () => show(t));
 $('aboutBtn').addEventListener('click', () => $('aboutDialog').showModal());
@@ -109,11 +110,11 @@ function onAction(name, n = 0) {
     panel.commit({ ...s, markers: withIdx(i) });
     see('peak');
     if (state.tab !== 'learn') return;
-    if (state.overload || state.c.uncal) { learn.readings = []; learn.hint = true; renderStep(); } // a dirty reading spoils the set
+    if (state.overload || state.c.uncal) { learn.readings = []; learn.hint = true; lesson.render(); } // a dirty reading spoils the set
     else if (Number.isFinite(t[i])) {
       learn.readings.push({ dbm: displayDbm(t[i], s), hz: freqOf(i, s), binHz: s.spanHz / (POINTS - 1), sweepNo: state.sweep.total, aboveFloor: t[i] - floorDb(t) });
       learn.hint = false;
-      renderStep(); // updates the cw step's reading counter
+      lesson.render(); // updates the cw step's reading counter
     }
   }
   else if (name in NEXT) { const i = NEXT[name](clean(t), m.idx); if (i >= 0) { panel.commit({ ...s, markers: withIdx(i) }); see('nextPeak'); } } // any of the three counts as Next Peak
@@ -221,85 +222,52 @@ function draw() {
     box: state.box, markers: s.markers, readout: readout(), notes: notes(),
     selected: panel.selection().marker,
     avg: (() => { const t = s.traces.find((x) => x.show && x.mode === 'avg'); return t && { n: Math.min(sweep.done, t.count), N: t.count }; })(),
-    spots: state.tab === 'learn' ? spotsOf(LESSONS[learn.i]) : [],
+    spots: state.tab === 'learn' ? spotsOf(lesson.step) : [],
     labels: state.tab === 'watch' ? carrierLabels() : null,
   });
 }
 
 // ---- Learn ---------------------------------------------------------------
-// snap is the step's start ({ s, gen, start }), taken when the step opens; Restart returns to it.
-const learn = { i: 0, prev: -1, visits: 0, done: false, readings: [], hint: false, snap: null, sweptS: 0, frozenAvgSweeps: [0, 0, 0] };
-
-// The step's own start, minus what the learner did: fresh traces and markers, no readings, first menu.
-function beginStep(l) {
-  Object.assign(learn, { done: false, readings: [], hint: false, sweptS: 0, frozenAvgSweeps: [0, 0, 0] });
-  state.seen.clear();
-  state.traces.forEach((t) => t.fill(NaN)); // View traces too
-  if (unfreeze(state.s) !== state.s) { onChange(unfreeze(state.s)); panel.refresh(); } // so no frozen, empty trace rides into the step
-  if (state.tab === 'learn') { setInputSource(learnSource); panel.highlight(l.keys); }
-  panel.resetUi(l.keys[0] ?? 'FREQ');
-  renderStep();
-}
-
-function openStep(i) {
-  const l = LESSONS[i];
-  panel.clearUndo('learn'); // UNDO stops at the step's start
-  // A jump (URL, Back, retry) applies the nearest earlier setup, so every step opens with its signals.
-  const setup = l.setup ?? (learn.prev === i - 1 ? null : LESSONS.slice(0, i).findLast((x) => x.setup)?.setup);
-  if (setup) {
-    const p = setup(state, ++learn.visits); // the visit number seeds any random placement
-    onChange({ ...DEFAULTS, ...p.s }); // not through commit: the step's start is not an UNDO entry
-    lgen = mergeGen(BENCH_DEFAULTS, p.gen);
-  }
-  Object.assign(learn, { i, prev: i, snap: { s: state.s, gen: structuredClone(lgen), start: state.c } });
-  writeLesson(i);
-  beginStep(l);
-}
-
-function restartStep() {
-  const { s, gen } = restartPlan(learn.snap);
-  panel.commit({ ...s, markers: [] }); // through the panel, so Restart can be undone
-  lgen = gen;
-  beginStep(LESSONS[learn.i]);
-}
-
-const tabButton = (tab) => Object.assign(document.createElement('button'), {
-  textContent: `Open the ${tab[0].toUpperCase()}${tab.slice(1)} tab`, onclick: () => show(tab),
-});
-
-function renderStep() {
-  const l = LESSONS[learn.i], last = learn.i === LESSONS.length - 1, foot = $('lFoot');
-  $('lTitle').textContent = `Step ${learn.i + 1} of ${LESSONS.length} · ${l.title}`;
-  suite.text($('lWhat'), l.what);
-  suite.text($('lDo'), l.do);
-  suite.text($('lAfter'), learn.done ? l.after : '');
-  $('lAfterBox').hidden = !learn.done;
-  $('lBack').disabled = learn.i === 0;
-  $('lNext').disabled = !learn.done || last;
-  $('lNext').classList.toggle('ready', learn.done && !last);
-  foot.replaceChildren();
-  if (learn.done && l.tab) foot.append(tabButton(l.tab));
-  else if (learn.done && l.see) foot.append(Object.assign(document.createElement('a'), { href: l.see.href, textContent: l.see.text }));
-  else if (!learn.done && learn.hint && l.hint) foot.textContent = l.hint;
-  else if (l.progress) foot.textContent = l.progress(lessonView());
-}
+// The lab-only Learn fields; the step runner (lib/learn.js) owns the step, its start (snap) and done.
+const learn = { readings: [], hint: false, sweptS: 0, frozenAvgSweeps: [0, 0, 0] };
 
 // What a step's done() and progress() see.
 const lessonView = () => ({
   s: state.s, c: state.c, traces: state.traces, gen: lgen, overload: state.overload,
-  readings: learn.readings, start: learn.snap.start, sweptS: learn.sweptS, frozenAvgSweeps: learn.frozenAvgSweeps,
+  readings: learn.readings, start: lesson.snap.start, sweptS: learn.sweptS, frozenAvgSweeps: learn.frozenAvgSweeps,
+});
+
+const lesson = mountLearn({
+  steps: LESSONS, text: suite.text,
+  active: () => state.tab === 'learn',
+  opening: () => panel.clearUndo('learn'), // UNDO stops at the step's start
+  apply: (setup, visit) => {
+    const p = setup(state, visit); // the visit number seeds any random placement
+    onChange({ ...DEFAULTS, ...p.s }); // not through commit: the step's start is not an UNDO entry
+    lgen = mergeGen(BENCH_DEFAULTS, p.gen);
+  },
+  snapshot: () => ({ s: state.s, gen: structuredClone(lgen), start: state.c }),
+  restore: (snap) => {
+    const { s, gen } = restartPlan(snap);
+    panel.commit({ ...s, markers: [] }); // through the panel, so Restart can be undone
+    lgen = gen;
+  },
+  // The step's own start, minus what the learner did: fresh traces and markers, no readings, first menu.
+  begin: (l) => {
+    Object.assign(learn, { readings: [], hint: false, sweptS: 0, frozenAvgSweeps: [0, 0, 0] });
+    state.seen.clear();
+    state.traces.forEach((t) => t.fill(NaN)); // View traces too
+    if (unfreeze(state.s) !== state.s) { onChange(unfreeze(state.s)); panel.refresh(); } // so no frozen, empty trace rides into the step
+    if (state.tab === 'learn') { setInputSource(learnSource); panel.highlight(l.keys); }
+    panel.resetUi(l.keys[0] ?? 'FREQ');
+  },
+  view: lessonView,
+  openTab: show,
+  hinting: () => learn.hint,
 });
 
 const spotsOf = (l) => (typeof l.spots === 'function' ? l.spots(lessonView()) : l.spots ?? []);
 
-function checkStep() {
-  if (state.tab !== 'learn' || learn.done) return;
-  if (LESSONS[learn.i].done(lessonView(), state.seen)) { learn.done = true; renderStep(); }
-}
-
-$('lRestart').addEventListener('click', restartStep);
-$('lBack').addEventListener('click', () => openStep(learn.i - 1));
-$('lNext').addEventListener('click', () => openStep(learn.i + 1));
 // Only Station can damage the analyzer now. Reset here, not on the dialog's async close event,
 // which can land after a quick reconnect and undo it. Esc fires cancel synchronously, so it resets the same way as OK.
 const afterDamage = () => station.reset();
@@ -311,12 +279,12 @@ function frame(now) {
   watch.tick();
   station.tick();
   draw();
-  checkStep();
+  lesson.check(state.seen);
   requestAnimationFrame(frame);
 }
 mountGenerator($('genBox'), gen, () => setInputSource(benchSource));
-const startTab = tabFromSearch(location.search); // read before openStep rewrites the address
-openStep(lessonFromSearch(location.search, LESSONS));
+const startTab = tabFromSearch(location.search); // read before lesson.open rewrites the address
+lesson.open(lessonFromSearch(location.search, LESSONS));
 if (startTab !== 'learn') {
   show(startTab);
   if (startTab === 'bench') { onChange({ ...DEFAULTS }); panel.refresh(); } // a refreshed Bench starts from preset, not from Learn step 1

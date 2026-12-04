@@ -1,5 +1,5 @@
 // Pure Learn helpers, so main.js stays wiring and the rules stay testable.
-import { parseLesson } from '../../lib/suite.js';
+import { lessonFromSearch, tabFromSearch as tabsFromSearch } from '../../lib/learn.js';
 import { DEFAULTS, couple, displayDbm, POINTS } from './settings.js';
 import { sweepRange } from './engine.js';
 import { BENCH_DEFAULTS, benchInput } from './bench.js';
@@ -14,17 +14,11 @@ export const sweepEvents = (s, c) => [`sweep:det:${c.detector}`, `sweep:avg:${c.
 // Fresh copies, so the learner's edits never reach the saved start.
 export const restartPlan = (snap) => structuredClone({ s: snap.s, gen: snap.gen });
 
-export function lessonFromSearch(search, lessons) {
-  const i = lessons.findIndex((l) => l.id === new URLSearchParams(search).get('lesson'));
-  return i >= 0 ? i : parseLesson(search, lessons.length);
-}
+export { lessonFromSearch };
 
 // ?tab=bench|station|watch opens that tab. Anything else is Learn, which keeps its ?lesson= address.
 export const TABS = ['learn', 'bench', 'station', 'watch'];
-export const tabFromSearch = (search) => {
-  const t = new URLSearchParams(search).get('tab');
-  return TABS.includes(t) ? t : 'learn';
-};
+export const tabFromSearch = (search) => tabsFromSearch(search, TABS);
 
 // Where a step's setup puts the noise floor (divisions above the bottom line), and whether every signal is under the top line.
 export function floorCheck(setupS, gen, rand) {
