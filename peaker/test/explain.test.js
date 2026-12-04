@@ -27,10 +27,18 @@ test('How it works names Expected on-axis and the noise floor, not the expected 
   assert.doesNotMatch(src, /the expected value|tracking threshold/);
   assert.match(src, /Check the level against Expected on-axis/);
   assert.match(src, /too close to the noise floor/);
-  // The wiring behind the experiments, matched loosely so a harmless refactor passes: only the New mispoint button keeps the experiment,
-  // experiment 3 needs a real dip, and the motion note uses the Orbit row's inclined test.
+  // The wiring behind the experiments, matched loosely so a harmless refactor passes: New mispoint and a dish, band or beacon change
+  // keep the experiment, experiment 3 needs a real dip, and the motion note uses the Orbit row's inclined test.
   const mainSrc = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(mainSrc, /'mispoint'\)[^;]*mispoint\(\w*, true\)/);
+  assert.match(mainSrc, /function updateSignalSetup\(\) \{[^}]*resetGuide\(true\)/);
   assert.match(mainSrc, /guideSeen\.add\('low'\)/);
   assert.match(mainSrc, /trackingAdvice\([^)]*isInclinedGeo\(S\.omm\)\)/);
+});
+
+// The history note names the button, as everywhere else.
+test('the Pointing history note says Press Reveal offset', () => {
+  const both = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8') + readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(both, /Reveal the offset/);
+  assert.match(both, /Press Reveal offset to overlay/);
 });

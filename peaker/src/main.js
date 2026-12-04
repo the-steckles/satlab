@@ -213,7 +213,7 @@ function resetGuide(restart = false) {
 
 function updateSignalSetup() {
   // Readings and peaks from another band, beacon or dish say nothing about this one.
-  S.trackEma = null; S.frameData = null; S.fixedRef = null; S.fixedDb = null; resetGuide();
+  S.trackEma = null; S.frameData = null; S.fixedRef = null; S.fixedDb = null; resetGuide(true); // like New mispoint: the experiment stays, its evidence restarts
   showAntenna();
   stopControl();
   checkVisibility();
@@ -621,7 +621,7 @@ function render() {
   waterfall.draw(S.centerHz, S.spanHz, { lowDbm: S.bottomDbm, highDbm: S.topDbm - 10, rowS: SWEEP_S * S.timeRate, box: S.dragBox });
   drawPattern($('patternPlot'), { diameterM: S.diameterM, freqHz: freqHz(), beamwidth: S.beamwidth, offAxis: S.reveal ? d.off : null, envelope: tab !== 'learn' });
   renderExplainer();
-  const histNote = `${S.reveal ? "Dashed on az and el: the satellite's true position." : "Reveal the offset to overlay the satellite's true position."}${S.fixedRef ? ' Dashed on Beacon: a dish left fixed at your last peak.' : ''}`;
+  const histNote = `${S.reveal ? "Dashed on az and el: the satellite's true position." : "Press Reveal offset to overlay the satellite's true position."}${S.fixedRef ? ' Dashed on Beacon: a dish left fixed at your last peak.' : ''}`;
   if ($('histNote').textContent !== histNote) $('histNote').textContent = histNote;
   const nowMs = simDate().getTime();
   const cursorT = S.paused ? S.run?.records[S.reviewIndex]?.t ?? null : null;

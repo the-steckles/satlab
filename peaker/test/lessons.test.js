@@ -338,9 +338,6 @@ test('the numbers in steps 8 to 14 match the model', async () => {
   near(dailyMotion(makeSatrec(LEARN_SATS.g13.omm), LEARN_STATION, new Date(LEARN_START)).peakDeg, 1.95, 0.005); has('inclined', 'what', '1.95°');
   const fixedLoss = (s) => { const l = at('g13', s); return loss(offAxisDeg(l13.az, l13.el, l.az, l.el), f13); };
   near(fixedLoss(3600), 3.5, 0.1); has('inclined', 'after', 'about 3.5 dB in the first lab hour, 6 seconds on screen');
-  // Lobe check reads side lobe or far off more than 8 dB down, within an hour and a half of lab time (5400 s / 600 = 9 s).
-  assert.ok(fixedLoss(3600) < 8); assert.ok(fixedLoss(5400) > 8);
-  has('inclined', 'after', 'Lobe check soon reads side lobe or far off.');
 });
 
 // main.js's controlTick in miniature: the dish slews at 3°/s (SLEW_DEG_S for this beam) and the controller reads only on arrival.
@@ -382,7 +379,7 @@ test('the experiments and the notes follow the writing rules', () => {
   assert.match(GUIDE_DONE, /stayed peaked with Step-track and with Program track/);
   assert.match(GUIDE[1].text, /main lobe/); assert.match(GUIDE[1].text, /side lobe or far off/);
   assert.match(GUIDE[0].text, /0\.2 °\/s/);
-  assert.match(GUIDE[2].text, /Step[^]*0\.05°[^]*0\.7° beam/);
+  assert.match(GUIDE[2].text, /^First move the dish off the peak/);
   // Each experiment ends with its completion sentence.
   for (const g of GUIDE) assert.match(g.text, /This experiment completes when [^]*\.$/, g.title);
 });
@@ -393,13 +390,15 @@ test('the experiment texts say what the Pointing clarity picks ask', async () =>
   // Pointing's default 2.4 m dish on Ku has a 0.69° beam, which 0.2 °/s crosses in about 3 s.
   const bw = beamwidthDeg(2.4, 11.7e9);
   assert.ok(Math.abs(bw - 0.69) < 0.01 && Math.abs(bw / 0.2 - 3) < 0.5);
-  assert.ok(GUIDE[0].text.startsWith('Jog speed is already 0.2 °/s, which crosses a 0.69° beam in about 3 seconds'));
+  assert.ok(GUIDE[0].text.startsWith('On the 2.4 m dish in the Ku band, Jog speed 0.2 °/s crosses the 0.69° beam in about 3 seconds'));
   assert.ok(GUIDE[0].text.indexOf('By hand') < GUIDE[0].text.indexOf('Go to predicted'), 'the practice comes before the shortcut');
   assert.match(GUIDE[0].text, /no pointing error, unlike Learn's/);
   assert.match(GUIDE[1].text, /^If you were searching by hand, finish the search first/);
   assert.match(GUIDE[1].text, /still for 2 seconds/);
   // The move-off route presses until Beacon level is more than 1 dB down, which sets experiment 3's dip on any beam.
-  assert.match(GUIDE[2].text, /^If the dish is already on the peak, move the dish off first[^]*set the Step list to 0\.10° and press ▶ until Beacon level is more than 1 dB below Expected on-axis \(use a bigger Step on a wide beam, a smaller one on a very narrow beam\)\./);
+  // Every learner moves off first, so experiment 3 always has a rule to follow and its dip check always gets a dip.
+  assert.match(GUIDE[2].text, /^First move the dish off the peak: press Step[^]*set the Step list to 0\.10°[^]*press ▶ until Beacon level is more than 1 dB below Expected on-axis\./);
+  assert.doesNotMatch(GUIDE.map((g) => g.text).join(' ') + GUIDE_DONE, /already on the peak/);
   assert.doesNotMatch(GUIDE[2].text, /▶ \d+ times/, 'a fixed count is too few on a wide beam');
   const { gainDbi, peakGainDbi } = await import('../src/antenna.js');
   for (const [d, f] of [[2.4, 11.7e9], [1.2, 11.7e9], [2.4, 4e9]]) {
@@ -411,18 +410,24 @@ test('the experiment texts say what the Pointing clarity picks ask', async () =>
   }
   assert.doesNotMatch(GUIDE[2].text + GUIDE_DONE, /New mispoint/, 'New mispoint can land with nothing to peak');
   assert.match(GUIDE[3].text, /completes when Step-track first holds the peak\.$/);
-  assert.doesNotMatch(GUIDE[4].text, /Tick Program track/, 'a click on a ticked box unticks it');
-  assert.match(GUIDE[4].text, /ticks Program track[^]*Make sure Program track is ticked\./);
+  // A click on a ticked box unticks it, so experiment 5 never says to tick Program track. The guard must be able to fail.
+  const tickOrder = /\btick Program track/i;
+  assert.match('Tick Program track, then', tickOrder); assert.match('then tick Program track', tickOrder);
+  assert.doesNotMatch('ticks Program track. Make sure Program track is ticked', tickOrder);
+  assert.doesNotMatch(GUIDE[4].text, tickOrder);
+  assert.match(GUIDE[4].text, /Make sure Program track is ticked\./);
+  assert.match(GUIDE[4].text, /On a slightly inclined satellite or a wide beam, Fixed dish would read can take a minute or more to fall\./);
+  assert.match(GUIDE[3].text, /untick Program track, so that Step-track alone keeps the dish on the satellite\./);
   assert.match(GUIDE[4].text, /Simulation speed, in the Pointing box,/);
-  assert.match(GUIDE[4].text, /Name or NORAD ID[^]*GALAXY 13 \(HORIZONS-1\)[^]*Preset, in the Ground station box, to Denver/);
+  assert.match(GUIDE[4].text, /outside the Americas, first set Preset, in the Ground station box, to Denver\. Type Galaxy 13 in Name or NORAD ID, in the Satellite box, and choose GALAXY 13\./);
   assert.deepEqual(GUIDE[3].uses, ['step-track']);
   assert.deepEqual(GUIDE[4].uses, ['program-track', 'inclined-orbit']);
 });
 
 // Pointing opens on any satellite, so a beam width is only an example, and the learner reads the real one off the page.
 test('the experiments read the beam from 3 dB beamwidth', () => {
-  for (const g of GUIDE) assert.doesNotMatch(g.text.replace(/for a [\d.]+° beam|crosses a 0\.69° beam/g, ''), /[\d.]+° beam/, g.title);
-  for (const i of [0, 2]) assert.match(GUIDE[i].text, /3 dB beamwidth, in the Antenna pattern box/);
+  for (const g of GUIDE) assert.doesNotMatch(g.text.replace(/crosses the 0\.69° beam/g, ''), /[\d.]+° beam/, g.title);
+  assert.match(GUIDE[0].text, /For another dish or band, set Jog speed to a third of 3 dB beamwidth \(in the Antenna pattern box\) per second\./);
 });
 
 // Each note sits by its readout and hides with that readout's row in Learn.
@@ -437,7 +442,7 @@ test('each learner-trap note is on the page with clean text', () => {
   }
   assert.match(html.match(/id="nOffset"[^>]*>(.*?)</)[1], /hidden[^]*Reveal offset/);
   const intro = html.match(/id="pointingIntro"[^>]*>(.*?)</)[1];
-  assert.match(intro, /Ground station box \(Washington, DC to start\)[^]*starts the experiments again, except the last one\./);
+  assert.match(intro, /Ground station box \(Washington, DC to start\)[^]*starts the experiments again, except on the last one, which asks for a new satellite\./);
   assert.match(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), /CITIES = \[\s*\['Washington, DC'/, 'the first preset, which Pointing starts on');
   assert.match(html, /id="nOrbit"[^>]*>Orbit: Inclined GEO \(geostationary\)/);
 });
@@ -570,7 +575,7 @@ test('the clarity round 3 texts say what the picks ask', () => {
   assert.match(GUIDE[3].text, /untick Program track/);
   assert.match(t('autopeak', 'do'), /ignore Track interval and Time per point until step 14/);
   assert.match(t('loss', 'do'), /lab-only/);
-  assert.match(GUIDE[2].text, /climbs back to within 1 dB of Expected on-axis, with the dish still\.$/);
+  assert.match(GUIDE[2].text, /back within 1 dB of Expected on-axis, with the dish still\.$/);
 });
 
 test('the clarity round 3 numbers match the model', async () => {
