@@ -156,8 +156,8 @@ export const STEPS = [
   {
     id: 'inclined',
     title: 'Inclined orbits',
-    what: 'The satellite is now Galaxy 13, and Simulation speed is already 600×. The operator of Galaxy 13 no longer corrects the tilt of the orbit, so the orbit is inclined about 1.8° and Galaxy 13 traces a daily figure-8 on the Daily satellite motion plot. The note under the plot says Galaxy 13 moves up to 1.95° from its average position. The dish starts exactly on Galaxy 13, so Azimuth and Elevation differ from Predicted Az and Predicted El by the mount\'s error.',
-    do: 'Watch the dot leave the beam circle. Watch Fixed dish would read, under Expected on-axis, which is what a dish left at the last peak would read. The dish does not move here, so Beacon level falls along with Fixed dish would read.',
+    what: 'The satellite is now Galaxy 13, and Simulation speed is already 600×. The operator of Galaxy 13 no longer corrects the tilt of the orbit, so the orbit is inclined about 1.8°. Galaxy 16 stayed still in the sky, but Galaxy 13 traces a daily figure-8 on the Daily satellite motion plot. The note under the plot says Galaxy 13 moves up to 1.95° from its average position. The dish starts exactly on Galaxy 13, so Azimuth and Elevation differ from Predicted Az and Predicted El by the mount\'s error.',
+    do: 'Watch the dot leave the circle that shows the 3 dB beamwidth. Watch Fixed dish would read, under Expected on-axis, which is what a dish left at the last peak would read. The dish does not move here, so Beacon level falls along with Fixed dish would read.',
     after: 'Fixed dish would read fell about 3.5 dB in the first lab hour, 6 seconds on screen. Three lab hours later, Galaxy 13 is outside the main lobe of a fixed dish. A dish on an inclined satellite has to follow the satellite.',
     setup: { sat: 'g13', point: 'exact', rate: 600, fixedRef: true },
     done: (v) => v.fixedDropDb >= 1,
@@ -180,7 +180,7 @@ export const STEPS = [
   {
     id: 'steptrack',
     title: 'Step-track',
-    what: 'Step-track keeps the dish peaked from Beacon level alone, with no orbit data. Each cycle measures azimuth at three points, then elevation, moves to the top of each, and holds until Track interval runs out. Program track is on, so the dish starts on Galaxy 13. Pointing history, in the How it works panel, plots Azimuth, Elevation and Beacon level over time.',
+    what: 'Step-track keeps the dish peaked from Beacon level alone, with no orbit data. Each cycle measures azimuth at three points, then elevation, moves to the top of each, and holds until Track interval runs out. Galaxy 13 is the inclined satellite from the last steps, and Program track is on, so the dish starts on Galaxy 13. Pointing history, in the How it works panel, plots Azimuth, Elevation and Beacon level over time.',
     do: 'Press Step-track, in the Auto control box, then untick Program track. In Pointing history, the strip along the top is blue while Auto-peak searches, orange while measuring and green while holding. At 600× each history sample spans several cycles, and each cycle ends in a hold, so the strip shows green. The dashed Beacon line is Fixed dish would read.',
     after: 'Step-track measures, holds and measures again, keeping Beacon level within 1 dB of Expected on-axis with no orbit data. The Pointing tab has the full page, with any satellite and station. Press Open the Pointing tab, below.',
     setup: { sat: 'g13', point: 'exact', rate: 600, fixedRef: true, program: true },
