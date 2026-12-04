@@ -11,7 +11,7 @@ import { lessonFromSearch, mountLearn, tabFromSearch } from '../../lib/learn.js'
 import { attachPlotPointer, autoRbwHz, boxView, freqAt } from '../../lib/analyzer.js';
 import { GUIDE, GUIDE_DONE, guideProgress, lobeCheck, trackingAdvice } from './guide.js';
 import { LEARN_BIAS, LEARN_MISPOINT, LEARN_NEW_MISPOINT, LEARN_SATS, LEARN_START, LEARN_STATION, offsetPoint } from './scenario.js';
-import { STEPS, fullSetup, shownRows } from './lessons.js';
+import { STEPS, fullSetup, readingsView, shownRows } from './lessons.js';
 
 const suite = mountSuite('peaker');
 const $ = (id) => document.getElementById(id);
@@ -993,13 +993,12 @@ function applySetup(setup) {
 
 // What a step's done() sees.
 function learnView() {
-  const r = S.readings ?? {}, l = S.frameData?.l, f = S.beacon ? freqHz() : 0;
+  const l = S.frameData?.l, f = S.beacon ? freqHz() : 0;
   const track = S.ctlKind === 'track' ? S.ctl : null;
   return {
     centerHz: S.centerHz, rate: S.timeRate, simS: (simDate().getTime() - opened.simMs) / 1000, satMoveDeg: opened.moveDeg,
     jogMode: S.jogMode, jogStep: +$('step').value, azRead: azRead(), elRead: elRead(), start: opened.start, diameterM: S.diameterM,
-    cnDb: r.cnDb, levelDbm: r.levelDbm, expectedDbm: r.expectedDbm, lobe: r.lobe,
-    fixedDb: S.fixedDb, fixedLossDb: S.fixedDb === null || r.levelDbm === undefined ? 0 : r.levelDbm - S.fixedDb,
+    ...readingsView(S.readings, S.fixedDb), fixedDb: S.fixedDb,
     fixedDropDb: S.fixedRef && l ? peakGainDbi(S.diameterM, f) - gainDbi(offAxisDeg(S.fixedRef.az, S.fixedRef.el, l.az, l.el), S.diameterM, f) : 0,
     program: $('program').checked, ctlKind: S.ctlKind, cycles: track?.cycles ?? 0, waiting: track?.waiting ?? false,
   };
@@ -1013,6 +1012,7 @@ const lesson = mountLearn({
   restore: applySetup,
   begin: (l) => {
     seen.clear();
+    S.readings = null; // runs on every open, restart and tab entry: the last step's or Pointing's levels must not pass this step
     shown = shownRows(STEPS, STEPS.indexOf(l));
     for (const el of document.querySelectorAll('[data-row]')) el.classList.toggle('shown', shown.has(el.dataset.row));
     opened = { simMs: simDate().getTime(), look: look(S.satrec, S.station, simDate()), moveDeg: 0, start: { azRead: azRead(), elRead: elRead() } };

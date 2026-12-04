@@ -8,6 +8,12 @@ export const fullSetup = (setup) => ({
   ...setup,
 });
 
+// The level part of a step's view. No readings (no sweep since the step opened) means no levels, so no level check passes on stale data.
+export const readingsView = (r, fixedDb) => ({
+  cnDb: r?.cnDb, levelDbm: r?.levelDbm, expectedDbm: r?.expectedDbm, lobe: r?.lobe,
+  fixedLossDb: r && fixedDb !== null ? r.levelDbm - fixedDb : 0,
+});
+
 export function shownRows(steps, i) {
   return new Set(steps.slice(0, i + 1).flatMap((s) => s.show));
 }

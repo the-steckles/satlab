@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { NEVER_IN_LEARN, STEPS, fullSetup, shownRows } from '../src/lessons.js';
+import { NEVER_IN_LEARN, STEPS, fullSetup, readingsView, shownRows } from '../src/lessons.js';
 import { learnerTextFaults } from '../../lib/learner-text.js';
 
 test('fullSetup fills every default', () => {
@@ -42,4 +42,14 @@ test('step 1 passes at 11701 MHz and not at 11690', () => {
   const s = STEPS[0];
   assert.equal(s.done({ centerHz: 11701e6 }, new Set()), true);
   assert.equal(s.done({ centerHz: 11690e6 }, new Set()), false);
+});
+
+// main.js clears its readings when a step opens, so until a fresh sweep the view must carry no levels.
+test('a step that just opened has no readings, so no level check can pass on stale data', () => {
+  const v = readingsView(null, -100);
+  assert.deepEqual(v, { cnDb: undefined, levelDbm: undefined, expectedDbm: undefined, lobe: undefined, fixedLossDb: 0 });
+  assert.equal(v.levelDbm >= v.expectedDbm - 1, false);
+  assert.deepEqual(readingsView({ cnDb: 20, levelDbm: -110, expectedDbm: -109, lobe: 'main lobe' }, -112),
+    { cnDb: 20, levelDbm: -110, expectedDbm: -109, lobe: 'main lobe', fixedLossDb: 2 });
+  assert.equal(readingsView({ cnDb: 20, levelDbm: -110, expectedDbm: -109, lobe: 'main lobe' }, null).fixedLossDb, 0);
 });
