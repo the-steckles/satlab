@@ -31,3 +31,19 @@ test('drawPlan never prints two labels on top of each other', () => {
     }
   }
 });
+
+test('the hover box shows a product’s kind only when kindOn allows that kind', () => {
+  globalThis.window ??= { devicePixelRatio: 1 };
+  const hover = (kindOn) => {
+    const texts = [];
+    const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === 'fillText' ? (s) => texts.push(s) : k === 'measureText' ? (s) => ({ width: 6.5 * s.length }) : () => {}), set: (t, k, v) => ((t[k] = v), true) });
+    const canvas = { clientWidth: 600, clientHeight: 300, width: 0, height: 0, getContext: () => ctx };
+    const p = { hz: 1000e6, dbm: -20, kind: 'spur', label: '3·LO − F1', parts: [{ kind: 'spur', dbm: -20 }] };
+    // 1000 MHz sits mid-screen, at M.l + half the plot width.
+    drawSpectrum(canvas, { list: [p], loHz: 900e6, hiHz: 1100e6, topDbm: 0, bottomDbm: -100, floorDbm: -100, hoverX: 56 + (600 - 56 - 12) / 2, kindOn });
+    return texts;
+  };
+  assert.ok(hover(undefined).includes('Other spur'));
+  assert.ok(hover((k) => k !== 'spur').includes('3·LO − F1'));
+  assert.ok(!hover((k) => k !== 'spur').includes('Other spur'));
+});

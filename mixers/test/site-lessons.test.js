@@ -8,8 +8,8 @@ import { radarOutage } from '../src/site/sources.js';
 import { RECEIVER_NAMES } from '../../lib/receiver.js';
 import { TERMS } from '../../lib/suite.js';
 import { learnerTextFaults } from '../../lib/learner-text.js';
+import { fmt } from '../src/site/format.js';
 
-const fmt = (v, d = 1) => (+v.toFixed(d) || 0).toFixed(d).replace('-', '−'); // same as the panel, so quoted numbers match the tables
 const textOf = (i, site = lessonSite(i)) => SITE_LESSONS[i].text({ site, results: siteResults(site) });
 const PRONOUNS = /\b(it|its|they|them|their)\b/i;
 const row = (r, id) => r.runs.clear.carriers.find((c) => c.id === id);

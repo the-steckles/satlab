@@ -17,7 +17,7 @@ const randomAt = (i) => {
   return x - Math.floor(x);
 };
 
-export function drawSpectrum(canvas, { list, loHz, hiHz, topDbm, bottomDbm, floorDbm, noiseAt = () => floorDbm, hoverX }) {
+export function drawSpectrum(canvas, { list, loHz, hiHz, topDbm, bottomDbm, floorDbm, noiseAt = () => floorDbm, hoverX, kindOn = () => true }) {
   const { ctx, w, h } = prepare(canvas);
   const pw = w - M.l - M.r, ph = h - M.t - M.b;
   if (pw <= 0 || ph <= 0) return; // a hidden canvas: nothing to draw, and a width of 0 or less would never end the trace loop
@@ -136,7 +136,7 @@ export function drawSpectrum(canvas, { list, loHz, hiHz, topDbm, bottomDbm, floo
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.lineWidth = 1;
-    const rows = [hit.label, `${(hit.hz / 1e6).toFixed(3)} MHz`, `${hit.dbm.toFixed(1)} dBm`, KINDS[hit.kind].name];
+    const rows = [hit.label, `${(hit.hz / 1e6).toFixed(3)} MHz`, `${hit.dbm.toFixed(1)} dBm`, ...(kindOn(hit.kind) ? [KINDS[hit.kind].name] : [])];
     if (hit.parts.length > 1) rows.push(`${hit.parts.length} products overlap`);
     const others = sameLine(hit).sort((a, b) => b.dbm - a.dbm);
     if (others.length) rows.push('Also on this line, zoom in to separate:', ...others.slice(0, 5).map((q) => `${q.label}  ${(q.hz / 1e6).toFixed(3)} MHz  ${q.dbm.toFixed(1)} dBm`));
@@ -240,7 +240,7 @@ export function drawSlope(canvas, data, operatingPin, marks = { p1dB: true, p1dB
     ctx.fillText('2-tone', X(data.p1dBTwoTone.pin) + 7, Y(data.p1dBTwoTone.pout) + 13);
   }
   if (data.p1dB && marks.p1dB) {
-    dot(data.p1dB.pin, data.p1dB.pout, '#c9780f');
+    dot(data.p1dB.pin, data.p1dB.pout, '#0f9c7e'); // on the One tone line, so in its green
     ctx.fillStyle = C.text;
     ctx.textAlign = 'right';
     ctx.fillText('P1dB', X(data.p1dB.pin) - 7, Y(data.p1dB.pout) - 6);

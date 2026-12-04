@@ -45,3 +45,10 @@ test('the upconverter plan text repeats the noun', () => {
 test('the Scenes changed note is true whether or not the learner followed the experiment', () => {
   assert.match(html, /<p class="note" id="lessonChanged" hidden>You changed this experiment’s setup\. Restore lesson settings brings the experiment’s setup back\. <button id="lessonRestore">Restore lesson settings<\/button><\/p>/);
 });
+test('Learn’s hover box names only the kinds the legend has shown', () => {
+  assert.match(main, /kindOn: \(kind\) => tab !== 'learn' \|\| shown\.has\(`legend:\$\{kind\}`\)/);
+});
+test('the P1dB dot takes the One tone line’s green', () => {
+  assert.match(plots, /line\('single', '#0f9c7e'\)/);
+  assert.match(plots, /dot\(data\.p1dB\.pin, data\.p1dB\.pout, '#0f9c7e'\)/);
+});

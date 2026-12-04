@@ -189,7 +189,8 @@ function renderSpectrum() {
   const floorDbm = noiseFloorDbm(node, S.rbw), noise = noiseProfile(S.result, S.nodeIndex, S.rbw);
   const view = currentView(), loHz = view.centerHz - view.spanHz / 2, hiHz = view.centerHz + view.spanHz / 2;
   const noiseAt = (hz) => noise.at(Math.max(1e-3, hz / 1e6));
-  drawSpectrum($('spectrum'), { list: node.products, loHz, hiHz, topDbm: S.refDbm, bottomDbm: S.refDbm - S.rangeDb, floorDbm, noiseAt, hoverX: S.hoverX });
+  drawSpectrum($('spectrum'), { list: node.products, loHz, hiHz, topDbm: S.refDbm, bottomDbm: S.refDbm - S.rangeDb, floorDbm, noiseAt, hoverX: S.hoverX,
+    kindOn: (kind) => tab !== 'learn' || shown.has(`legend:${kind}`) }); // Learn names a kind once the legend has taught it
   $('specTitle').textContent = `Spectrum at ${node.name}`;
   for (const [id, v] of [['specCenter', view.centerHz / 1e6], ['specSpan', view.spanHz / 1e6], ['specRef', S.refDbm], ['specRange', S.rangeDb]]) {
     if (document.activeElement !== $(id)) $(id).value = mhzLabel(v);
