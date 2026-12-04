@@ -218,6 +218,8 @@ test('cases: six templates, deterministic from the random source', () => {
   }
   assert.equal(makeCase(CASES[5], mulberry32(5)).faults.length, 2);
   assert.equal(makeCase(CASES[3], mulberry32(5)).lnaType, 'dcOverCoax');
+  // Case 6 says the LNA may be powered over its cable, so new variants must give both supplies.
+  assert.deepEqual(new Set([1, 2, 3, 4, 5, 6, 7, 8].map((n) => makeCase(CASES[5], mulberry32(n)).lnaType)), new Set(['dcOverCoax', 'separate']));
   assert.equal(makeCase(CASES[0], mulberry32(5)).showExpected, true);
   assert.equal(makeCase(CASES[4], mulberry32(5)).showExpected, false);
   assert.deepEqual(CASES.map((t) => !!t.autoTune), [true, true, false, false, false, false]);

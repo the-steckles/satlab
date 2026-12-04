@@ -14,7 +14,7 @@ const NEW_CARRIER = { kind: 'carrier', freqHz: 1168 * MHz + 5.15 * MHz, dbm: -45
 const BURST = { kind: 'cw', freqHz: 1168 * MHz - 10.85 * MHz, dbm: -35 };
 
 const TYPES = ['drop', 'slip', 'new', 'burst'];
-// Concept tags for the Watch tab's instructions, walked by lib/concepts.test.js after the Station cases.
+// Concept tags for the Watch tab's instructions (#wCaseCol in index.html), walked by lib/concepts.test.js after the Station cases.
 export const WATCH_TAGS = { introduces: [], uses: ['trace', 'trace-mode', 'max-hold', 'trace-average', 'burst', 'carrier'] };
 export const TYPE_LABEL = { drop: 'Carrier dropped', slip: 'Level dropped', new: 'New carrier', burst: 'Short burst' };
 

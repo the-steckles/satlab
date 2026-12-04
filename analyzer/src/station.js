@@ -181,7 +181,7 @@ export const CASES = [
     text: 'No Expected column: work the levels out from the part specs. This LNA gets 15 V DC up the Rx cable, so opening that cable unpowers the LNA. Instead, compare the two test tees on the Rx cable, with the DC block in. The Meter button, in the bar under the station diagram, shows where DC is.' },
   { id: 5, name: 'Specs only', showExpected: false, faults: [LOW_GAIN], lnaType: 'separate', introduces: [], uses: ['gain', 'cable-loss'],
     text: 'No Expected column. Find the fault from the part specs. Hover over or tap each part on the station diagram, and the part’s specs show in the bar under the station diagram.' },
-  { id: 6, name: 'Two faults', showExpected: false, faults: [CABLE_LOSS, LOW_GAIN, BAD_CONNECTOR], pick: 2, introduces: [], uses: ['lna'], // CABLE_LOSS already covers the Rx cable lnaType: 'random',
+  { id: 6, name: 'Two faults', showExpected: false, faults: [CABLE_LOSS, LOW_GAIN, BAD_CONNECTOR], pick: 2, lnaType: 'random', introduces: [], uses: ['lna'], // CABLE_LOSS already covers the Rx cable
     text: 'Two faults at once, and the LNA may be powered over its cable. Find both faults and mark both faults.' },
 ];
 
