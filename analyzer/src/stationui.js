@@ -16,7 +16,7 @@ const item = (id) => CHAIN.find((it) => it.id === id);
 const ghz = (hz) => `${Number((hz / 1e9).toFixed(3))} GHz`;
 const hzOf = (p) => { const f = item(p.itemId).freq; return p.where === 'in' ? f.inHz : f.outHz; };
 const pointName = pointLabel;
-const num = (v) => v.toFixed(1).replace('-', '−');
+const num = (v) => `${v > 0 ? '+' : ''}${v.toFixed(1).replace('-', '−')}`; // a sign on every level, so +6.0 never reads like a loss
 const WHY = {
   power: "That is more than the analyzer's input can take (+30 dBm, 1 W). The coupler's sample port is 40 dB lower, so measure there.",
   dc: 'This line carries 15 V DC up to the LNA. A DC block in the line keeps it out of the analyzer.',
@@ -109,7 +109,7 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
         g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(); if (st.mark) toggleMark(it.id); } });
       }
       partEls.set(it.id, [g]);
-      for (const p of TEST_POINTS.filter((q) => q.itemId === it.id)) {
+      for (const p of TEST_POINTS.filter((q) => q.itemId === it.id && !q.hidden)) {
         // Rx row runs right to left, so its input is on the right edge.
         const right = (p.where === 'in') === (rowOf(i) === 1);
         const [cx, py] = it.kind === 'tee' ? [x + w / 2, cy + 22] : [right ? x + BOX_W : x, cy + (right ? dyRight(it.id) : 0)];
@@ -139,7 +139,7 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
       name.addEventListener('click', () => { specs.textContent = specs.title = specText(it); if (st.mark) toggleMark(it.id); });
       partEls.get(it.id).push(name);
       row.append(name);
-      for (const p of TEST_POINTS.filter((q) => q.itemId === it.id)) {
+      for (const p of TEST_POINTS.filter((q) => q.itemId === it.id && !q.hidden)) {
         const b = document.createElement('button'), l = pointName(p.id);
         b.className = `stTp${p.danger ? ' danger' : ''}`;
         b.textContent = `${p.danger ? '⚠ ' : ''}${l.startsWith(cap(it.name)) ? l.slice(it.name.length + 1) || 'input' : l}${p.danger ? ' ≈ +46 dBm' : ''}`;
@@ -195,7 +195,7 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
     svg('text', { x: 0, y: 15, class: 'rf' }, h).textContent = 'RF IN';
     svg('path', { d: st.dcBlock ? 'M34 11H74M74 4V18M80 4V18M80 11H120' : 'M34 11H120', class: `lead${st.point ? '' : ' off'}` }, h);
     svg('circle', { cx: 124, cy: 11, r: 4, class: `end${st.point ? ' on' : ''}` }, h);
-    $('stDcNote').textContent = st.dcBlock ? `DC block in: +${DC_BLOCK_LOSS_DB} dB loss` : '';
+    $('stDcNote').textContent = st.dcBlock ? `DC block in: ${DC_BLOCK_LOSS_DB} dB loss` : '';
   }
 
   const expectHz = () => hzOf(TEST_POINTS.find((p) => p.id === st.point));
@@ -322,7 +322,7 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
 
   return {
     enter() {
-      $('stHow').open = !st.visited; // open on the first visit this session only
+      // The how-to starts closed, because open it floats over the analyzer screen. Case 1 points to it.
       if (!st.visited) panel.commit({ ...DEFAULTS }); // the first visit starts from preset, not from Learn's or Bench's settings
       st.visited = true;
       setInputSource(source); renderStatus(); drawPlot(); // the plot is sized from its box, hidden until now

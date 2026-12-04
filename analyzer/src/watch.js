@@ -105,6 +105,12 @@ export function resultLines(timeline, r) {
   });
 }
 
+// One report from the Add row. A drop is about one carrier, so "carrier: any" can't match it and is refused. Other types ignore the carrier.
+export function makePick(type, approxS, carrierId) {
+  if (['drop', 'slip'].includes(type)) return carrierId ? { type, approxS, carrierId } : { error: `Pick the carrier for a ${TYPE_LABEL[type]} report.` };
+  return { type, approxS };
+}
+
 export function mountWatch({ state, panel, setInputSource }) {
   const w = { seed: 0, timeline: [], runStart: null, picks: [], opened: false };
   let shown = '';
@@ -152,9 +158,10 @@ export function mountWatch({ state, panel, setInputSource }) {
     if (w.runStart == null) return msg('Press Start first.');
     const approxS = parseTime($('wTime').value);
     if (Number.isNaN(approxS)) return msg('Time as mm:ss, for example 01:30.');
+    const pick = makePick($('wType').value, approxS, Number($('wCarrier').value) || undefined);
+    if (pick.error) return msg(pick.error);
     msg(''); w.typed = false; // the box follows the clock again for the next entry
-    const carrierId = Number($('wCarrier').value) || undefined;
-    w.picks.push({ type: $('wType').value, approxS, ...(carrierId && ['drop', 'slip'].includes($('wType').value) && { carrierId }) });
+    w.picks.push(pick);
     renderPicks();
   });
   $('wCheck').addEventListener('click', check);
@@ -167,6 +174,8 @@ export function mountWatch({ state, panel, setInputSource }) {
         w.opened = true;
         const s = setTraceMode(setTraceMode({ ...DEFAULTS, centerHz: TRANSPONDER.centerHz, spanHz: 50 * MHz }, 1, 'avg'), 2, 'max');
         s.traces[1].count = 20; // the three-trace method: live, averaged normal, max hold
+        // Ready for the text's "average Trace 1 too", so its Avg Count matches Trace 2's. Trace 1 is still DEFAULTS' frozen object, so replace it.
+        s.traces = s.traces.map((t, k) => (k === 0 ? { ...t, count: 20 } : t));
         panel.commit(s);
       }
       setInputSource(source);

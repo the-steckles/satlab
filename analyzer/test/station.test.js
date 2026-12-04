@@ -138,8 +138,9 @@ test('low-gain LNA lowers its noise', () => {
 test('readingProblem refuses overload, buried tones and off-frequency peaks', () => {
   const ok = { overload: false, uncal: false, toneDbm: -40, floorDbm: -80, peakHz: 1e9, expectHz: 1e9, binHz: 1e3 };
   assert.equal(readingProblem(ok), null);
-  assert.equal(readingProblem({ ...ok, overload: true }), 'Clear OVERLOAD/UNCAL first.');
-  assert.equal(readingProblem({ ...ok, uncal: true }), 'Clear OVERLOAD/UNCAL first.');
+  // each warning names its own cure, so a learner at the strong sample port knows to raise the Ref Level
+  assert.equal(readingProblem({ ...ok, overload: true }), 'IF OVERLOAD: raise the Ref Level until the warning clears.');
+  assert.equal(readingProblem({ ...ok, uncal: true }), 'MEAS UNCAL: set Sweep Time back to Auto.');
   const lost = 'Tone not found above the noise floor: narrow the span or RBW.';
   assert.equal(readingProblem({ ...ok, toneDbm: -71 }), lost);
   assert.equal(readingProblem({ ...ok, peakHz: 1e9 + 2.5e3 }), lost);
@@ -293,4 +294,29 @@ test('cable specs give loss per 100 ft by frequency and a length that yields the
 
 test('case 1 fault is at least 15 dB', () => {
   for (let s = 0; s < 50; s++) assert.ok(makeCase(CASES[0], mulberry32(s)).faults[0].db >= 15);
+});
+
+test('with every real fault marked, extra marks get no "log more points" hint', () => {
+  const c = base({ faults: [{ kind: 'lowGain', itemId: 'hpa', db: 10 }] });
+  const r = checkAnswer(c, ['hpa', 'upc', 'xlt'], ['src:out', 'ifc1:end']);
+  assert.deepEqual([r.done, r.wrong, r.hint], [false, ['upc', 'xlt'], null]);
+});
+
+test('case 5 never repeats case 2 with a weak HPA', () => {
+  for (let s = 0; s < 200; s++) assert.notEqual(makeCase(CASES[4], mulberry32(s)).faults[0].itemId, 'hpa', `seed ${s}`);
+});
+
+test('the coupler input point, on the 40 W line, is not drawn', () => {
+  assert.equal(TEST_POINTS.find((p) => p.id === 'cpl:in').hidden, true);
+  assert.equal(TEST_POINTS.filter((p) => p.hidden).length, 1);
+});
+
+test('case texts say how to work the case', () => {
+  const t = (id) => CASES.find((c) => c.id === id).text;
+  assert.match(t(1), /narrow the Res BW/);
+  assert.match(t(2), /raise the Ref Level/);
+  assert.match(t(3), /no longer tunes the analyzer/);
+  assert.match(t(4), /Expected column of the reading log/);
+  for (const id of [5, 6]) assert.match(t(id), /Expected column/, `case ${id}`);
+  assert.doesNotMatch(CHAIN.map((it) => it.specs).join(' '), /\bLO\b/);
 });

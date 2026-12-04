@@ -17,19 +17,19 @@ const tee = (id, end) => ({ id, kind: 'tee', name: `Rx line test tee (${end})`, 
 export const CHAIN = [
   part('src', 'source', 'modem IF source', 0, 1.2 * G, 1.2 * G, '-25 dBm CW at 1.200 GHz'),
   cable('ifc1', 'IF cable', 100, 1.2 * G),
-  part('upc', 'component', 'upconverter', 18, 1.2 * G, 14.25 * G, 'LO 13.05 GHz, +18 dB'),
+  part('upc', 'component', 'upconverter', 18, 1.2 * G, 14.25 * G, 'shifts the signal up in frequency, +18 dB'),
   cable('cab1', 'cable to the HPA', 36, 14.25 * G),
   part('hpa', 'component', 'HPA', 60, 14.25 * G, 14.25 * G, '+60 dB, +46 dBm at the direct output (high power)'),
   part('cpl', 'coupler', 'HPA coupler', -40, 14.25 * G, 14.25 * G, 'sample port -40 dB'),
   cable('cab2', 'cable to the translator', 18, 14.25 * G),
-  part('xlt', 'component', 'loop translator', -53, 14.25 * G, 11.95 * G, 'LO 2.3 GHz, -53 dB'),
+  part('xlt', 'component', 'loop translator', -53, 14.25 * G, 11.95 * G, 'turns the transmit signal around into the receive path and shifts the signal down in frequency, -53 dB'),
   cable('cab3', 'cable to the LNA', 20, 11.95 * G),
   part('lci', 'coupler', 'LNA inject coupler', -30, 11.95 * G, 11.95 * G, 'coupling -30 dB'),
   part('lna', 'component', 'LNA', 54, 11.95 * G, 11.95 * G, '+54 dB, NF 1 dB, output noise -118 dBm/Hz'),
   tee('rxt', 'LNA end'),
   cable('rxc', 'Rx cable', 100, 11.95 * G),
   tee('rxt2', 'downconverter end'),
-  part('dnc', 'component', 'downconverter', 15, 11.95 * G, 1.2 * G, 'LO 10.75 GHz, +15 dB'),
+  part('dnc', 'component', 'downconverter', 15, 11.95 * G, 1.2 * G, 'shifts the signal down in frequency, +15 dB'),
   cable('ifc2', 'IF return cable', 100, 1.2 * G),
   part('modem', 'component', 'modem IF input', 0, 1.2 * G, 1.2 * G, 'IF in'),
 ];
@@ -55,7 +55,8 @@ const POINTS = [];
   }
 }
 
-export const TEST_POINTS = POINTS.map(({ id, itemId, where, danger }) => ({ id, itemId, where: where === 'end' ? 'cableEnd' : where, ...(danger && { danger }) }));
+// hidden: the coupler's input sits on the 40 W line beside the ⚠ HPA output, and as an input port it could only ever show the noise floor, so it isn't drawn.
+export const TEST_POINTS = POINTS.map(({ id, itemId, where, danger }) => ({ id, itemId, where: where === 'end' ? 'cableEnd' : where, ...(danger && { danger }), ...(id === 'cpl:in' && { hidden: true }) }));
 
 export const PICKS = [
   ...CHAIN.filter((it) => it.kind === 'cable').map(({ id, name }) => ({ id, name })),
@@ -133,7 +134,8 @@ export function connect(c, pointId, { dcBlock }, t) {
 }
 
 export function readingProblem({ overload, uncal, toneDbm, floorDbm, peakHz, expectHz, binHz }) {
-  if (overload || uncal) return 'Clear OVERLOAD/UNCAL first.';
+  if (overload) return 'IF OVERLOAD: raise the Ref Level until the warning clears.';
+  if (uncal) return 'MEAS UNCAL: set Sweep Time back to Auto.';
   if (Math.abs(peakHz - expectHz) > 2 * binHz || toneDbm - floorDbm < 10) return 'Tone not found above the noise floor: narrow the span or RBW.';
   return null;
 }
@@ -165,6 +167,7 @@ const CABLE_LOSS = { kind: 'cableLoss', itemIds: CABLES, dbMin: 15, dbMax: 20 };
 const BAD_CONNECTOR = { kind: 'connector', itemIds: COMPONENTS, dbMin: 8, dbMax: 12 };
 const RX_CABLE = { kind: 'cableLoss', itemIds: ['rxc'], dbMin: 6, dbMax: 10 }; // case 4 is about the DC-carrying Rx cable
 const LOW_GAIN = { kind: 'lowGain', itemIds: COMPONENTS, dbMin: 8, dbMax: 12 };
+const LOW_GAIN_NOT_HPA = { ...LOW_GAIN, itemIds: COMPONENTS.filter((id) => id !== 'hpa') }; // case 2 already has the weak HPA
 
 // Concept tags for the "How to work a case" text in analyzer/index.html, walked before the cases. Update them with that text.
 export const HOWTO_TAGS = { introduces: ['cable-loss', 'dc-block'], uses: ['noise-floor', 'peak-search', 'test-tone', 'coupler', 'ref-level-offset', 'power-db'] };
@@ -172,17 +175,17 @@ export const HOWTO_TAGS = { introduces: ['cable-loss', 'dc-block'], uses: ['nois
 export const CASES = [
   // introduces and uses: concept ids from lib/concepts.js, walked by lib/concepts.test.js after the Learn steps and HOWTO_TAGS.
   { id: 1, name: 'Weak signal', showExpected: true, autoTune: true, faults: [CABLE_LOSS], introduces: ['loopback'], uses: ['test-tone', 'power-db'],
-    text: 'The loopback signal is a test tone that the station sends out through the transmit path, the top row of the station diagram, and back through the receive path, the bottom row. The loopback signal comes back too weak. Probe along the path and log each level. Compare each reading with the Expected column in the reading log to the right. The level drops where the fault is. Expected already allows for coupler and tee ports, so compare readings as they are.' },
+    text: 'First open How to work a case, just above this text, to learn the Station’s controls. The loopback signal is a test tone that the station sends out through the transmit path, the top row of the station diagram, and back through the receive path, the bottom row. The loopback signal comes back too weak. Probe along the path and log each level. Compare each reading with the Expected column in the reading log to the right. The level drops where the fault is. Expected already allows for coupler and tee ports, so compare readings as they are. Some points sit close to the noise floor. If Log reading says the tone was not found there, narrow the Res BW until the tone stands clear of the noise floor.' },
   { id: 2, name: 'Weak signal again', showExpected: true, autoTune: true, askHpa: true, faults: [LOW_GAIN], introduces: [], uses: ['hpa', 'coupler', 'gain', 'ref-level-offset'],
-    text: 'Weak again, with a different kind of fault. Probe, log and compare with Expected. Also report the HPA output in the box below. The HPA output is too hot to connect to, so work from the coupler sample port.' },
+    text: 'Weak again, with a different kind of fault. Probe, log and compare with Expected. Also report the HPA output in the box below. The HPA output is too hot to connect to, so work from the coupler sample port. The sample port and the cable after it sit near +6 dBm, which overloads the analyzer at preset, so raise the Ref Level to about +10 dBm there first. A Ref Lvl Offset only relabels the screen, so with a 40 dB offset on, raise the Ref Level to about +50 dBm on screen.' },
   { id: 3, name: 'Level jumps', showExpected: true, faults: [BAD_CONNECTOR], introduces: [], uses: ['trace', 'gain'],
-    text: 'The level keeps jumping. Watch the trace live at each point and log each point several times, because the reading log keeps the lowest and highest reading. A level that jumps points to a loose connector. A level that is steadily low points to a weak part. Where does the jumping start? Mark the input connector of that part: turn on the Mark fault button, in the bar under the station diagram, and click the part’s ○ input point.' },
+    text: 'The level keeps jumping. Watch the trace live at each point and log each point several times, because the reading log keeps the lowest and highest reading. A level that jumps points to a loose connector. A level that is steadily low points to a weak part. Where does the jumping start? Mark the input connector of that part: turn on the Mark fault button, in the bar under the station diagram, and click the part’s ○ input point. From this case on, connecting no longer tunes the analyzer for you. Set the center frequency yourself: the part specs, in the bar under the station diagram, give each part’s frequencies.' },
   { id: 4, name: 'No Expected column', showExpected: false, faults: [RX_CABLE], lnaType: 'dcOverCoax', introduces: [], uses: ['lna', 'dc-block', 'cable-loss'],
-    text: 'No Expected column: work the levels out from the part specs. This LNA gets 15 V DC up the Rx cable, so opening that cable unpowers the LNA. Instead, compare the two test tees on the Rx cable, with the DC block in. The Meter button, in the bar under the station diagram, shows where DC is.' },
-  { id: 5, name: 'Specs only', showExpected: false, faults: [LOW_GAIN], lnaType: 'separate', introduces: [], uses: ['gain', 'cable-loss'],
-    text: 'No Expected column. Find the fault from the part specs. Hover over or tap each part on the station diagram, and the part’s specs show in the bar under the station diagram.' },
+    text: 'No Expected column: work the levels out from the part specs. Type your expected level for each logged point into the Expected column of the reading log, to the right, and the plot draws your expected levels as a line. This LNA gets 15 V DC up the Rx cable, so opening that cable unpowers the LNA. Instead, compare the two test tees on the Rx cable, with the DC block in. The Meter button, in the bar under the station diagram, shows where DC is.' },
+  { id: 5, name: 'Specs only', showExpected: false, faults: [LOW_GAIN_NOT_HPA], lnaType: 'separate', introduces: [], uses: ['gain', 'cable-loss'],
+    text: 'No Expected column. Find the fault from the part specs. Hover over or tap each part on the station diagram, and the part’s specs show in the bar under the station diagram. Type your expected levels into the Expected column, as in case 4.' },
   { id: 6, name: 'Two faults', showExpected: false, faults: [CABLE_LOSS, LOW_GAIN, BAD_CONNECTOR], pick: 2, lnaType: 'random', introduces: [], uses: ['lna'], // CABLE_LOSS already covers the Rx cable
-    text: 'Two faults at once, and the LNA may be powered over its cable. Find both faults and mark both faults.' },
+    text: 'Two faults at once, and the LNA may be powered over its cable. Find both faults and mark both faults. Type your expected levels into the Expected column, as in case 4.' },
 ];
 
 export function checkAnswer(c, picked, loggedIds = []) {
@@ -190,7 +193,8 @@ export function checkAnswer(c, picked, loggedIds = []) {
   const correct = picked.filter((id) => names.includes(id)), wrong = picked.filter((id) => !names.includes(id));
   const done = !wrong.length && names.every((id) => picked.includes(id)); // marking every part is no answer
   let hint = null;
-  if (wrong.length) {
+  // With every real fault already marked, the only thing to do is unmark the extras, so no hint sends the learner off to log more.
+  if (wrong.length && !names.every((id) => picked.includes(id))) {
     // Faults not yet named, connectors held bad: a jump in (faulty - expected) between logged neighbours brackets one.
     const loss = losses(c, 0, true, c.faults.filter((f) => !picked.includes(faultId(f))));
     const logged = loggedIds.map(pointIndex).sort((a, b) => a - b);

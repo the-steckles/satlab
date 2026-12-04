@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mulberry32 } from '../src/engine.js';
-import { TRANSPONDER, makeTimeline, watchInput, checkReport, canCheck, resultLines, RUN_S } from '../src/watch.js';
+import { TRANSPONDER, makeTimeline, watchInput, checkReport, canCheck, resultLines, RUN_S, makePick } from '../src/watch.js';
 
 const carriers = (inp) => inp.signals.filter((s) => s.kind === 'carrier' && s.symbolRateHz < 20e6);
 const dbmOf = (inp, f) => carriers(inp).find((s) => s.freqHz === f)?.dbm;
@@ -122,4 +122,11 @@ test('new and burst picks match even when a carrier was selected', () => {
   const r = checkReport(t, [{ type: 'new', approxS: 62, carrierId: 3 }, { type: 'burst', approxS: 118, carrierId: 3 }]);
   assert.equal(r.matched.length, 2);
   assert.equal(r.wrongCarrier.length, 0);
+});
+
+test('a drop report needs a carrier; other reports ignore the carrier', () => {
+  assert.deepEqual(makePick('drop', 75, undefined), { error: 'Pick the carrier for a Carrier dropped report.' });
+  assert.deepEqual(makePick('slip', 75, undefined), { error: 'Pick the carrier for a Level dropped report.' });
+  assert.deepEqual(makePick('drop', 75, 2), { type: 'drop', approxS: 75, carrierId: 2 });
+  assert.deepEqual(makePick('burst', 75, 3), { type: 'burst', approxS: 75 });
 });
