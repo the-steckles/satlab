@@ -350,6 +350,16 @@ test('the experiments and the notes follow the writing rules', () => {
   assert.match(GUIDE[2].text, /Step[^]*0\.05°[^]*0\.7° beam/);
 });
 
+// Pointing opens on any satellite, so a beam width is only an example, and the learner reads the real one off the page.
+test('the experiments read the beam from 3 dB beamwidth and match Program track ticking itself', () => {
+  for (const g of GUIDE) assert.doesNotMatch(g.text.replace(/for a [\d.]+° beam/g, ''), /[\d.]+° beam/, g.title);
+  for (const i of [0, 2]) assert.match(GUIDE[i].text, /3 dB beamwidth, which is under Antenna pattern at the bottom right/);
+  const [p1, p2] = GUIDE[3].text.split('Part 2:');
+  assert.match(p1, /untick Program track first[^]*Step-track/);
+  assert.match(p2, /Program track ticks itself for an inclined satellite, so check that Program track is ticked/);
+  assert.doesNotMatch(p2, /\btick Program track/);
+});
+
 // Each note sits by its readout and hides with that readout's row in Learn.
 const NOTES = { nNorad: 'satellite', nElements: 'satellite', nOffset: 'offset', nLobe: 'lobe', nCn: 'cn', nFixed: 'fixed', nS580: 'patternNote', nDoppler: 'doppler', pointingIntro: 'pointingIntro' };
 test('each learner-trap note is on the page with clean text', () => {
