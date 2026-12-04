@@ -23,7 +23,7 @@ test('every slope redraw reads the one marker setting', () => {
   assert.deepEqual(calls, ["drawSlope($('slope'), S.slope, S.params.rfDbm, S.slopeMarks)"]);
 });
 test('the stage notes name nothing Learn has not taught', () => {
-  assert.match(model, /plus weaker products/); assert.doesNotMatch(model, /weaker harmonics|Converts Ku-band to L-band/);
+  assert.match(model, /plus weaker products/); assert.doesNotMatch(model, /weaker harmonics|Converts Ku-band to L-band|sideband/);
 });
 test('the header subtitle says what the lab covers', () => {
   assert.match(html, /<span>What a mixer does, and how a satellite link uses mixers<\/span>/);

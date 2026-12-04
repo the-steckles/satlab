@@ -310,7 +310,7 @@ export function drawPlan(canvas, { rf, lo, out, image, product, mode }) {
     { name: 'Output', mhz: out, color: KINDS.wanted.color },
     { name: 'F1', mhz: rf, color: C.text },
     { name: 'LO', mhz: lo, color: KINDS.lo.color },
-    { name: mode === 'upconvert' ? 'Other sideband' : 'Image', mhz: image, color: KINDS.image.color },
+    { name: mode === 'upconvert' ? 'Other product' : 'Image', mhz: image, color: KINDS.image.color },
   ];
   const top = Math.max(...items.map((x) => x.mhz)) * 1.08, m = 16, base = h - 34;
   const X = (mhz) => m + (mhz / top) * (w - 2 * m);

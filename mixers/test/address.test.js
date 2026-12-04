@@ -40,3 +40,14 @@ test('leaving Scenes clears its highlight and its links line, and entering Scene
   const enter = main.match(/function enterScenes\(\) \{[\s\S]*?\n\}/)[0];
   assert.match(enter, /useScene\(/);
 });
+test('changing tab cancels a pending slope sweep, so the sweep cannot render the hidden tone page', () => {
+  const show = main.match(/function show\(t, at\) \{[\s\S]*?\n\}/)[0];
+  assert.match(show, /clearTimeout\(S\.slopeTimer\); S\.slopeKey = '';[\s\S]*tab = t;/);
+});
+test('Learn\'s site link switches tab in place, and a modified click still opens a new tab', () => {
+  assert.match(main, /\$\('lFoot'\)\.addEventListener\('click', \(e\) => \{[^\n]*a\[href="\?tab=site"\][^\n]*e\.ctrlKey \|\| e\.metaKey \|\| e\.shiftKey[^\n]*e\.preventDefault\(\); show\('site'\);/);
+});
+test('the uplink plan says products, not sidebands, which Learn never teaches', () => {
+  assert.doesNotMatch(main, /sideband/i);
+  assert.doesNotMatch(readFileSync(new URL('../src/plots.js', import.meta.url), 'utf8'), /'Other sideband'/);
+});

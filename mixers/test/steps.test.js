@@ -89,7 +89,7 @@ test('learnView reads the chain, the view and the products', () => {
 const PINNED = {
   carrier: ['3950 MHz', '3.7 to 4.2 GHz', '950 to 2150 MHz', '3000 MHz', '200 MHz'],
   lo: ['2800 MHz', '2500 MHz'],
-  sumdiff: ['1150 MHz', '6750 MHz', '100 MHz'],
+  sumdiff: ['1150 MHz', '6750 MHz', '100 MHz', '3950 MHz'],
   loss: ['6.9 dB', '−10 dBm', '−20 dBm', '10 dB'],
   filter: ['−97.4 dBm', '80 dB', '−58.6 dBc', '2·LO − F1'],
   if: ['3500 MHz', '450 MHz', '950 and 2150 MHz'],
@@ -166,6 +166,24 @@ test('step 7 passes once the image reaches 0 dBc, not one slider step short', ()
   assert.equal(passes('image', { imageOn: true, imageDbm: -15 }), false);
   assert.equal(passes('image', { imageOn: true, imageDbm: -19.5 }), false);
   assert.equal(passes('image', { imageOn: false, imageDbm: -10 }), false);
+});
+// The checks are one-sided, so the learner can go past the asked value. Each reading names the level it belongs to.
+test('steps 7, 10 and 12 tie each stated reading to its level', () => {
+  assert.match(by('image').after, /^At −10 dBm the image reached 0 dBc/);
+  assert.match(by('ip3').after, /from −20 dBm to −10 dBm the tones rose 9\.9 dB/);
+  assert.match(by('ip3').after, /at −10 dBm Third-order IM reads −50\.1 dBc/);
+  assert.match(by('lodrive').after, /^At −3 dBm of LO drive, Actual gain reads −11\.4 dB/);
+  assert.match(by('lodrive').after, /Input IP3 reads 5\.0 dBm/);
+  assert.doesNotMatch(by('lodrive').after, /\bnow\b/);
+});
+test('steps 5 and 7 name the legend item they show', () => {
+  assert.match(textOf('filter'), /In the legend under the spectrum, Other spur marks/);
+  assert.match(textOf('image'), /In the legend under the spectrum, Image marks/);
+});
+test('step 3 says to keep the LO below F1, where the products move in opposite directions', () => {
+  assert.match(by('sumdiff').do, /Keep LO frequency below F1/);
+  assert.equal(passes('sumdiff', { loMHz: 3800 }), true);
+  assert.equal(passes('sumdiff', { loMHz: 5150 }), false); // above about 5100 MHz both products rise
 });
 test('step 8 passes through Single-balanced, not on Single-balanced alone', () => {
   const balanced = arrive(by('leakage'), { mixerType: 'balanced' });

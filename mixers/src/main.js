@@ -63,7 +63,7 @@ function renderPlan() {
   if (r.scene.noImage) {
     const other = p.product === 'sum' ? Math.abs(p.loMHz - p.rfMHz) : p.loMHz + p.rfMHz;
     drawPlan($('plan'), { rf: p.rfMHz, lo: p.loMHz, out, image: other, product: p.product, mode: 'upconvert' });
-    $('planText').textContent = `The mixer makes two sidebands: the wanted one at ${f(out)} MHz and another at ${f(other)} MHz. An upconverter's input carries only the modem IF, so the concern here is the other sideband. The band filter after the mixer removes it and the LO before the HPA.${flip}`;
+    $('planText').textContent = `The mixer makes two main products, the wanted one at ${f(out)} MHz and another at ${f(other)} MHz. An upconverter's input carries only the modem IF, so the concern here is the other product. The band filter after the mixer removes it and the LO before the HPA.${flip}`;
     return;
   }
   if (p.rfMHz === p.loMHz || (p.product === 'rfMinusLo' && p.rfMHz === 2 * p.loMHz)) {
@@ -364,6 +364,7 @@ function show(t, at) {
   if (t === tab) return;
   if (tab === 'scenes') leaveScenes();
   if (tab === 'site') site.leave();
+  clearTimeout(S.slopeTimer); S.slopeKey = ''; // a sweep left pending would render the tone page under the new tab
   suite.spotlight(); // the tab being entered marks its own
   tab = t;
   document.body.dataset.tab = t;
@@ -417,6 +418,8 @@ function wire() {
     return b;
   }));
   for (const t of TABS) $(`tab-${t}`).addEventListener('click', () => show(t));
+  // Step 16's site link switches tab in place, so Learn keeps its step. A modified click still opens a new tab.
+  $('lFoot').addEventListener('click', (e) => { if (!e.target.closest('a[href="?tab=site"]') || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); show('site'); });
   $('legend').append(...Object.entries(KINDS).map(([kind, k]) => {
     const span = document.createElement('span'), i = document.createElement('i');
     span.dataset.row = `legend:${kind}`;

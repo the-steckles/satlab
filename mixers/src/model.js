@@ -22,7 +22,7 @@ export const SCENES = {
     stages: [
       { id: 'ifAmp', type: 'amp', name: 'IF amp', gainDb: 20, oip3Dbm: 25, nfDb: 4, about: 'Raises the modem signal to the level the mixer needs.' },
       { id: 'mixer', type: 'mixer', name: 'BUC mixer', excessLossDb: 3, iip3Dbm: 15, about: 'The block upconverter (BUC) mixer moves the L-band IF to the Ku-band uplink frequency.' },
-      { id: 'rfFilter', type: 'filter', name: 'Tx band filter', kind: 'bp', center: 'wanted', bwMHz: 500, poles: 5, lossDb: 1, about: 'Keeps the wanted sideband and blocks the LO and other sideband before the high-power amplifier.' },
+      { id: 'rfFilter', type: 'filter', name: 'Tx band filter', kind: 'bp', center: 'wanted', bwMHz: 500, poles: 5, lossDb: 1, about: 'Keeps the wanted product and blocks the LO and the other product before the high-power amplifier.' },
       { id: 'hpa', type: 'amp', name: 'HPA', gainDb: 55, oip3Dbm: 60, nfDb: 8, about: 'The high-power amplifier drives the antenna. Near its maximum output it compresses and creates intermodulation.' },
     ],
   },
