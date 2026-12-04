@@ -94,7 +94,7 @@ test('step 5: an ASR-9 against an ASR-11, with the three states and the outage l
   assert.ok(t.includes(`${Math.round(radarOutage(radar).dwellMs)} ms`), t);
   assert.ok(t.includes(outage.text), t);
   assert.match(t, /ASR-11/);
-  assert.match(t, /harder for the FEC to ride through/);
+  assert.match(t, /harder for the receiver's error correction to ride through/);
   assert.ok(t.includes(fmt(r.runs[`main:${radar.id}`].stages[0].inDbm)) && t.includes(fmt(r.runs[`side:${radar.id}`].stages[0].inDbm)), t);
 });
 
@@ -109,6 +109,15 @@ test('step 6: two interferers make an in-band third-order product that fails the
     assert.ok(siteResults(alone).verdict.pass, `${i.id} alone passes`);
   }
   assert.ok(t.includes(fmt(row(r, 'c2').iDbm)) && t.includes(fmt(row(r, 'c2').marginDb)), t);
+});
+
+test('the site says Need column and error correction, not FEC, and the trap fields carry notes', () => {
+  assert.match(textOf(0), /the value in the Need column/);
+  SITE_LESSONS.forEach((_, i) => assert.doesNotMatch(textOf(i), /the FEC/, `step ${i + 1}`));
+  const strings = stringsOf(ui);
+  assert.ok(!strings.some((s) => s.includes('the FEC')), 'ui.js says the FEC');
+  for (const note of ['Polarization loss: how much weaker', 'Crest factor: how far the interferer’s peaks', 'PRF, the pulse repetition frequency:', 'PRF is pulses per second.'])
+    assert.ok(strings.some((s) => s.includes(note)), note);
 });
 
 test('every new glossary term has a definition that follows the writing rules', () => {

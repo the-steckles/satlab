@@ -33,19 +33,23 @@ const filtered = (site) => ({ ...nextDoor(site), preFilter: 'band40' });
 export const SITE_LESSONS = [
   {
     title: 'A clean site',
+    introduces: ['c-n-i', 'link-margin', 'lock-state'],
+    uses: ['lna', 'p1db', 'compression', 'carrier', 'cn', 'frequency-conversion'],
     stage: 'lna',
     show: ['siteChainBox', 'siteCarrierBox'],
     set: (site) => site,
     text: ({ site, results }) => {
       const L = results.runs.clear.stages[0], rows = results.runs.clear.carriers;
       return `This receive site has a ${fmt(site.dish.diameterM)} m dish, a feed, an LNA, a cable and a downconverter, shown left to right in the C-band site chain box. `
-        + `Three satellite carriers arrive with nothing else on the air. The Carriers table compares each carrier's C/(N+I) with the Es/N0 the MODCOD needs. `
+        + `Three satellite carriers arrive with nothing else on the air. The Carriers table compares each carrier's C/(N+I) with the value in the Need column, which is what that carrier's MODCOD (the carrier's modulation and coding setting) needs to decode cleanly. `
         + `Carrier ${rows.map((c) => `${c.id} has ${fmt(c.marginDb)} dB of margin`).join(', ')}, so ${allLocked(results) ? 'every carrier is Locked' : 'not every carrier is Locked'}. `
         + `The LNA input is ${fmt(L.inDbm)} dBm, ${vsP1(L)}, so the LNA is far from compression.`;
     },
   },
   {
     title: 'A 5G macro cell next door',
+    introduces: ['desensitization', 'spectral-regrowth'],
+    uses: ['spur', 'noise-figure', 'lna', 'p1db', 'gain', 'compression', 'cn', 'c-n-i', 'intermodulation', 'link-margin', 'lock-state'],
     stage: 'lna',
     show: ['siteChainBox', 'siteStage', 'siteCarrierBox'],
     set: nextDoor,
@@ -64,6 +68,8 @@ export const SITE_LESSONS = [
   },
   {
     title: 'Add the 4000 to 4200 MHz filter',
+    introduces: [],
+    uses: ['filter', 'insertion-loss', 'noise-floor', 'lna', 'p1db', 'link-margin'],
     stage: 'pre',
     show: ['sitePreFilter', 'siteStage', 'siteCarrierBox'],
     set: filtered,
@@ -80,6 +86,8 @@ export const SITE_LESSONS = [
   },
   {
     title: 'Emission no site filter can remove',
+    introduces: ['out-of-band-emission'],
+    uses: ['filter', 'lna', 'carrier', 'link-margin', 'lock-state'],
     stage: 'lna',
     show: ['siteInterfererBox', 'siteCarrierBox', 'siteRejectionBox'],
     set: (site) => {
@@ -97,6 +105,8 @@ export const SITE_LESSONS = [
   },
   {
     title: 'An airport radar sweeping past',
+    introduces: ['radar-time-states', 'duty-cycle'],
+    uses: ['main-lobe', 'side-lobe', 'lna', 'p1db', 'gain', 'lock-state', 'link-margin'],
     stage: 'lna',
     show: ['siteTabsBox', 'siteCarrierBox'],
     set: (site) => add(site, 'asr9', 1, { distanceM: 700, heightM: 15 }),
@@ -112,15 +122,17 @@ export const SITE_LESSONS = [
         + `Between pulses the radar sends nothing. During a side-lobe pulse the LNA input reaches ${fmt(side.inDbm)} dBm, and ${allLocked(results, sideKey) ? 'every carrier stays Locked' : 'not every carrier stays Locked'}. `
         + `For about ${Math.round(o.dwellMs)} ms per sweep the main beam points at the dish, and the LNA input reaches ${fmt(main.inDbm)} dBm, ${vsP1(main)}. `
         + `The LNA gain collapses, noise from later stages takes over, and the Outage column in the Carriers table reads "${out ? out.text : 'None'}". `
-        + `The site still ${results.verdict.pass ? 'passes' : 'fails'}, because a main-beam pass never fails the site. The model treats each state as steady, which is pessimistic for a short pulse that the FEC can often ride through. `
+        + `The site still ${results.verdict.pass ? 'passes' : 'fails'}, because a main-beam pass never fails the site. The model treats each state as steady, which is pessimistic for a short pulse that the receiver's error correction can often ride through. `
         + `An ASR-11 in the same place peaks ${fmt(r9.peakEirpDbm - r11.peakEirpDbm)} dB lower, so the ASR-11 main beam leaves ${altMain.id} ${RECEIVER_NAMES[altMain.state]} with ${fmt(altMain.marginDb)} dB of margin. `
         + `But the long ASR-11 pulse lasts ${longUs} µs against ${r9.pulseUs} µs, so ASR-11 pulses fill ${pctText(duty11)} of the time against ${pctText(duty(r9))} for the ASR-9. `
-        + 'A long ASR-11 pulse wipes out many more symbols in a row, so a long pulse is much harder for the FEC to ride through. The model treats every pulse as steady, so the tables do not show that difference. '
+        + "A long ASR-11 pulse wipes out many more symbols in a row, so a long pulse is much harder for the receiver's error correction to ride through. The model treats every pulse as steady, so the tables do not show that difference. "
         + `To see the ASR-11 tables, remove the ASR-9 in the Interferers section, add an ASR-11, and set the ASR-11 distance to ${fmt(r9.distanceM, 0)} m and height to ${fmt(r9.heightM, 0)} m.`;
     },
   },
   {
     title: 'Two cells make an in-band product',
+    introduces: [],
+    uses: ['intermodulation', 'two-tone-test', 'ip3', 'lna', 'filter', 'link-margin', 'lock-state'],
     stage: 'lna',
     show: ['siteProductBox', 'siteCarrierBox', 'siteRejectionBox'],
     set: (site) => add(add(site, 'macro5g', 1, { distanceM: 8000 }), 'macro5g', 2, { distanceM: 8000, fMHz: 3925 }),

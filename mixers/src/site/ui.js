@@ -54,10 +54,16 @@ const BY_TYPE = {
     ['pulse2Us', 'Second pulse (µs), 0 for none'], ['pulse2OffsetMHz', 'Second pulse offset (MHz)'], ['pulse2BwMHz', 'Second pulse bandwidth (MHz)']],
   cw: [['towardSiteDb', 'Gain toward the site (dB)']],
 };
-const PRE_FIELDS = [['lossDb', 'Insertion loss (dB)'], ['stopDb', 'Stopband limit (dB below the passband)'], ['rejectionDb', 'Rejection at 3980 MHz (dB)']];
+// Fields whose names trap a newcomer, each with a note under the field. Crest factor links to the glossary.
+const FIELD_NOTES = {
+  polLossDb: 'Polarization loss: how much weaker the interferer arrives because the interferer’s waves are turned at a different angle from the dish’s feed.',
+  crestDb: 'Crest factor: how far the interferer’s peaks rise above the interferer’s average power.',
+  prfHz: 'PRF, the pulse repetition frequency: how many pulses the radar sends each second.',
+};
+const PRE_FIELDS =[['lossDb', 'Insertion loss (dB)'], ['stopDb', 'Stopband limit (dB below the passband)'], ['rejectionDb', 'Rejection at 3980 MHz (dB)']];
 const OIP3_NOTE = 'Real parts seldom have OIP3 this far from P1dB + 10 dB.';
 const OOBE_TEXT = 'A filter at your site can’t fix this. Out-of-band emission from a 5G transmitter lands inside your receive band, so the emission must be reduced at the source.';
-const STATE_RULE = 'Locked needs at least 1 dB of margin. Marginal is 0 to 1 dB. Below the need the FEC fails. Below −3 dB the demodulator loses the carrier.';
+const STATE_RULE = "Locked needs at least 1 dB of margin. Marginal is 0 to 1 dB. Below the need, the receiver's error correction fails. Below −3 dB the demodulator loses the carrier.";
 
 const getPath = (o, path) => path.split('.').reduce((x, k) => x[k], o);
 
@@ -273,7 +279,7 @@ export function mountSite({ suite, onLessonChange }) {
     const named = (e) => `${e.text}, ${statePhrase(e.state)}`;
     const why = (e) => (e.kind === 'main'
       ? `The ${names.get(e.radars[0])} main beam passes for about ${fmt(e.dwellMs, 0)} ms = beamwidth ÷ 360 × scan period, once every scan period ÷ share of rotations that sweep the dish = ${fmt(e.everyS)} s.`
-      : `${pickName(e.state)}: overlap share = duty × duty × beam shares = ${pctText(e.share)}. Overlaps per second = PRF × PRF × (pulse + pulse) × beam shares = ${e.perS.toPrecision(3)}. `
+      : `${pickName(e.state)}: overlap share = duty × duty × beam shares = ${pctText(e.share)}. Overlaps per second = PRF × PRF × (pulse + pulse) × beam shares = ${e.perS.toPrecision(3)}. PRF is pulses per second. `
         + `Each lasts pulse × pulse ÷ (pulse + pulse) = ${fmt(e.us, 2)} µs. A beam share is the main-beam share of time for a main beam, and 1 minus that for a side lobe. Assumption: the pulse timings and rotations drift past each other.`);
     // Most frequent first, and only three in the cell, so a crowded site stays readable. The formula lists them all.
     const rate = (e) => (e.kind === 'main' ? 1 / e.everyS : e.perS);
@@ -352,7 +358,13 @@ export function mountSite({ suite, onLessonChange }) {
       remove.setAttribute('aria-label', `Remove ${names.get(i.id)}`);
       head.append(el('h3', names.get(i.id)), remove);
       const grid = el('div', undefined, 'siteFields');
-      grid.append(...[...COMMON, ...BY_TYPE[i.type]].map(([key, label]) => field(label, numInput(i, key, `interferer.${key}`, `${k0}.${key}`))));
+      grid.append(...[...COMMON, ...BY_TYPE[i.type]].flatMap(([key, label]) => {
+        const f = field(label, numInput(i, key, `interferer.${key}`, `${k0}.${key}`));
+        if (!FIELD_NOTES[key]) return [f];
+        const note = el('p', undefined, 'note');
+        suite.text(note, FIELD_NOTES[key]);
+        return [f, note];
+      }));
       const typed = el('input');
       Object.assign(typed, { type: 'checkbox', checked: i.feedDbm !== undefined });
       typed.dataset.k = `${k0}.typed`;
