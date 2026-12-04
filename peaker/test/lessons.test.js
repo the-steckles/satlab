@@ -70,12 +70,12 @@ test('steps 2 to 7 show the rows from the plan table', () => {
 
 test('steps 2 to 7 carry their concept tags', () => {
   assert.deepEqual(STEPS.slice(1, 7).map((s) => [s.introduces, s.uses]), [
-    [['geostationary-orbit'], ['satellite-relay', 'beacon']],
+    [['geostationary-orbit'], []],
     [['look-angles'], ['geostationary-orbit']],
     [[], ['look-angles', 'beacon', 'noise-floor', 'cn', 'rbw']],
     [['antenna-gain'], ['beacon', 'look-angles']],
     [['beamwidth', 'main-lobe'], ['antenna-gain', 'look-angles', 'beacon']],
-    [['pointing-loss'], ['main-lobe', 'beamwidth', 'beacon', 'look-angles']],
+    [['pointing-loss'], ['beacon', 'look-angles']],
   ]);
 });
 
@@ -136,7 +136,7 @@ test('the step texts say what the stand-in rulings ask', () => {
   assert.match(t('beam', 'do'), /cos\(elevation\)/);
   assert.match(t('loss', 'what'), /match Predicted Az and Predicted El, yet the beacon is still a few dB down/);
   assert.match(t('loss', 'what'), /about 0\.4° off/);
-  assert.match(t('loss', 'what'), /why we peak/);
+  assert.match(t('loss', 'what'), /why a real station must find the true direction/);
   assert.match(t('loss', 'do'), /lab-only/);
 });
 
@@ -194,12 +194,12 @@ test('steps 8 to 14 show the rows from the plan table', () => {
 
 test('steps 8 to 14 carry their concept tags', () => {
   assert.deepEqual(STEPS.slice(7).map((s) => [s.introduces, s.uses]), [
-    [['peaking'], ['pointing-loss', 'beamwidth', 'look-angles']],
-    [['side-lobe'], ['main-lobe', 'pointing-loss', 'peaking']],
-    [[], ['side-lobe', 'main-lobe', 'peaking']],
+    [['peaking'], ['beamwidth', 'beacon', 'look-angles']],
+    [['side-lobe'], ['main-lobe', 'beacon']],
+    [[], ['side-lobe', 'main-lobe', 'peaking', 'beacon']],
     [['auto-peak'], ['peaking', 'main-lobe', 'side-lobe', 'beamwidth']],
-    [['inclined-orbit'], ['geostationary-orbit', 'beamwidth', 'pointing-loss', 'peaking']],
-    [['program-track'], ['inclined-orbit', 'look-angles', 'pointing-loss']],
+    [['inclined-orbit'], ['geostationary-orbit', 'beamwidth', 'main-lobe', 'look-angles', 'beacon']],
+    [['program-track'], ['inclined-orbit', 'look-angles', 'peaking', 'auto-peak', 'beacon']],
     [['step-track'], ['inclined-orbit', 'peaking', 'program-track', 'auto-peak']],
   ]);
 });

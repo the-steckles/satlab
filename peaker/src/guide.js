@@ -1,7 +1,7 @@
 // A first task that follows the field procedure and checks each step from the live readings.
 export const GUIDE = [
   { title: 'Find the signal', text: 'Jog the antenna, or press Go to predicted, until the beacon rises out of the noise on the analyzer. This step completes at 6 dB C/N.', introduces: [], uses: ['beacon', 'look-angles', 'noise-floor', 'cn'] },
-  { title: 'Confirm the main lobe', text: 'A side lobe also looks like a peak. Compare Beacon level with Expected on-axis. The main lobe reads within 8 dB of it. If you do not trust the expected level, scan across the peak: the main lobe is the strongest, with weaker, roughly matching lobes on both sides.', introduces: [], uses: ['main-lobe', 'side-lobe', 'pointing-loss'] },
+  { title: 'Confirm the main lobe', text: 'A side lobe also looks like a peak. Compare Beacon level with Expected on-axis. The main lobe reads within 8 dB of it. If you do not trust the expected level, scan across the peak: the main lobe is the strongest, with weaker, roughly matching lobes on both sides.', introduces: [], uses: ['main-lobe', 'side-lobe'] },
   { title: 'Peak it', text: 'Move in small steps on one axis at a time, or press Auto-peak. This step completes within 1 dB of the expected level.', introduces: [], uses: ['peaking', 'auto-peak'] },
   { title: 'Keep it peaked', text: 'Satellites drift, and inclined ones trace a daily figure-8. Start Step-track. Or, on an inclined satellite with Program track on, raise Simulation speed until the Fixed dish reading falls at least 1 dB behind your live level.', introduces: [], uses: ['step-track', 'program-track', 'inclined-orbit'] },
 ];
