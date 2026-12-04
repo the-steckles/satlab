@@ -178,6 +178,16 @@ const PHASE_NAMES = { search: 'Search', measure: 'Measuring', hold: 'Holding' };
 const wrapDelta = (a) => ((a + 540) % 360) - 180;
 
 // Three stacked lanes with their own scales, because az, el and dBm are not comparable.
+// The five time labels under Pointing history. Minute labels are wider, so every other one is left out to keep them apart.
+export function historyLabels(windowS) {
+  const minutes = windowS >= 120;
+  return [0, 1, 2, 3, 4].map((i) => {
+    const secs = windowS * (1 - i / 4);
+    if (minutes && i % 2) return '';
+    return secs ? `−${minutes ? `${secs / 60} min` : `${secs} s`}` : 'now';
+  });
+}
+
 export function drawHistory(canvas, { samples, windowS, nowMs, showSat, hoverX, cursorT = null }) {
   if (!canvas.clientWidth) return;
   const p = prepare(canvas);
@@ -248,11 +258,10 @@ export function drawHistory(canvas, { samples, windowS, nowMs, showSat, hoverX, 
   });
 
   ctx.fillStyle = C.axis;
-  for (let i = 0; i <= 4; i++) {
-    const secs = windowS * (1 - i / 4);
+  historyLabels(windowS).forEach((text, i) => {
     ctx.textAlign = i === 0 ? 'left' : i === 4 ? 'right' : 'center';
-    ctx.fillText(secs ? `−${secs >= 120 ? `${secs / 60} min` : `${secs} s`}` : 'now', left + ((right - left) * i) / 4, h - 9);
-  }
+    ctx.fillText(text, left + ((right - left) * i) / 4, h - 9);
+  });
 
   if (cursorT !== null && x(cursorT) >= left && x(cursorT) <= right) {
     ctx.strokeStyle = C.marker;
@@ -313,7 +322,7 @@ function drawSearchMap(ctx, w, h, info) {
   if (info.phase === 'search') ring(info.path[info.index], C.marker, 5);
   ctx.fillStyle = C.axis;
   ctx.textAlign = 'center';
-  ctx.fillText('Search map: brighter is stronger, orange ring is best so far', w / 2, h - 3);
+  ctx.fillText(fitCaption(['Search map: brighter is stronger, orange ring is best so far', 'Brighter is stronger, orange ring is best', 'Orange ring is best'], (s) => ctx.measureText(s).width, w - 4), w / 2, h - 3);
 }
 
 function drawFit(ctx, x0, w, h, title, fit, partial, step, mark = -1) {
@@ -384,7 +393,23 @@ export function drawExplainer(canvas, info) {
   drawFit(ctx, w / 2, w / 2, h, 'Elevation fit', fits.el, live && axis === 'el' ? samples : null, step, mark('el'));
 }
 
-export function drawPattern(canvas, { diameterM, freqHz, beamwidth, offAxis }) {
+// Which of the label centers xs to draw, left to right, so no two labels of width w touch. The last one always shows.
+export function spacedLabels(xs, w) {
+  const out = [];
+  for (let i = 0; i < xs.length; i++) {
+    if (out.length && xs[i] - xs[out.at(-1)] < w) {
+      if (i < xs.length - 1) continue;
+      out.pop(); // the end label wins over the one before it
+    }
+    out.push(i);
+  }
+  return out;
+}
+
+// The first caption that fits the width, or the last one.
+export const fitCaption = (captions, measure, w) => captions.find((c) => measure(c) <= w) ?? captions.at(-1);
+
+export function drawPattern(canvas, { diameterM, freqHz, beamwidth, offAxis, envelope = true }) {
   const p = prepare(canvas);
   const { ctx, pw, ph } = p;
   const peak = peakGainDbi(diameterM, freqHz);
@@ -400,7 +425,9 @@ export function drawPattern(canvas, { diameterM, freqHz, beamwidth, offAxis }) {
   for (let g = bottom; g <= top; g += 20) { ctx.moveTo(M.l, y(g)); ctx.lineTo(M.l + pw, y(g)); ctx.fillText(`${g}`, M.l - 6, y(g) + 4); }
   ctx.stroke();
   ctx.textAlign = 'center';
-  for (const t of [-maxDeg, -maxDeg / 2, 0, maxDeg / 2, maxDeg]) ctx.fillText(`${t.toFixed(2)}°`, Math.max(M.l + 18, Math.min(M.l + pw - 18, x(t))), p.h - 9);
+  const ticks = [-maxDeg, -maxDeg / 2, 0, maxDeg / 2, maxDeg], xs = ticks.map((t) => Math.max(M.l + 18, Math.min(M.l + pw - 18, x(t))));
+  const labelW = Math.max(...ticks.map((t) => ctx.measureText(`${t.toFixed(2)}°`).width)) + 6;
+  for (const i of spacedLabels(xs, labelW)) ctx.fillText(`${ticks[i].toFixed(2)}°`, xs[i], p.h - 9);
   ctx.save();
   ctx.translate(13, M.t + ph / 2);
   ctx.rotate(-Math.PI / 2);
@@ -420,7 +447,7 @@ export function drawPattern(canvas, { diameterM, freqHz, beamwidth, offAxis }) {
   }
   ctx.stroke();
   const start = envelopeStartDeg(diameterM, freqHz);
-  if (start < maxDeg) {
+  if (envelope && start < maxDeg) {
     ctx.strokeStyle = C.env;
     ctx.setLineDash([4, 3]);
     for (const side of [-1, 1]) {
@@ -442,11 +469,14 @@ export function drawPattern(canvas, { diameterM, freqHz, beamwidth, offAxis }) {
 }
 
 // The satellite's daily path on an equal-angle plot, so the beam is drawn as a true circle.
-export function drawMotion(canvas, { rows, beamDeg, antenna, sat }) {
+// Half the plot's width in degrees: the farthest the satellite swings from its average plus the beam's radius, so a dish on the path keeps its whole circle in view.
+export const motionReach = (rows, beamDeg) => Math.max(beamDeg * 0.75, Math.max(...rows.map((r) => Math.hypot(r.x, r.y))) + beamDeg / 2) * 1.1;
+
+export function drawMotion(canvas, { rows, beamDeg, antenna, sat, showBeam = true }) {
   if (!canvas.clientWidth) return;
   const { ctx, w, h } = prepare(canvas);
   const pad = { l: 44, r: 10, t: 8, b: 30 }, pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
-  const reach = Math.max(beamDeg * 0.75, ...rows.map((r) => Math.max(Math.abs(r.x), Math.abs(r.y)))) * 1.15;
+  const reach = motionReach(rows, beamDeg);
   const scale = Math.min(pw, ph) / (2 * reach), cx = pad.l + pw / 2, cy = pad.t + ph / 2;
   const X = (v) => cx + v * scale, Y = (v) => cy - v * scale;
   const tick = reach > 2 ? 1 : reach > 0.8 ? 0.5 : reach > 0.3 ? 0.2 : 0.1;
@@ -489,8 +519,10 @@ export function drawMotion(canvas, { rows, beamDeg, antenna, sat }) {
   ctx.beginPath();
   rows.forEach((r, i) => { if (i) ctx.lineTo(X(r.x), Y(r.y)); else ctx.moveTo(X(r.x), Y(r.y)); });
   ctx.stroke();
-  ctx.strokeStyle = C.hold;
-  ctx.beginPath(); ctx.arc(X(antenna.x), Y(antenna.y), (beamDeg / 2) * scale, 0, Math.PI * 2); ctx.stroke();
+  if (showBeam) {
+    ctx.strokeStyle = C.hold;
+    ctx.beginPath(); ctx.arc(X(antenna.x), Y(antenna.y), (beamDeg / 2) * scale, 0, Math.PI * 2); ctx.stroke();
+  }
   ctx.fillStyle = C.trace;
   ctx.strokeStyle = C.bg;
   ctx.beginPath(); ctx.arc(X(sat.x), Y(sat.y), 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();

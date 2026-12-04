@@ -15,7 +15,7 @@
   .home { font-size:13px; text-decoration:none; }
   header span { color:var(--muted); font-size:12px; }
   main { display:grid; grid-template-columns:300px minmax(0,1fr) 320px; gap:10px; padding:10px; height:calc(100vh - 46px); min-height:950px; }
-  #rbwWarn { grid-column:1 / -1; }
+  .plotbar .note { grid-column:1 / -1; margin:0; }
   .col { display:flex; flex-direction:column; gap:10px; min-height:0; overflow-y:auto; }
   section { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px; }
   h2 { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 8px; }
@@ -36,10 +36,11 @@
   .plots { min-width:0; }
   .plots section { display:flex; flex-direction:column; min-height:0; }
   #specWrap { flex:3; } #wfWrap { flex:2; }
+  #waterfall { min-height:140px; } /* room for the rotated Time label and three time ticks */
   canvas { display:block; width:100%; flex:1; min-height:0; border-radius:3px; }
   #patternPlot { height:190px; flex:none; }
   #motionPlot { height:220px; flex:none; }
-  .plots section.plotbar { display:grid; flex:none; grid-template-columns:repeat(5,minmax(0,1fr)) auto; gap:8px; align-items:end; }
+  .plots section.plotbar { display:grid; flex:none; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:8px; align-items:end; }
   .plotbar label { margin:0; }
   .plotbar button { width:auto; }
   .readout { display:grid; grid-template-columns:1fr auto; gap:3px 10px; font:12px ui-monospace, Consolas, monospace; }
@@ -57,8 +58,8 @@
   #dock .dockActions { display:flex; gap:4px; margin-top:2px; }
   #dock .dockActions button { flex:1; width:auto; margin:0; min-height:32px; padding:2px 4px; font:12px system-ui, "Segoe UI", sans-serif; }
   #status { min-height:20px; font-size:13px; margin:0; }
-  #learn { flex:none; }
-  #learn summary { cursor:pointer; color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.08em; padding:2px 0 6px; }
+  #howItWorks { flex:none; }
+  #howItWorks summary { cursor:pointer; color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.08em; padding:2px 0 6px; }
   .learnGrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.35fr); gap:10px; height:410px; }
   .learnGrid section { min-height:0; }
   #ctlSteps { display:flex; flex-wrap:wrap; gap:4px; list-style:none; margin:0 0 6px; padding:0; }
@@ -72,7 +73,7 @@
   #reviewPos { font:11px ui-monospace, Consolas, monospace; color:var(--muted); min-width:58px; text-align:right; white-space:nowrap; }
   #ctlTitle { font-size:13px; margin:0 0 3px; }
   #ctlText { font-size:12px; line-height:1.35; color:var(--muted); margin:0 0 6px; }
-  .histHead { display:flex; align-items:center; gap:10px; margin-bottom:4px; }
+  .histHead { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; margin-bottom:4px; }
   .histHead h2 { margin:0; }
   .histHead label { margin:0 0 0 auto; display:flex; align-items:center; gap:5px; }
   .histHead select { width:auto; margin:0; padding:2px 4px; }
@@ -83,12 +84,13 @@
   #banner button { width:auto; margin-left:8px; }
   a { color:var(--accent); }
   .note { font-size:12px; color:var(--muted); margin:6px 0 0; }
-  @media (max-width: 1180px) { main { grid-template-columns:1fr; height:auto; padding:10px 16px; } .col { overflow:visible; } #specWrap { height:360px; flex:none; } #wfWrap { height:280px; flex:none; } .plots section.plotbar { grid-template-columns:repeat(2,minmax(0,1fr)); } .plotbar button { width:100%; } .learnGrid { grid-template-columns:minmax(0,1fr); height:auto; } #explainPlot { height:180px; flex:none; } #history { height:300px; flex:none; } .histHead { flex-wrap:wrap; } }
+  @media (max-width: 1180px) { main { grid-template-columns:1fr; height:auto; min-height:0; padding:10px 16px; } main > .col { height:auto; min-height:0; } .col { overflow:visible; } #specWrap { height:360px; flex:none; } #wfWrap { height:280px; flex:none; } .plots section.plotbar { grid-template-columns:repeat(2,minmax(0,1fr)); } .plotbar button { width:100%; } .learnGrid { grid-template-columns:minmax(0,1fr); height:auto; } #explainPlot { height:180px; flex:none; } #history { height:300px; flex:none; } .histHead { flex-wrap:wrap; } }
   #dock { display:none; }
   /* Touch layout: keep the jog pad and live signal on screen while the spectrum scrolls under them. */
   @media (max-width: 700px), (max-width: 1180px) and (pointer: coarse) {
     :root { --jogRow:44px; --dock:calc(var(--jogRow) * 3 + 20px + env(safe-area-inset-bottom)); }
-    main { padding-bottom:calc(var(--dock) + 10px); }
+    /* Room for the dock only while the dock shows a row. In Learn, the dock waits for its rows. */
+    body:not([data-tab=learn]) main, body[data-tab=learn]:has(#dock .shown) main { padding-bottom:calc(var(--dock) + 10px); }
     #specWrap { height:min(360px, calc(100dvh - var(--dock) - 20px)); }
     input:not([type=checkbox]):not([type=range]), select { font-size:16px; }
     #dock { display:flex; flex-direction:column; justify-content:center; gap:2px; position:fixed; z-index:20; left:0; right:0; bottom:0; height:var(--dock); padding:6px 176px calc(6px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background:var(--panel); border-top:1px solid var(--line); font:12px ui-monospace, Consolas, monospace; color:var(--muted); }
@@ -106,18 +108,59 @@
     #history { touch-action:pan-y; }
   }
   @media (max-height: 500px) and (pointer: coarse) { :root { --jogRow:34px; } }
+  #tabs { display:flex; gap:4px; align-self:center; }
+  #tabs button { width:auto; margin:0; padding:3px 12px; }
+  #tabs button[aria-pressed=true] { background:var(--accent); color:#06231d; border-color:var(--accent); font-weight:600; }
+  /* Learn shows only the rows its steps have introduced. A box with nothing shown goes too. */
+  body[data-tab=learn] [data-row]:not(.shown) { display:none !important; }
+  body[data-tab=learn] :is(section, details, #dock):not(.shown):not(:has(.shown)) { display:none !important; }
+  #lessonRow { margin:10px 10px 0; height:196px; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:7px 14px; }
+  body:not([data-tab=learn]) #lessonRow { display:none; }
+  body[data-tab=learn] main { height:calc(100vh - 46px - 206px); }
+  /* Learn hides the waterfall, so the spectrum would fill the column and push the bar under it off the screen. */
+  @media (min-width: 1181px) { body[data-tab=learn] #specWrap { flex:none; } body[data-tab=learn] #spectrum { flex:none; height:300px; } }
+  /* One column: a column with nothing shown goes too. */
+  @media (max-width: 1180px) { body[data-tab=learn] main > .col:not(:has(.shown)) { display:none; } }
+  #learnBox { height:100%; display:flex; align-items:flex-start; gap:14px; font-size:13px; line-height:1.3; }
+  #lBody { flex:1; min-width:0; max-height:100%; overflow-y:auto; display:flex; flex-direction:column; gap:1px; }
+  #lBody > p { margin:0; }
+  #lAfterBox { color:var(--accent); }
+  #lFoot { min-height:19px; display:flex; align-items:center; gap:8px; color:var(--accent); }
+  #lFoot > button { width:auto; padding:0 8px; font-size:12px; }
+  #lBtns { flex:none; display:flex; gap:6px; }
+  #lBtns button { width:auto; margin:0; }
+  #lNext.ready { background:#1d6b4f; border-color:#2c9a73; }
+  button:disabled { opacity:.45; cursor:default; }
+  @media (max-width: 1180px) { #lessonRow { height:auto; margin:10px 16px 0; } body[data-tab=learn] main { height:auto; } #learnBox { flex-wrap:wrap; } #lBody { flex:1 1 100%; } }
 </style>
 </head>
-<body>
-<header><a href="/" class="home">SatLab</a><h1>Peaker</h1><span>Antenna pointing and peaking simulator</span></header>
+<body data-tab="learn">
+<header><a href="/" class="home">SatLab</a><h1>Peaker</h1><span>Antenna pointing and peaking simulator</span>
+  <div id="tabs" role="group" aria-label="Mode">
+    <button id="tab-learn" aria-pressed="true">Learn</button>
+    <button id="tab-pointing" aria-pressed="false">Pointing</button>
+  </div>
+</header>
+<div id="lessonRow">
+  <div id="learnBox">
+    <div id="lBody" aria-live="polite"><b id="lTitle"></b>
+      <p><b>What&rsquo;s happening:</b> <span id="lWhat"></span></p>
+      <p><b>Do:</b> <span id="lDo"></span></p>
+      <p id="lAfterBox" hidden><b>What happened:</b> <span id="lAfter"></span></p>
+      <div id="lFoot"></div></div>
+    <div id="lBtns"><button id="lRestart">Restart step</button><button id="lBack">Back</button><button id="lNext">Next</button></div>
+  </div>
+</div>
 <main>
   <div class="col">
-    <section id="guideBox">
-      <h2>Guided first task</h2>
+    <p class="note" id="pointingIntro" data-row="pointingIntro">Pointing first opens on the highest satellite with a published beacon, seen from the station in the Ground station box (Washington, DC to start). A new station keeps that satellite.</p>
+    <p class="note" id="pointingIntro2" data-row="pointingIntro">If the banner then says the satellite is below the horizon, set Preset back to Washington, DC, or type a satellite your station can see in Name or NORAD ID. A new satellite or station starts the experiments again, unless you are on the last one, which may ask for a new satellite.</p>
+    <section id="guideBox" data-row="experiments">
+      <h2>Experiments</h2>
       <ol id="guide"></ol>
       <p class="note" id="guideText"></p>
     </section>
-    <section>
+    <section data-row="satellite">
       <h2>Satellite</h2>
       <div class="picker">
         <label for="satSearch">Name or NORAD ID</label>
@@ -127,8 +170,11 @@
       <dl class="readout" style="margin-top:8px">
         <dt>NORAD</dt><dd id="rNorad">–</dd><dt>Orbit</dt><dd id="rOrbit">–</dd><dt>Elements</dt><dd id="rEpoch">–</dd>
       </dl>
+      <p class="note" id="nNorad" data-row="satellite">NORAD is the satellite&rsquo;s number in the public catalog of objects in orbit.</p>
+      <p class="note" id="nOrbit" data-row="satellite">Orbit: Inclined GEO (geostationary) is a geostationary orbit that has tilted, and the number is the tilt. Geostationary is an untilted one.</p>
+      <p class="note" id="nElements" data-row="satellite">Elements is the time of the orbit data that Predicted Az and Predicted El come from. On a real station, older orbit data predicts the satellite less well. This lab treats the orbit data as exact.</p>
     </section>
-    <section>
+    <section data-row="station">
       <h2>Ground station</h2>
       <label>Preset<select id="city"></select></label>
       <div class="three">
@@ -141,40 +187,42 @@
     <section>
       <h2>Antenna and beacon</h2>
       <div class="two">
-        <label>Dish diameter (m)<input id="dish" type="number" min="0.3" max="35" step="0.1" value="2.4" /></label>
-        <label>Band<select id="band"></select></label>
+        <label data-row="dish">Dish diameter (m)<input id="dish" type="number" min="0.3" max="35" step="0.1" value="2.4" /></label>
+        <label data-row="band">Band<select id="band"></select></label>
       </div>
-      <label>Beacon<select id="beacon"></select></label>
-      <p class="note" id="beaconSource"></p>
-      <p class="note warn" id="modelWarn" hidden></p>
+      <label data-row="beacon">Beacon<select id="beacon"></select></label>
+      <p class="note" id="beaconSource" data-row="beaconSource"></p>
+      <p class="note warn" id="modelWarn" data-row="modelWarn" hidden></p>
     </section>
-    <p class="note">Orbits: <a href="https://celestrak.org" target="_blank" rel="noreferrer">CelesTrak</a>. Beacons and transponders: <a href="http://frequencyplansatellites.altervista.org/" target="_blank" rel="noreferrer">Frequency Plan Satellites</a> and <a href="https://db.satnogs.org" target="_blank" rel="noreferrer">SatNOGS DB</a>. Signal levels are modeled.</p>
+    <p class="note" data-row="sources">Orbits: <a href="https://celestrak.org" target="_blank" rel="noreferrer">CelesTrak</a>. Beacons and transponders: <a href="http://frequencyplansatellites.altervista.org/" target="_blank" rel="noreferrer">Frequency Plan Satellites</a> and <a href="https://db.satnogs.org" target="_blank" rel="noreferrer">SatNOGS DB</a>. Signal levels are modeled.</p>
   </div>
 
   <div class="col plots">
     <div id="banner" role="status"><span id="bannerText"></span><button id="jumpPass" hidden>Jump to next pass</button></div>
-    <section id="specWrap">
+    <section id="specWrap" data-row="spectrum">
       <h2>Spectrum analyzer</h2>
       <canvas id="spectrum" role="img" aria-label="Spectrum analyzer trace of amplitude against frequency"></canvas>
     </section>
-    <section id="wfWrap">
+    <section id="wfWrap" data-row="waterfall">
       <h2>Waterfall</h2>
       <canvas id="waterfall" role="img" aria-label="Waterfall of signal power over frequency and time"></canvas>
+      <p class="note" id="nWaterfall" data-row="waterfall">Waterfall: the spectrum over the last few seconds, newest at the top.</p>
     </section>
     <section class="plotbar">
-      <label>Center (MHz)<input id="center" type="number" step="0.001" /></label>
-      <label>Span<select id="span"></select></label>
-      <label>RBW<select id="rbw"></select></label>
+      <label data-row="center">Center (MHz)<input id="center" type="number" step="0.001" /></label>
+      <label data-row="span">Span<select id="span"></select></label>
+      <label data-row="rbw">RBW<select id="rbw"></select></label>
       <p class="note" id="rbwWarn" hidden></p>
-      <label>Average<select id="avg"><option value="1">Off</option><option value="4" selected>4</option><option value="16">16</option><option value="64">64</option></select></label>
-      <label><span><input id="hold" type="checkbox" />Max hold</span><button id="clearHold">Clear</button></label>
-      <button id="recenter">Center beacon</button>
+      <label data-row="avg">Average<select id="avg"><option value="1">Off</option><option value="4" selected>4</option><option value="16">16</option><option value="64">64</option></select></label>
+      <label data-row="hold"><span><input id="hold" type="checkbox" />Max hold</span><button id="clearHold">Clear</button></label>
+      <button id="recenter" data-row="recenter">Center beacon</button>
+      <p class="note" id="nRecenter" data-row="recenter">Center beacon puts the beacon frequency back at Center.</p>
     </section>
-    <details id="learn" open>
+    <details id="howItWorks" open>
       <summary>How it works</summary>
       <div class="learnGrid">
         <section>
-          <div class="reviewBar" role="group" aria-label="Review recorded readings">
+          <div class="reviewBar" role="group" aria-label="Review recorded readings" data-row="review">
             <button id="pause">Pause</button>
             <button id="prevGroup" aria-label="Previous pass or cycle" title="Previous pass or cycle">|◀</button>
             <button id="prevStep" aria-label="Previous reading" title="Previous reading">◀</button>
@@ -183,19 +231,20 @@
             <button id="nextGroup" aria-label="Next pass or cycle" title="Next pass or cycle">▶|</button>
             <span id="reviewPos"></span>
           </div>
-          <ol id="ctlSteps" aria-label="Controller stages. Choose one to review it."></ol>
-          <h3 id="ctlTitle"></h3>
-          <p id="ctlText"></p>
-          <canvas id="explainPlot" role="img" aria-label="Live plot of the controller's search map or parabola fits"></canvas>
+          <p class="note" id="nReview" data-row="review">Pause freezes the lab so you can step back through a controller&rsquo;s readings with ◀ and ▶. Choosing a stage label also pauses. The arrow buttons don&rsquo;t move the dish until you press Resume.</p>
+          <ol id="ctlSteps" aria-label="Controller stages. Choose one to review it." data-row="stages"></ol>
+          <h3 id="ctlTitle" data-row="stages"></h3>
+          <p id="ctlText" data-row="stages"></p>
+          <canvas id="explainPlot" role="img" aria-label="Live plot of the controller's search map or parabola fits" data-row="stages"></canvas>
         </section>
-        <section>
+        <section data-row="history">
           <div class="histHead">
             <h2>Pointing history</h2>
             <span class="legend"><i style="background:#5f7df0"></i>Search <i style="background:#c9780f"></i>Measuring <i style="background:#0f9c7e"></i>Holding</span>
             <label>Window <select id="histWindow"><option value="30">30 s</option><option value="120">2 min</option><option value="600">10 min</option></select></label>
           </div>
           <canvas id="history" role="img" aria-label="Azimuth, elevation and beacon level over time"></canvas>
-          <p class="note" id="histNote">Reveal the offset to overlay the satellite's true position as a dashed line.</p>
+          <p class="note" id="histNote">Press Reveal offset to overlay the satellite's true position as a dashed line.</p>
         </section>
       </div>
     </details>
@@ -204,71 +253,78 @@
   <div class="col">
     <section>
       <h2>Beacon level</h2>
-      <div class="big" id="level" aria-live="off">–</div>
+      <div class="big" id="level" aria-live="off" data-row="level">–</div>
       <dl class="readout">
-        <dt>C/N in 3 kHz</dt><dd id="rCn">–</dd><dt>Expected on-axis</dt><dd id="rExpected">–</dd><dt>Fixed dish would read</dt><dd id="rFixed">–</dd><dt>Lobe check</dt><dd id="rLobe">–</dd>
+        <dt data-row="cn">C/N in 3 kHz</dt><dd id="rCn" data-row="cn">–</dd><dt data-row="expected">Expected on-axis</dt><dd id="rExpected" data-row="expected">–</dd><dt data-row="fixed">Fixed dish would read</dt><dd id="rFixed" data-row="fixed">–</dd><dt data-row="lobe">Lobe check</dt><dd id="rLobe" data-row="lobe">–</dd>
       </dl>
+      <p class="note" id="nCn" data-row="cn">C/N in 3 kHz is how far the beacon stands above the noise floor in the tracking receiver&rsquo;s own 3 kHz filter, not in the analyzer&rsquo;s RBW.</p>
+      <p class="note" id="nFixed" data-row="fixed">Fixed dish would read is the level a dish left still at your last peak would read now. That level shows what tracking saves.</p>
+      <p class="note" id="nLobe" data-row="lobe">Lobe check compares Beacon level with Expected on-axis: &ldquo;main lobe&rdquo; within 3 dB, &ldquo;main lobe, off peak&rdquo; within 8 dB, and &ldquo;side lobe or far off&rdquo; further down. Lobe check reads &ldquo;no signal&rdquo; when C/N in 3 kHz is below 3 dB.</p>
     </section>
     <section>
       <h2>Pointing</h2>
       <dl class="readout">
-        <dt>Azimuth</dt><dd id="rAz">–</dd><dt>Elevation</dt><dd id="rEl">–</dd>
-        <dt>True offset</dt><dd id="rOff">hidden</dd>
+        <dt data-row="azel">Azimuth</dt><dd id="rAz" data-row="azel">–</dd><dt data-row="azel">Elevation</dt><dd id="rEl" data-row="azel">–</dd>
+        <dt data-row="predicted">Predicted Az</dt><dd id="rPredAz" data-row="predicted">–</dd><dt data-row="predicted">Predicted El</dt><dd id="rPredEl" data-row="predicted">–</dd>
+        <dt data-row="offset">True offset</dt><dd id="rOff" data-row="offset">hidden</dd>
       </dl>
-      <div class="jog" aria-label="Jog antenna">
+      <p class="note" id="nOffset" data-row="offset">True offset stays hidden until you press Reveal offset, below the arrow buttons, because a real dish cannot know its own pointing error.</p>
+      <div class="jog" aria-label="Jog antenna" data-row="jog">
         <button id="up" aria-label="Elevation up">▲</button><button id="left" aria-label="Azimuth left">◀</button>
         <button id="right" aria-label="Azimuth right">▶</button><button id="down" aria-label="Elevation down">▼</button>
       </div>
-      <div class="two" role="group" aria-label="Jog mode" style="margin-bottom:8px">
+      <div class="two" role="group" aria-label="Jog mode" style="margin-bottom:8px" data-row="jog">
         <button id="modeHold" class="active" aria-pressed="true">Hold to move</button>
         <button id="modeStep" aria-pressed="false">Step</button>
       </div>
       <div class="two">
-        <label id="speedWrap">Jog speed (°/s)<input id="jogSpeed" type="number" min="0.001" max="12" step="0.01" value="0.2" /></label>
-        <label id="stepWrap" hidden>Step<select id="step"><option value="0.01">0.01°</option><option value="0.05">0.05°</option><option value="0.1" selected>0.10°</option><option value="0.5">0.50°</option><option value="2">2.00°</option></select></label>
-        <label>&nbsp;<button id="reveal">Reveal offset</button></label>
+        <label id="speedWrap" data-row="jog">Jog speed (°/s)<input id="jogSpeed" type="number" min="0.001" max="12" step="0.01" value="0.2" /></label>
+        <label id="stepWrap" hidden data-row="jog">Step<select id="step"><option value="0.01">0.01°</option><option value="0.05">0.05°</option><option value="0.1" selected>0.10°</option><option value="0.5">0.50°</option><option value="2">2.00°</option></select></label>
+        <label data-row="reveal">&nbsp;<button id="reveal">Reveal offset</button></label>
       </div>
       <div class="two">
-        <button id="mispoint">New mispoint</button>
-        <button id="goPredicted">Go to predicted</button>
+        <button id="mispoint" data-row="mispoint">New mispoint</button>
+        <button id="goPredicted" data-row="goPredicted">Go to predicted</button>
       </div>
-      <button id="goSideLobe" style="margin-top:8px">Go to a side lobe</button>
-      <label style="margin-top:8px"><input id="program" type="checkbox" />Program track (follow orbit)</label>
-      <label>Simulation speed<select id="timeRate"><option value="1">Real time</option><option value="60">60×</option><option value="600">600×</option></select></label>
-      <p class="note">Arrow keys and the buttons follow the selected jog mode.</p>
+      <button id="goSideLobe" style="margin-top:8px" data-row="sideLobe">Go to a side lobe</button>
+      <label style="margin-top:8px" data-row="program"><input id="program" type="checkbox" />Program track (follow orbit)</label>
+      <label data-row="rate">Simulation speed<select id="timeRate"><option value="1">Real time</option><option value="60">60×</option><option value="600">600×</option></select></label>
+      <p class="note" data-row="jog">Arrow keys and the buttons follow the selected jog mode.</p>
     </section>
     <section>
       <h2>Auto control</h2>
       <div class="two">
-        <button id="autoPeak">Auto-peak</button>
-        <button id="stepTrack">Step-track</button>
+        <button id="autoPeak" data-row="autoPeak">Auto-peak</button>
+        <button id="stepTrack" data-row="stepTrack">Step-track</button>
       </div>
-      <label style="margin:8px 0">Auto-peak pattern<select id="scanPattern"><option value="spiral">Spiral</option><option value="raster">Raster</option></select></label>
-      <div class="two">
+      <label style="margin:8px 0" data-row="scanPattern">Auto-peak pattern<select id="scanPattern"><option value="spiral">Spiral</option><option value="raster">Raster</option></select></label>
+      <div class="two" data-row="trackSettings">
         <label>Track interval (s)<input id="trackInterval" type="number" min="1" max="3600" step="1" value="20" /></label>
         <label>Time per point (s)<input id="trackDwell" type="number" min="0.1" max="30" step="0.1" value="1.5" /></label>
       </div>
-      <p id="cycleNote" class="note" style="margin:0"></p>
-      <p id="status" role="status" style="margin-top:8px"></p>
-      <p id="nextCycle" class="note"></p>
+      <p id="cycleNote" class="note" style="margin:0" data-row="cycleNote"></p>
+      <p id="status" role="status" style="margin-top:8px" data-row="status"></p>
+      <p id="nextCycle" class="note" data-row="nextCycle"></p>
     </section>
     <section id="motionBox">
       <h2>Daily satellite motion</h2>
-      <canvas id="motionPlot" role="img" aria-label="The satellite's path across the sky over 24 hours, with the antenna beam drawn at its current pointing"></canvas>
-      <p class="note"><span style="color:#4fe0c0">●</span> Satellite now. Circle: your 3 dB beam.</p>
-      <p class="note" id="motionText"></p>
+      <canvas id="motionPlot" role="img" aria-label="The satellite's path across the sky over 24 hours, with the antenna beam drawn at its current pointing" data-row="motion"></canvas>
+      <p class="note" data-row="motion"><span style="color:#4fe0c0">●</span> Satellite now.</p>
+      <p class="note" data-row="beam">Circle: your 3 dB beam.</p>
+      <p class="note" id="motionText" data-row="advice"></p>
     </section>
     <section>
       <h2>Antenna pattern</h2>
-      <canvas id="patternPlot" role="img" aria-label="Antenna gain against off-axis angle with the S.580 side-lobe envelope"></canvas>
+      <canvas id="patternPlot" role="img" aria-label="Antenna gain against off-axis angle with the S.580 side-lobe envelope" data-row="pattern"></canvas>
       <dl class="readout" style="margin-top:8px">
-        <dt>Peak gain</dt><dd id="rGain">–</dd><dt>3 dB beamwidth</dt><dd id="rBw">–</dd><dt>Range</dt><dd id="rRange">–</dd><dt>Doppler</dt><dd id="rDoppler">–</dd>
+        <dt data-row="gain">Peak gain</dt><dd id="rGain" data-row="gain">–</dd><dt data-row="beamwidth">3 dB beamwidth</dt><dd id="rBw" data-row="beamwidth">–</dd><dt data-row="range">Range</dt><dd id="rRange" data-row="range">–</dd><dt data-row="doppler">Doppler</dt><dd id="rDoppler" data-row="doppler">–</dd>
       </dl>
-      <p class="note">Dashed line: ITU-R S.580 envelope. Dot appears after reveal.</p>
+      <p class="note" id="nDoppler" data-row="doppler">Doppler is how far the satellite&rsquo;s motion toward or away from your station shifts the beacon&rsquo;s frequency, small for a geostationary satellite and large for a low orbit.</p>
+      <p class="note" id="nS580" data-row="patternNote">Dashed line: the ITU-R S.580 envelope, the limit a dish&rsquo;s side lobes should stay under so the dish does not pick up the satellites next door. The dot appears after Reveal offset.</p>
     </section>
   </div>
 </main>
-<div id="dock"><div aria-hidden="true"><div class="big" id="dockLevel">–</div><div>Az <b id="dockAz">–</b></div><div>El <b id="dockEl">–</b></div></div><div class="dockActions"><button id="dockPeak">Auto-peak</button><button id="dockPause">Pause</button></div></div>
+<div id="dock"><div aria-hidden="true"><div class="big" id="dockLevel" data-row="level">–</div><div data-row="azel">Az <b id="dockAz">–</b></div><div data-row="azel">El <b id="dockEl">–</b></div></div><div class="dockActions"><button id="dockPeak" data-row="autoPeak">Auto-peak</button><button id="dockPause" data-row="review">Pause</button></div></div>
 <script type="module" src="./src/main.js" onerror="document.getElementById('banner').style.display='block';document.getElementById('bannerText').textContent='The app could not load. Start it with npm run dev, then open the address it prints.';document.getElementById('satSearch').placeholder='App not running'"></script>
 </body>
 </html>

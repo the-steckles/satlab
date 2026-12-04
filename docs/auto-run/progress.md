@@ -31,7 +31,8 @@ The owner's request (2026-12-04): finish the analyzer, then rework every remaini
 ## Status
 
 - Spectrum Analyzer Lab: done. Both clarity loops reached their cap of 5 rounds. Merged into `overnight/simulators-auto`. Summary in `summary.md`.
-- Peaker: next.
+- Peaker: done. Built in 7 tasks (subagent-driven), a whole-branch review and one fix wave, 3 QA rounds (the third found nothing to fix), then both clarity loops (Learn and Pointing) to their cap of 5 rounds. Merged into `overnight/simulators-auto`. Preview: https://auto-peaker-qa-satlab.restless-rice-0a8b.workers.dev/peaker/
+- Mixer Lab: next.
 - Analyzer history:
   - Learn round 3: the stand-in picked 15 of 16 findings. It skipped #11 because the owner chose "also called the noise bandwidth or effective bandwidth". All 15 are fixed on `auto/analyzer`.
   - Station and Watch round 3: the stand-in picked all 15 findings, including carrier numbers on the Watch screen, a wider margin for Log reading, the five-part how-to, and "set the Span first". All are fixed and pushed.
@@ -42,7 +43,14 @@ The owner's request (2026-12-04): finish the analyzer, then rework every remaini
 
 ## For the owner
 
+- Peaker Pointing, clarity round 5 (cap): a station change outside the Americas keeps a satellite that is below the horizon there. The fix made is text only: the intro now says to go back to Washington, DC or type a visible satellite. Decide whether Pointing should instead re-pick the highest visible satellite on a station change, which would change today's expert behavior. The round-5 fixes were made without a fresh review.
+
+- Peaker Learn, clarity round 5 (cap): left without a fix. (1) Step 4's What's happening introduces Go to predicted, the tracking receiver, Beacon level and C/N in 3 kHz in one paragraph. A Part 1/Part 2 split would help, but it is a restructure with no confirming review left. (2) Step 7 could mention that the button then reads "Hide offset", and could point to the beam circle sitting off the dot. The round-5 text fixes were made without a fresh review.
+
 - Spectrum Analyzer Lab, lesson 15: when Δ1 sits close to 1R, the "Δ1" and "1R" labels overlap. Moving labels needs someone to look at the screen, and the Learn loop had reached its cap.
 - Spectrum Analyzer Lab, lesson 21: typing a Center at full span shows Center 13.240 GHz and Start 9 kHz, which looks odd. This is instrument behavior, and changing it should be reviewed on screen.
 - Spectrum Analyzer Lab, Learn round 5 and Station/Watch round 5: the fixes made after each loop's final (5th) review were checked by tests and the builder's browser runs, but no fresh reviewer has read them. The biggest is the Watch tab's new two-column layout (instructions left, report list above results right). It fits at 1500×1100, but at 1280×900 the instructions scroll by about 90 px.
+- Peaker, Pointing experiment 3 on very wide beams: on beams over about 20° (small VHF, UHF, L and S dishes) the move-off advice cannot reach 1 dB down in a few presses, and 180° beams never drop 1 dB, so experiment 3 cannot complete there. The page already warns that its side-lobe model is unreliable for all of these beams, and a test pins the limit. Decide whether experiment 3 should skip the move-off, or say to pick a bigger dish, on such beams.
+- Peaker, Learn at 1280×800: the right column (Beacon level, the Pointing box, Auto control) scrolls on its own in later steps, so some readouts a step names sit below the fold. Fixing it means reworking the three-column page Pointing shares, which the design rules out. The stand-in sent it to the roadmap.
+- Peaker, Pointing tab: the clarity review suggested giving Pointing a random mount error on each mispoint, as Learn has, so that Go to predicted leaves a few dB to peak. It would change today's expert model, which the brief forbids, so the stand-in left it out. The experiments now say Pointing's mount has no error. Decide whether you want a mount-error option on Pointing (roadmap).
 - Spectrum Analyzer Lab, Station round 5: the earlier round's widening of the Watch instructions squeezed the results column to about 45 px. That regression was the builder's, and round 5 fixed it.

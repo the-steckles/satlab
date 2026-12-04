@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { beamwidthDeg, gainDbi, offAxisDeg } from '../src/antenna.js';
 import { controlTicks, createAutoPeak, createStepTrack, dwellTicks, MAX_CONTROL_TICKS, parabolicOffset, rasterPoints, spiralPoints } from '../src/track.js';
-import { guideProgress, lobeCheck, trackingAdvice } from '../src/guide.js';
+import { guideAfterReset, guideProgress, lobeCheck, trackingAdvice } from '../src/guide.js';
 import { describeController } from '../src/explain.js';
 
 const D = 2.4, F = 11.7e9, HP = beamwidthDeg(D, F);
@@ -84,6 +84,20 @@ test('step-track holds a moving LEO target', () => {
   }
   assert.equal(t.phase, 'tracking');
   assert.ok(worst < HP * 0.6, `worst ${worst}, beamwidth ${HP}`);
+});
+
+// Learn step 14's Do: at 600× the cycle countdown, set once per sweep, always catches a cycle starting, yet Step-track holds about half the time.
+test('at 600× each sweep ends as a Step-track cycle starts, and the hold fills about half of each sweep', () => {
+  const rng = seeded(7), sat = { az: 180, el: 45 }, read = sensor(sat, rng), { ticks, tickS } = controlTicks(600, 1 / 30);
+  const t = createStepTrack({ az: 180, el: 45, beamwidthDeg: HP, noiseDbm: NOISE, dwell: dwellTicks(1.5, tickS), intervalS: 20 });
+  let held = 0, endsWaiting = 0;
+  for (let sweep = 0; sweep < 30; sweep++) {
+    for (let i = 0; i < ticks; i++) { t.advance(tickS); t.update(read(t.target())); if (t.waiting) held++; }
+    if (t.waiting) endsWaiting++;
+  }
+  assert.equal(endsWaiting, 0, 'the countdown line would show Next az/el cycle in … s');
+  const share = held / (30 * ticks);
+  assert.ok(share > 0.4 && share < 0.65, `held ${share}`);
 });
 
 test('step-track runs one cycle per interval and holds still between cycles', () => {
@@ -201,19 +215,63 @@ test('step-track holds still on noise and resumes when the signal returns', () =
   assert.equal(t.phase, 'tracking');
 });
 
-test('the first-task guide advances in order and never moves back', () => {
-  const r = { cnDb: -5, levelDbm: -140, expectedDbm: -114, tracking: true };
+test('the experiments advance one at a time and never move back', () => {
+  const r = { cnDb: -5, levelDbm: -140, expectedDbm: -114, stillS: 0, seen: new Set(), holding: false, program: false, fixedLossDb: 0 };
+  // Everything true at once still finishes only the current experiment.
+  const all = { ...r, cnDb: 30, levelDbm: -114, stillS: 5, seen: new Set(['jog', 'step', 'peaked', 'low']), holding: true, program: true, fixedLossDb: 2 };
+  for (let i = 0; i < 5; i++) assert.equal(guideProgress(i, all), i + 1);
+  assert.equal(guideProgress(5, r), 5);
   assert.equal(guideProgress(0, r), 0);
-  assert.equal(guideProgress(0, { ...r, cnDb: 7, levelDbm: -125 }), 1);
-  assert.equal(guideProgress(1, { ...r, cnDb: 20, levelDbm: -119 }), 2);
-  assert.equal(guideProgress(0, { ...r, cnDb: 30, levelDbm: -114, stepTracking: true }), 4);
-  const peaked = { ...r, cnDb: 30, levelDbm: -114 };
-  assert.equal(guideProgress(3, { ...peaked, stepTracking: true }), 4);
-  assert.equal(guideProgress(3, { ...r, stepTracking: true }), 3, 'tracking a side lobe does not finish the guide');
-  assert.equal(guideProgress(3, { ...peaked, tracking: true, fixedLossDb: 0.2 }), 3, 'program track alone does not finish the guide');
-  assert.equal(guideProgress(3, { ...peaked, tracking: true, fixedLossDb: 1.2 }), 4);
-  assert.equal(guideProgress(1, { ...r, cnDb: 30, levelDbm: -114, searching: true }), 1, 'a pass during search does not count');
-  assert.equal(guideProgress(2, { ...r, tracking: false }), 2);
+  assert.equal(guideProgress(0, { ...r, cnDb: 7, levelDbm: -125, seen: new Set(['jog']) }), 1);
+});
+
+// A random start can already show the beacon, and the experiment asks for a search or Go to predicted.
+test('experiment 1 needs a jog or Go to predicted since it began', () => {
+  const r = { cnDb: 7, levelDbm: -125, expectedDbm: -114, seen: new Set() };
+  assert.equal(guideProgress(0, r), 0);
+  assert.equal(guideProgress(0, { ...r, seen: new Set(['goPredicted']) }), 1);
+  assert.equal(guideProgress(0, { ...r, seen: new Set(['jog']) }), 1);
+  assert.equal(guideProgress(0, { ...r, cnDb: 5, seen: new Set(['jog']) }), 0);
+});
+
+test('experiment 2 waits for the dish to stand still 2 s on the main lobe', () => {
+  const r = { cnDb: 20, levelDbm: -119, expectedDbm: -114, stillS: 2, seen: new Set() };
+  assert.equal(guideProgress(1, r), 2);
+  assert.equal(guideProgress(1, { ...r, stillS: 1.9 }), 1);
+  assert.equal(guideProgress(1, { ...r, levelDbm: -125 }), 1, 'side lobe or far off');
+});
+
+test('experiment 3 needs a Step jog or an Auto-peak since it began, and a still dish on the peak', () => {
+  const r = { cnDb: 30, levelDbm: -114.5, expectedDbm: -114, stillS: 0.1, seen: new Set(['step', 'low']) };
+  assert.equal(guideProgress(2, r), 3);
+  assert.equal(guideProgress(2, { ...r, seen: new Set(['peaked', 'low']) }), 3);
+  assert.equal(guideProgress(2, { ...r, seen: new Set(['jog', 'low']) }), 2, 'a held jog is not a Step jog');
+  assert.equal(guideProgress(2, { ...r, seen: new Set(['step']) }), 2, 'one Step press on the peak never left the peak');
+  assert.equal(guideProgress(2, { ...r, stillS: 0 }), 2);
+  assert.equal(guideProgress(2, { ...r, levelDbm: -115.5 }), 2);
+});
+
+// New mispoint restarts only the current experiment, so experiment 3's own advice cannot send the learner back to 1.
+test('New mispoint keeps the experiment, and other resets go back to 1 except from experiment 5', () => {
+  for (let i = 0; i <= 5; i++) assert.equal(guideAfterReset(i, true), i);
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map((i) => guideAfterReset(i, false)), [0, 0, 0, 0, 4, 0]);
+});
+
+test('experiment 4 needs Step-track holding on the peak', () => {
+  const r = { cnDb: 30, levelDbm: -114.5, expectedDbm: -114, seen: new Set(), holding: true };
+  // A Step-track run started before experiment 4 counts: pressing Step-track again would stop it.
+  assert.equal(guideProgress(3, r), 4);
+  assert.equal(guideProgress(3, { ...r, holding: false }), 3, 'measuring is not holding');
+  assert.equal(guideProgress(3, { ...r, levelDbm: -116 }), 3, 'holding a side lobe');
+});
+
+test('experiment 5 needs an Auto-peak with Program track and the fixed dish 1 dB behind', () => {
+  const r = { cnDb: 30, levelDbm: -114.5, expectedDbm: -114, seen: new Set(['peaked']), program: true, fixedLossDb: 1.2 };
+  assert.equal(guideProgress(4, r), 5);
+  assert.equal(guideProgress(4, { ...r, fixedLossDb: 0.2 }), 4);
+  assert.equal(guideProgress(4, { ...r, program: false }), 4);
+  assert.equal(guideProgress(4, { ...r, seen: new Set() }), 4);
+  assert.equal(guideProgress(4, { ...r, levelDbm: -115.5 }), 4);
 });
 
 test('step-track holds a drifting inclined satellite at every simulation speed', () => {
@@ -249,7 +307,20 @@ test('the lobe check and tracking advice follow the readings', () => {
   assert.equal(lobeCheck(-120, -114, 20), 'main lobe, off peak');
   assert.equal(lobeCheck(-135, -114, 8), 'side lobe or far off');
   assert.equal(lobeCheck(-140, -114, 1), 'no signal');
-  assert.match(trackingAdvice(0.01, 0.7), /does not need tracking/);
+  assert.match(trackingAdvice(0.01, 0.7), /needs no tracking/);
   assert.match(trackingAdvice(3.3, 0.7), /needs program track or step-track/);
   assert.match(trackingAdvice(0.1, 0.69), /up to 1\.0 dB/, 'uses the peak-to-peak swing');
+});
+
+// The note follows the Orbit row: only an inclined satellite gets the figure-8 text.
+test('the tracking advice calls a satellite inclined only when Orbit does', () => {
+  const kept = trackingAdvice(0.02, 0.69, false);
+  assert.equal(kept, "This satellite's operator still corrects the orbit, and the satellite moves up to 0.02° from its average position, against a 0.69° beam. Even peaked at one end of that swing, a fixed dish loses under 0.5 dB, so this satellite needs no tracking.");
+  assert.match(trackingAdvice(0.02, 0.69, true), /inclined satellite[^]*figure-8[^]*needs no tracking/);
+  assert.match(trackingAdvice(1.95, 0.69, true), /figure-8[^]*needs program track or step-track/);
+  // One loss ladder for both: the middle and top tiers apply to a station-kept satellite on a narrow beam too.
+  const mid = trackingAdvice(0.02, 0.1, false);
+  assert.match(mid, /^This satellite's operator still corrects the orbit[^]*would lose up to 1\.9 dB at the other\. Step-track or periodic repeaking is worthwhile/);
+  assert.match(trackingAdvice(0.05, 0.05, false), /^This satellite's operator still corrects the orbit[^]*needs program track or step-track/);
+  for (const t of [kept, mid]) assert.doesNotMatch(t, /moves only/, 'a swing that needs tracking is not "only"');
 });
