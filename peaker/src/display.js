@@ -322,7 +322,7 @@ function drawSearchMap(ctx, w, h, info) {
   if (info.phase === 'search') ring(info.path[info.index], C.marker, 5);
   ctx.fillStyle = C.axis;
   ctx.textAlign = 'center';
-  ctx.fillText('Search map: brighter is stronger, orange ring is best so far', w / 2, h - 3);
+  ctx.fillText(fitCaption(['Search map: brighter is stronger, orange ring is best so far', 'Brighter is stronger, orange ring is best', 'Orange ring is best'], (s) => ctx.measureText(s).width, w - 4), w / 2, h - 3);
 }
 
 function drawFit(ctx, x0, w, h, title, fit, partial, step, mark = -1) {
@@ -393,6 +393,22 @@ export function drawExplainer(canvas, info) {
   drawFit(ctx, w / 2, w / 2, h, 'Elevation fit', fits.el, live && axis === 'el' ? samples : null, step, mark('el'));
 }
 
+// Which of the label centers xs to draw, left to right, so no two labels of width w touch. The last one always shows.
+export function spacedLabels(xs, w) {
+  const out = [];
+  for (let i = 0; i < xs.length; i++) {
+    if (out.length && xs[i] - xs[out.at(-1)] < w) {
+      if (i < xs.length - 1) continue;
+      out.pop(); // the end label wins over the one before it
+    }
+    out.push(i);
+  }
+  return out;
+}
+
+// The first caption that fits the width, or the last one.
+export const fitCaption = (captions, measure, w) => captions.find((c) => measure(c) <= w) ?? captions.at(-1);
+
 export function drawPattern(canvas, { diameterM, freqHz, beamwidth, offAxis, envelope = true }) {
   const p = prepare(canvas);
   const { ctx, pw, ph } = p;
@@ -409,7 +425,9 @@ export function drawPattern(canvas, { diameterM, freqHz, beamwidth, offAxis, env
   for (let g = bottom; g <= top; g += 20) { ctx.moveTo(M.l, y(g)); ctx.lineTo(M.l + pw, y(g)); ctx.fillText(`${g}`, M.l - 6, y(g) + 4); }
   ctx.stroke();
   ctx.textAlign = 'center';
-  for (const t of [-maxDeg, -maxDeg / 2, 0, maxDeg / 2, maxDeg]) ctx.fillText(`${t.toFixed(2)}°`, Math.max(M.l + 18, Math.min(M.l + pw - 18, x(t))), p.h - 9);
+  const ticks = [-maxDeg, -maxDeg / 2, 0, maxDeg / 2, maxDeg], xs = ticks.map((t) => Math.max(M.l + 18, Math.min(M.l + pw - 18, x(t))));
+  const labelW = Math.max(...ticks.map((t) => ctx.measureText(`${t.toFixed(2)}°`).width)) + 6;
+  for (const i of spacedLabels(xs, labelW)) ctx.fillText(`${ticks[i].toFixed(2)}°`, xs[i], p.h - 9);
   ctx.save();
   ctx.translate(13, M.t + ph / 2);
   ctx.rotate(-Math.PI / 2);

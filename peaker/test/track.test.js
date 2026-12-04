@@ -204,7 +204,7 @@ test('step-track holds still on noise and resumes when the signal returns', () =
 test('the experiments advance one at a time and never move back', () => {
   const r = { cnDb: -5, levelDbm: -140, expectedDbm: -114, stillS: 0, seen: new Set(), holding: false, program: false, fixedLossDb: 0 };
   // Everything true at once still finishes only the current experiment.
-  const all = { ...r, cnDb: 30, levelDbm: -114, stillS: 5, seen: new Set(['step', 'peaked', 'stepTrack']), holding: true, program: true, fixedLossDb: 2 };
+  const all = { ...r, cnDb: 30, levelDbm: -114, stillS: 5, seen: new Set(['step', 'peaked']), holding: true, program: true, fixedLossDb: 2 };
   for (let i = 0; i < 5; i++) assert.equal(guideProgress(i, all), i + 1);
   assert.equal(guideProgress(5, r), 5);
   assert.equal(guideProgress(0, r), 0);
