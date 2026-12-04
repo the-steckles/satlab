@@ -340,7 +340,7 @@ test('the numbers in steps 8 to 14 match the model', async () => {
   near(fixedLoss(3600), 3.5, 0.1); has('inclined', 'after', 'about 3.5 dB in the first lab hour, 6 seconds on screen');
   // Lobe check reads side lobe or far off more than 8 dB down, within an hour and a half of lab time (5400 s / 600 = 9 s).
   assert.ok(fixedLoss(3600) < 8); assert.ok(fixedLoss(5400) > 8);
-  has('inclined', 'after', 'Within about an hour and a half of lab time, 9 seconds on screen, Lobe check reads side lobe or far off: Beacon level is now more than 8 dB down, near the edge of the main lobe of a fixed dish.');
+  has('inclined', 'after', 'Lobe check soon reads side lobe or far off.');
 });
 
 // main.js's controlTick in miniature: the dish slews at 3°/s (SLEW_DEG_S for this beam) and the controller reads only on arrival.
@@ -399,7 +399,7 @@ test('the experiment texts say what the Pointing clarity picks ask', async () =>
   assert.match(GUIDE[1].text, /^If you were searching by hand, finish the search first/);
   assert.match(GUIDE[1].text, /still for 2 seconds/);
   // The move-off route presses until Beacon level is more than 1 dB down, which sets experiment 3's dip on any beam.
-  assert.match(GUIDE[2].text, /^If the dish is already on the peak, move the dish off first[^]*set the Step list to 0\.10° and press ▶ until Beacon level is more than 1 dB below Expected on-axis\./);
+  assert.match(GUIDE[2].text, /^If the dish is already on the peak, move the dish off first[^]*set the Step list to 0\.10° and press ▶ until Beacon level is more than 1 dB below Expected on-axis \(use a bigger Step on a wide beam, a smaller one on a very narrow beam\)\./);
   assert.doesNotMatch(GUIDE[2].text, /▶ \d+ times/, 'a fixed count is too few on a wide beam');
   const { gainDbi, peakGainDbi } = await import('../src/antenna.js');
   for (const [d, f] of [[2.4, 11.7e9], [1.2, 11.7e9], [2.4, 4e9]]) {
@@ -511,14 +511,13 @@ test('the clarity round 1 texts say what the picks ask', async () => {
   assert.match(t('angles', 'do'), /After you press Step, the Step list replaces Jog speed\./);
   assert.match(t('predicted', 'what'), /A ground station has a second receiver, the tracking receiver, which measures only the beacon, through its own narrow filter\. Beacon level/);
   assert.doesNotMatch(t('gain', 'what'), /beam/);
-  assert.match(t('gain', 'after'), /Beacon list under Dish diameter \(m\)[^]*V and Conus are the beacon's polarization and coverage area, which later labs teach\./);
   assert.match(t('beam', 'do'), /Use ▼ only\. As step 3 showed, azimuth degrees are not degrees across the sky, but elevation degrees are\.$/);
   assert.doesNotMatch(t('loss', 'what'), /That is why/);
   assert.match(html.match(/id="nOffset"[^>]*>(.*?)</)[1], /^True offset stays hidden until you press Reveal offset, below the arrow buttons, because a real dish cannot know its own pointing error\.$/);
   assert.doesNotMatch(t('autopeak', 'what'), /time between cycles|time measured at each point/);
   assert.match(t('autopeak', 'do'), /^Simulation speed, in the Pointing box, is set to Real time here, so you can watch each stage\./);
   assert.match(trackingAdvice(1.95, 0.69), /mostly north and south, which the plot shows as a slanted line unless the satellite is due south\./);
-  assert.match(t('inclined', 'what'), /The note names program track and step-track, which the next two steps teach\./);
+  assert.match(t('inclined', 'what'), /names program track and step-track, which the next two steps teach\./);
   assert.match(t('steptrack', 'what'), /The dish starts peaked on Galaxy 13, and Program track holds the dish there until you take over with Step-track\./);
   assert.match(t('steptrack', 'what'), /Track interval[^.]*time between cycles[^]*Time per point[^.]*each point/);
   assert.doesNotMatch(t('steptrack', 'do'), /spans/);
@@ -532,7 +531,6 @@ test('the clarity round 1 numbers match the model', async () => {
   assert.ok(loss(sl.offDeg - 0.8) < 3, '8 presses of 0.10° the right way reach the main lobe');
   for (let k = 1; k <= 8; k++) assert.ok(loss(sl.offDeg + 0.1 * k) > 21, 'the wrong way never climbs above the side lobe');
   assert.ok(loss(sl.offDeg - 1.1) < 0.3, 'step 10 can reach 0.3 dB on its 0.10° grid');
-  assert.doesNotMatch(by('steptrack').do, /Window holds/); // cut to fit the lesson panel
 });
 
 // Only the pins that guard a fact (a number, a direction, the dish position) or a removed word.
@@ -555,13 +553,11 @@ test('the clarity round 3 texts say what the picks ask', () => {
   assert.doesNotMatch(t('program', 'what'), /lands short|has to be peaked while/);
   assert.equal(t('program', 'do'), 'Tick Program track, under Go to a side lobe, then press Auto-peak, so no time is lost between the peak and the tracking. If Beacon level is more than 1 dB below Expected on-axis after Peaked, press Auto-peak again. Watch Beacon level stay up while Fixed dish would read falls.');
   assert.match(t('inclined', 'do'), /^Watch Fixed dish would read, under Expected on-axis,[^]*Then scroll this column down to Daily satellite motion: the dot has left the circle that shows the 3 dB beamwidth\. Restart step plays the step again if you want to watch the dot from the start\./);
-  assert.equal(t('gain', 'do'), 'In the Antenna and beacon box, set Dish diameter (m) to 1.2 and watch Beacon level. Then scroll down to Peak gain, in the Antenna pattern box, and set Dish diameter (m) back to 2.4.');
-  assert.match(t('steptrack', 'do'), /cycle countdown under the status line, in the Auto control box, keeps reading Running az\/el cycle…[^]*holds about half the time, so the strip is mostly green\./);
-  assert.doesNotMatch(t('steptrack', 'do'), /only a moment|dashed Beacon line/);
+  assert.doesNotMatch(t('steptrack', 'do'), /only a moment/);
   assert.match(t('program', 'after'), /Program track needs an accurate orbit prediction\.$/);
-  assert.match(t('sidelobe', 'after'), /^The dish is now about 1\.1° off[^]*On the analyzer the beacon is still a small bump above the noise floor\. Beacon level is about 21 dB below Expected on-axis, and Lobe check reads side lobe or far off\. The status line, in the Auto control box, warns that small moves here would make the side lobe look like a peak\.$/);
+  assert.match(t('sidelobe', 'after'), /^The dish is now about 1\.1° off[^]*On the analyzer the beacon is still a small bump above the noise floor\. Beacon level is about 21 dB below Expected on-axis, and Lobe check reads side lobe or far off\. The status line, in the Auto control box, warns that small moves here would make the side lobe look like a peak\./);
   assert.match(t('peak', 'after'), /The last step or two would gain under 0\.3 dB, so the step ends there\./);
-  assert.match(t('geo', 'what'), /Up on the plot is higher in the sky\. The side axis, Cross-elevation from average, is degrees across the sky, with west to the right \(Az \+\) and east to the left \(Az −\)\./);
+  assert.match(t('geo', 'what'), /Up on the plot is higher in the sky\. The bottom axis, Cross-elevation from average, is degrees across the sky, with west to the right \(Az \+\) and east to the left \(Az −\)\./);
   assert.match(t('angles', 'after'), /at about 46° elevation, where the dish points now/);
   assert.match(t('gain', 'what'), /^This step points the dish exactly at Galaxy 16\. The readouts then differ a little from Predicted Az and Predicted El, for a reason step 7 shows\./);
   assert.match(t('beam', 'do'), /Note Beacon level now, about -113\.9 dBm\. Press ▼ until Beacon level is 3 dB lower, about -117 dBm\./);
@@ -570,7 +566,6 @@ test('the clarity round 3 texts say what the picks ask', () => {
   assert.match(t('autopeak', 'after'), /The search kept its strongest point/);
   assert.ok(by('steptrack').show.includes('cycleNote'));
   assert.match(html, /id="cycleNote"[^>]*data-row="cycleNote"/);
-  assert.match(t('steptrack', 'what'), /The note under Pointing history also mentions a dashed true-position line, which shows only after Reveal offset\./);
   // guards against a reword dropping an instruction a step depends on
   assert.match(GUIDE[3].text, /untick Program track/);
   assert.match(t('autopeak', 'do'), /ignore Track interval and Time per point until step 14/);
@@ -630,4 +625,64 @@ test('a caption wider than the plot falls back to the short caption', async () =
   const measure = (s) => s.length * 6;
   assert.equal(fitCaption(['long caption here', 'short'], measure, 200), 'long caption here');
   assert.equal(fitCaption(['long caption here', 'short'], measure, 60), 'short');
+});
+
+test('the clarity round 4 texts say what the picks ask', () => {
+  const t = (id, part) => by(id)[part];
+  assert.match(t('inclined', 'after'), /Lobe check soon reads side lobe or far off\. Lobe check reads that for anything more than 8 dB down, even on the edge of the main lobe\. Beacon level keeps falling until Lobe check reads no signal, then rises and falls as Galaxy 13 crosses the side lobes\./);
+  assert.match(t('steptrack', 'do'), /Window, above the plot, counts seconds on screen, so at 600× the 30 s window holds 300 lab minutes\./);
+  assert.match(t('steptrack', 'do'), /The line under the status line reads Running az\/el cycle… at 600×\. At this speed that line never shows the wait between cycles, so watch the strip instead\.$/);
+  assert.match(t('steptrack', 'do'), /Step-track holds a little over half the time, so the strip is mostly green\. The dashed Beacon line is Fixed dish would read\./);
+  assert.match(t('mainlobe', 'do'), /Past the dip, Lobe check can read side lobe or far off for two or three presses while Beacon level climbs fast\. Keep going while Beacon level rises\./);
+  assert.match(t('mainlobe', 'do'), /after 8 presses \(the far side takes about 20 more\)/);
+  assert.match(t('autopeak', 'what'), /three stage labels, which light up in turn/);
+  assert.doesNotMatch(t('autopeak', 'what'), /stage buttons/);
+  assert.match(t('beacon', 'do'), /set Center \(MHz\) to 11701 and press Enter\./);
+  assert.match(t('beacon', 'what'), /sends a beacon at 11701 MHz, to this lab's ground station in Denver\./);
+  assert.match(t('angles', 'after'), /like lines of latitude near a pole\. So one degree of azimuth covers less sky at about 46° elevation, where the dish points now, than at the horizon\./);
+  assert.match(t('gain', 'do'), /^Note Peak gain, in the Antenna pattern box below[^]*and Beacon level\. [^]*set Dish diameter \(m\) to 1\.2 and read both again\. Then set Dish diameter \(m\) back to 2\.4\.$/);
+  assert.match(t('gain', 'what'), /Band list[^]*Ku, the satellite band around 12 GHz[^]*Beacon list[^]*V and Conus[^]*polarization and coverage area[^]*\.$/);
+  assert.doesNotMatch(t('gain', 'after'), /Band list|Beacon list/);
+  assert.match(t('sidelobe', 'after'), /Elevation differs from Predicted El by about 1\.35°, more than 1\.1°, because the readouts carry the mount's error from step 7\. The 3 dB circle has left the Daily satellite motion plot, because the beam now points 1\.1° away\./);
+  assert.match(t('inclined', 'what'), /Tilted about 1\.8°, Galaxy 13 moves up to 1\.95° across the sky as seen from Denver\./);
+  assert.match(t('inclined', 'do'), /a dish left where the dish started/);
+  assert.doesNotMatch(t('inclined', 'do'), /last peak/);
+  const s14 = by('steptrack');
+  assert.ok(s14.what.length + s14.do.length + s14.after.length <= 1375, 'step 14 must not grow past what fit at 1280×800');
+});
+
+test('the clarity round 4 numbers match the model', async () => {
+  const { beamwidthDeg, firstSideLobe, gainDbi, offAxisDeg } = await import('../src/antenna.js');
+  const { dailyMotion, look, makeSatrec } = await import('../src/orbit.js');
+  const { beaconEirpDbw, noiseDbm, receivedDbm, systemTempK } = await import('../src/link.js');
+  const { lobeCheck } = await import('../src/guide.js');
+  const { motionReach } = await import('../src/display.js');
+  const { controlTicks, dwellTicks } = await import('../src/track.js');
+  const { LEARN_BIAS, LEARN_SATS, LEARN_START, LEARN_STATION, readPoint } = await import('../src/scenario.js');
+  const lobeAt = (f, l) => (off) => {
+    const rx = (o) => receivedDbm({ eirpDbw: beaconEirpDbw(true), rangeKm: l.rangeKm, freqMHz: f / 1e6, elDeg: l.el, gainDbi: gainDbi(o, 2.4, f) });
+    const noise = noiseDbm(systemTempK(f / 1e6), 3000), lv = 10 * Math.log10(10 ** (rx(off) / 10) + 10 ** (noise / 10));
+    return lobeCheck(lv, rx(0), lv - noise);
+  };
+  // Step 10: past the dip (deepest 0.2° in from the side lobe), 0.8°, 0.7° and 0.6° off read side lobe or far off, then 0.5° reads main lobe, off peak.
+  const g16 = look(makeSatrec(LEARN_SATS.g16.omm), LEARN_STATION, new Date(LEARN_START)), f16 = 11701e6, sl = firstSideLobe(2.4, f16), lobe = lobeAt(f16, g16);
+  assert.deepEqual([3, 4, 5, 6].map((k) => lobe(sl.offDeg - 0.1 * k)), ['side lobe or far off', 'side lobe or far off', 'side lobe or far off', 'main lobe, off peak']);
+  assert.equal(Math.round((sl.offDeg + 0.8) / 0.1), 19); // from 8 presses the wrong way back to the main lobe
+  // Step 9: the readouts add the mount's elevation error to the 1.1°, and the circle leaves a plot this wide.
+  const r = readPoint({ az: g16.az, el: g16.el + sl.offDeg }, g16, LEARN_BIAS);
+  assert.ok(Math.abs(r.el - g16.el - 1.35) < 0.01, `${r.el - g16.el}`);
+  const reach = motionReach(dailyMotion(makeSatrec(LEARN_SATS.g16.omm), LEARN_STATION, new Date(LEARN_START)).rows, beamwidthDeg(2.4, f16));
+  assert.ok(sl.offDeg - beamwidthDeg(2.4, f16) / 2 > reach);
+  // Step 12: the fixed dish passes 8 dB, falls to no signal, then climbs back onto the first side lobe.
+  const sat13 = makeSatrec(LEARN_SATS.g13.omm), at = (s) => look(sat13, LEARN_STATION, new Date(LEARN_START + s * 1000)), l13 = at(0);
+  const seq = [];
+  for (let s = 0; s <= 4 * 3600; s += 60) {
+    const l = at(s), v = lobeAt(11700.5e6, l)(offAxisDeg(l13.az, l13.el, l.az, l.el));
+    if (seq.at(-1) !== v) seq.push(v);
+  }
+  assert.deepEqual(seq.slice(0, 5), ['main lobe', 'main lobe, off peak', 'side lobe or far off', 'no signal', 'side lobe or far off']);
+  // Step 14: at 600× a cycle takes 6 dwells of Time per point, start to start every Track interval, so Step-track holds a little over half the time.
+  const { tickS } = controlTicks(600, 1 / 30), cycleS = dwellTicks(+html.match(/id="trackDwell"[^>]*value="([\d.]+)"/)[1], tickS) * tickS * 6;
+  const hold = 1 - cycleS / +html.match(/id="trackInterval"[^>]*value="(\d+)"/)[1];
+  assert.ok(hold > 0.5 && hold < 0.6, `${hold}`);
 });
