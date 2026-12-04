@@ -33,6 +33,10 @@ export function gridLabels(s, widthPx) {
   return { amp, freq };
 }
 
+// The edge labels hang inward from the plot's edges, so a label as wide as most of a division runs into its neighbor. Drop those two.
+export const fitFreqLabels = (freq, labelW, divW) =>
+  (1.5 * labelW + 6 > divW ? freq.map((t, i) => (i === 1 || i === freq.length - 2 ? null : t)) : freq);
+
 // The Channel Power band as fractions of the plot width.
 export function channelBand(s, meas) {
   const f = (hz) => Math.min(1, Math.max(0, (hz - (s.centerHz - s.spanHz / 2)) / s.spanHz));
@@ -98,7 +102,8 @@ export function drawScreen(canvas, view) {
 
   const labels = gridLabels(s, W);
   labels.amp.forEach((t, i) => text(t, x0 - 4, y0 + (i * ph) / DIV, MUTED, 'right'));
-  labels.freq.forEach((t, i) => { if (t) text(t, x0 + (i * pw) / DIV, y1 + 10, MUTED, i === 0 ? 'left' : i === DIV ? 'right' : 'center'); });
+  const freqW = Math.max(...labels.freq.filter(Boolean).map((t) => g.measureText(t).width));
+  fitFreqLabels(labels.freq, freqW, pw / DIV).forEach((t, i) => { if (t) text(t, x0 + (i * pw) / DIV, y1 + 10, MUTED, i === 0 ? 'left' : i === DIV ? 'right' : 'center'); });
   const ampW = Math.max(...labels.amp.map((t) => g.measureText(t).width));
   // Kept inside the label rows, so the outline clears the Center label below.
   rects.freq = { x: x0, y: y1 + 4, w: pw, h: 12 };

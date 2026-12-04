@@ -71,7 +71,8 @@ const CASES = {
   },
   sweep: () => {
     const v = (sweepS) => withMarkers(make({ gen: tone(F, -30), s: { centerHz: F, spanHz: 1e6, sweepAuto: false, sweepS } }), [F]);
-    return [[v(1e-3), set('uncal', 'peak')], [v(25e-3), set('uncal', 'peak')]];
+    // 'uncal:peak' is the PEAK pressed after MEAS UNCAL lit (see the sweep step's done)
+    return [[v(1e-3), set('uncal', 'uncal:seen', 'peak')], [v(25e-3), set('uncal', 'uncal:seen', 'peak')]];
   },
   vbw: () => {
     const v = (vbwHz) => make({ s: { rbwAuto: false, rbwHz: 10e3, vbwAuto: false, vbwHz } });
@@ -92,8 +93,13 @@ const CASES = {
     return [[v(F + 200e3), set()], [v(F + 20e3), set()]];
   },
   chpower: () => {
-    const v = (seen) => [make({ gen: { tone1: { on: false }, carrier: { on: true } }, s: { centerHz: 1.01e9, spanHz: 5e6, meas: { bwHz: 1.2e6 } } }), seen];
-    return [v(set('peak')), v(set())];
+    // A finished 1.2 MHz Channel Power sweep, then PEAK with Marker 1 on the carrier's top.
+    const v = (mkHz) => {
+      const st = make({ gen: { tone1: { on: false }, carrier: { on: true } }, s: { centerHz: 1.01e9, spanHz: 5e6, meas: { bwHz: 1.2e6 } } });
+      st.traces[0] = flat(-95); st.traces[0].fill(-60, idx(1.0095e9, st.s), idx(1.0105e9, st.s));
+      return withMarkers(st, [mkHz]);
+    };
+    return [[v(1.01e9), set('peak', 'sweep:chbw:1200000')], [v(1.0085e9), set('peak', 'sweep:chbw:1200000')]];
   },
   // Delta reference on the left −3 dB point and Δ1 on the right one, and Channel Power swept at both widths.
   bw3db: () => [[bwView(0.5e6), set('sweep:chbw:1200000', 'sweep:chbw:1000000')], [bwView(0.5e6), set('sweep:chbw:1200000')]],
@@ -105,6 +111,7 @@ const CASES = {
     const v = (sweepType) => {
       const st = make({ gen: { ...tone(1.003e9, -94), carrier: { on: true, freqHz: 1e9, dbm: -30 } }, s: { centerHz: 1e9, spanHz: 10e6, rbwAuto: false, rbwHz: 1e3, vbwAuto: false, vbwHz: 1e3, sweepType }, start: { type: 'fft' } });
       st.c = couple(st.s);
+      st.traces[0] = flat(-107); put(st, 1.003e9, -94); // the swept trace has reached the weak tone
       return withMarkers(st, [1.003e9]);
     };
     return [[v('swept'), set('type:swept')], [v('fft'), set('type:swept', 'type:fft')]];
@@ -120,7 +127,7 @@ const CASES = {
   },
   watch: () => {
     const T = DEFAULTS.traces, v = (n) => make({ s: { traces: [T[0], { ...T[1], mode: 'view', show: true }, { ...T[2], mode: 'max', show: true }] }, frozenAvgSweeps: [0, n, 0] });
-    return [[v(12), set()], [v(3), set()]];
+    return [[v(20), set()], [v(12), set()]]; // the text says to wait for Avg 20/20
   },
   // the learner sets the 40 dB Ref Lvl Offset the coupler sample port needs
   flow: () => [[make({ s: { refOffsetDb: 40 } }), set()], [make(), set()]],
@@ -131,6 +138,21 @@ test('bw3db needs the Delta pair about one symbol rate apart, on matching −3 d
   assert.equal(l.done(bwView(0.3e6), seen), false, 'markers on the flat top, 0.6 MHz apart');
   assert.equal(l.done(bwView(0.6e6), seen), false, 'markers at the occupied edges, 1.2 MHz apart');
   assert.equal(l.done(bwView(0.52e6), set('sweep:chbw:1150000', 'sweep:chbw:1050000')), true, 'widths within 5% count');
+});
+
+test('sweep needs a PEAK pressed after MEAS UNCAL lit, not only the first one', () => {
+  const l = LESSONS.find((x) => x.id === 'sweep'), [[st]] = CASES.sweep(), seen = set('peak', 'uncal');
+  assert.equal(l.done(st, seen), false, 'the first PEAK came before UNCAL');
+  seen.add('peak');
+  assert.equal(l.done(st, seen), true, 'PEAK again with UNCAL on');
+});
+
+test('chpower and fftweak pass only once the screen shows what the text says', () => {
+  const ch = LESSONS.find((x) => x.id === 'chpower'), [[onTop]] = CASES.chpower();
+  assert.equal(ch.done(onTop, set('peak')), false, 'PEAK before the Channel Power sweep finished');
+  const fw = LESSONS.find((x) => x.id === 'fftweak'), [[st, seen]] = CASES.fftweak();
+  const early = { ...st, traces: [flat(NaN), flat(), flat()] };
+  assert.equal(fw.done(early, seen), false, 'the swept trace has not reached 1.003 GHz yet');
 });
 
 test('bw3db remembers a good Delta measurement after the marker goes back to Normal', () => {

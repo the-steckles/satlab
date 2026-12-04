@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULTS } from '../src/settings.js';
-import { gridLabels, channelBand, annotationLayout, outlineRect, SPOT_IDS } from '../src/screen.js';
+import { gridLabels, channelBand, annotationLayout, outlineRect, SPOT_IDS, fitFreqLabels } from '../src/screen.js';
 
 test('gridLabels gives a dBm value per division from the displayed Ref Level', () => {
   const s = { ...DEFAULTS, refDbm: -20, dbPerDiv: 10, centerHz: 1e9, spanHz: 10e6 };
@@ -48,4 +48,12 @@ test('channel power band', () => {
   const { fromFrac, toFrac } = channelBand({ ...DEFAULTS, centerHz: 1e9, spanHz: 10e6 }, { bwHz: 1.2e6 });
   assert.ok(Math.abs(fromFrac - 0.44) < 1e-9, `${fromFrac}`);
   assert.ok(Math.abs(toFrac - 0.56) < 1e-9, `${toFrac}`);
+});
+
+test('edge frequency labels drop their neighbors when the labels are too wide to fit', () => {
+  const f = ['a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'a10'];
+  // 80 px labels and 100 px divisions: the edge labels hang 80 px inward and the neighbors reach back 40 px
+  assert.deepEqual(fitFreqLabels(f, 80, 100).map((t) => t !== null), f.map((_, i) => i !== 1 && i !== 9));
+  assert.deepEqual(fitFreqLabels(f, 50, 100), f, 'labels that fit stay');
+  assert.deepEqual(fitFreqLabels([...f.slice(0, 1), null, ...f.slice(2)], 80, 100)[1], null);
 });
