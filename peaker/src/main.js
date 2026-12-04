@@ -9,7 +9,7 @@ import { controlTicks, createAutoPeak, createStepTrack, dwellTicks } from './tra
 import { mountSuite, writeLesson } from '../../lib/suite.js';
 import { lessonFromSearch, mountLearn, tabFromSearch } from '../../lib/learn.js';
 import { attachPlotPointer, autoRbwHz, boxView, freqAt } from '../../lib/analyzer.js';
-import { GUIDE, GUIDE_DONE, guideProgress, lobeCheck, trackingAdvice } from './guide.js';
+import { GUIDE, GUIDE_DONE, guideAfterReset, guideProgress, lobeCheck, trackingAdvice } from './guide.js';
 import { LEARN_BIAS, LEARN_MISPOINT, LEARN_NEW_MISPOINT, LEARN_SATS, LEARN_START, LEARN_STATION, offsetPoint, readPoint } from './scenario.js';
 import { STEPS, fullSetup, readingsView, record, shownRows } from './lessons.js';
 
@@ -205,9 +205,9 @@ function resetTraces() {
 
 function freqHz() { return S.beacon.freqMHz * 1e6; }
 
-// Experiment 5 may send the learner to another satellite or station, so those changes keep experiment 5 current. Anything else starts over.
-function resetGuide() {
-  S.guideDone = S.guideDone === 4 ? 4 : 0;
+// restart (New mispoint) keeps the experiment and only restarts its evidence. See guideAfterReset.
+function resetGuide(restart = false) {
+  S.guideDone = guideAfterReset(S.guideDone, restart);
   S.guideSeen.clear(); S.guideStill = null;
 }
 
@@ -277,8 +277,8 @@ function review(index) {
   S.dirty = true;
 }
 
-// aim(look) picks the new pointing. Without it, Pointing places the dish at random and Learn at its fixed New mispoint.
-function mispoint(aim) {
+// aim(look) picks the new pointing. Without it, Pointing places the dish at random and Learn at its fixed New mispoint. restart: see resetGuide.
+function mispoint(aim, restart = false) {
   S.held.clear();
   setPaused(false);
   S.run = null;
@@ -297,7 +297,7 @@ function mispoint(aim) {
   S.target = aim?.(l) ?? (tab === 'learn' ? offsetPoint(l, LEARN_NEW_MISPOINT)
     : { az: wrap360(l.az + (r * Math.cos(angle)) / Math.max(0.1, Math.cos((l.el * Math.PI) / 180))), el: clamp(l.el + r * Math.sin(angle), 0, 90) });
   S.az = S.target.az; S.el = S.target.el;
-  S.fixedRef = null; S.fixedDb = null; resetGuide();
+  S.fixedRef = null; S.fixedDb = null; resetGuide(restart);
   S.trackEma = null; S.frameData = null; // The last peak's reading must not credit the new start.
   S.reveal = false;
   $('reveal').textContent = 'Reveal offset';
@@ -599,6 +599,7 @@ function renderGuide(cnDb, levelDbm, expected) {
   // Still: no slew, no held arrow and no Auto-peak running.
   if (dishArrived() && S.ctlKind !== 'peak') S.guideStill ??= now; else S.guideStill = null;
   const holding = S.ctlKind === 'track' && S.ctl.phase !== 'lost' && (S.ctl.waiting || S.trackHeld);
+  if (levelDbm < expected - 1) S.guideSeen.add('low'); // experiment 3 asks for a climb back to the peak
   const was = S.guideDone;
   S.guideDone = guideProgress(was, { cnDb, levelDbm, expectedDbm: expected, stillS: S.guideStill === null ? 0 : (now - S.guideStill) / 1000, seen: S.guideSeen, holding, program: $('program').checked, fixedLossDb });
   if (S.guideDone !== was) { S.guideSeen.clear(); S.guideStill = null; } // the next experiment counts only what comes after
@@ -860,7 +861,7 @@ function wire() {
     if (!S.reveal) $('rOff').textContent = 'hidden';
   });
   // No readings until the next sweep, so no level check passes on a reading from before the move.
-  $('mispoint').addEventListener('click', () => { mispoint(); S.readings = null; see('mispoint'); });
+  $('mispoint').addEventListener('click', () => { mispoint(undefined, true); S.readings = null; see('mispoint'); });
   $('goPredicted').addEventListener('click', () => {
     stopControl(S.ctl ? 'Manual control.' : undefined); // Also clears a side-lobe note that no longer applies.
     const l = look(S.satrec, S.station, simDate());

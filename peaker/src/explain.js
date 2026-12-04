@@ -39,18 +39,20 @@ function describeMeasure(run, r) {
   // Azimuth lines converge toward zenith, so one degree on the sky takes more than one degree of azimuth.
   const azTurn = Math.abs(((r.az - r.oldCenter.az + 540) % 360) - 180);
   const sky = r.axis === 'az' ? ` on the sky (${azTurn.toFixed(3)}° of azimuth at this elevation)` : '';
+  // Azimuth has no below or above, so its moves name the side.
+  const toward = (minus) => (r.axis === 'az' ? `to the ${minus ? 'lower' : 'higher'}-azimuth side` : `${minus ? 'below' : 'above'} center`);
   if (r.point === 1) {
-    return { title: `${where}: ${axisName} minus one step`, text: `Moved ${r.step.toFixed(3)}°${sky} below center, to ${axisName} ${pos}°, and read ${dbm(r.db)}. That is ${change} compared with center.` };
+    return { title: `${where}: ${axisName} minus one step`, text: `Moved ${r.step.toFixed(3)}°${sky} ${toward(true)}, to ${axisName} ${pos}°, and read ${dbm(r.db)}. That is ${change} compared with center.` };
   }
   const from = absolute(r, r.oldCenter)[r.axis].toFixed(3), to = absolute(r, r.newCenter)[r.axis].toFixed(3);
   const atLimit = Math.abs(r.fit.delta) >= r.step - 1e-9;
   return {
     title: `${where}: ${axisName} plus one step, then fit`,
     text: r.fit.held
-      ? `Moved ${r.step.toFixed(3)}°${sky} above center and read ${dbm(r.db)}. The center reading is below the tracking threshold, so these readings are noise and the antenna holds its position.`
+      ? `Moved ${r.step.toFixed(3)}°${sky} ${toward(false)} and read ${dbm(r.db)}. The center reading is too close to the noise floor, so these readings are noise and the antenna holds its position.`
       : r.fit.peak === false
-      ? `Moved ${r.step.toFixed(3)}°${sky} above center, to ${axisName} ${pos}°, and read ${dbm(r.db)}, which is ${change} compared with center. These three readings curve upward, so there is no peak between them. The center steps ${signed(r.fit.delta)} toward the stronger side, from ${from}° to ${to}°.`
-      : `Moved ${r.step.toFixed(3)}°${sky} above center, to ${axisName} ${pos}°, and read ${dbm(r.db)}, which is ${change} compared with center. The parabola through all three readings peaks at ${signed(r.fit.delta)}, so the center moves from ${from}° to ${to}°.${atLimit ? ' That is the largest move one fit allows, so the true peak is probably farther that way.' : ''}`,
+      ? `Moved ${r.step.toFixed(3)}°${sky} ${toward(false)}, to ${axisName} ${pos}°, and read ${dbm(r.db)}, which is ${change} compared with center. These three readings curve upward, so there is no peak between them. The center steps ${signed(r.fit.delta)} toward the stronger side, from ${from}° to ${to}°.`
+      : `Moved ${r.step.toFixed(3)}°${sky} ${toward(false)}, to ${axisName} ${pos}°, and read ${dbm(r.db)}, which is ${change} compared with center. The parabola through all three readings peaks at ${signed(r.fit.delta)}, so the center moves from ${from}° to ${to}°.${atLimit ? ' That is the largest move one fit allows, so the true peak is probably farther that way.' : ''}`,
   };
 }
 
@@ -130,7 +132,7 @@ export function describeController(info) {
         steps: PEAK_STEPS, active: 2, title: fitsSettled(info.scan?.fits) ? 'Peaked' : 'Stopped without a clean peak',
         text: fitsSettled(info.scan?.fits)
           ? `Search found the strongest point, and three passes of parabola fits centered the beam.${fitSentence(info.scan?.fits.az, 'az')}${fitSentence(info.scan?.fits.el, 'el')} Small final moves mean the fit has converged.`
-          : `The last fit did not find a clear top, so this is not a confirmed peak.${fitSentence(info.scan?.fits.az, 'az')}${fitSentence(info.scan?.fits.el, 'el')} Check the level against the expected value and search again. On a satellite in low orbit, which crosses the sky in minutes, keep Program track on so the satellite stays in the search area.`,
+          : `The last fit did not find a clear top, so this is not a confirmed peak.${fitSentence(info.scan?.fits.az, 'az')}${fitSentence(info.scan?.fits.el, 'el')} Check the level against Expected on-axis and search again. On a satellite in low orbit, which crosses the sky in minutes, keep Program track on so the satellite stays in the search area.`,
       };
     }
     return {

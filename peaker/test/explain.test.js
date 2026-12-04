@@ -20,3 +20,10 @@ test('How it works names a low orbit in words and says where the side-lobe bumps
   assert.match(notFound, /a satellite in low orbit, which crosses the sky in minutes,/i);
   assert.match(describeController(null).text, /Small bumps in Beacon level are side lobes, and the tall peak is the main lobe\./);
 });
+
+test('How it works names Expected on-axis and the noise floor, not the expected value or a threshold', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../src/explain.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /the expected value|tracking threshold/);
+  assert.match(src, /Check the level against Expected on-axis/);
+  assert.match(src, /too close to the noise floor/);
+});

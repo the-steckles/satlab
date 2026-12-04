@@ -109,3 +109,13 @@ test('the fit description states the real move', () => {
   assert.match(text, new RegExp(r.oldCenter[r.axis].toFixed(3)));
   assert.match(text, new RegExp(r.newCenter[r.axis].toFixed(3)));
 });
+
+// Clarity round 2 on Pointing: azimuth has no below or above.
+test('azimuth moves name the lower- and higher-azimuth side, elevation moves stay below and above center', () => {
+  const run = peakRun();
+  const text = (axis, point) => describeRecord(run, run.records.find((x) => x.stage === 'measure' && x.axis === axis && x.point === point)).text;
+  assert.match(text('az', 1), /to the lower-azimuth side, to/);
+  assert.match(text('az', 2), /to the higher-azimuth side, to/);
+  assert.match(text('el', 1), /below center, to/);
+  assert.match(text('el', 2), /above center, to/);
+});

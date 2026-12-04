@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { beamwidthDeg, gainDbi, offAxisDeg } from '../src/antenna.js';
 import { controlTicks, createAutoPeak, createStepTrack, dwellTicks, MAX_CONTROL_TICKS, parabolicOffset, rasterPoints, spiralPoints } from '../src/track.js';
-import { guideProgress, lobeCheck, trackingAdvice } from '../src/guide.js';
+import { guideAfterReset, guideProgress, lobeCheck, trackingAdvice } from '../src/guide.js';
 import { describeController } from '../src/explain.js';
 
 const D = 2.4, F = 11.7e9, HP = beamwidthDeg(D, F);
@@ -204,7 +204,7 @@ test('step-track holds still on noise and resumes when the signal returns', () =
 test('the experiments advance one at a time and never move back', () => {
   const r = { cnDb: -5, levelDbm: -140, expectedDbm: -114, stillS: 0, seen: new Set(), holding: false, program: false, fixedLossDb: 0 };
   // Everything true at once still finishes only the current experiment.
-  const all = { ...r, cnDb: 30, levelDbm: -114, stillS: 5, seen: new Set(['step', 'peaked']), holding: true, program: true, fixedLossDb: 2 };
+  const all = { ...r, cnDb: 30, levelDbm: -114, stillS: 5, seen: new Set(['step', 'peaked', 'low']), holding: true, program: true, fixedLossDb: 2 };
   for (let i = 0; i < 5; i++) assert.equal(guideProgress(i, all), i + 1);
   assert.equal(guideProgress(5, r), 5);
   assert.equal(guideProgress(0, r), 0);
@@ -219,12 +219,19 @@ test('experiment 2 waits for the dish to stand still 2 s on the main lobe', () =
 });
 
 test('experiment 3 needs a Step jog or an Auto-peak since it began, and a still dish on the peak', () => {
-  const r = { cnDb: 30, levelDbm: -114.5, expectedDbm: -114, stillS: 0.1, seen: new Set(['step']) };
+  const r = { cnDb: 30, levelDbm: -114.5, expectedDbm: -114, stillS: 0.1, seen: new Set(['step', 'low']) };
   assert.equal(guideProgress(2, r), 3);
-  assert.equal(guideProgress(2, { ...r, seen: new Set(['peaked']) }), 3);
-  assert.equal(guideProgress(2, { ...r, seen: new Set(['jog']) }), 2, 'a held jog is not a Step jog');
+  assert.equal(guideProgress(2, { ...r, seen: new Set(['peaked', 'low']) }), 3);
+  assert.equal(guideProgress(2, { ...r, seen: new Set(['jog', 'low']) }), 2, 'a held jog is not a Step jog');
+  assert.equal(guideProgress(2, { ...r, seen: new Set(['step']) }), 2, 'one Step press on the peak never left the peak');
   assert.equal(guideProgress(2, { ...r, stillS: 0 }), 2);
   assert.equal(guideProgress(2, { ...r, levelDbm: -115.5 }), 2);
+});
+
+// New mispoint restarts only the current experiment, so experiment 3's own advice cannot send the learner back to 1.
+test('New mispoint keeps the experiment, and other resets go back to 1 except from experiment 5', () => {
+  for (let i = 0; i <= 5; i++) assert.equal(guideAfterReset(i, true), i);
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map((i) => guideAfterReset(i, false)), [0, 0, 0, 0, 4, 0]);
 });
 
 test('experiment 4 needs Step-track holding on the peak', () => {

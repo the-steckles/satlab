@@ -15,7 +15,7 @@
   .home { font-size:13px; text-decoration:none; }
   header span { color:var(--muted); font-size:12px; }
   main { display:grid; grid-template-columns:300px minmax(0,1fr) 320px; gap:10px; padding:10px; height:calc(100vh - 46px); min-height:950px; }
-  #rbwWarn { grid-column:1 / -1; }
+  .plotbar .note { grid-column:1 / -1; margin:0; }
   .col { display:flex; flex-direction:column; gap:10px; min-height:0; overflow-y:auto; }
   section { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px; }
   h2 { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 8px; }
@@ -39,7 +39,7 @@
   canvas { display:block; width:100%; flex:1; min-height:0; border-radius:3px; }
   #patternPlot { height:190px; flex:none; }
   #motionPlot { height:220px; flex:none; }
-  .plots section.plotbar { display:grid; flex:none; grid-template-columns:repeat(5,minmax(0,1fr)) auto; gap:8px; align-items:end; }
+  .plots section.plotbar { display:grid; flex:none; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:8px; align-items:end; }
   .plotbar label { margin:0; }
   .plotbar button { width:auto; }
   .readout { display:grid; grid-template-columns:1fr auto; gap:3px 10px; font:12px ui-monospace, Consolas, monospace; }
@@ -169,6 +169,7 @@
         <dt>NORAD</dt><dd id="rNorad">–</dd><dt>Orbit</dt><dd id="rOrbit">–</dd><dt>Elements</dt><dd id="rEpoch">–</dd>
       </dl>
       <p class="note" id="nNorad" data-row="satellite">NORAD is the satellite&rsquo;s number in the public catalog of objects in orbit.</p>
+      <p class="note" id="nOrbit" data-row="satellite">Orbit: Inclined GEO is a geostationary orbit that has tilted, and the number is the tilt. Geostationary is an untilted one.</p>
       <p class="note" id="nElements" data-row="satellite">Elements is the time of the orbit data that Predicted Az and Predicted El come from, and older orbit data predicts the satellite less well.</p>
     </section>
     <section data-row="station">
@@ -203,6 +204,7 @@
     <section id="wfWrap" data-row="waterfall">
       <h2>Waterfall</h2>
       <canvas id="waterfall" role="img" aria-label="Waterfall of signal power over frequency and time"></canvas>
+      <p class="note" id="nWaterfall" data-row="waterfall">Waterfall: the spectrum over the last few seconds, newest at the top.</p>
     </section>
     <section class="plotbar">
       <label data-row="center">Center (MHz)<input id="center" type="number" step="0.001" /></label>
@@ -212,6 +214,7 @@
       <label data-row="avg">Average<select id="avg"><option value="1">Off</option><option value="4" selected>4</option><option value="16">16</option><option value="64">64</option></select></label>
       <label data-row="hold"><span><input id="hold" type="checkbox" />Max hold</span><button id="clearHold">Clear</button></label>
       <button id="recenter" data-row="recenter">Center beacon</button>
+      <p class="note" id="nRecenter" data-row="recenter">Center beacon puts the beacon frequency back at Center.</p>
     </section>
     <details id="howItWorks" open>
       <summary>How it works</summary>
