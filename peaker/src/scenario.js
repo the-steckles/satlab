@@ -23,3 +23,9 @@ export const offsetPoint = (look, { azSky, el }) => ({
   az: (((look.az + azSky / Math.cos((look.el * Math.PI) / 180)) % 360) + 360) % 360,
   el: look.el + el,
 });
+
+// The mount's readout of a pointing, the inverse of offsetPoint. The bias is a fixed raw azimuth at the satellite's elevation, so jogging in elevation leaves the azimuth readout still.
+export const readPoint = (point, look, { azSky, el }) => ({
+  az: (((point.az - azSky / Math.cos((look.el * Math.PI) / 180)) % 360) + 360) % 360,
+  el: point.el - el,
+});

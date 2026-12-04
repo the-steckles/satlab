@@ -15,11 +15,11 @@ test('rows add up step by step', () => {
   assert.ok(!rows.has('azel'));
 });
 
-// Every row in the plan's table. `predicted` (Task 3) and `pointingIntro` (Task 6) arrive with their own tasks.
-const PLANNED = ['spectrum', 'center', 'span', 'rbw', 'avg', 'rate', 'motion', 'azel', 'jog', 'goPredicted', 'level', 'cn',
+// Every row in the plan's table. `pointingIntro` (Task 6) arrives with its own task.
+const PLANNED = ['spectrum', 'center', 'span', 'rbw', 'avg', 'rate', 'motion', 'azel', 'predicted', 'jog', 'goPredicted', 'level', 'cn',
   'dish', 'band', 'beacon', 'gain', 'beamwidth', 'beam', 'expected', 'offset', 'reveal', 'lobe', 'sideLobe', 'status', 'pattern',
   'mispoint', 'autoPeak', 'scanPattern', 'trackSettings', 'stages', 'fixed', 'advice', 'program', 'stepTrack', 'nextCycle', 'history'];
-const LATER = ['predicted', 'pointingIntro'];
+const LATER = ['pointingIntro'];
 
 test('every row a step shows exists on the page, and no step shows a never-row', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -52,4 +52,117 @@ test('a step that just opened has no readings, so no level check can pass on sta
   assert.deepEqual(readingsView({ cnDb: 20, levelDbm: -110, expectedDbm: -109, lobe: 'main lobe' }, -112),
     { cnDb: 20, levelDbm: -110, expectedDbm: -109, lobe: 'main lobe', fixedLossDb: 2 });
   assert.equal(readingsView({ cnDb: 20, levelDbm: -110, expectedDbm: -109, lobe: 'main lobe' }, null).fixedLossDb, 0);
+});
+
+const by = (id) => STEPS.find((s) => s.id === id);
+
+test('steps 2 to 7 open on the pinned setups', () => {
+  assert.deepEqual(STEPS.slice(1, 7).map((s) => [s.id, s.setup.point, s.setup.jog?.step ?? null]),
+    [['geo', 'mispoint', null], ['angles', 'mispoint', null], ['predicted', 'mispoint', null], ['gain', 'exact', null], ['beam', 'exact', 0.05], ['loss', 'predicted', null]]);
+  assert.deepEqual(by('beam').setup.jog, { mode: 'step', step: 0.05 });
+  for (const s of STEPS.slice(1, 7)) assert.equal(s.setup.sat, 'g16');
+});
+
+test('steps 2 to 7 show the rows from the plan table', () => {
+  assert.deepEqual(STEPS.slice(1, 7).map((s) => s.show), [['rate', 'motion'], ['azel', 'predicted', 'jog'], ['goPredicted', 'level', 'cn'],
+    ['dish', 'band', 'beacon', 'gain'], ['beamwidth', 'beam'], ['expected', 'offset', 'reveal']]);
+});
+
+test('steps 2 to 7 carry their concept tags', () => {
+  assert.deepEqual(STEPS.slice(1, 7).map((s) => [s.introduces, s.uses]), [
+    [['geostationary-orbit'], ['satellite-relay', 'beacon']],
+    [['look-angles'], ['geostationary-orbit']],
+    [[], ['look-angles', 'beacon', 'noise-floor', 'cn', 'rbw']],
+    [['antenna-gain'], ['beacon', 'look-angles']],
+    [['beamwidth', 'main-lobe'], ['antenna-gain', 'look-angles', 'beacon']],
+    [['pointing-loss'], ['main-lobe', 'beamwidth', 'beacon', 'look-angles']],
+  ]);
+});
+
+test('step 2 needs 600x for two simulated hours with the satellite still', () => {
+  const d = by('geo').done;
+  assert.equal(d({ rate: 600, simS: 7200, satMoveDeg: 0.02 }, new Set()), true);
+  assert.equal(d({ rate: 60, simS: 7200, satMoveDeg: 0.02 }, new Set()), false);
+  assert.equal(d({ rate: 600, simS: 7100, satMoveDeg: 0.02 }, new Set()), false);
+  assert.equal(d({ rate: 600, simS: 7200, satMoveDeg: 0.2 }, new Set()), false);
+});
+
+test('step 3 needs a 2 degree step in azimuth, across north too', () => {
+  const d = by('angles').done, v = { jogMode: 'step', jogStep: 2, azRead: 172.8, start: { azRead: 170 } };
+  assert.equal(d(v, new Set()), true);
+  assert.equal(d({ ...v, azRead: 359.2, start: { azRead: 1.5 } }, new Set()), true);
+  assert.equal(d({ ...v, jogStep: 0.5 }, new Set()), false);
+  assert.equal(d({ ...v, jogMode: 'hold' }, new Set()), false);
+  assert.equal(d({ ...v, azRead: 171 }, new Set()), false);
+});
+
+test('step 4 needs Go to predicted and the beacon out of the noise floor', () => {
+  const d = by('predicted').done;
+  assert.equal(d({ cnDb: 25 }, new Set(['goPredicted'])), true);
+  assert.equal(d({ cnDb: 25 }, new Set(['jog'])), false);
+  assert.equal(d({ cnDb: 3 }, new Set(['goPredicted'])), false);
+  assert.equal(d({ cnDb: undefined }, new Set(['goPredicted'])), false);
+});
+
+test('step 5 needs 1.2 m tried and 2.4 m back', () => {
+  const d = by('gain').done;
+  assert.equal(d({ diameterM: 2.4 }, new Set(['dish:1.2', 'dish:2.4'])), true);
+  assert.equal(d({ diameterM: 1.2 }, new Set(['dish:1.2'])), false);
+  assert.equal(d({ diameterM: 2.4 }, new Set()), false);
+});
+
+test('step 6 passes on an elevation-only 3 dB drop', () => {
+  const v = { levelDbm: -103, expectedDbm: -100, azRead: 200, elRead: 40.35, start: { azRead: 200, elRead: 40 } };
+  assert.equal(by('beam').done(v, new Set()), true);
+  assert.equal(by('beam').done({ ...v, azRead: 200.1 }, new Set()), false);
+  assert.equal(by('beam').done({ ...v, levelDbm: -102 }, new Set()), false);
+  assert.equal(by('beam').done({ ...v, elRead: 40 }, new Set()), false);
+});
+
+test('step 7 needs Reveal offset', () => {
+  assert.equal(by('loss').done({}, new Set(['reveal'])), true);
+  assert.equal(by('loss').done({}, new Set(['goPredicted'])), false);
+});
+
+test('the step texts say what the stand-in rulings ask', () => {
+  const t = (id, part) => by(id)[part];
+  assert.match(t('geo', 'do'), /600/);
+  assert.match(t('angles', 'what'), /Predicted Az/);
+  assert.match(t('angles', 'do'), /Hold to move/);
+  assert.match(t('predicted', 'what'), /3 kHz/);
+  assert.match(t('predicted', 'what'), /RBW/);
+  assert.match(t('gain', 'what'), /no longer match Predicted Az/);
+  assert.match(t('beam', 'what'), /half the 3 dB beamwidth, about 0\.35°/);
+  assert.match(t('beam', 'do'), /cos\(elevation\)/);
+  assert.match(t('loss', 'what'), /match Predicted Az and Predicted El, yet the beacon is still a few dB down/);
+  assert.match(t('loss', 'what'), /about 0\.4° off/);
+  assert.match(t('loss', 'what'), /why we peak/);
+  assert.match(t('loss', 'do'), /lab-only/);
+});
+
+// Every number the texts state, checked against the model at the Learn start.
+test('the numbers in steps 2 to 7 match the model', async () => {
+  const { beamwidthDeg, gainDbi, offAxisDeg, peakGainDbi } = await import('../src/antenna.js');
+  const { look, makeSatrec } = await import('../src/orbit.js');
+  const { beaconEirpDbw, noiseDbm, receivedDbm, systemTempK } = await import('../src/link.js');
+  const { LEARN_BIAS, LEARN_SATS, LEARN_START, LEARN_STATION, offsetPoint } = await import('../src/scenario.js');
+  const f = 11701e6, sat = makeSatrec(LEARN_SATS.g16.omm);
+  const at = (s) => look(sat, LEARN_STATION, new Date(LEARN_START + s * 1000)), l = at(0);
+  const rx = (g) => receivedDbm({ eirpDbw: beaconEirpDbw(true), rangeKm: l.rangeKm, freqMHz: 11701, elDeg: l.el, gainDbi: g });
+  const p = offsetPoint(l, LEARN_BIAS), off = offAxisDeg(p.az, p.el, l.az, l.el);
+  const near = (x, want, tol) => assert.ok(Math.abs(x - want) <= tol, `${x} is not about ${want}`);
+  const has = (id, part, s) => assert.ok(by(id)[part].includes(s), `${id}.${part} lacks "${s}"`);
+
+  let move = 0; for (let t = 0; t <= 7200; t += 60) move = Math.max(move, offAxisDeg(l.az, l.el, at(t).az, at(t).el));
+  assert.ok(move < 0.03); has('geo', 'after', 'less than 0.03°');
+  near(2 / Math.cos((l.el * Math.PI) / 180), 2.8, 0.05); has('angles', 'after', 'about 2.8°');
+  near(l.az, 171, 0.5); near(l.el, 44, 0.5); has('angles', 'after', 'about 171° azimuth and 44° elevation');
+  near(rx(gainDbi(off, 2.4, f)) - noiseDbm(systemTempK(11701), 3000), 26, 0.5); has('predicted', 'after', 'about 26 dB');
+  near(rx(gainDbi(off, 2.4, f)), -118, 0.5); has('predicted', 'after', 'about -118 dBm');
+  near(peakGainDbi(2.4, f), 47.5, 0.05); near(peakGainDbi(1.2, f), 41.6, 0.05); has('gain', 'after', 'from 47.5 dBi to 41.6 dBi, about 6 dB');
+  near(beamwidthDeg(2.4, f), 0.69, 0.005); has('beam', 'what', 'about 0.69°');
+  near(peakGainDbi(2.4, f) - gainDbi(0.35, 2.4, f), 3, 0.1); has('beam', 'after', 'about 7 steps');
+  near(Math.cos((l.el * Math.PI) / 180), 0.72, 0.005); has('beam', 'do', 'about 0.72 here');
+  near(off, 0.39, 0.005); has('loss', 'after', 'about 0.39°');
+  near(peakGainDbi(2.4, f) - gainDbi(off, 2.4, f), 4, 0.1); has('loss', 'after', 'about 4 dB below Expected on-axis');
 });

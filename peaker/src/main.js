@@ -10,7 +10,7 @@ import { mountSuite, writeLesson } from '../../lib/suite.js';
 import { lessonFromSearch, mountLearn, tabFromSearch } from '../../lib/learn.js';
 import { attachPlotPointer, autoRbwHz, boxView, freqAt } from '../../lib/analyzer.js';
 import { GUIDE, GUIDE_DONE, guideProgress, lobeCheck, trackingAdvice } from './guide.js';
-import { LEARN_BIAS, LEARN_MISPOINT, LEARN_NEW_MISPOINT, LEARN_SATS, LEARN_START, LEARN_STATION, offsetPoint } from './scenario.js';
+import { LEARN_BIAS, LEARN_MISPOINT, LEARN_NEW_MISPOINT, LEARN_SATS, LEARN_START, LEARN_STATION, offsetPoint, readPoint } from './scenario.js';
 import { STEPS, fullSetup, readingsView, shownRows } from './lessons.js';
 
 const suite = mountSuite('peaker');
@@ -345,6 +345,7 @@ function startControl(kind) {
 function jog(dAz, dEl) {
   if (S.paused) return;
   stopControl(S.ctl ? 'Manual control.' : undefined); // Moving also retires any earlier result or side-lobe note.
+  see('jog');
   const step = +$('step').value;
   S.target = { az: wrap360(S.target.az + (dAz * step) / Math.max(0.05, Math.cos((S.target.el * Math.PI) / 180))), el: clamp(S.target.el + dEl * step, 0, 90) };
 }
@@ -352,6 +353,7 @@ function jog(dAz, dEl) {
 function holdStart(id, dir) {
   if (S.paused) return;
   stopControl(S.ctl ? 'Manual control.' : undefined);
+  see('jog');
   S.held.set(id, dir);
 }
 
@@ -620,6 +622,8 @@ function render() {
   $('rExpected').textContent = d.l.el > 0 ? `${d.expected.toFixed(1)} dBm` : 'below horizon';
   $('rAz').textContent = $('dockAz').textContent = `${azRead().toFixed(3)}°`;
   $('rEl').textContent = $('dockEl').textContent = `${elRead().toFixed(3)}°`;
+  $('rPredAz').textContent = `${d.l.az.toFixed(3)}°`;
+  $('rPredEl').textContent = `${d.l.el.toFixed(3)}°`;
   if (S.reveal) $('rOff').textContent = `${d.off.toFixed(3)}° (sat ${d.l.az.toFixed(2)}, ${d.l.el.toFixed(2)})`;
   $('rRange').textContent = `${Math.round(d.l.rangeKm).toLocaleString()} km`;
   $('rDoppler').textContent = `${(d.shift / 1000).toFixed(2)} kHz`;
@@ -640,9 +644,10 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-// The Azimuth and Elevation readouts: true pointing minus the mount bias, which is in sky degrees, so azimuth divides by cos(el).
-const azRead = () => wrap360(S.az - S.bias.azSky / Math.cos((S.el * Math.PI) / 180));
-const elRead = () => S.el - S.bias.el;
+// The Azimuth and Elevation readouts: true pointing minus the mount bias (readPoint), so Go to predicted reads exactly as Predicted Az and El.
+const reading = () => (S.bias !== ZERO_BIAS ? readPoint(S, look(S.satrec, S.station, simDate()), S.bias) : S);
+const azRead = () => reading().az;
+const elRead = () => reading().el;
 
 function setupPicker() {
   const input = $('satSearch'), list = $('satList');
@@ -727,6 +732,7 @@ function wire() {
     const v = +e.target.value;
     if (!Number.isFinite(v) || v < 0.3 || v > 35) { e.target.value = S.diameterM; setStatus('Dish diameter must be 0.3 to 35 m.', 'bad'); return; }
     S.diameterM = v;
+    see(`dish:${v}`);
     updateSignalSetup();
   });
   $('band').addEventListener('change', (e) => { S.band = e.target.value; populateBeacons(); });
@@ -824,6 +830,7 @@ function wire() {
   showCycleNote();
   $('reveal').addEventListener('click', () => {
     S.reveal = !S.reveal;
+    if (S.reveal) see('reveal');
     $('reveal').textContent = S.reveal ? 'Hide offset' : 'Reveal offset';
     if (!S.reveal) $('rOff').textContent = 'hidden';
   });
@@ -834,6 +841,7 @@ function wire() {
     if (!l) return;
     const p = offsetPoint(l, S.bias); // the mount's own error comes along, as it would on a real dish
     S.target = { az: p.az, el: clamp(p.el, 0, 90) };
+    see('goPredicted');
   });
   $('goSideLobe').addEventListener('click', () => {
     const l = look(S.satrec, S.station, simDate());

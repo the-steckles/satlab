@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { beamwidthDeg, gainDbi, offAxisDeg, peakGainDbi } from '../src/antenna.js';
 import { dailyMotion, look, makeSatrec } from '../src/orbit.js';
 import { beaconEirpDbw, noiseDbm, receivedDbm, systemTempK } from '../src/link.js';
-import { LEARN_BIAS, LEARN_DISH_M, LEARN_MISPOINT, LEARN_NEW_MISPOINT, LEARN_SATS, LEARN_START, LEARN_STATION, offsetPoint } from '../src/scenario.js';
+import { LEARN_BIAS, LEARN_DISH_M, LEARN_MISPOINT, LEARN_NEW_MISPOINT, LEARN_SATS, LEARN_START, LEARN_STATION, offsetPoint, readPoint } from '../src/scenario.js';
 
 const sat = (k) => makeSatrec(LEARN_SATS[k].omm);
 const fHz = (k) => LEARN_SATS[k].beacon.freqMHz * 1e6;
@@ -51,3 +51,17 @@ test('the scenario carries its own elements and reads no data file', () => {
   const src = readFileSync(new URL('../src/scenario.js', import.meta.url), 'utf8');
   assert.ok(!src.includes('fetch') && !src.includes('data/'));
 });
+
+// Stand-in ruling: right after Go to predicted, the Azimuth and Elevation readouts equal Predicted Az and Predicted El.
+test('the readouts undo the mount bias, so Go to predicted reads as Predicted Az and El', () => {
+  for (const k of ['g16', 'g13']) for (const dt of [0, 3600, 6 * 3600]) {
+    const l = at(k, dt), r = readPoint(offsetPoint(l, LEARN_BIAS), l, LEARN_BIAS);
+    assert.ok(Math.abs(wrap180(r.az - l.az)) < 0.01 && Math.abs(r.el - l.el) < 0.01, `${k} +${dt}s`);
+  }
+  // The bias in raw azimuth follows the satellite's elevation, not the dish's, so an elevation jog leaves the Azimuth readout still.
+  const l = at('g16'), p = offsetPoint(l, LEARN_BIAS);
+  assert.equal(readPoint({ ...p, el: p.el + 0.35 }, l, LEARN_BIAS).az, readPoint(p, l, LEARN_BIAS).az);
+  assert.deepEqual(readPoint({ az: 359.9, el: 30 }, { el: 0 }, { azSky: -0.3, el: 0 }).az.toFixed(1), '0.2');
+});
+
+const wrap180 = (a) => ((a + 540) % 360) - 180;
