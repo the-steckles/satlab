@@ -398,9 +398,17 @@ test('the experiment texts say what the Pointing clarity picks ask', async () =>
   assert.match(GUIDE[0].text, /no pointing error, unlike Learn's/);
   assert.match(GUIDE[1].text, /^If you were searching by hand, finish the search first/);
   assert.match(GUIDE[1].text, /still for 2 seconds/);
-  // The move-off route: 4 presses of 0.10° put the dish 0.4° off a 0.69° beam, well over 1 dB down, so experiment 3 can start.
-  assert.ok(12 * (0.4 / bw) ** 2 > 1);
-  assert.match(GUIDE[2].text, /^If Beacon level is within 1 dB of Expected on-axis[^]*set the Step list to 0\.10° and press ▶ 4 times\./);
+  // The move-off route presses until Beacon level is more than 1 dB down, which sets experiment 3's dip on any beam.
+  assert.match(GUIDE[2].text, /^If the dish is already on the peak, move the dish off first[^]*set the Step list to 0\.10° and press ▶ until Beacon level is more than 1 dB below Expected on-axis\./);
+  assert.doesNotMatch(GUIDE[2].text, /▶ \d+ times/, 'a fixed count is too few on a wide beam');
+  const { gainDbi, peakGainDbi } = await import('../src/antenna.js');
+  for (const [d, f] of [[2.4, 11.7e9], [1.2, 11.7e9], [2.4, 4e9]]) {
+    const loss = (off) => peakGainDbi(d, f) - gainDbi(off, d, f);
+    let k = 1;
+    while (loss(0.1 * k) <= 1 && k < 100) k++;
+    // Few enough presses, and the dish is still on the main lobe (under 3 dB down), so peaking back is easy.
+    assert.ok(k <= 12 && loss(0.1 * k) < 3, `${d} m at ${f / 1e9} GHz: ${k} presses, ${loss(0.1 * k).toFixed(2)} dB`);
+  }
   assert.doesNotMatch(GUIDE[2].text + GUIDE_DONE, /New mispoint/, 'New mispoint can land with nothing to peak');
   assert.match(GUIDE[3].text, /completes when Step-track first holds the peak\.$/);
   assert.doesNotMatch(GUIDE[4].text, /Tick Program track/, 'a click on a ticked box unticks it');

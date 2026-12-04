@@ -307,7 +307,7 @@ test('the lobe check and tracking advice follow the readings', () => {
   assert.equal(lobeCheck(-120, -114, 20), 'main lobe, off peak');
   assert.equal(lobeCheck(-135, -114, 8), 'side lobe or far off');
   assert.equal(lobeCheck(-140, -114, 1), 'no signal');
-  assert.match(trackingAdvice(0.01, 0.7), /does not need tracking/);
+  assert.match(trackingAdvice(0.01, 0.7), /needs no tracking/);
   assert.match(trackingAdvice(3.3, 0.7), /needs program track or step-track/);
   assert.match(trackingAdvice(0.1, 0.69), /up to 1\.0 dB/, 'uses the peak-to-peak swing');
 });
@@ -315,9 +315,12 @@ test('the lobe check and tracking advice follow the readings', () => {
 // The note follows the Orbit row: only an inclined satellite gets the figure-8 text.
 test('the tracking advice calls a satellite inclined only when Orbit does', () => {
   const kept = trackingAdvice(0.02, 0.69, false);
-  assert.equal(kept, "This satellite's operator still corrects the orbit, so the satellite moves only 0.02° from its average position, against a 0.69° beam. A fixed dish stays peaked, so this satellite needs no tracking.");
-  assert.match(trackingAdvice(0.02, 0.69, true), /inclined satellite[^]*figure-8[^]*does not need tracking/);
+  assert.equal(kept, "This satellite's operator still corrects the orbit, and the satellite moves up to 0.02° from its average position, against a 0.69° beam. Even peaked at one end of that swing, a fixed dish loses under 0.5 dB, so this satellite needs no tracking.");
+  assert.match(trackingAdvice(0.02, 0.69, true), /inclined satellite[^]*figure-8[^]*needs no tracking/);
   assert.match(trackingAdvice(1.95, 0.69, true), /figure-8[^]*needs program track or step-track/);
-  // A very large dish on a station-kept satellite: the loss advice still applies.
+  // One loss ladder for both: the middle and top tiers apply to a station-kept satellite on a narrow beam too.
+  const mid = trackingAdvice(0.02, 0.1, false);
+  assert.match(mid, /^This satellite's operator still corrects the orbit[^]*would lose up to 1\.9 dB at the other\. Step-track or periodic repeaking is worthwhile/);
   assert.match(trackingAdvice(0.05, 0.05, false), /^This satellite's operator still corrects the orbit[^]*needs program track or step-track/);
+  for (const t of [kept, mid]) assert.doesNotMatch(t, /moves only/, 'a swing that needs tracking is not "only"');
 });
