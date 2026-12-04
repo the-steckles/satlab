@@ -1,0 +1,37 @@
+# Auto run: progress
+
+The owner's request (2026-12-04): finish the analyzer, then rework every remaining part 3 lab with no owner input, on `overnight/simulators-auto`. A stand-in agent acts as the owner (`stand-in-brief.md`). The return point is `overnight/simulators` at a1c1a94.
+
+## Rules
+
+- Branches: `overnight/simulators-auto` is the run's branch. Each lab works on `auto/<lab>`, merged back when the lab is done. Pushing these branches is approved. No pull requests to `main`, and no deploys to satlab.steckley.xyz.
+- Previews: one alias per lab, `auto-<lab>-qa`.
+- The Photonics Lab is skipped and left for the owner.
+- Per lab, in order:
+  1. Brainstorm the lab's rework with the stand-in, and write its design doc. The stand-in reviews and approves it.
+  2. Write the build plan. The stand-in reviews it and approves an execution method.
+  3. Execute the plan.
+  4. Fix loop: a code review of the work, the stand-in's QA, and the stand-in's list of fixes. Fix, then repeat until a round finds nothing critical or important. The cap is 5 rounds.
+  5. Clarity loop: a clarity review, the stand-in picks fixes, fix, then a fresh confirming review. Repeat until a confirming review is clean. The cap is 5 rounds.
+  6. A ponytail review after every commit.
+  7. Update the docs (README, roadmap, this file, the summary), merge `auto/<lab>` into `overnight/simulators-auto`, and push.
+- Reviewers and QA run one at a time (one browser at a time).
+- Anything the stand-in may not decide goes under "For the owner".
+
+## Lab order
+
+1. Spectrum Analyzer Lab: finish the clarity loop (Learn, Station, Watch).
+2. Peaker (also moves the Learn engine into `lib/`).
+3. Mixer Lab.
+4. Link Budget Lab.
+5. Interference Lab.
+6. DVB-S2 Overlay Lab.
+7. Field Troubleshooter.
+
+## Status
+
+- Spectrum Analyzer Lab: in progress. Learn round 2 fixes confirmed, with 16 new findings open. The Station and Watch confirming review is running.
+
+## For the owner
+
+(nothing yet)
