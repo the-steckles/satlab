@@ -6,6 +6,7 @@ import { fmt } from '../src/site/format.js';
 const { LESSONS, lessonParams } = lessons;
 import { carrierToImDb } from '../../lib/twta.js';
 import { learnerTextFaults } from '../../lib/learner-text.js';
+import { STEPS } from '../src/steps.js';
 
 // The text as the Scenes tab renders the experiment: its own settings, read at the chain's output.
 const cache = new Map(); // each experiment's sweep is slow, and every test reads the same render
@@ -24,9 +25,11 @@ test('every experiment reads clean at its own setup', () => {
     assert.ok(Array.isArray(l.introduces) && Array.isArray(l.uses), at);
   });
 });
-test('Bench variants name their Learn step and ask a question', () => {
-  for (const [k, n] of [[0, 3], [3, 7], [4, 8], [6, 12], [7, 9], [8, 10], [9, 11], [11, 13]]) {
-    const t = rendered('bench', k); assert.match(t, new RegExp(`Learn step ${n}\\b`), `bench ${k + 1}`); assert.match(t, /\?/, `bench ${k + 1}`);
+test('the experiments name the Learn step at that position and ask a question', () => {
+  for (const [scene, k, n, id] of [['bench', 0, 3, 'sumdiff'], ['bench', 3, 7, 'image'], ['bench', 4, 8, 'leakage'], ['bench', 6, 12, 'lodrive'], ['bench', 7, 9, 'twotone'], ['bench', 8, 10, 'ip3'],
+    ['bench', 9, 11, 'compression'], ['bench', 11, 13, 'highside'], ['groundDown', 0, 14, 'lnb'], ['groundDown', 1, 15, 'imagefilter'], ['groundDown', 2, 15, 'imagefilter'], ['groundDown', 3, 14, 'lnb']]) {
+    const t = rendered(scene, k), at = `${scene} ${k + 1}`;
+    assert.match(t, new RegExp(`Learn step ${n}\\b`), at); assert.match(t, /\?/, at); assert.equal(STEPS.findIndex((s) => s.id === id), n - 1, id);
   }
 });
 test('Bench 3 teaches the Filter response box', () => {
@@ -49,7 +52,7 @@ test('the live branches read right once the learner strays', () => {
   const passes = /wide enough to pass that spur/; // only a spur the passband really lets through
   assert.equal(outOf(run('bench', 1, { product: 'rfMinusLo' })).worstDbc < -60, true); assert.doesNotMatch(renderAt('bench', 1, { product: 'rfMinusLo' }), passes);
   const lo = run('bench', 1, { product: 'loMinusRf', holdOutput: true, loMHz: 5700 }); assert.notEqual(outOf(lo).worst.kind, 'spur'); assert.doesNotMatch(renderAt('bench', 1, { product: 'loMinusRf', holdOutput: true, loMHz: 5700 }), passes);
-  const off = renderAt('bench', 1, { filtersOn: false, mixerType: 'balanced' }); assert.doesNotMatch(off, passes); assert.ok(off.length <= 600, `${off.length}`); // nothing filters with the filter off
+  const off = renderAt('bench', 1, { filtersOn: false, mixerType: 'balanced' }); assert.doesNotMatch(off, passes); assert.doesNotMatch(off, /Output filter keeps/); assert.ok(off.length <= 600, `${off.length}`); // nothing filters with the filter off
   assert.doesNotMatch(rendered('bench', 6), rated); assert.match(renderAt('bench', 6, { loDbm: 17 }), rated);
 });
 test('the experiment counts and outbound links stay', () => {

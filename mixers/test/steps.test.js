@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { LEARN_BASE, NEVER_IN_LEARN, STEPS, VIRTUAL_ROWS, crossCenterHz, fullSetup, learnView, shownRows } from '../src/steps.js';
-import { fixProduct, noiseFloorDbm, runScene, SCENES, STOPBAND_DB, summarize, sweep } from '../src/model.js';
+import { fixProduct, noiseFloorDbm, PRODUCTS, runScene, SCENES, STOPBAND_DB, summarize, sweep } from '../src/model.js';
 import { learnerTextFaults } from '../../lib/learner-text.js';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -98,10 +98,10 @@ const PINNED = {
   twotone: ['−20 dBm', '1 MHz', '−70.0 dBc', '2·F1 − F2'],
   ip3: ['3:1', '10 dB', '30 dB', '9.9 dB', '29.8 dB', '−20 dBm', '−10 dBm', '−50.1 dBc', '15.0 dBm', '7.6 dBm'],
   compression: ['1 dB', '6.1 dBm', '+8 dBm', '−8.8 dB', '−7.4 dB', '6.9 dB', '0.5 dB'],
-  lodrive: ['+7 dBm', '−3 dBm', '11.4 dB', '4.0 dB', '5.0 dBm', '15.0 dBm', '−11.1 dB', '0.3 dB', '−10 dBm'],
+  lodrive: ['+7 dBm', '−3 dBm', '11.4 dB', '5.0 dBm', '15.0 dBm', '−11.1 dB', '0.3 dB', '−10 dBm', '−7.4 dB', '6.9 dB', '10.6 dB', '0.5 dB'],
   highside: ['5150 MHz', '1200 MHz', '6 dB'],
   lnb: ['3950 MHz', '5150 MHz', '−95 dBm', '−40 dBm', '−48.4 dBm', '−23.9 dBm', '1200 MHz', '71.1 dB', '0.8 dB'],
-  imagefilter: ['6350 MHz', '−85 dBm', '−49.0 dBc', '+10.0 dBc', '3.8 dB'],
+  imagefilter: ['6350 MHz', '−85 dBm', '−49.0 dBc', '+10.0 dBc', '3.8 dB', '+14.4 dBc'],
   buc: ['1200 MHz', '13050 MHz', '14250 MHz', '+36.4 dBm', '−42.2 dBc', '14 GHz'],
 };
 test('every number a step states is pinned', () => {
@@ -181,11 +181,16 @@ test('steps 7, 10 and 12 tie each stated reading to its level', () => {
   assert.match(by('lodrive').after, /^At −3 dBm of LO drive, Actual gain reads −11\.4 dB/);
   assert.match(by('lodrive').after, /Input IP3 reads 5\.0 dBm/);
   assert.doesNotMatch(by('lodrive').after, /\bnow\b/);
+  // Conversion loss is the mixer alone, as step 4 set it, and step 11 adds the Output filter's 0.5 dB.
+  assert.match(by('lodrive').after, /Small-signal gain fell from −7\.4 dB to −11\.1 dB, so the mixer’s conversion loss rose from 6\.9 dB to 10\.6 dB\. The Output filter still adds 0\.5 dB\./);
+  assert.doesNotMatch(by('lodrive').after, /conversion loss rose [\d.]+ dB, to 11\.4 dB/);
   // Step 4 passes on any fall of 10 dB or more, so the text names no fixed fall.
   assert.doesNotMatch(by('loss').after, /a fall of 10 dB/);
   assert.match(by('loss').after, /At −20 dBm Wanted carrier reads −26\.9 dBm\. The gap between the input and the wanted product stays 6\.9 dB at −20 dBm and below\./);
-  assert.match(by('loss').do, /Drag the slider, or click the slider and press the left arrow key\. Each press moves 0\.5 dB\./);
-  assert.match(by('compression').do, /drag the slider, or click the slider and press the right arrow key/);
+  // A click on the track jumps the level, so the text sends the learner to the handle.
+  assert.match(by('loss').do, /Drag the slider, or click the slider’s handle and press the left arrow key\. Each press moves 0\.5 dB\./);
+  assert.match(by('compression').do, /drag the slider, or click the slider’s handle and press the right arrow key/);
+  assert.doesNotMatch(textOf('loss') + textOf('compression'), /knob/);
 });
 test('step 10 explains IP3 without compression or linearity, which come later or never', () => {
   assert.match(by('ip3').what, /At IP3 a third-order product would be as strong as each tone, if both kept their ideal slopes\./);
@@ -195,15 +200,17 @@ test('step 5 names the orange LO line before step 8 adds the legend item', () =>
   assert.match(by('filter').what, /The orange LO line is the LO itself, and step 8 explains the LO line\./);
   assert.equal(STEPS.findIndex((s) => s.id === 'leakage'), 7);
 });
-test('steps 3 and 10 point at the steps that follow up', () => {
-  assert.match(by('sumdiff').what, /Step 5 deals with those weaker products\./); assert.equal(STEPS.findIndex((s) => s.id === 'filter'), 4);
+// lessons.test.js checks the experiments' Learn step N pointers.
+test('steps 3, 7 and 10 point at the steps that follow up', () => {
+  assert.match(by('sumdiff').what, /The weaker lines are products made with multiples of the LO or F1, such as 3·LO − F1\. The lines named LO and F1 are the LO and the carrier leaking through the mixer\. Step 5 deals with the weaker products, and step 8 deals with the LO line\./);
+  assert.equal(STEPS.findIndex((s) => s.id === 'filter'), 4); assert.equal(STEPS.findIndex((s) => s.id === 'leakage'), 7);
+  assert.doesNotMatch(by('sumdiff').what, /LO leakage/); // the term stays introduced at step 8
+  assert.match(by('image').after, /and step 15 shows how\./); assert.equal(STEPS.findIndex((s) => s.id === 'imagefilter'), 14);
   assert.match(by('ip3').what, /as step 11 shows\./); assert.equal(STEPS.findIndex((s) => s.id === 'compression'), 10);
 });
-test('the Learn step N pointers in lessons.js and step 15 in steps.js name the step at that position', () => {
-  const src = readFileSync(new URL('../src/lessons.js', import.meta.url), 'utf8');
-  for (const [n, id] of [[3, 'sumdiff'], [7, 'image'], [8, 'leakage'], [9, 'twotone'], [10, 'ip3'], [11, 'compression'], [12, 'lodrive'], [13, 'highside'], [14, 'lnb'], [15, 'imagefilter']]) {
-    assert.ok(src.includes(`Learn step ${n}`), n); assert.equal(STEPS.findIndex((s) => s.id === id), n - 1, id);
-  }
+test('step 3 names the leaking lines the plot labels at 0 to 8000 MHz', () => {
+  const labels = bench('sumdiff').nodes[1].products.filter((x) => x.hz < 8e9).map((x) => x.label);
+  for (const l of ['LO', 'F1', '3·LO − F1']) assert.ok(labels.includes(l), l);
 });
 test('steps 5 and 7 name the legend item they show', () => {
   assert.match(textOf('filter'), /In the legend under the spectrum, Other spur marks/);
@@ -276,6 +283,9 @@ test('the numbers steps 2 to 8 state come from the model', () => {
   // if
   const r6 = bench('if');
   assert.equal(r6.params.loMHz, 3500); states('if', '3500 MHz'); states('if', `${r6.wantedMHz} MHz`); states('if', '950 and 2150 MHz');
+  // The Mixer box's Wanted product option reads `${name} = ${MHz} MHz`, as main.js writes it.
+  assert.ok(by('if').do.includes(`Wanted product, in the Mixer box, shows the wanted product’s frequency, now ${PRODUCTS.rfMinusLo} = ${r6.wantedMHz} MHz.`));
+  assert.match(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), /`\$\{name\} = \$\{\+value\.toFixed\(3\)\} MHz`/);
   // image at −10 dBm
   const im = bench('image', { imageOn: true, imageDbm: -10 });
   states('image', `${im.imageMHz} MHz`); states('image', `${im.wantedMHz} MHz`); states('image', '−10 dBm');
@@ -286,6 +296,12 @@ test('the numbers steps 2 to 8 state come from the model', () => {
   assert.ok(single.loDbc > 0, 'the single-ended LO line sits above the wanted product');
 });
 
+test('steps point at what the screen shows: the dBm column and the scene buttons', () => {
+  assert.match(by('ip3').do, /and watch the Spectrum box and the dBm column in the Products at this point box\./);
+  // The Scenes tab buttons show each scene's name.
+  assert.match(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), /b\.textContent = scene\.name;/);
+  assert.ok(by('lnb').what.includes(`the ${SCENES.groundDown.name} scene`)); assert.ok(by('buc').what.includes(`the ${SCENES.groundUp.name} scene`));
+});
 test('there are 16 steps in the spec order', () => assert.deepEqual(STEPS.map((s) => s.id),
   ['carrier', 'lo', 'sumdiff', 'loss', 'filter', 'if', 'image', 'leakage', 'twotone', 'ip3', 'compression', 'lodrive', 'highside', 'lnb', 'imagefilter', 'buc']));
 test('the last step opens the Scenes tab and links the site tab', () => {
@@ -453,6 +469,7 @@ test('the numbers steps 9 to 16 state come from the model', () => {
   // 2·F1 − F2 leaves the mixer as 2·F1 − F2 − LO, 1 MHz below F1's product.
   const tt = run('twotone', { twoTone: true }).nodes[2].products, hzOf = (l) => tt.find((x) => x.label === l).hz;
   assert.equal(hzOf('F1 − LO') - hzOf('2·F1 − F2 − LO'), 1e6); states('twotone', '2·F1 − F2');
+  assert.match(by('twotone').after, /After the mixer the plot names 2·F1 − F2 as 2·F1 − F2 − LO, 1 MHz below F1 − LO\./);
   // ip3: the rise from −20 to −10 dBm, and the intercepts.
   const lo = two(-20), hi = two(-10);
   states('ip3', `${t(hi.carrier.dbm - lo.carrier.dbm)} dB`); states('ip3', `${t(hi.im3.dbm - lo.im3.dbm)} dB`);
@@ -472,7 +489,11 @@ test('the numbers steps 9 to 16 state come from the model', () => {
   const at = (loDbm) => { const o = run('lodrive', { loDbm }).nodes[2]; return { loss: -10 - summarize(o).carrier.dbm, iip3: o.iip3Dbm }; };
   const strong = at(7), weak = at(-3);
   assert.equal(fullSetup(by('lodrive').setup).params.loDbm, 7); states('lodrive', '+7 dBm'); states('lodrive', '−3 dBm');
-  states('lodrive', `${t(weak.loss)} dB`); states('lodrive', `${t(weak.loss - strong.loss)} dB`);
+  states('lodrive', `${t(weak.loss)} dB`);
+  // The mixer's own conversion loss, small-signal, at each LO drive, and the Output filter's loss on top.
+  const mixerLoss = (loDbm) => t(-run('lodrive', { loDbm }).nodes[1].gainDb);
+  states('lodrive', `${mixerLoss(7)} dB`); states('lodrive', `${mixerLoss(-3)} dB`); states('lodrive', `${t(run('lodrive').nodes[2].gainDb)} dB`);
+  const strongNodes = run('lodrive').nodes; states('lodrive', `${t(strongNodes[1].gainDb - strongNodes[2].gainDb)} dB`);
   states('lodrive', `${t(weak.iip3)} dBm`); states('lodrive', `${t(strong.iip3)} dBm`);
   // With the weak LO: Small-signal gain, and the 0.3 dB of compression already at −10 dBm.
   const weakOut = run('lodrive', { loDbm: -3 }).nodes[2];
@@ -491,6 +512,10 @@ test('the numbers steps 9 to 16 state come from the model', () => {
   states('imagefilter', `${fin.imageMHz} MHz`); states('imagefilter', `${t(fin.params.imageDbm)} dBm`.replace('.0', ''));
   states('imagefilter', `${t(summarize(fin.nodes.at(-1)).imageDbc)} dBc`); states('imagefilter', `${say(summarize(fout.nodes.at(-1)).imageDbc)} dBc`);
   states('imagefilter', `${t(fout.nodes.at(-1).nfDb)} dB`);
+  // With the filters out, Worst unwanted names the LO, not the image.
+  const sout = summarize(fout.nodes.at(-1)); assert.equal(sout.worst.label, 'LO'); states('imagefilter', `${say(sout.worstDbc)} dBc`);
+  assert.match(by('imagefilter').after, /Worst unwanted named the LO, at \+14\.4 dBc, because the Output filter went out too\./);
+  assert.match(by('imagefilter').after, /That closes step 7\.$/);
   assert.equal(fout.nodes.find((n) => n.id === 'imageFilter').bypassed, true);
   // buc: Ground up's defaults.
   const gu = run('buc'), hpa = summarize(gu.nodes.at(-1));
@@ -500,7 +525,7 @@ test('the numbers steps 9 to 16 state come from the model', () => {
 });
 test('steps 7 and 15 name the image product the way the Products and Measured boxes do', () => {
   assert.equal(summarize(bench('image', { imageOn: true, imageDbm: -10 }).nodes[2]).worst.label, 'LO − IMG');
-  assert.match(by('image').what, /In the Measured at this point box, Worst unwanted names the image product with IMG, here LO − IMG\./);
+  assert.match(by('image').what, /Once the image signal is on, Worst unwanted, in the Measured at this point box, names the image product with IMG, here LO − IMG\./);
   // Step 15: the table lists products down to the noise floor minus 20 dB, as main.js's renderTable does.
   const listed = (filtersOn) => { const n = run('imagefilter', { filtersOn }).nodes.at(-1), floor = noiseFloorDbm(n, 100000) - 20; return n.products.flatMap((x) => x.parts).filter((x) => x.dbm >= floor).map((x) => x.label); };
   assert.ok(listed(false).includes('IMG − LO')); assert.ok(!listed(true).includes('IMG − LO'));

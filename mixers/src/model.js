@@ -10,7 +10,7 @@ export const SCENES = {
     defaults: { rfMHz: 2000, loMHz: 1700, rfDbm: -10, loDbm: 7, spacingMHz: 1, twoTone: false, imageOn: false, imageDbm: -10, mixerType: 'double', filtersOn: false, product: 'rfMinusLo', holdOutput: false },
     inputName: 'RF in',
     stages: [
-      { id: 'mixer', type: 'mixer', name: 'Mixer', excessLossDb: 2.5, iip3Dbm: 15, about: 'Multiplies the input by the LO, creating sum and difference frequencies plus weaker products.' },
+      { id: 'mixer', type: 'mixer', name: 'Mixer', excessLossDb: 2.5, iip3Dbm: 15, about: 'Multiplies the input by the LO, creating new signals, called products.' },
       { id: 'ifFilter', type: 'filter', name: 'Output filter', kind: 'if', poles: 5, lossDb: 0.5, about: 'Follows the product you selected and rejects the other products the mixer created.' },
     ],
   },
