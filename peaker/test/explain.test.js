@@ -26,4 +26,8 @@ test('How it works names Expected on-axis and the noise floor, not the expected 
   assert.doesNotMatch(src, /the expected value|tracking threshold/);
   assert.match(src, /Check the level against Expected on-axis/);
   assert.match(src, /too close to the noise floor/);
+  // The wiring behind the experiments' reset rule: only the button keeps the current experiment, and experiment 3 needs a real dip first.
+  const mainSrc = (await import('node:fs')).readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(mainSrc, /\$\('mispoint'\)\.addEventListener\('click', \(\) => \{ mispoint\(undefined, true\);/);
+  assert.match(mainSrc, /if \(levelDbm < expected - 1\) S\.guideSeen\.add\('low'\);/);
 });
