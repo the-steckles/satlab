@@ -1,4 +1,4 @@
-import { LESSONS, lessonParams } from './lessons.js';
+import { LESSONS, lessonParams, num } from './lessons.js';
 import { amplifierBackoff, filterEdges, filterLossAtDb, filterSettings, loForProduct, noiseFloorDbm, noiseProfile, PRODUCTS, runScene, SCENES, summarize, sweep, wantedMHz } from './model.js';
 import { drawFilter, drawPlan, drawSlope, drawSpectrum, KINDS, M } from './plots.js';
 import { mountSuite, writeLesson } from '../../lib/suite.js';
@@ -17,7 +17,7 @@ const seen = new Set(); // what the learner did in this Learn step
 let shown = new Set(); // the rows this Learn step shows
 const hoverOn = () => tab !== 'learn' || shown.has('hover');
 const NUMBERS = ['rfMHz', 'loMHz', 'spacingMHz'], RANGES = ['rfDbm', 'loDbm', 'imageDbm'], CHECKS = ['twoTone', 'unevenTones', 'imageOn', 'filtersOn', 'holdOutput'];
-const dbText = (v, unit = 'dB') => (v === null || v === undefined || !Number.isFinite(v) ? '–' : `${v.toFixed(1).replace('-', '−')} ${unit}`);
+const dbText = (v, unit = 'dB') => (v === null || v === undefined || !Number.isFinite(v) ? '–' : `${num(v)} ${unit}`);
 
 function syncControls() {
   const scene = SCENES[S.sceneId], p = S.params;
@@ -63,7 +63,7 @@ function renderPlan() {
   if (r.scene.noImage) {
     const other = p.product === 'sum' ? Math.abs(p.loMHz - p.rfMHz) : p.loMHz + p.rfMHz;
     drawPlan($('plan'), { rf: p.rfMHz, lo: p.loMHz, out, image: other, product: p.product, mode: 'upconvert' });
-    $('planText').textContent = `The mixer makes two main products, the wanted one at ${f(out)} MHz and another at ${f(other)} MHz. An upconverter's input carries only the modem IF, so the concern here is the other product. The band filter after the mixer removes it and the LO before the HPA.${flip}`;
+    $('planText').textContent = `The mixer makes two main products, the wanted one at ${f(out)} MHz and another at ${f(other)} MHz. An upconverter's input carries only the modem IF, so the concern here is the other product. The band filter after the mixer removes the other product and the LO before the HPA.${flip}`;
     return;
   }
   if (p.rfMHz === p.loMHz || (p.product === 'rfMinusLo' && p.rfMHz === 2 * p.loMHz)) {
@@ -91,10 +91,7 @@ function renderChain() {
       b.dataset.row = i === 0 ? 'chain:input' : `chain:${S.result.scene.stages[i - 1].id}`;
       b.append(n.name, document.createElement('small'));
       b.addEventListener('click', () => {
-        if (tab === 'learn') {
-          seen.add(b.dataset.row);
-          if (i === S.result.nodes.length - 1) seen.add('chain:last');
-        }
+        if (tab === 'learn') seen.add(b.dataset.row);
         S.nodeIndex = i;
         const stage = S.result.scene.stages[i - 1];
         if (stage?.type === 'filter') S.filterId = stage.id;
@@ -215,7 +212,7 @@ function renderTable(node, s) {
     swatch.title = KINDS[x.kind].name;
     name.append(swatch, x.label);
     tr.append(name);
-    for (const text of [(x.hz / 1e6).toFixed(3), x.dbm.toFixed(1).replace('-', '−'), ref === undefined ? '–' : (x.dbm - ref).toFixed(1).replace('-', '−')]) {
+    for (const text of [(x.hz / 1e6).toFixed(3), num(x.dbm), ref === undefined ? '–' : num(x.dbm - ref)]) {
       const td = document.createElement('td');
       td.textContent = text;
       tr.append(td);
@@ -292,13 +289,12 @@ function render() {
   syncControls();
   renderChain();
   renderPlan();
+  scheduleSlope(); // before renderSpectrum's check, so a changed setup cannot pass on the previous sweep
   renderSpectrum();
   renderFilter();
   renderTable(node, s);
   if (tab === 'learn') markRows(); else renderLesson(node, s);
-  scheduleSlope();
   renderMeasures(node, s);
-  lesson.check(seen);
 }
 
 // Learn shows the rows its steps have introduced. A chip is named by its stage, and chain:last names the chain's output.

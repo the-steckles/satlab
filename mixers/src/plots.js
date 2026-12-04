@@ -312,7 +312,7 @@ export function drawPlan(canvas, { rf, lo, out, image, product, mode }) {
     { name: 'LO', mhz: lo, color: KINDS.lo.color },
     { name: mode === 'upconvert' ? 'Other product' : 'Image', mhz: image, color: KINDS.image.color },
   ];
-  const top = Math.max(...items.map((x) => x.mhz)) * 1.08, m = 16, base = h - 34;
+  const top = Math.max(...items.map((x) => x.mhz)) * 1.08, m = 16, base = h - 48; // room for three text rows under the line
   const X = (mhz) => m + (mhz / top) * (w - 2 * m);
   ctx.strokeStyle = C.axis;
   ctx.beginPath(); ctx.moveTo(m, base + 0.5); ctx.lineTo(w - m, base + 0.5); ctx.stroke();
@@ -340,7 +340,9 @@ export function drawPlan(canvas, { rf, lo, out, image, product, mode }) {
     ctx.beginPath(); ctx.moveTo(x, base - 22); ctx.lineTo(x, base); ctx.stroke();
     const text = `${item.name} ${+item.mhz.toFixed(1)}`, width = ctx.measureText(text).width + 8;
     const cx = Math.max(m + width / 2, Math.min(w - m - width / 2, x));
-    const row = placed.some((p) => p.row === 0 && Math.abs(p.x - cx) < (p.width + width) / 2) ? 1 : 0;
+    // The first text row free of every label already placed there. shortcut: three rows at most, which covers the scenes' plans.
+    let row = 0;
+    while (row < 2 && placed.some((p) => p.row === row && Math.abs(p.x - cx) < (p.width + width) / 2)) row++;
     placed.push({ x: cx, width, row });
     ctx.fillStyle = C.text;
     ctx.fillText(text, cx, base + 14 + row * 14);

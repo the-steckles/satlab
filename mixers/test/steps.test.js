@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { LEARN_BASE, NEVER_IN_LEARN, STEPS, VIRTUAL_ROWS, fullSetup, learnView, shownRows } from '../src/steps.js';
-import { runScene, SCENES, STOPBAND_DB, summarize, sweep } from '../src/model.js';
+import { noiseFloorDbm, runScene, SCENES, STOPBAND_DB, summarize, sweep } from '../src/model.js';
 import { learnerTextFaults } from '../../lib/learner-text.js';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -88,9 +88,9 @@ test('learnView reads the chain, the view and the products', () => {
 // Every number a step states is pinned here. Numbers from the model are checked against runScene or sweep.
 const PINNED = {
   carrier: ['3950 MHz', '3.7 to 4.2 GHz', '950 to 2150 MHz', '3000 MHz', '200 MHz'],
-  lo: ['2800 MHz', '2500 MHz'],
+  lo: ['2800 MHz', '2500 MHz', '1150 MHz'],
   sumdiff: ['1150 MHz', '6750 MHz', '100 MHz', '3950 MHz'],
-  loss: ['6.9 dB', '−10 dBm', '−20 dBm', '10 dB'],
+  loss: ['6.9 dB', '−10 dBm', '−20 dBm', '10 dB', '−26.9 dBm', '0.5 dB'],
   filter: ['−97.4 dBm', '80 dB', '−58.6 dBc', '2·LO − F1'],
   if: ['3500 MHz', '450 MHz', '950 and 2150 MHz'],
   image: ['1650 MHz', '1150 MHz', '−10 dBm', '0 dBc', 'step 15'],
@@ -129,10 +129,16 @@ test('steps 2 to 8 open on the pinned setups', () => {
   assert.deepEqual(fullSetup(by('lo').setup).span, { centerMHz: 3950, spanMHz: 200 });
   assert.equal(fullSetup(by('image').setup).span, 'near');
 });
-test('step 2 passes on LO 2800 MHz at the Mixer test point, in either order', () => {
-  assert.equal(passes('lo', { loMHz: 2800 }, 'mixer'), true);
-  assert.equal(passes('lo', { loMHz: 2800 }), false);
-  assert.equal(passes('lo', {}, 'mixer'), false);
+// The view as the learner left the analyzer: the arrival view, moved to centerMHz.
+const at = (id, change, node, centerMHz, seen = new Set()) => by(id).done({ ...arrive(by(id), change, node, {}), centerHz: centerMHz * 1e6 }, seen);
+test('step 2 passes on LO 2800 MHz at the Mixer test point, in either order, with the carrier on screen', () => {
+  // LO first, then the chip: crossing the mixer moves the view to the carrier at 1150 MHz.
+  assert.equal(at('lo', { loMHz: 2800 }, 'mixer', 1150), true);
+  assert.equal(at('lo', { loMHz: 2800 }, 'input', 1150), false);
+  assert.equal(at('lo', {}, 'mixer', 1450), false);
+  // Chip first, then the LO: the view stays at 1450 MHz, so the carrier is off the screen until Center is set.
+  assert.equal(at('lo', { loMHz: 2800 }, 'mixer', 1450), false);
+  assert.match(by('lo').do, /If the carrier leaves the screen, set Center to the carrier’s new frequency, 1150 MHz, in the Spectrum box\./);
 });
 test('step 3 passes on a lower LO too', () => {
   assert.equal(passes('sumdiff', { loMHz: 2700 }), true);
@@ -175,6 +181,13 @@ test('steps 7, 10 and 12 tie each stated reading to its level', () => {
   assert.match(by('lodrive').after, /^At −3 dBm of LO drive, Actual gain reads −11\.4 dB/);
   assert.match(by('lodrive').after, /Input IP3 reads 5\.0 dBm/);
   assert.doesNotMatch(by('lodrive').after, /\bnow\b/);
+  // Step 4 passes on any fall of 10 dB or more, so the text names no fixed fall.
+  assert.doesNotMatch(by('loss').after, /a fall of 10 dB/);
+  assert.match(by('loss').after, /At −20 dBm Wanted carrier reads −26\.9 dBm\. The gap between the input and the wanted product stays 6\.9 dB at −20 dBm and below\./);
+  assert.match(by('loss').do, /with the slider or the arrow keys\. Each arrow key press moves 0\.5 dB\./);
+});
+test('step 5 names the orange LO line before step 8 adds the legend item', () => {
+  assert.match(by('filter').what, /The orange LO line is the LO itself, and step 8 explains the LO line\./);
 });
 test('steps 5 and 7 name the legend item they show', () => {
   assert.match(textOf('filter'), /In the legend under the spectrum, Other spur marks/);
@@ -214,7 +227,8 @@ const states = (id, n) => { assert.ok(PINNED[id].includes(n), `${id} pins ${n}`)
 test('the numbers steps 2 to 8 state come from the model', () => {
   // lo: the setup value and the value done waits for.
   assert.equal(fullSetup(by('lo').setup).params.loMHz, 2500); states('lo', '2500 MHz');
-  assert.equal(passes('lo', { loMHz: 2800 }, 'mixer'), true); states('lo', '2800 MHz');
+  assert.equal(at('lo', { loMHz: 2800 }, 'mixer', 1150), true); states('lo', '2800 MHz');
+  assert.equal(bench('lo', { loMHz: 2800 }).wantedMHz, 1150); states('lo', '1150 MHz');
   // sumdiff
   const sd = bench('sumdiff');
   states('sumdiff', `${sd.wantedMHz} MHz`); states('sumdiff', `${sd.params.rfMHz + sd.params.loMHz} MHz`);
@@ -226,6 +240,10 @@ test('the numbers steps 2 to 8 state come from the model', () => {
   }
   assert.equal(fullSetup(by('loss').setup).params.rfDbm, -10);
   states('loss', '6.9 dB'); states('loss', '10 dB');
+  states('loss', `${t(summarize(bench('loss', { rfDbm: -20 }).nodes[1]).carrier.dbm)} dBm`);
+  // The gap holds at every level the check passes on, so the text may say so.
+  for (const rfDbm of [-20, -40, -80, -130]) assert.equal(t(rfDbm - summarize(bench('loss', { rfDbm }).nodes[1]).carrier.dbm), '6.9', rfDbm);
+  assert.match(html, /id="rfDbm" type="range" min="-130" max="20" step="0.5"/); states('loss', '0.5 dB');
   // filter: the sum at the Output filter, 80 dB under the wanted product, and Worst unwanted.
   const out = bench('filter', { filtersOn: true }).nodes[2], sum = out.products.find((x) => x.hz === 6750e6), fs = summarize(out);
   states('filter', `${t(sum.dbm)} dBm`);
@@ -324,13 +342,16 @@ test('steps 10 to 12 wait for the Measured readouts', () => {
     assert.equal(passes(id, change, undefined, new Set(), null), false, id);
   }
 });
-test('step 13 passes on an inverted output once RF in and the last chip were opened', () => {
+test('step 13 passes on an inverted output at the Output filter with the tones on screen, once RF in was opened', () => {
   const both = new Set(['chain:input', 'chain:last', 'chain:ifFilter']);
   // The page switches Wanted product to LO − F1 by itself, and the output is inverted either way.
-  for (const product of ['loMinusRf', 'rfMinusLo']) assert.equal(passes('highside', { loMHz: 5150, product }, 'ifFilter', both), true, product);
-  assert.equal(passes('highside', { loMHz: 5150, product: 'loMinusRf' }, 'ifFilter', new Set(['chain:input'])), false);
-  assert.equal(passes('highside', { loMHz: 5150, product: 'loMinusRf' }, 'ifFilter', new Set(['chain:last'])), false);
-  assert.equal(passes('highside', {}, 'ifFilter', both), false);
+  for (const product of ['loMinusRf', 'rfMinusLo']) assert.equal(at('highside', { loMHz: 5150, product }, 'ifFilter', 1200, both), true, product);
+  assert.equal(at('highside', { loMHz: 5150, product: 'loMinusRf' }, 'ifFilter', 1200, new Set(['chain:last'])), false);
+  assert.equal(at('highside', {}, 'ifFilter', 1200, both), false);
+  // RF in was opened, but the learner is back at the Mixer test point.
+  assert.equal(at('highside', { loMHz: 5150 }, 'mixer', 1200, both), false);
+  // Chips first, then the LO: the view stays at 1150 MHz with a 16 MHz span, and the tones at 1200 MHz are off the screen.
+  assert.equal(at('highside', { loMHz: 5150 }, 'ifFilter', 1150, both), false);
 });
 test('step 14 passes once every chip after the Feed was opened', () => {
   const all = ['lna', 'imageFilter', 'mixer', 'ifFilter', 'ifAmp'].map((id) => `chain:${id}`);
@@ -395,4 +416,15 @@ test('the numbers steps 9 to 16 state come from the model', () => {
   const gu = run('buc'), hpa = summarize(gu.nodes.at(-1));
   states('buc', `${gu.params.rfMHz} MHz`); states('buc', `${gu.params.loMHz} MHz`); states('buc', `${gu.wantedMHz} MHz`);
   states('buc', `${say(hpa.carrier.dbm)} dBm`); states('buc', `${t(hpa.im3Dbc)} dBc`);
+});
+test('steps 7 and 15 name the image product the way the Products and Measured boxes do', () => {
+  assert.equal(summarize(bench('image', { imageOn: true, imageDbm: -10 }).nodes[2]).worst.label, 'LO − IMG');
+  assert.match(by('image').what, /In the Measured at this point box, Worst unwanted names the image product with IMG, here LO − IMG\./);
+  // Step 15: the table lists products down to the noise floor minus 20 dB, as main.js's renderTable does.
+  const listed = (filtersOn) => { const n = run('imagefilter', { filtersOn }).nodes.at(-1), floor = noiseFloorDbm(n, 100000) - 20; return n.products.flatMap((x) => x.parts).filter((x) => x.dbm >= floor).map((x) => x.label); };
+  assert.ok(listed(false).includes('IMG − LO')); assert.ok(!listed(true).includes('IMG − LO'));
+  const fin = summarize(run('imagefilter').nodes.at(-1));
+  assert.equal(fin.worst.label, 'IMG − LO'); assert.equal(t(fin.worstDbc), '−49.0');
+  assert.match(by('imagefilter').do, /and at the IMG − LO row, the image product, in the Products at this point box\./);
+  assert.match(by('imagefilter').after, /With the filters back in, the IMG − LO row leaves the table, and Worst unwanted reads IMG − LO at −49\.0 dBc\./);
 });

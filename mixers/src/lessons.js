@@ -1,8 +1,9 @@
 // Guided experiments for learners who have done Learn. Each sets the controls, then explains the result using live numbers.
 import { amplifierBackoff, filterSettings, PRODUCTS, SCENES } from './model.js';
 
-// Rounded before the sign is chosen, so a tiny value reads 0.0 rather than +0.0.
-const db = (v) => { if (v === null || v === undefined || !Number.isFinite(v)) return '–'; const x = +v.toFixed(1); return `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(1)}`; };
+// Rounded before the sign is chosen, so a tiny value reads 0.0 rather than −0.0 or +0.0. The page uses num too.
+export const num = (v) => (+v.toFixed(1) || 0).toFixed(1).replace('-', '−');
+const db = (v) => (v === null || v === undefined || !Number.isFinite(v) ? '–' : `${+v.toFixed(1) > 0 ? '+' : ''}${num(v)}`);
 const mhz = (v) => `${+v.toFixed(3)} MHz`;
 const MIXER_TYPES = { single: 'Single-ended', balanced: 'Single-balanced', double: 'Double-balanced' };
 const backoffText = (r) => { const b = amplifierBackoff(r, 'twta'); return `The TWTA is ${b.iboDb < 0 ? `driven ${(-b.iboDb).toFixed(1)} dB past saturation` : `at ${b.iboDb.toFixed(1)} dB input backoff`} and ${b.oboDb.toFixed(1)} dB output backoff`; };
@@ -38,7 +39,7 @@ export const LESSONS = {
     {
       title: 'Double-balanced mixer', show: ['mixerType', 'specBox'], set: { mixerType: 'double' }, span: 'all',
       introduces: [], uses: ['balanced-mixer', 'spur', 'lo'],
-      text: ({ r, s }) => `A Double-balanced mixer’s diode ring is balanced at both the LO port and the RF port. The ring cancels the even-order products and keeps the ports apart, so the LO line now reads ${db(s.loDbc)} dBc. Odd-order spurs such as 3·LO − F1, here at ${mhz(Math.abs(3 * r.params.loMHz - r.params.rfMHz))}, remain. A switching mixer multiplies by a near square wave, and a square wave holds only odd harmonics of the LO. Hover over the spurs in the Spectrum box to find 3·LO − F1.`,
+      text: ({ r, s }) => `A Double-balanced mixer is balanced at both the LO port and the RF port. The balance keeps the ports apart, so the LO line now reads ${db(s.loDbc)} dBc. A product’s order is the count of F1s and LOs in the product’s name, so 3·LO − F1 is fourth order. A switching mixer acts as if the LO were a square wave, and a square wave carries only odd multiples of the LO frequency, 3·LO, 5·LO and so on, called odd harmonics. Balance does not cancel the odd harmonics, so spurs such as 3·LO − F1, here at ${mhz(Math.abs(3 * r.params.loMHz - r.params.rfMHz))}, remain. Hover over the spurs in the Spectrum box to find 3·LO − F1.`,
     },
     {
       title: 'Starve the LO', show: ['loDbm', 'mCarrier', 'mIip3'], set: { loDbm: -3 }, span: 'all',
@@ -63,7 +64,7 @@ export const LESSONS = {
     {
       title: 'Two tones compress sooner', show: ['twoTone', 'mP1', 'mP1Two', 'slope'], set: { twoTone: true, rfDbm: -5 }, span: 'near',
       introduces: [], uses: ['compression', 'p1db', 'two-tone-test'],
-      text: ({ slope }) => `Two tones drift in and out of phase, so the combined peaks reach the mixer’s limit sooner than one steady tone does. ${slope?.p1dB && slope?.p1dBTwoTone ? `Input P1dB, one tone, reads ${db(slope.p1dB.pin)} dBm, and Input P1dB, two tones, reads ${db(slope.p1dBTwoTone.pin)} dBm per tone, ${(slope.p1dB.pin - slope.p1dBTwoTone.pin).toFixed(1)} dB lower. The two tones then total ${db(slope.p1dBTwoTone.pin + 3)} dBm.` : slope ? 'This setup has no compression to measure.' : 'The Output against input box marks both compression points once the plot has measured.'} For a mixer with a cubic limit, the per-tone figure sits about 4.8 dB below the one-tone P1dB. So a two-tone test shows compression sooner than a one-tone test.`,
+      text: ({ slope }) => `Two tones drift in and out of phase, so the combined peaks reach the mixer’s limit sooner than one steady tone does. ${slope?.p1dB && slope?.p1dBTwoTone ? `Input P1dB, one tone, reads ${db(slope.p1dB.pin)} dBm, and Input P1dB, two tones, reads ${db(slope.p1dBTwoTone.pin)} dBm per tone, ${(slope.p1dB.pin - slope.p1dBTwoTone.pin).toFixed(1)} dB lower. The two tones then total ${db(slope.p1dBTwoTone.pin + 3)} dBm.` : slope ? 'This setup has no compression to measure.' : 'The Output against input box marks both compression points once the plot has measured.'} For a typical mixer, the per-tone figure sits about 4.8 dB below the one-tone P1dB. So a two-tone test shows compression sooner than a one-tone test.`,
     },
     {
       title: 'High-side LO flips the spectrum', show: ['loMHz', 'product', 'unevenTones', 'chain:input', 'chain:last', 'mSense'], set: { twoTone: true, unevenTones: true, loMHz: 2300, product: 'loMinusRf', rfDbm: -20 }, span: 'near',
@@ -81,7 +82,7 @@ export const LESSONS = {
     {
       title: 'Why the Tx filter is there', show: ['filtersOn', 'chain:rfFilter', 'specBox', 'mWorst'], set: { filtersOn: false }, span: 'all',
       introduces: [], uses: ['filter', 'lo-leakage', 'spur', 'dbc', 'hpa', 'buc'],
-      text: ({ r, s }) => `With Filters in circuit off, the Tx band filter no longer sits between the BUC mixer and the HPA. The HPA then amplifies the LO leakage at ${mhz(r.params.loMHz)}, here ${db(s.lo?.dbm)} dBm, and the other sideband near ${mhz(Math.abs(r.params.loMHz - r.params.rfMHz))}. Worst unwanted reads ${s.worst?.label ?? 'none'} at ${db(s.worstDbc)} dBc. That spur would radiate out of band from the dish and waste HPA power.`,
+      text: ({ r, s }) => `With Filters in circuit off, the Tx band filter no longer sits between the BUC mixer and the HPA. The HPA then amplifies the LO leakage at ${mhz(r.params.loMHz)}, here ${db(s.lo?.dbm)} dBm, and the other product near ${mhz(Math.abs(r.params.loMHz - r.params.rfMHz))}. Worst unwanted reads ${s.worst?.label ?? 'none'} at ${db(s.worstDbc)} dBc. That spur would radiate out of band from the dish and waste HPA power.`,
     },
     {
       title: 'Overdrive the HPA', show: ['rfDbm', 'chain:hpa', 'mIm3'], set: { filtersOn: true, rfDbm: -15 }, span: 'near',

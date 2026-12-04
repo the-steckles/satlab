@@ -49,7 +49,7 @@
   .specButtons button { width:auto; flex:1 1 auto; margin:0; }
   @media (max-width:600px) { .specControls { grid-template-columns:1fr 1fr; } }
   #slope { height:280px; }
-  #plan { height:130px; }
+  #plan { height:144px; }
   #filterPlot { height:210px; }
   .legend { display:flex; flex-wrap:wrap; gap:3px 12px; margin-top:6px; font-size:11px; color:var(--muted); }
   .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
@@ -248,7 +248,7 @@
       <h2 id="lessonHead">Guided experiment</h2>
       <h3 id="lessonTitle"></h3>
       <p id="lessonText" aria-live="polite"></p>
-      <p class="note" id="lessonChanged" hidden>You changed this setup, so the text may not match. <button id="lessonRestore">Restore lesson settings</button></p>
+      <p class="note" id="lessonChanged" hidden>You changed this experiment’s setup. Restore lesson settings brings the experiment’s setup back. <button id="lessonRestore">Restore lesson settings</button></p>
       <div class="lessonNav">
         <button id="lessonBack">Back</button>
         <span id="lessonPos"></span>

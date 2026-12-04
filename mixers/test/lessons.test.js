@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LESSONS, lessonParams } from '../src/lessons.js';
+import { LESSONS, lessonParams, num } from '../src/lessons.js';
 import { amplifierBackoff, filterSettings, loForProduct, runScene, SCENES, summarize, sweep } from '../src/model.js';
 import { carrierToImDb, twtaOutput } from '../../lib/twta.js';
 import { learnerTextFaults } from '../../lib/learner-text.js';
@@ -101,7 +101,11 @@ const PINS = {
       return ['step 8', `${say(s.loDbc)} dBc`, `${say(s.worstDbc)} dBc`]; },
     () => { const r = run('bench', 5), s = outOf(r), at = 3 * r.params.loMHz - r.params.rfMHz;
       assert.ok(r.nodes.at(-1).products.some((x) => x.label === '3·LO − F1' && x.hz === at * 1e6));
-      return [`${t(s.loDbc)} dBc`, '3·LO − F1', `${at} MHz`]; },
+      const order = (label) => label.match(/(\d·)?(LO|F1)/g).reduce((n, x) => n + (parseInt(x) || 1), 0);
+      assert.equal(order('3·LO − F1'), 4); // three LOs and one F1
+      // The model's switching mixer drives with odd multiples of the LO only, and 3·LO − F1 and 5·LO − F1 come out.
+      for (const label of ['3·LO − F1', '5·LO − F1']) assert.ok(r.nodes.at(-1).products.some((x) => x.label === label), label);
+      return [`${t(s.loDbc)} dBc`, '3·LO − F1', `${at} MHz`, 'F1s and LOs', 'fourth order', '3·LO, 5·LO']; },
     () => { const r = run('bench', 6), s = outOf(r), strong = run('bench', 6, { loDbm: 7 }), loud = run('bench', 6, { loDbm: 17 });
       assert.equal(r.params.loDbm, -3);
       assert.equal(t(-10 - outOf(strong).carrier.dbm), '6.9'); assert.equal(strong.nodes.at(-1).iip3Dbm, 15); assert.equal(loud.nodes.at(-1).iip3Dbm, 15);
@@ -183,4 +187,17 @@ test('every number an experiment states is pinned to the model', () => {
     for (const n of [...pins].sort((a, b) => b.length - a.length)) text = text.split(n).join('');
     assert.doesNotMatch(text.replace(/\b(F1|F2|IP3|P1dB|IBO|OBO)\b/g, ''), /\d/, `${scene} ${k + 1}`);
   });
+});
+
+test('num rounds before choosing the sign', () => {
+  assert.equal(num(-0.04), '0.0'); assert.equal(num(0.04), '0.0'); assert.equal(num(-0.06), '−0.1'); assert.equal(num(-12.44), '−12.4');
+});
+test('the experiments use only words Learn teaches', () => {
+  const all = Object.keys(LESSONS).flatMap((scene) => LESSONS[scene].map((_, k) => rendered(scene, k))).join(' ');
+  assert.doesNotMatch(all, /diode ring|even-order|odd-order|cubic limit|sideband/);
+  const b6 = rendered('bench', 5);
+  assert.match(b6, /A product’s order is the count of F1s and LOs in the product’s name, so 3·LO − F1 is fourth order\./);
+  assert.match(b6, /a square wave carries only odd multiples of the LO frequency, 3·LO, 5·LO and so on, called odd harmonics\./);
+  assert.match(rendered('bench', 10), /For a typical mixer, the per-tone figure sits about 4\.8 dB below the one-tone P1dB\./);
+  assert.match(rendered('groundUp', 1), /and the other product near 11850 MHz/);
 });

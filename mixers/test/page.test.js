@@ -28,3 +28,16 @@ test('the stage notes name nothing Learn has not taught', () => {
 test('the header subtitle says what the lab covers', () => {
   assert.match(html, /<span>What a mixer does, and how a satellite link uses mixers<\/span>/);
 });
+test('render clears an old sweep before the step checks, and checks once', () => {
+  const body = main.match(/\nfunction render\(\) \{([\s\S]*?)\n\}/)[1];
+  assert.ok(body.indexOf('scheduleSlope();') >= 0 && body.indexOf('scheduleSlope();') < body.indexOf('renderSpectrum();'), 'scheduleSlope before renderSpectrum');
+  assert.doesNotMatch(body, /lesson\.check/); // renderSpectrum checks
+});
+test('the page rounds before choosing the sign, so no reading shows −0.0', () => assert.doesNotMatch(main, /toFixed\(1\)\.replace\('-', '−'\)/));
+test('the upconverter plan text repeats the noun', () => {
+  assert.match(main, /The band filter after the mixer removes the other product and the LO before the HPA\./);
+  assert.doesNotMatch(main, /removes it\b/);
+});
+test('the Scenes changed note is true whether or not the learner followed the experiment', () => {
+  assert.match(html, /<p class="note" id="lessonChanged" hidden>You changed this experiment’s setup\. Restore lesson settings brings the experiment’s setup back\. <button id="lessonRestore">Restore lesson settings<\/button><\/p>/);
+});
