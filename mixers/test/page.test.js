@@ -33,6 +33,10 @@ test('render clears an old sweep before the step checks, and checks once', () =>
   assert.ok(body.indexOf('scheduleSlope();') >= 0 && body.indexOf('scheduleSlope();') < body.indexOf('renderSpectrum();'), 'scheduleSlope before renderSpectrum');
   assert.doesNotMatch(body, /lesson\.check/); // renderSpectrum checks
 });
+test('render picks the wanted product before the run, so the texts never name the old one', () => {
+  const body = main.match(/\nfunction render\(\) \{([\s\S]*?)\n\}/)[1];
+  assert.match(body, /^\s*S\.params\.product = fixProduct\(SCENES\[S\.sceneId\], S\.params\);\s*S\.result = runScene\(/);
+});
 test('the page rounds before choosing the sign, so no reading shows −0.0', () => assert.doesNotMatch(main, /toFixed\(1\)\.replace\('-', '−'\)/));
 test('the upconverter plan text repeats the noun', () => {
   assert.match(main, /The band filter after the mixer removes the other product and the LO before the HPA\./);

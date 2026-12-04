@@ -1,11 +1,12 @@
-import { LESSONS, lessonParams, num } from './lessons.js';
-import { amplifierBackoff, filterEdges, filterLossAtDb, filterSettings, loForProduct, noiseFloorDbm, noiseProfile, PRODUCTS, runScene, SCENES, summarize, sweep, wantedMHz } from './model.js';
+import { LESSONS, lessonParams } from './lessons.js';
+import { fmt } from './site/format.js';
+import { amplifierBackoff, filterEdges, filterLossAtDb, filterSettings, fixProduct, loForProduct, noiseFloorDbm, noiseProfile, PRODUCTS, runScene, SCENES, summarize, sweep, wantedMHz } from './model.js';
 import { drawFilter, drawPlan, drawSlope, drawSpectrum, KINDS, M } from './plots.js';
 import { mountSuite, writeLesson } from '../../lib/suite.js';
 import { mountLearn } from '../../lib/learn.js';
 import { mountSite } from './site/ui.js';
 import { startFromSearch, TABS } from './address.js';
-import { fullSetup, learnView, shownRows, STEPS } from './steps.js';
+import { crossCenterHz, fullSetup, learnView, shownRows, STEPS } from './steps.js';
 
 const $ = (id) => document.getElementById(id);
 const start = startFromSearch(location.search); // read before anything rewrites the address
@@ -17,7 +18,7 @@ const seen = new Set(); // what the learner did in this Learn step
 let shown = new Set(); // the rows this Learn step shows
 const hoverOn = () => tab !== 'learn' || shown.has('hover');
 const NUMBERS = ['rfMHz', 'loMHz', 'spacingMHz'], RANGES = ['rfDbm', 'loDbm', 'imageDbm'], CHECKS = ['twoTone', 'unevenTones', 'imageOn', 'filtersOn', 'holdOutput'];
-const dbText = (v, unit = 'dB') => (v === null || v === undefined || !Number.isFinite(v) ? '–' : `${num(v)} ${unit}`);
+const dbText = (v, unit = 'dB') => (v === null || v === undefined || !Number.isFinite(v) ? '–' : `${fmt(v)} ${unit}`);
 
 function syncControls() {
   const scene = SCENES[S.sceneId], p = S.params;
@@ -37,8 +38,6 @@ function syncControls() {
 // Each option shows its result, and is disabled when no positive frequency or LO exists.
 function syncProducts(scene, p) {
   if (scene.noLo) return;
-  const valid = p.product === 'sum' || (p.product === 'rfMinusLo' ? p.rfMHz > p.loMHz : p.loMHz > p.rfMHz);
-  if (!valid && p.rfMHz !== p.loMHz) p.product = p.product === 'rfMinusLo' ? 'loMinusRf' : 'rfMinusLo';
   const out = wantedMHz(scene, p);
   for (const [id, name] of Object.entries(PRODUCTS)) {
     const option = $('product').querySelector(`[value=${id}]`);
@@ -132,13 +131,10 @@ function presetView(kind) {
   }
 }
 
-// Crossing the mixer moves the carrier. Retune only if it left the screen, keeping its offset from center
-// (mirrored when the mixer inverts the spectrum), as an operator would.
+// Crossing the mixer moves the carrier. An LO change does not come through here, so the view stays put then.
 function crossMixer(side) {
-  const v = S.view, from = carrierHz(v.side), to = carrierHz(side);
-  S.view = { ...v, side };
-  if (Math.abs(to - v.centerHz) < v.spanHz / 2) return;
-  S.view = { ...clampView(to + (S.result.inverted ? -1 : 1) * (v.centerHz - from), v.spanHz), side };
+  const v = S.view;
+  S.view = { ...clampView(crossCenterHz(v, carrierHz(v.side), carrierHz(side), S.result.inverted), v.spanHz), side };
 }
 
 // One level scale for the whole chain, so a stage's gain shows as the trace rising, not the axis moving.
@@ -212,7 +208,7 @@ function renderTable(node, s) {
     swatch.title = KINDS[x.kind].name;
     name.append(swatch, x.label);
     tr.append(name);
-    for (const text of [(x.hz / 1e6).toFixed(3), num(x.dbm), ref === undefined ? '–' : num(x.dbm - ref)]) {
+    for (const text of [(x.hz / 1e6).toFixed(3), fmt(x.dbm), ref === undefined ? '–' : fmt(x.dbm - ref)]) {
       const td = document.createElement('td');
       td.textContent = text;
       tr.append(td);
@@ -281,6 +277,7 @@ function scheduleSlope() {
 }
 
 function render() {
+  S.params.product = fixProduct(SCENES[S.sceneId], S.params);
   S.result = runScene(S.sceneId, S.params);
   S.nodeIndex = Math.min(S.nodeIndex, S.result.nodes.length - 1);
   if (!S.view) { presetView(S.span); autoLevel(); } // A new lesson or scene sets up the analyzer once.

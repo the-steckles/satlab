@@ -1,9 +1,9 @@
 // Guided experiments for learners who have done Learn. Each sets the controls, then explains the result using live numbers.
 import { amplifierBackoff, filterSettings, PRODUCTS, SCENES } from './model.js';
+import { fmt } from './site/format.js';
 
-// Rounded before the sign is chosen, so a tiny value reads 0.0 rather than −0.0 or +0.0. The page uses num too.
-export const num = (v) => (+v.toFixed(1) || 0).toFixed(1).replace('-', '−');
-const db = (v) => (v === null || v === undefined || !Number.isFinite(v) ? '–' : `${+v.toFixed(1) > 0 ? '+' : ''}${num(v)}`);
+// fmt rounds before the sign is chosen, so the + goes on only what reads above 0.0.
+const db = (v) => (v === null || v === undefined || !Number.isFinite(v) ? '–' : `${+v.toFixed(1) > 0 ? '+' : ''}${fmt(v)}`);
 const mhz = (v) => `${+v.toFixed(3)} MHz`;
 const MIXER_TYPES = { single: 'Single-ended', balanced: 'Single-balanced', double: 'Double-balanced' };
 const backoffText = (r) => { const b = amplifierBackoff(r, 'twta'); return `The TWTA is ${b.iboDb < 0 ? `driven ${(-b.iboDb).toFixed(1)} dB past saturation` : `at ${b.iboDb.toFixed(1)} dB input backoff`} and ${b.oboDb.toFixed(1)} dB output backoff`; };
@@ -149,7 +149,7 @@ export const LESSONS = {
     {
       title: 'Remove the image filter', show: ['filtersOn', 'chain:imageFilter', 'specBox'], set: { filtersOn: false }, span: 'near',
       introduces: [], uses: ['image', 'image-filter', 'dbc', 'lnb'],
-      text: ({ r, s }) => `Learn step 15 on a Ku-band LNB. With Filters in circuit off, the Image filter is bypassed, and a ${db(r.params.imageDbm)} dBm signal at the image frequency, ${mhz(r.imageMHz)}, lands on the carrier at ${db(s.imageDbc)} dBc. On a spectrum analyzer the image looks like interference from nowhere, though the source sits ${mhz(Math.abs(r.params.rfMHz - r.imageMHz))} from the carrier. Try this yourself: lower Image level, in the Options box. Which Image level brings the image down to −20 dBc?`,
+      text: ({ r, s }) => `Learn step 15 on a Ku-band LNB. With Filters in circuit off, the Image filter is bypassed, and a ${db(r.params.imageDbm)} dBm signal at the image frequency, ${mhz(r.imageMHz)}, lands on the carrier at ${db(s.imageDbc)} dBc. On a spectrum analyzer the image looks like interference from nowhere, though the source sits ${mhz(Math.abs(r.params.rfMHz - r.imageMHz))} from the carrier. Try this yourself: lower Image level, in the Options box. Which Image level brings the image down to −20 dBc? Read the LO − IMG row in the Products at this point box.`,
     },
     {
       title: 'Restore the image filter', show: ['filtersOn', 'chain:imageFilter'], set: { filtersOn: true }, span: 'near',

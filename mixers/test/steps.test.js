@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { LEARN_BASE, NEVER_IN_LEARN, STEPS, VIRTUAL_ROWS, fullSetup, learnView, shownRows } from '../src/steps.js';
-import { noiseFloorDbm, runScene, SCENES, STOPBAND_DB, summarize, sweep } from '../src/model.js';
+import { LEARN_BASE, NEVER_IN_LEARN, STEPS, VIRTUAL_ROWS, crossCenterHz, fullSetup, learnView, shownRows } from '../src/steps.js';
+import { fixProduct, noiseFloorDbm, runScene, SCENES, STOPBAND_DB, summarize, sweep } from '../src/model.js';
 import { learnerTextFaults } from '../../lib/learner-text.js';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -352,6 +352,45 @@ test('step 13 passes on an inverted output at the Output filter with the tones o
   assert.equal(at('highside', { loMHz: 5150 }, 'mixer', 1200, both), false);
   // Chips first, then the LO: the view stays at 1150 MHz with a 16 MHz span, and the tones at 1200 MHz are off the screen.
   assert.equal(at('highside', { loMHz: 5150 }, 'ifFilter', 1150, both), false);
+});
+test('crossing the mixer keeps the carrier’s offset only if the carrier was on the screen', () => {
+  const v = { centerHz: 1155e6, spanHz: 16e6 };
+  assert.equal(crossCenterHz(v, 1150e6, 3950e6, false), 3955e6); // on screen: offset kept
+  assert.equal(crossCenterHz(v, 1150e6, 3950e6, true), 3945e6); // mirrored when inverted
+  assert.equal(crossCenterHz(v, 1200e6, 3950e6, true), 3950e6); // off screen: centered on the carrier
+  assert.equal(crossCenterHz(v, 3950e6, 1160e6, false), 1155e6); // lands on screen: the view stays
+});
+// The page through a list of actions: a number sets LO frequency (the view stays), { center } types Center, a name clicks that chip.
+function walk(id, actions) {
+  const f = fullSetup(by(id).setup), scene = SCENES[f.scene], index = (n) => (n === 'input' ? 0 : scene.stages.findIndex((s) => s.id === n) + 1);
+  let params = f.params, node = f.node, r = runScene(f.scene, params);
+  const carrier = (n) => (r.nodes[index(n)].pastMixer ? r.wantedMHz : r.params.rfMHz) * 1e6;
+  const half = Math.max(5e6, (params.twoTone ? 8 : 4) * params.spacingMHz * 1e6);
+  let view = typeof f.span === 'object' ? { centerHz: f.span.centerMHz * 1e6, spanHz: f.span.spanMHz * 1e6 } : { centerHz: carrier(node), spanHz: 2 * half };
+  const seen = new Set(), centers = [];
+  for (const a of actions) {
+    if (typeof a === 'number') { params = { ...params, loMHz: a }; params = { ...params, product: fixProduct(scene, params) }; r = runScene(f.scene, params); }
+    else if (a.center) view = { ...view, centerHz: a.center * 1e6 };
+    else {
+      if (r.nodes[index(node)].pastMixer !== r.nodes[index(a)].pastMixer) view = { ...view, centerHz: crossCenterHz(view, carrier(node), carrier(a), r.inverted) };
+      node = a; seen.add(`chain:${a}`);
+    }
+    centers.push(view.centerHz / 1e6);
+  }
+  return { passed: by(id).done(learnView({ result: r, nodeIndex: index(node), view, slope: {} }), seen), centers };
+}
+test('steps 2 and 13 pass in every order QA tried, and the view follows the carrier across the mixer', () => {
+  assert.equal(walk('lo', ['mixer', 2800]).passed, false); // Center 1450, an empty screen
+  assert.equal(walk('lo', ['mixer', 2800, { center: 1150 }]).passed, true);
+  assert.equal(walk('lo', [2800, 'mixer']).passed, true);
+  const back = walk('lo', ['mixer', 2800, 'input', 'mixer']);
+  assert.deepEqual(back.centers, [1450, 1450, 3950, 1150]); assert.equal(back.passed, true);
+  assert.equal(walk('highside', [5150, { center: 1200 }, 'input', 'ifFilter']).passed, true); // the Do's order
+  assert.equal(walk('highside', ['input', 'ifFilter', 5150]).passed, false); // Center 1150, tones off the screen
+  assert.equal(walk('highside', ['input', 'ifFilter', 5150, { center: 1200 }]).passed, true);
+  const late = walk('highside', [5150, 'ifFilter', 'input', 'ifFilter']);
+  assert.deepEqual(late.centers, [1150, 1150, 3950, 1200]); assert.equal(late.passed, true); // the tones show at RF in
+  assert.equal(walk('highside', [5150, 'input', 'ifFilter']).passed, true);
 });
 test('step 14 passes once every chip after the Feed was opened', () => {
   const all = ['lna', 'imageFilter', 'mixer', 'ifFilter', 'ifAmp'].map((id) => `chain:${id}`);

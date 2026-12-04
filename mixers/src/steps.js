@@ -18,6 +18,15 @@ export const shownRows = (steps, i) => new Set(steps.slice(0, i + 1).flatMap((s)
 export const NEVER_IN_LEARN = ['lessonBox', 'reset', 'filterBox', 'holdOutput', 'spacingMHz', 'rfMHz', 'mP1Two', 'mIbo', 'mObo', 'rbw', 'specRef', 'specRange', 'viewNear', 'viewLevel'];
 export const VIRTUAL_ROWS = ['hover']; // hover turns on the product labels under the pointer
 
+// The analyzer's center after the carrier crosses the mixer from fromHz to toHz. The page uses this too.
+// Retune only if the carrier left the screen, as an operator would. A carrier that was on the screen keeps its offset
+// from center (mirrored when inverted), and one that was already off the screen lands in the center.
+export function crossCenterHz({ centerHz, spanHz }, fromHz, toHz, inverted) {
+  if (Math.abs(toHz - centerHz) < spanHz / 2) return centerHz;
+  const offset = Math.abs(centerHz - fromHz) < spanHz / 2 ? centerHz - fromHz : 0;
+  return toHz + (inverted ? -offset : offset);
+}
+
 // What a step's done() sees.
 export function learnView({ result, nodeIndex, view, slope }, start = null) {
   const p = result.params, node = result.nodes[nodeIndex], out = result.nodes.at(-1), s = summarize(out), im3 = summarize(node).im3;

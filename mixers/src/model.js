@@ -74,6 +74,8 @@ export const wantedMHz = (scene, p) => (scene.noLo ? p.rfMHz : p.product === 'su
 const signOf = (scene, p) => (scene.noLo ? 0 : p.product === 'sum' ? 1 : -1);
 // A difference product with the LO above the input reverses the order of frequencies.
 export const isInverted = (scene, p) => !scene.noLo && p.product !== 'sum' && p.loMHz > p.rfMHz;
+// The difference product that exists at this LO: F1 − LO needs the LO below F1, LO − F1 needs the LO above F1.
+export const fixProduct = (scene, p) => (scene.noLo || p.product === 'sum' || p.rfMHz === p.loMHz ? p.product : p.loMHz > p.rfMHz ? 'loMinusRf' : 'rfMinusLo');
 
 // The LO that puts a chosen product on an output frequency, or null if none exists.
 export function loForProduct(product, rfMHz, outMHz) {

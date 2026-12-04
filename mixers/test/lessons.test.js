@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LESSONS, lessonParams, num } from '../src/lessons.js';
-import { amplifierBackoff, filterSettings, loForProduct, runScene, SCENES, summarize, sweep } from '../src/model.js';
+import * as lessons from '../src/lessons.js';
+import { amplifierBackoff, filterSettings, fixProduct, loForProduct, PRODUCTS, runScene, SCENES, summarize, sweep } from '../src/model.js';
+import { fmt } from '../src/site/format.js';
+const { LESSONS, lessonParams } = lessons;
 import { carrierToImDb, twtaOutput } from '../../lib/twta.js';
 import { learnerTextFaults } from '../../lib/learner-text.js';
 
@@ -189,8 +191,22 @@ test('every number an experiment states is pinned to the model', () => {
   });
 });
 
-test('num rounds before choosing the sign', () => {
-  assert.equal(num(-0.04), '0.0'); assert.equal(num(0.04), '0.0'); assert.equal(num(-0.06), '−0.1'); assert.equal(num(-12.44), '−12.4');
+test('one formatter rounds before choosing the sign, and shows a bad value as a dash', () => {
+  assert.equal(fmt(-0.04), '0.0'); assert.equal(fmt(0.04), '0.0'); assert.equal(fmt(-0.06), '−0.1'); assert.equal(fmt(-12.44), '−12.4');
+  assert.equal(fmt(-0.004, 2), '0.00'); assert.equal(fmt(-0.4, 0), '0'); assert.equal(fmt(NaN), '—');
+  assert.equal('num' in lessons, false); // the page and the experiments use fmt
+});
+test('a changed LO picks the difference product that exists before the run', () => {
+  const p = { ...lessonParams('bench', 11), loMHz: 1700 }, fixed = { ...p, product: fixProduct(SCENES.bench, p) };
+  assert.equal(p.product, 'loMinusRf'); assert.equal(fixed.product, 'rfMinusLo');
+  const r = runScene('bench', fixed);
+  assert.match(LESSONS.bench[11].text({ r, s: summarize(r.nodes.at(-1)), node: r.nodes.at(-1) }), new RegExp(PRODUCTS.rfMinusLo));
+  assert.equal(fixProduct(SCENES.bench, { ...p, product: 'sum' }), 'sum'); assert.equal(fixProduct(SCENES.bench, { ...p, loMHz: p.rfMHz }), 'loMinusRf');
+});
+test('Ground down 2 points to the row that holds the answer', () => {
+  const r = run('groundDown', 1);
+  assert.ok(r.nodes.at(-1).products.some((x) => x.label === 'LO − IMG'));
+  assert.match(rendered('groundDown', 1), /Which Image level brings the image down to −20 dBc\? Read the LO − IMG row in the Products at this point box\.$/);
 });
 test('the experiments use only words Learn teaches', () => {
   const all = Object.keys(LESSONS).flatMap((scene) => LESSONS[scene].map((_, k) => rendered(scene, k))).join(' ');
