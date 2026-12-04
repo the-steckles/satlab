@@ -308,7 +308,7 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
     const live = [...tr].filter(Number.isFinite).sort((a, b) => a - b);
     const problem = readingProblem({
       overload: state.overload, uncal: state.c.uncal, toneDbm: v, floorDbm: live[live.length >> 1],
-      peakHz: freqOf(m.idx, s), expectHz: expectHz(), binHz: s.spanHz / (POINTS - 1),
+      peakHz: freqOf(m.idx, s), expectHz: expectHz(), binHz: s.spanHz / (POINTS - 1), rbwHz: state.c.rbwHz,
     });
     if (problem) return msg(offScreen(s) && problem.startsWith('Tone') ? 'Tune the analyzer to the frequency you expect here.' : problem);
     msg('');

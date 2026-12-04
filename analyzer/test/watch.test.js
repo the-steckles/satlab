@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mulberry32 } from '../src/engine.js';
-import { TRANSPONDER, makeTimeline, watchInput, checkReport, canCheck, resultLines, RUN_S, makePick } from '../src/watch.js';
+import { TRANSPONDER, makeTimeline, watchInput, checkReport, canCheck, resultLines, RUN_S, makePick, carrierLabels } from '../src/watch.js';
 
 const carriers = (inp) => inp.signals.filter((s) => s.kind === 'carrier' && s.symbolRateHz < 20e6);
 const dbmOf = (inp, f) => carriers(inp).find((s) => s.freqHz === f)?.dbm;
@@ -129,4 +129,9 @@ test('a drop report needs a carrier; other reports ignore the carrier', () => {
   assert.deepEqual(makePick('slip', 75, undefined), { error: 'Pick the carrier for a Level dropped report.' });
   assert.deepEqual(makePick('drop', 75, 2), { type: 'drop', approxS: 75, carrierId: 2 });
   assert.deepEqual(makePick('burst', 75, 3), { type: 'burst', approxS: 75 });
+});
+
+test('the five carriers on screen at Start are labelled 1 to 5 at their centers; a new carrier has no label', () => {
+  assert.deepEqual(carrierLabels().map((l) => l.text), ['1', '2', '3', '4', '5']);
+  assert.deepEqual(carrierLabels().map((l) => l.hz), TRANSPONDER.carriers.map((c) => c.freqHz));
 });

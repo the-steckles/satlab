@@ -320,3 +320,21 @@ test('case texts say how to work the case', () => {
   for (const id of [5, 6]) assert.match(t(id), /Expected column/, `case ${id}`);
   assert.doesNotMatch(CHAIN.map((it) => it.specs).join(' '), /\bLO\b/);
 });
+
+test('readingProblem allows the peak half a Res BW off, since a tone top is about one Res BW wide', () => {
+  const ok = { overload: false, uncal: false, toneDbm: -40, floorDbm: -80, expectHz: 1e9, binHz: 1e3 };
+  assert.equal(readingProblem({ ...ok, peakHz: 1e9 + 4e3, rbwHz: 10e3 }), null, '4 kHz off at 10 kHz RBW');
+  assert.match(readingProblem({ ...ok, peakHz: 1e9 + 2.5e3, rbwHz: 1e3 }), /Tone not found/, '2.5 kHz off at 1 kHz RBW');
+});
+
+test('third clarity round: case texts', () => {
+  const t = (id) => CASES.find((c) => c.id === id).text;
+  assert.match(t(1), /starts from preset, with no Ref Lvl Offset/);
+  assert.match(t(1), /about 300 Hz or less/);
+  assert.match(t(2), /When the HPA is healthy/);
+  assert.match(t(2), /set the Ref Lvl Offset back to 0 dB and the Ref Level back to 0 dBm/);
+  assert.match(t(3), /Set the Span first/);
+  assert.match(t(3), /Hover over or tap each part/);
+  assert.match(t(4), /LNA output, the Rx cable far end or the downconverter input/);
+  for (const id of [4, 5, 6]) assert.match(t(id), /as in case 3/, `case ${id}`);
+});

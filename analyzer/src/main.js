@@ -9,7 +9,7 @@ import { mountPanel, PARAMS } from './panel.js';
 import { LESSONS, mergeGen, floorDb } from './lessons.js';
 import { sweepEvents, restartPlan, lessonFromSearch, tabFromSearch, TABS } from './learn.js';
 import { mountStation } from './stationui.js';
-import { mountWatch } from './watch.js';
+import { mountWatch, carrierLabels } from './watch.js';
 import { drawScreen, PLOT, fmtCenter, fmtHz, fmtTime } from './screen.js';
 
 const suite = mountSuite('analyzer');
@@ -222,6 +222,7 @@ function draw() {
     selected: panel.selection().marker,
     avg: (() => { const t = s.traces.find((x) => x.show && x.mode === 'avg'); return t && { n: Math.min(sweep.done, t.count), N: t.count }; })(),
     spots: state.tab === 'learn' ? spotsOf(LESSONS[learn.i]) : [],
+    labels: state.tab === 'watch' ? carrierLabels() : null,
   });
 }
 

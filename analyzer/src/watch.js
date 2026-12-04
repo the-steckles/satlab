@@ -16,6 +16,8 @@ const BURST = { kind: 'cw', freqHz: 1168 * MHz - 10.85 * MHz, dbm: -35 };
 const TYPES = ['drop', 'slip', 'new', 'burst'];
 // Concept tags for the Watch tab's instructions (#wCaseCol in index.html), walked by lib/concepts.test.js after the Station cases.
 export const WATCH_TAGS = { introduces: [], uses: ['trace', 'trace-mode', 'max-hold', 'trace-average', 'burst', 'carrier'] };
+// The numbers drawn over the five carriers on screen at Start. A carrier that appears later gets none.
+export const carrierLabels = () => TRANSPONDER.carriers.map((c) => ({ hz: c.freqHz, text: String(c.id) }));
 export const TYPE_LABEL = { drop: 'Carrier dropped', slip: 'Level dropped', new: 'New carrier', burst: 'Short burst' };
 
 // 3-4 events of distinct types, one per slot of the run, so times are always >= 20 s apart.
@@ -156,17 +158,19 @@ export function mountWatch({ state, panel, setInputSource }) {
   $('wStart').addEventListener('click', start);
   $('wAdd').addEventListener('click', () => {
     if (w.runStart == null) return msg('Press Start first.');
-    const approxS = parseTime($('wTime').value);
+    const typedTime = $('wTime').value;
+    w.typed = false; $('wTyped').textContent = ''; // any Add, good or not, lets the box follow the clock again
+    const approxS = parseTime(typedTime);
     if (Number.isNaN(approxS)) return msg('Time as mm:ss, for example 01:30.');
     const pick = makePick($('wType').value, approxS, Number($('wCarrier').value) || undefined);
     if (pick.error) return msg(pick.error);
-    msg(''); w.typed = false; // the box follows the clock again for the next entry
+    msg('');
     w.picks.push(pick);
     renderPicks();
   });
   $('wCheck').addEventListener('click', check);
   $('wTime').value = '00:00';
-  $('wTime').addEventListener('input', () => { w.typed = true; });
+  $('wTime').addEventListener('input', () => { w.typed = true; $('wTyped').textContent = 'typed'; }); // the box holds a typed time until the next Add
 
   return {
     enter() {
