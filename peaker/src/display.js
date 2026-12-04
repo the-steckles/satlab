@@ -384,7 +384,7 @@ export function drawExplainer(canvas, info) {
   drawFit(ctx, w / 2, w / 2, h, 'Elevation fit', fits.el, live && axis === 'el' ? samples : null, step, mark('el'));
 }
 
-export function drawPattern(canvas, { diameterM, freqHz, beamwidth, offAxis }) {
+export function drawPattern(canvas, { diameterM, freqHz, beamwidth, offAxis, envelope = true }) {
   const p = prepare(canvas);
   const { ctx, pw, ph } = p;
   const peak = peakGainDbi(diameterM, freqHz);
@@ -420,7 +420,7 @@ export function drawPattern(canvas, { diameterM, freqHz, beamwidth, offAxis }) {
   }
   ctx.stroke();
   const start = envelopeStartDeg(diameterM, freqHz);
-  if (start < maxDeg) {
+  if (envelope && start < maxDeg) {
     ctx.strokeStyle = C.env;
     ctx.setLineDash([4, 3]);
     for (const side of [-1, 1]) {
@@ -442,7 +442,7 @@ export function drawPattern(canvas, { diameterM, freqHz, beamwidth, offAxis }) {
 }
 
 // The satellite's daily path on an equal-angle plot, so the beam is drawn as a true circle.
-export function drawMotion(canvas, { rows, beamDeg, antenna, sat }) {
+export function drawMotion(canvas, { rows, beamDeg, antenna, sat, showBeam = true }) {
   if (!canvas.clientWidth) return;
   const { ctx, w, h } = prepare(canvas);
   const pad = { l: 44, r: 10, t: 8, b: 30 }, pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
@@ -489,8 +489,10 @@ export function drawMotion(canvas, { rows, beamDeg, antenna, sat }) {
   ctx.beginPath();
   rows.forEach((r, i) => { if (i) ctx.lineTo(X(r.x), Y(r.y)); else ctx.moveTo(X(r.x), Y(r.y)); });
   ctx.stroke();
-  ctx.strokeStyle = C.hold;
-  ctx.beginPath(); ctx.arc(X(antenna.x), Y(antenna.y), (beamDeg / 2) * scale, 0, Math.PI * 2); ctx.stroke();
+  if (showBeam) {
+    ctx.strokeStyle = C.hold;
+    ctx.beginPath(); ctx.arc(X(antenna.x), Y(antenna.y), (beamDeg / 2) * scale, 0, Math.PI * 2); ctx.stroke();
+  }
   ctx.fillStyle = C.trace;
   ctx.strokeStyle = C.bg;
   ctx.beginPath(); ctx.arc(X(sat.x), Y(sat.y), 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();

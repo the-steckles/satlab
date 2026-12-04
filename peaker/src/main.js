@@ -6,9 +6,12 @@ import { findChip, nextGroup, prevGroup } from './timeline.js';
 import { TRANSPONDER_EIRP_DBW, atmosphericLossDb, beaconEirpDbw, computeTrace, dopplerHz, fsplDb, noiseDbm, peakNear, receivedDbm, systemTempK } from './link.js';
 import { dailyMotion, isGeostationary, isInclinedGeo, look, makeSatrec, nextPass, orbitName } from './orbit.js';
 import { controlTicks, createAutoPeak, createStepTrack, dwellTicks } from './track.js';
-import { mountSuite } from '../../lib/suite.js';
+import { mountSuite, writeLesson } from '../../lib/suite.js';
+import { lessonFromSearch, mountLearn, tabFromSearch } from '../../lib/learn.js';
 import { attachPlotPointer, autoRbwHz, boxView, freqAt } from '../../lib/analyzer.js';
 import { GUIDE, GUIDE_DONE, guideProgress, lobeCheck, trackingAdvice } from './guide.js';
+import { LEARN_BIAS, LEARN_MISPOINT, LEARN_NEW_MISPOINT, LEARN_SATS, LEARN_START, LEARN_STATION, offsetPoint } from './scenario.js';
+import { STEPS, fullSetup, shownRows } from './lessons.js';
 
 const suite = mountSuite('peaker');
 const $ = (id) => document.getElementById(id);
@@ -27,8 +30,10 @@ const CITIES = [
   ['Singapore', 1.3521, 103.8198, 15], ['Tokyo', 35.6762, 139.6503, 40], ['Sydney', -33.8688, 151.2093, 58], ['São Paulo', -23.5505, -46.6333, 760],
 ];
 
+const TABS = ['learn', 'pointing'];
+const ZERO_BIAS = { azSky: 0, el: 0 };
 const S = {
-  sats: [], data: { plans: {}, transmitters: {}, transponders: {} }, omm: null, satrec: null, isGeo: false,
+  sats: [], data: { plans: {}, transmitters: {}, transponders: {} }, omm: null, bias: ZERO_BIAS, satrec: null, isGeo: false,
   station: { lat: CITIES[0][1], lon: CITIES[0][2], altM: CITIES[0][3] }, band: 'Ku', beacons: [], beacon: null, diameterM: 2.4,
   az: 0, el: 0, target: { az: 0, el: 0 }, frame: { az: 0, el: 0 }, lastLook: null, timeOffsetMs: 0,
   centerHz: 11.7e9, spanHz: 1e6, rbwHz: 10e3, rbwAuto: true, avgN: 4, avgTrace: null, holdTrace: null, topDbm: -40, bottomDbm: -130,
@@ -39,6 +44,12 @@ const S = {
   ctl: null, ctlKind: null, reveal: false, beamwidth: 1, trackEma: null, passDate: null, satToken: 0,
 };
 let waterfall;
+let tab = 'learn';
+let defaults, pointing; // page-default and Pointing state, from saveState()
+let pointingStarted = false, catalog, catalogData = null, catalogError = '';
+const seen = new Set(); // what the learner did in this Learn step
+let shown = new Set(); // the rows this Learn step shows
+let opened = { simMs: 0, look: null, moveDeg: 0, start: {} }; // the Learn step's start
 
 const wrap360 = (a) => ((a % 360) + 360) % 360;
 const wrap180 = (a) => ((a + 540) % 360) - 180;
@@ -106,7 +117,9 @@ async function selectSatellite(omm) {
   populateBands();
   mispoint();
   const fresh = await freshElements(omm.NORAD_CAT_ID);
-  if (fresh && token === S.satToken) { applyOmm(fresh); S.lastLook = null; checkVisibility(); }
+  if (!fresh || token !== S.satToken) return;
+  if (tab === 'pointing') { applyOmm(fresh); S.lastLook = null; checkVisibility(); }
+  else pointing.s.omm = fresh; // the learner left Pointing meanwhile, so the fresh elements wait for the return
 }
 
 function populateBands() {
@@ -132,9 +145,11 @@ function populateBeacons() {
   S.beacons = resolveBeacons(S.omm.NORAD_CAT_ID, S.band, S.data);
   const sel = $('beacon');
   sel.replaceChildren();
-  S.beacons.forEach((b, i) => option(sel, i, `${b.freqMHz.toFixed(3)} MHz${b.pol ? ` ${b.pol}` : ''}${b.beam ? ` (${b.beam})` : ''}`));
+  S.beacons.forEach((b, i) => option(sel, i, beaconText(b)));
   selectBeacon(0);
 }
+
+const beaconText = (b) => `${b.freqMHz.toFixed(3)} MHz${b.pol ? ` ${b.pol}` : ''}${b.beam ? ` (${b.beam})` : ''}`;
 
 function selectBeacon(i) {
   S.beacon = S.beacons[i];
@@ -193,15 +208,19 @@ function freqHz() { return S.beacon.freqMHz * 1e6; }
 function updateSignalSetup() {
   // Readings and peaks from another band, beacon or dish say nothing about this one.
   S.trackEma = null; S.frameData = null; S.fixedRef = null; S.fixedDb = null; S.guideDone = 0;
+  showAntenna();
+  stopControl();
+  checkVisibility();
+  rescale();
+}
+
+function showAntenna() {
   S.beamwidth = beamwidthDeg(S.diameterM, freqHz());
   $('rGain').textContent = `${peakGainDbi(S.diameterM, freqHz()).toFixed(1)} dBi`;
   $('rBw').textContent = `${S.beamwidth.toFixed(3)}°`;
   const warn = $('modelWarn');
   warn.hidden = isModelReliable(S.diameterM, freqHz());
   warn.textContent = 'This dish is under 10 wavelengths across at this frequency, so the side-lobe model is unreliable.';
-  stopControl();
-  checkVisibility();
-  rescale();
 }
 
 function rescale() {
@@ -252,7 +271,8 @@ function review(index) {
   S.dirty = true;
 }
 
-function mispoint() {
+// aim(look) picks the new pointing. Without it, Pointing places the dish at random and Learn at its fixed New mispoint.
+function mispoint(aim) {
   S.held.clear();
   setPaused(false);
   S.run = null;
@@ -268,7 +288,8 @@ function mispoint() {
   if (!l) return;
   const angle = Math.random() * 2 * Math.PI;
   const r = Math.min(MAX_MISPOINT_DEG, S.beamwidth * (1.5 + Math.random() * 2.5));
-  S.target = { az: wrap360(l.az + (r * Math.cos(angle)) / Math.max(0.1, Math.cos((l.el * Math.PI) / 180))), el: clamp(l.el + r * Math.sin(angle), 0, 90) };
+  S.target = aim?.(l) ?? (tab === 'learn' ? offsetPoint(l, LEARN_NEW_MISPOINT)
+    : { az: wrap360(l.az + (r * Math.cos(angle)) / Math.max(0.1, Math.cos((l.el * Math.PI) / 180))), el: clamp(l.el + r * Math.sin(angle), 0, 90) });
   S.az = S.target.az; S.el = S.target.el;
   S.fixedRef = null; S.fixedDb = null; S.guideDone = 0;
   S.trackEma = null; S.frameData = null; // The last peak's reading must not credit the new start.
@@ -550,7 +571,7 @@ function renderMotion(d) {
     suite.text($('motionText'), trackingAdvice(S.motion.peakDeg, S.beamwidth));
   }
   const offset = (az, el) => ({ x: (((az - S.motion.centerAz + 540) % 360) - 180) * Math.cos((S.motion.centerEl * Math.PI) / 180), y: el - S.motion.centerEl });
-  drawMotion($('motionPlot'), { rows: S.motion.rows, beamDeg: S.beamwidth, antenna: offset(S.az, S.el), sat: offset(d.l.az, d.l.el) });
+  drawMotion($('motionPlot'), { rows: S.motion.rows, beamDeg: S.beamwidth, antenna: offset(S.az, S.el), sat: offset(d.l.az, d.l.el), showBeam: tab !== 'learn' || shown.has('beam') });
 }
 
 function renderGuide(cnDb, levelDbm, expected) {
@@ -575,7 +596,7 @@ function render() {
   if (!d) return;
   drawSpectrum($('spectrum'), { trace: d.shown, hold: S.holdTrace, centerHz: S.centerHz, spanHz: S.spanHz, topDbm: S.topDbm, bottomDbm: S.bottomDbm, marker: d.marker, box: S.dragBox });
   waterfall.draw(S.centerHz, S.spanHz, { lowDbm: S.bottomDbm, highDbm: S.topDbm - 10, rowS: SWEEP_S * S.timeRate, box: S.dragBox });
-  drawPattern($('patternPlot'), { diameterM: S.diameterM, freqHz: freqHz(), beamwidth: S.beamwidth, offAxis: S.reveal ? d.off : null });
+  drawPattern($('patternPlot'), { diameterM: S.diameterM, freqHz: freqHz(), beamwidth: S.beamwidth, offAxis: S.reveal ? d.off : null, envelope: tab !== 'learn' });
   renderExplainer();
   const histNote = `${S.reveal ? "Dashed on az and el: the satellite's true position." : "Reveal the offset to overlay the satellite's true position."}${S.fixedRef ? ' Dashed on Beacon: a dish left fixed at your last peak.' : ''}`;
   if ($('histNote').textContent !== histNote) $('histNote').textContent = histNote;
@@ -588,16 +609,17 @@ function render() {
   const level = 10 * Math.log10(S.trackEma);
   $('level').textContent = $('dockLevel').textContent = `${level.toFixed(1)} dBm`;
   // The reading is carrier plus noise, so remove the noise before forming the ratio.
-  const cn = 10 ** ((level - d.trackNoiseDb) / 10) - 1;
-  renderGuide(cn > 0 ? 10 * Math.log10(cn) : -Infinity, level, d.expected);
+  const cn = 10 ** ((level - d.trackNoiseDb) / 10) - 1, cnDb = cn > 0 ? 10 * Math.log10(cn) : -Infinity;
+  if (tab === 'pointing') renderGuide(cnDb, level, d.expected);
   renderMotion(d);
-  const lobe = lobeCheck(level, d.expected, cn > 0 ? 10 * Math.log10(cn) : -Infinity);
+  const lobe = lobeCheck(level, d.expected, cnDb);
+  S.readings = { cnDb, levelDbm: level, expectedDbm: d.expected, lobe };
   if ($('rLobe').textContent !== lobe) $('rLobe').textContent = lobe;
   $('rFixed').textContent = S.fixedDb === null ? 'no peak yet' : `${S.fixedDb.toFixed(1)} dBm`;
   $('rCn').textContent = cn >= 2 ? `${(10 * Math.log10(cn)).toFixed(1)} dB` : 'not detected';
   $('rExpected').textContent = d.l.el > 0 ? `${d.expected.toFixed(1)} dBm` : 'below horizon';
-  $('rAz').textContent = $('dockAz').textContent = `${S.az.toFixed(3)}°`;
-  $('rEl').textContent = $('dockEl').textContent = `${S.el.toFixed(3)}°`;
+  $('rAz').textContent = $('dockAz').textContent = `${azRead().toFixed(3)}°`;
+  $('rEl').textContent = $('dockEl').textContent = `${elRead().toFixed(3)}°`;
   if (S.reveal) $('rOff').textContent = `${d.off.toFixed(3)}° (sat ${d.l.az.toFixed(2)}, ${d.l.el.toFixed(2)})`;
   $('rRange').textContent = `${Math.round(d.l.rangeKm).toLocaleString()} km`;
   $('rDoppler').textContent = `${(d.shift / 1000).toFixed(2)} kHz`;
@@ -609,12 +631,18 @@ function loop(now) {
   last = now;
   debt += dt;
   let n = 0;
-  if (S.paused) debt = 0;
+  if (S.paused || !S.beacon) debt = 0; // no beacon: Pointing is still waiting for its catalog
   while (debt >= SWEEP_S && n++ < 4) { sweep(SWEEP_S); debt -= SWEEP_S; }
   if (n >= 4) debt = 0;
   if (n || S.dirty) { S.dirty = false; render(); }
+  if (tab === 'learn' && S.frameData && opened.look) opened.moveDeg = Math.max(opened.moveDeg, offAxisDeg(opened.look.az, opened.look.el, S.frameData.l.az, S.frameData.l.el));
+  lesson.check(seen);
   requestAnimationFrame(loop);
 }
+
+// The Azimuth and Elevation readouts: true pointing minus the mount bias, which is in sky degrees, so azimuth divides by cos(el).
+const azRead = () => wrap360(S.az - S.bias.azSky / Math.cos((S.el * Math.PI) / 180));
+const elRead = () => S.el - S.bias.el;
 
 function setupPicker() {
   const input = $('satSearch'), list = $('satList');
@@ -799,11 +827,13 @@ function wire() {
     $('reveal').textContent = S.reveal ? 'Hide offset' : 'Reveal offset';
     if (!S.reveal) $('rOff').textContent = 'hidden';
   });
-  $('mispoint').addEventListener('click', mispoint);
+  $('mispoint').addEventListener('click', () => mispoint());
   $('goPredicted').addEventListener('click', () => {
     stopControl(S.ctl ? 'Manual control.' : undefined); // Also clears a side-lobe note that no longer applies.
     const l = look(S.satrec, S.station, simDate());
-    if (l) S.target = { az: l.az, el: clamp(l.el, 0, 90) };
+    if (!l) return;
+    const p = offsetPoint(l, S.bias); // the mount's own error comes along, as it would on a real dish
+    S.target = { az: p.az, el: clamp(p.el, 0, 90) };
   });
   $('goSideLobe').addEventListener('click', () => {
     const l = look(S.satrec, S.station, simDate());
@@ -825,7 +855,7 @@ function wire() {
   window.addEventListener('keydown', (e) => {
     if (e.target.closest?.('input, select, textarea')) return;
     const m = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
-    if (!m) return;
+    if (!m || (tab === 'learn' && !shown.has('jog'))) return; // no hidden jog in Learn
     e.preventDefault();
     if (S.paused) {
       if (m[0]) review(S.reviewIndex + m[0]); // left and right step through readings while paused
@@ -851,23 +881,155 @@ function defaultSatellite() {
   return best ?? S.sats.find((o) => isGeostationary(o)) ?? S.sats[0];
 }
 
-async function start() {
-  wire();
+// Only Pointing needs the catalog, so Learn never waits on it or fails with it.
+async function loadCatalog() {
   try {
     const [sats, plans, transmitters, transponders] = await Promise.all(['sats.json', 'beacons.json', 'transmitters.json', 'transponders.json'].map(loadJson));
     S.sats = sats.rows.map((r) => Object.fromEntries(sats.fields.map((k, i) => [k, r[i]])));
-    S.data = { plans, transmitters, transponders };
+    catalogData = { plans, transmitters, transponders };
   } catch (err) {
-    $('banner').style.display = 'block';
-    $('bannerText').textContent = `Could not load satellite data (${err.message}). Run "npm run data" and reload.`;
+    catalogError = `Could not load satellite data (${err.message}). Run "npm run data" and reload.`;
     $('satSearch').placeholder = 'Catalog unavailable';
-    return;
+    return false;
   }
   $('satSearch').disabled = false;
   $('satSearch').placeholder = 'Search satellites';
   setupPicker();
+  return true;
+}
+
+// ---- Tabs and saved state ---------------------------------------------------
+// Pointing keeps its whole state while the learner is on Learn. Learn starts each step from the page defaults plus its setup.
+const STATE_KEYS = ['data', 'omm', 'station', 'band', 'beacons', 'beacon', 'diameterM', 'az', 'el', 'target', 'frame', 'lastLook',
+  'timeOffsetMs', 'timeRate', 'paused', 'pausedSimMs', 'centerHz', 'spanHz', 'rbwHz', 'rbwAuto', 'avgN', 'jogMode', 'jogSpeed',
+  'trackIntervalS', 'trackDwellS', 'scanPattern', 'fixedRef', 'fixedDb', 'history', 'reveal', 'run', 'reviewIndex', 'explainInfo', 'trackEma', 'guideDone'];
+const STATE_FORM = ['avg', 'hold', 'program', 'timeRate', 'jogSpeed', 'step', 'trackInterval', 'trackDwell', 'scanPattern', 'dish', 'city', 'lat', 'lon', 'alt', 'satSearch', 'band', 'beacon'];
+const field = (id) => ($(id).type === 'checkbox' ? 'checked' : 'value');
+
+function saveState() {
+  return {
+    s: { ...Object.fromEntries(STATE_KEYS.map((k) => [k, S[k]])), frame: { ...S.frame }, history: [...S.history] },
+    lists: Object.fromEntries(['band', 'beacon', 'beaconSource'].map((id) => [id, [...$(id).childNodes]])),
+    form: Object.fromEntries(STATE_FORM.map((id) => [id, $(id)[field(id)]])),
+    status: [$('status').textContent, $('status').className],
+  };
+}
+
+// Puts a saved state back as it was: no new mispoint, no new elements, no fetch.
+function restoreState(p) {
+  Object.assign(S, p.s, { frame: { ...p.s.frame }, history: [...p.s.history], bias: ZERO_BIAS, frameData: null, stepsKey: null });
+  S.held.clear();
+  for (const [id, nodes] of Object.entries(p.lists)) $(id).replaceChildren(...nodes);
+  for (const [id, v] of Object.entries(p.form)) $(id)[field(id)] = v;
+  const target = S.target;
+  setJogMode(S.jogMode);
+  S.target = target; // still slewing where it was going
+  $('reveal').textContent = S.reveal ? 'Hide offset' : 'Reveal offset';
+  if (!S.reveal) $('rOff').textContent = 'hidden';
+  setSpan(S.spanHz);
+  showCycleNote();
+  if (S.omm) { applyOmm(S.omm); showAntenna(); checkVisibility(); rescale(); } else S.satrec = null;
+  setStatus(...p.status);
+}
+
+function enterPointing() {
+  restoreState(pointing);
+  if (pointingStarted) return;
+  catalog.then((ok) => {
+    if (tab !== 'pointing' || pointingStarted) return;
+    if (!ok) { $('banner').style.display = 'block'; $('bannerText').textContent = catalogError; $('jumpPass').hidden = true; return; }
+    pointingStarted = true;
+    S.data = catalogData;
+    selectSatellite(defaultSatellite()); // Pointing's first visit opens on a satellite this station can see now
+  });
+}
+
+function show(t) {
+  if (t === tab) return;
+  if (S.ctl) stopControl(tab === 'pointing' ? 'Stopped when you left Pointing.' : undefined);
+  if (tab === 'pointing') pointing = saveState();
+  tab = t;
+  document.body.dataset.tab = t;
+  for (const x of TABS) $(`tab-${x}`).setAttribute('aria-pressed', String(x === t));
+  if (t === 'pointing') enterPointing();
+  else lesson.open(lesson.i);
+  // Each tab has its own address, and the lesson rides along so a refresh returns to the same Learn step.
+  writeLesson(lesson.i, t === 'learn' ? {} : { tab: t });
+}
+
+// ---- Learn --------------------------------------------------------------------
+// Records a learner action for the step's check, for the controls later steps teach. Only what the learner does on the Learn tab counts.
+const see = (e) => { if (tab === 'learn') seen.add(e); };
+
+const AIM = {
+  mispoint: (l) => offsetPoint(l, LEARN_MISPOINT),
+  predicted: (l) => offsetPoint(l, LEARN_BIAS),
+  exact: (l) => ({ az: l.az, el: l.el }),
+  sidelobe: (l) => ({ az: l.az, el: l.el + firstSideLobe(S.diameterM, freqHz()).offDeg }),
+};
+
+let learnSetup = null;
+function applySetup(setup) {
+  learnSetup = setup;
+  const p = fullSetup(setup), { omm, beacon } = LEARN_SATS[p.sat];
+  restoreState(defaults); // Learn never inherits Pointing's settings
+  applyOmm(omm);
+  Object.assign(S, {
+    station: { ...LEARN_STATION }, diameterM: p.dishM, band: 'Ku', beacons: [beacon], beacon, bias: LEARN_BIAS,
+    timeOffsetMs: LEARN_START - Date.now(), timeRate: p.rate, centerHz: p.centerMHz * 1e6,
+  });
+  $('dish').value = p.dishM;
+  $('timeRate').value = p.rate;
+  $('program').checked = p.program;
+  $('band').replaceChildren(); option($('band'), 'Ku', 'Ku', true);
+  $('beacon').replaceChildren(); option($('beacon'), 0, beaconText(beacon));
+  setJogMode(p.jog.mode);
+  $('step').value = p.jog.step;
+  showAntenna();
+  setSpan(1e6);
+  mispoint(AIM[p.point]); // also stops any controller and clears the reveal, the history and the run
+  if (p.fixedRef) S.fixedRef = { az: S.az, el: S.el };
+}
+
+// What a step's done() sees.
+function learnView() {
+  const r = S.readings ?? {}, l = S.frameData?.l, f = S.beacon ? freqHz() : 0;
+  const track = S.ctlKind === 'track' ? S.ctl : null;
+  return {
+    centerHz: S.centerHz, rate: S.timeRate, simS: (simDate().getTime() - opened.simMs) / 1000, satMoveDeg: opened.moveDeg,
+    jogMode: S.jogMode, jogStep: +$('step').value, azRead: azRead(), elRead: elRead(), start: opened.start, diameterM: S.diameterM,
+    cnDb: r.cnDb, levelDbm: r.levelDbm, expectedDbm: r.expectedDbm, lobe: r.lobe,
+    fixedDb: S.fixedDb, fixedLossDb: S.fixedDb === null || r.levelDbm === undefined ? 0 : r.levelDbm - S.fixedDb,
+    fixedDropDb: S.fixedRef && l ? peakGainDbi(S.diameterM, f) - gainDbi(offAxisDeg(S.fixedRef.az, S.fixedRef.el, l.az, l.el), S.diameterM, f) : 0,
+    program: $('program').checked, ctlKind: S.ctlKind, cycles: track?.cycles ?? 0, waiting: track?.waiting ?? false,
+  };
+}
+
+const lesson = mountLearn({
+  steps: STEPS, text: suite.text,
+  active: () => tab === 'learn',
+  apply: applySetup,
+  snapshot: () => learnSetup,
+  restore: applySetup,
+  begin: (l) => {
+    seen.clear();
+    shown = shownRows(STEPS, STEPS.indexOf(l));
+    for (const el of document.querySelectorAll('[data-row]')) el.classList.toggle('shown', shown.has(el.dataset.row));
+    opened = { simMs: simDate().getTime(), look: look(S.satrec, S.station, simDate()), moveDeg: 0, start: { azRead: azRead(), elRead: elRead() } };
+  },
+  view: learnView,
+  openTab: show,
+});
+
+function start() {
+  wire();
   waterfall = createWaterfall($('waterfall'), BINS);
-  await selectSatellite(defaultSatellite());
+  for (const t of TABS) $(`tab-${t}`).addEventListener('click', () => show(t));
+  defaults = pointing = saveState(); // Pointing's first visit starts from the page defaults, not from Learn
+  catalog = loadCatalog();
+  const startTab = tabFromSearch(location.search, TABS); // read before lesson.open rewrites the address
+  lesson.open(lessonFromSearch(location.search, STEPS));
+  if (startTab !== 'learn') show(startTab);
   requestAnimationFrame(loop);
 }
 
