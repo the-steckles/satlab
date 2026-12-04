@@ -732,7 +732,7 @@ function wire() {
     // The answer can arrive after the learner moved to Learn, whose fixed station must not change. Pointing gets the location in its saved state, as selectSatellite does with fresh elements.
     navigator.geolocation.getCurrentPosition((p) => {
       const station = { lat: +p.coords.latitude.toFixed(4), lon: +p.coords.longitude.toFixed(4), altM: Math.round(p.coords.altitude ?? 0) };
-      if (tab !== 'pointing') { pointing.s.station = station; Object.assign(pointing.form, { city: 'custom', lat: station.lat, lon: station.lon, alt: station.altM }); return; }
+      if (tab !== 'pointing') { pointing.s.station = station; Object.assign(pointing.form, { city: 'custom', lat: station.lat, lon: station.lon, alt: station.altM }); pointing.reaim = true; return; }
       S.station = station;
       $('city').value = 'custom';
       showStation();
@@ -957,6 +957,9 @@ function restoreState(p) {
 
 function enterPointing() {
   restoreState(pointing);
+  // A location that arrived while on Learn re-aims once, as a location change on Pointing does. Before the catalog opens a satellite, selectSatellite aims instead.
+  if (pointing.reaim && S.omm) mispoint();
+  pointing.reaim = false;
   if (pointingStarted) return;
   // Until the catalog opens a satellite, show an empty lab instead of Learn's last frame.
   for (const id of ['rNorad', 'rOrbit', 'rEpoch', 'level', 'rCn', 'rExpected', 'rFixed', 'rLobe', 'rAz', 'rEl', 'rPredAz', 'rPredEl', 'rGain', 'rBw', 'rRange', 'rDoppler', 'dockLevel', 'dockAz', 'dockEl', 'motionText', 'ctlTitle', 'ctlText', 'histNote']) $(id).textContent = '–';

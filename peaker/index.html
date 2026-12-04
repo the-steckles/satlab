@@ -83,12 +83,13 @@
   #banner button { width:auto; margin-left:8px; }
   a { color:var(--accent); }
   .note { font-size:12px; color:var(--muted); margin:6px 0 0; }
-  @media (max-width: 1180px) { main { grid-template-columns:1fr; height:auto; padding:10px 16px; } .col { overflow:visible; } #specWrap { height:360px; flex:none; } #wfWrap { height:280px; flex:none; } .plots section.plotbar { grid-template-columns:repeat(2,minmax(0,1fr)); } .plotbar button { width:100%; } .learnGrid { grid-template-columns:minmax(0,1fr); height:auto; } #explainPlot { height:180px; flex:none; } #history { height:300px; flex:none; } .histHead { flex-wrap:wrap; } }
+  @media (max-width: 1180px) { main { grid-template-columns:1fr; height:auto; min-height:0; padding:10px 16px; } main > .col { height:auto; min-height:0; } .col { overflow:visible; } #specWrap { height:360px; flex:none; } #wfWrap { height:280px; flex:none; } .plots section.plotbar { grid-template-columns:repeat(2,minmax(0,1fr)); } .plotbar button { width:100%; } .learnGrid { grid-template-columns:minmax(0,1fr); height:auto; } #explainPlot { height:180px; flex:none; } #history { height:300px; flex:none; } .histHead { flex-wrap:wrap; } }
   #dock { display:none; }
   /* Touch layout: keep the jog pad and live signal on screen while the spectrum scrolls under them. */
   @media (max-width: 700px), (max-width: 1180px) and (pointer: coarse) {
     :root { --jogRow:44px; --dock:calc(var(--jogRow) * 3 + 20px + env(safe-area-inset-bottom)); }
-    main { padding-bottom:calc(var(--dock) + 10px); }
+    /* Room for the dock only while the dock shows a row. In Learn, the dock waits for its rows. */
+    body:not([data-tab=learn]) main, body[data-tab=learn]:has(#dock .shown) main { padding-bottom:calc(var(--dock) + 10px); }
     #specWrap { height:min(360px, calc(100dvh - var(--dock) - 20px)); }
     input:not([type=checkbox]):not([type=range]), select { font-size:16px; }
     #dock { display:flex; flex-direction:column; justify-content:center; gap:2px; position:fixed; z-index:20; left:0; right:0; bottom:0; height:var(--dock); padding:6px 176px calc(6px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background:var(--panel); border-top:1px solid var(--line); font:12px ui-monospace, Consolas, monospace; color:var(--muted); }
@@ -117,10 +118,8 @@
   body[data-tab=learn] main { height:calc(100vh - 46px - 206px); }
   /* Learn hides the waterfall, so the spectrum would fill the column and push the bar under it off the screen. */
   @media (min-width: 1181px) { body[data-tab=learn] #specWrap { flex:none; } body[data-tab=learn] #spectrum { flex:none; height:300px; } }
-  /* One column: a column with nothing shown, and the dock's room, go too. */
-  @media (max-width: 1180px) { body[data-tab=learn] main > .col:not(:has(.shown)) { display:none; } }
-  @media (max-width: 700px), (max-width: 1180px) and (pointer: coarse) { body[data-tab=learn]:not(:has(#dock .shown)) main { padding-bottom:10px; } }
-  #learnBox { height:100%; display:flex; align-items:flex-start; gap:14px; font-size:13px; line-height:1.3; }
+  /* One column: a column with nothing shown goes too. */
+  @media (max-width: 1180px) { body[data-tab=learn] main > .col:not(:has(.shown)) { display:none; } }  #learnBox { height:100%; display:flex; align-items:flex-start; gap:14px; font-size:13px; line-height:1.3; }
   #lBody { flex:1; min-width:0; max-height:100%; overflow-y:auto; display:flex; flex-direction:column; gap:1px; }
   #lBody > p { margin:0; }
   #lAfterBox { color:var(--accent); }
