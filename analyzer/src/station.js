@@ -167,7 +167,7 @@ const RX_CABLE = { kind: 'cableLoss', itemIds: ['rxc'], dbMin: 6, dbMax: 10 }; /
 const LOW_GAIN = { kind: 'lowGain', itemIds: COMPONENTS, dbMin: 8, dbMax: 12 };
 
 // Concept tags for the "How to work a case" text in analyzer/index.html, walked before the cases. Update them with that text.
-export const HOWTO_TAGS = { introduces: ['cable-loss'], uses: ['noise-floor', 'peak-search', 'test-tone', 'dc-block', 'coupler', 'ref-level-offset', 'power-db'] };
+export const HOWTO_TAGS = { introduces: ['cable-loss', 'dc-block'], uses: ['noise-floor', 'peak-search', 'test-tone', 'coupler', 'ref-level-offset', 'power-db'] };
 
 export const CASES = [
   // introduces and uses: concept ids from lib/concepts.js, walked by lib/concepts.test.js after the Learn steps and HOWTO_TAGS.

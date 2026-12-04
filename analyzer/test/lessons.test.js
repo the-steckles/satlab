@@ -122,7 +122,8 @@ const CASES = {
     const T = DEFAULTS.traces, v = (n) => make({ s: { traces: [T[0], { ...T[1], mode: 'view', show: true }, { ...T[2], mode: 'max', show: true }] }, frozenAvgSweeps: [0, n, 0] });
     return [[v(12), set()], [v(3), set()]];
   },
-  flow: () => [[make(), set()], null],
+  // the learner sets the 40 dB Ref Lvl Offset the coupler sample port needs
+  flow: () => [[make({ s: { refOffsetDb: 40 } }), set()], [make(), set()]],
 };
 
 test('bw3db needs the Delta pair about one symbol rate apart, on matching −3 dB points', () => {

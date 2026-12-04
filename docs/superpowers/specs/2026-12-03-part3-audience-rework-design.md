@@ -121,6 +121,7 @@ It applies to Learn steps, experiments and on-screen help text in every lab:
   7. DVB-S2;
   8. the Field Troubleshooter.
 - **Each lab gets its own design**, written against this document, and its own build plan. Each ships and is QA'd on its own preview alias before merging, the way the analyzer was.
+- **Clarity review (owner's rule, 2026-12-03).** At the end of each piece, after the QA fixes, an independent reviewer walks every tab's guided text as the target learner would, using the prompt in `docs/superpowers/clarity-review.md`. The owner chooses which findings to fix. After the fixes, a fresh review of the exact same type confirms them. A piece is not done until that confirming review is clean.
 - **The Mixer Lab's C-band site** is already written in the new style. Its six steps get concept tags in the Mixer Lab's piece and stay as a scene after the ramp.
 - **The Field Troubleshooter is the capstone, so its Learn tab is short.** Its tickets apply every earlier lab, so its Learn tab does not start from zero. A few steps teach the troubleshooting method the tickets use: read the symptom, check levels in signal-flow order, form a cause, test it, and write the report. The tickets stay as the lab's main tool tab. The same piece fixes its known bugs: throughput that ignores framing overhead, and the analyzer scale changing between tickets.
 - **The Field Troubleshooter stays marked "Still in work"** until the owner clears it, which that piece makes possible.

@@ -98,7 +98,7 @@ const TAGS = {
   search: T('start-stop', 'span rbw sweep-time noise-floor peak-search'),
   cw: T('', 'span center-frequency rbw noise-floor uncal overload marker peak-search'),
   watch: T('trace-average', 'trace trace-mode max-hold carrier noise-floor'),
-  flow: T('lna hpa coupler dc-block ref-level-offset', 'reference-level power-db test-tone'),
+  flow: T('lna hpa coupler ref-level-offset', 'reference-level power-db test-tone'),
 };
 
 const L = (id, title, keys, { what, do: act, after }, done, extra = {}) => ({ id, title, keys, what, do: act, after, done, ...TAGS[id], ...extra });
@@ -110,7 +110,7 @@ const SK = 'in the softkeys beside the analyzer screen (below it on a phone)';
 export const LESSONS = [
   L('find', 'Find the tone', ['PEAK'],
     {
-      what: 'The large dark plot at the top-left of the page is the analyzer screen. The yellow line across it is the trace: the power the analyzer measured at each frequency. A plot of power against frequency like this one is called a spectrum. Frequency runs from left to right, and the frequency labels along the bottom edge of the plot show the frequencies. Power runs from bottom to top, and the dBm labels down the left edge of the plot show the power levels. The tall spike right of the center of the analyzer screen is a test tone. The ragged band near −80 dBm is the noise floor.',
+      what: 'The large dark plot at the top-left of the page is the analyzer screen. The yellow line across it is the trace: the power the analyzer measured at each frequency. A plot of power against frequency like this one is called a spectrum. Frequency runs from left to right, and the frequency labels along the bottom edge of the plot show the frequencies. Power runs from bottom to top, and the numbers down the left edge of the plot are power levels in dBm. The tall spike right of the center of the analyzer screen is a test tone. The ragged band near −80 dBm is the noise floor.',
       do: 'Press the PEAK key. The keys a step uses are outlined in yellow on the front panel at the far right of the page. White outlines on the analyzer screen mark the labels a step talks about. PEAK runs a peak search: it puts Marker 1, a small diamond, on the highest point of the trace.',
       after: 'Marker 1 sits on the tip of the tone. The marker readout, in yellow at the top-right of the analyzer screen, gives the marker’s frequency and level: about 1.0312 GHz and −30 dBm. The noise floor is noise, much of it made inside the analyzer itself, and a signal weaker than the noise floor cannot be seen. The labels at the top-left and along the bottom of the analyzer screen show the settings. Later steps explain each label as you use it.',
     },
@@ -127,15 +127,15 @@ export const LESSONS = [
   L('zoom', 'Zoom in', ['SPAN'],
     {
       what: 'The Span label, at the bottom-right of the analyzer screen, shows the width of the frequency window: 100 MHz. At 100 MHz each of the ten columns of the plot is 10 MHz wide, so the tone is a thin spike. The Res BW label, at the bottom-left of the analyzer screen under Center, shows the resolution bandwidth: 1 MHz. A filter passes a band of frequencies and blocks the frequencies outside that band. The resolution bandwidth is the width of the filter the analyzer looks through. Res BW is on Auto, which you can tell because no # sign stands in front of Res BW. On Auto, the Res BW follows the span.',
-      do: `Press the SPAN key. Then press the Span softkey, ${SK}. Press ▼, the step key just below the knob (the round dial on the front panel), until the Span label shows 1 MHz. Each press takes one big step: 50, 20, 10, 5, 2, 1 MHz. Turning the knob changes the span in finer steps. The up and down arrow keys on your keyboard turn the knob too.`,
+      do: `Press the SPAN key. Then press the Span softkey, ${SK}. Press ▼, the step key just below the knob (the round dial on the front panel), until the Span label shows 1 MHz. Each press takes one big step: 50, 20, 10, 5, 2, 1 MHz. Turning the knob changes the span in finer steps. To turn the knob, scroll the mouse wheel over the knob or drag the knob up or down. The up and down arrow keys on your keyboard turn the knob too.`,
       after: 'The Span label now shows 1 MHz, so the analyzer screen covers 1 MHz around the same center. The tone stayed in view and looks wider. The Res BW label followed the span from 1 MHz down to 10 kHz. The noise floor fell about 20 dB, because a narrower filter lets in less noise.',
     },
     (st) => st.s.spanHz <= 1e6 && inView(t1(st), st.s),
     { setup: () => ({ s: { centerHz: F, spanHz: 100e6, refDbm: -20, ...SW }, gen: tone(F, -30) }), target: { spanHz: 1e6 }, spots: ['span', 'rbw'] }),
   L('ref', 'Reference level', ['PEAK', 'MKR→', 'AMPTD'],
     {
-      what: 'This +5 dBm tone is too strong for the analyzer. Its tip is above the top of the plot, so it can’t be read. The Ref label, at the top-left of the analyzer screen, shows the reference level, the power at the top line of the plot: −30 dBm. Next to it, the Atten label shows the input attenuator: 10 dB. The attenuator lowers the signal before the mixer, the first stage inside the analyzer, so the mixer sees −5 dBm. Above −13 dBm the mixer starts to distort, so the IF OVERLOAD warning shows in orange at the top-left inside the plot.',
-      do: `Press PEAK, then the MKR→ key, then the Mkr→Ref Lvl softkey, ${SK}. The top line of the plot moves to the marker’s level. The Atten label now shows 16 dB, which still leaves −11 dBm at the mixer, so the warning stays. Then press AMPTD, then the Ref Level softkey, and raise the reference level to about +10 dBm while you watch the Atten label.`,
+      what: 'This +5 dBm tone is too strong for the analyzer. The tone’s tip is above the top of the plot, so the tip can’t be seen. The Ref label, at the top-left of the analyzer screen, shows the reference level, the power at the top line of the plot: −30 dBm. Next to it, the Atten label shows the input attenuator: 10 dB. The attenuator lowers the signal before the mixer, the first stage inside the analyzer, so the mixer sees −5 dBm. Above −13 dBm the mixer starts to distort, so the IF OVERLOAD warning shows in orange at the top-left inside the plot. No reading can be trusted while that warning shows.',
+      do: `Press PEAK, then the MKR→ key, then the Mkr→Ref Lvl softkey, ${SK}. The top line of the plot moves to the marker’s level. The Atten label now shows 16 dB, which still leaves −11 dBm at the mixer, so the warning stays. Then press AMPTD, then the Ref Level softkey, and turn the knob up, 1 dB a click, to about +10 dBm while you watch the Atten label.`,
       after: 'The reference level is coupled to the attenuator. Raising the reference level raised the attenuation too, and the Atten label shows 20 dB at +10 dBm. The mixer now sees −15 dBm, so the IF OVERLOAD warning cleared. The tip of the tone is under the top line again. The cost is a higher noise floor, as the next step shows.',
     },
     (st) => levelAt(st.traces[0], st.s, t1(st)) <= st.s.refDbm && !st.overload,
@@ -153,7 +153,7 @@ export const LESSONS = [
     {
       what: 'Two −5 dBm tones sit 1 MHz apart, and together the two tones carry −2 dBm. The Atten label, at the top-left of the analyzer screen, shows 10 dB, so the mixer sees −12 dBm. That is too much, so the IF OVERLOAD warning shows in orange at the top-left inside the plot. The two small tones 1 MHz to either side of the pair are not real. The overdriven mixer makes the small tones itself. Tones made inside the mixer this way are called intermodulation.',
       do: `Press AMPTD, then the Atten softkey, ${SK}. Raise the attenuation one step at a time while you watch the two small side tones. Keep going until the side tones sink into the noise floor, not just until the warning clears.`,
-      after: `Each 1 dB of attenuation dropped the false side tones by 2 dB and left the real tones in place. That difference is how you tell false tones from real ones. The side tones stayed false all the way down, and a clean screen shows none above the noise floor. To go back to Auto, press the Atten Auto/Man softkey, ${SK}. The Mixer Lab, linked below, shows more about mixers and intermodulation.`,
+      after: `Each 1 dB of attenuation dropped the false side tones by 2 dB and left the real tones in place. That difference is how you tell false tones from real ones. The side tones were never real. With enough attenuation, none show above the noise floor. To go back to Auto, press the Atten Auto/Man softkey, ${SK}. The Mixer Lab, linked below, shows more about mixers and intermodulation.`,
     },
     (st, seen) => seen.has('overload') && imInNoise(st),
     // 10 MHz span (100 kHz RBW) and Ref −4 dBm put the floor a division up with the −5 dBm tones just under the top line.
@@ -180,7 +180,7 @@ export const LESSONS = [
   L('resolve', 'RBW resolves close tones', ['BW', 'PEAK'],
     {
       what: 'Two −30 dBm tones sit 20 kHz apart, one each side of the center of the analyzer screen. The Res BW label, at the bottom-left of the analyzer screen, shows #Res BW 30 kHz, set by hand. The 30 kHz filter is wider than the 20 kHz gap between the tones, so the responses of the two tones merge into one hump.',
-      do: `Press BW, then the Res BW softkey, and lower the resolution bandwidth until a dip at least 6 dB deep shows between two peaks. Next Pk Left and Next Pk Right need that 6 dB dip to tell the two peaks apart. Then press PEAK to put Marker 1 on one tone. If Marker 1 is on the left tone, press the Next Pk Right softkey, ${SK}. If Marker 1 is on the right tone, press the Next Pk Left softkey. Marker 1 hops to the other tone.`,
+      do: `Press BW, then the Res BW softkey, and turn the knob down one step, to 10 kHz. A dip now shows between two peaks. Next Pk Left and Next Pk Right need a dip at least 6 dB deep to tell two peaks apart, and 10 kHz gives that. Then press PEAK to put Marker 1 on one tone. If Marker 1 is on the left tone, press the Next Pk Right softkey, ${SK}. If Marker 1 is on the right tone, press the Next Pk Left softkey. Marker 1 hops to the other tone.`,
       after: `At 10 kHz or less there are two peaks. To tell two signals apart, the resolution bandwidth must be narrower than their spacing. The narrower filter also lowered the noise floor. Next Pk Right and Next Pk Left move the marker to the nearest peak on that side. Next Peak moves the marker to the next lower peak, wherever it is. To go back to Auto, press the Res BW Auto/Man softkey, ${SK}.`,
     },
     (st, seen) => dipped(st) && seen.has('nextPeak') && [t1(st), t1(st) + st.gen.tone2.offsetHz].some((f) => markerNear(st, f, 2 * binHz(st.s))),
@@ -205,7 +205,7 @@ export const LESSONS = [
     {
       what: 'The Det label, at the top-left of the analyzer screen, shows Det Peak: the Peak detector, a setting chosen in the DET menu. The PEAK key is different, because the PEAK key runs a peak search. The screen draws 1001 points across the 100 MHz span shown by the Span label, at the bottom-right of the analyzer screen, so each point covers 100 kHz. The Res BW label, at the bottom-left of the analyzer screen, shows 10 kHz, so each point holds 10 readings, and the detector picks which reading to draw. The −40 dBm tone sits between two points, at the center of the analyzer screen.',
       do: `Press DET. Then press the Sample softkey, ${SK}, and wait for one full sweep. Then press the Average softkey and wait for one more full sweep. (Normal, the detector that Auto picks, draws like the Peak detector on signals and alternates high and low readings on the noise floor.)`,
-      after: 'The Peak detector drew each point’s highest reading, so the tone showed. The Sample detector took one reading at each point’s center and missed the tone. The Average detector drew the mean of each point’s readings, which spread the tone out and read about 13 dB low. Use the Peak or Normal detector to find signals.',
+      after: 'The Peak detector drew each point’s highest reading, so the tone showed. The Sample detector took one reading at each point’s center and missed the tone. The Average detector drew the mean of each point’s readings, which averaged the tone with the readings of the noise floor around the tone, so the tone reads about 13 dB low. Use the Peak or Normal detector to find signals.',
     },
     (st, seen) => seen.has('sweep:det:sample') && seen.has('sweep:det:average'),
     { setup: () => ({ s: { ...WIDE_POINTS, detector: 'peak' }, gen: tone(F + 50e3, -40) }), target: { detector: 'average' }, spots: ['det', 'span', 'rbw'] }),
@@ -219,7 +219,7 @@ export const LESSONS = [
     { setup: () => ({ s: { ...WIDE_POINTS, refDbm: -90, detector: 'average' }, gen: off }), target: { dbPerDiv: 2, avgType: 'power' }, spots: ['det', 'dbdiv', 'amp'] }),
   L('burst', 'Catch a burst', ['TRACE'],
     {
-      what: 'A −40 dBm burst flashes near 990 MHz, one column left of the center of the analyzer screen, for 50 ms every 4 s. The Tr1 label, at the top-left of the analyzer screen, shows that Trace 1 is in write mode, called Clear/Write. Clear/Write redraws the trace on every sweep, so the burst is gone a moment after it shows.',
+      what: 'A −40 dBm burst flashes near 990 MHz, one column left of the center of the analyzer screen, for 50 ms every 4 s. The steady −30 dBm test tone from earlier steps sits three columns right of the center. The Tr1 label, at the top-left of the analyzer screen, shows that Trace 1 is in write mode, called Clear/Write. Clear/Write redraws the trace on every sweep, so the burst is gone a moment after it shows.',
       do: `Press TRACE, then the Max Hold softkey, ${SK}. Wait a few seconds for the burst.`,
       after: `The Tr1 label now shows Tr1 max. Max Hold keeps the highest value each point has seen, so the burst stays on screen. Max Hold also keeps the highest peaks of the noise floor, so the noise floor creeps up several dB. That rise is not a real change. To go back to a live trace, press the Clear/Write softkey, ${SK}.`,
     },
@@ -232,7 +232,7 @@ export const LESSONS = [
     {
       what: 'This step has two separate parts. Part 1 uses a Delta marker, which reads the difference between a reference point and the marker itself. After you press the Delta softkey, a hollow diamond marks the reference point on the trace, with the label 1R just under that diamond. Part 2 uses a Noise marker, which reads the noise floor as power per hertz (dBm/Hz). A reading per hertz stays the same when the Res BW changes. Both readings show in the marker readout, at the top-right of the analyzer screen.',
       do: `Part 1, Delta marker: press PEAK, then MKR, then the Delta softkey, ${SK}. Δ1 starts on 1R and reads 0 Hz and 0 dB. The ▲ and ▼ step keys, just below the knob, move a marker one column at a time. The knob moves a marker one screen point at a time. Turn the knob to move Δ1 down the side of the tone. Part 2, Noise marker: press the Marker 2 softkey, press ▲ to move Marker 2 well away from the tone onto the noise floor, and press the Noise softkey. The Off softkey removes the selected marker.`,
-      after: 'Part 1: Δ1 read its distance in frequency and its level below the tone. Part 2: Marker 2 reads about −140 dBm/Hz. A Noise marker switches the detector to averaged power, and the Det label at the top-left of the analyzer screen shows Det Avg Pwr (Noise Mkr). Averaged power gives the true level of the noise floor. Many analyzers keep the Noise marker under a Marker Function key.',
+      after: 'Part 1: the readout line ΔMkr1 gives Δ1’s distance in frequency and level from 1R. Part 2: Marker 2, drawn as a small square, reads about −140 dBm/Hz. A Noise marker switches the detector to averaged power, and the Det label at the top-left of the analyzer screen shows Det Avg Pwr (Noise Mkr). Averaged power gives the true level of the noise floor. Many analyzers keep the Noise marker under a Marker Function key.',
     },
     (st) => {
       const tones = signals(st).filter((x) => x.kind === 'cw'), m = st.s.markers;
@@ -253,9 +253,9 @@ export const LESSONS = [
     { setup: () => ({ s: { centerHz: 1.01e9, spanHz: 5e6, refDbm: -20, vbwAuto: false, vbwHz: 300, ...SW }, gen: { ...off, carrier: { on: true } } }), target: { meas: { bwHz: 1.2e6 } }, spots: (st) => ['vbw', 'readout', ...(st.s.meas ? ['det'] : [])] }),
   L('bw3db', '3 dB bandwidth', ['PEAK', 'MKR', 'MEAS'],
     {
-      what: 'The same kind of carrier fills the center of the analyzer screen: 1 million symbols a second with a 20% roll-off. This time the carrier’s flat top sits only 10 dB above the noise floor, about what a satellite downlink gives. The last step measured the occupied bandwidth, 1.2 MHz, the full width the carrier needs clear of other carriers. A carrier has a second width. The 3 dB bandwidth, also called the noise bandwidth or effective bandwidth, is the width between the two points 3 dB below the flat top. The 3 dB bandwidth equals the symbol rate.',
-      do: `Part 1: press PEAK, then MKR, then the Delta softkey, ${SK}. Δ1 starts on the peak and reads 0 dB in the marker readout, at the top-right of the analyzer screen. Move Δ1 down the left side of the carrier until Δ1 reads −3 dB. Press the Delta softkey again to move the reference there. Then move Δ1 across the carrier until Δ1 reads 0 dB. Use ▲ and ▼ for big moves and the knob for fine ones. Part 2: press MEAS, then the Channel Power softkey. Set Channel BW to 1.2 MHz and wait for a sweep, then set 1 MHz and wait for another sweep.`,
-      after: 'Part 1: the ΔMkr1 readout shows about 1 MHz, the symbol rate. The noise floor adds a little to the carrier’s sides, so the width reads slightly over 1 MHz. Part 2: Ch Pwr in 1 MHz reads only about 0.2 dB below Ch Pwr in 1.2 MHz, because the sloping sides are wide but hold little power. The extra 0.2 MHz also holds 20% more noise, so a C/N (carrier-to-noise ratio) worked out in the occupied bandwidth reads about 0.6 dB low. Work out noise and C/N in the 3 dB bandwidth, and keep the occupied bandwidth clear of other carriers.',
+      what: 'The same kind of carrier fills the center of the analyzer screen: 1 million symbols a second with a 20% roll-off. This time the carrier’s flat top sits only 10 dB above the noise floor, about what a satellite downlink gives. The last step measured the occupied bandwidth, 1.2 MHz, the full width the carrier needs clear of other carriers. The last step also mentioned a second width. The 3 dB bandwidth, also called the noise bandwidth or effective bandwidth, is the width between the two points 3 dB below the flat top. The 3 dB bandwidth is about equal to the symbol rate.',
+      do: `Part 1: press PEAK, then MKR, then the Delta softkey, ${SK}. Δ1 starts on the peak and reads 0 dB in the marker readout, at the top-right of the analyzer screen. ▼ or the knob turned down moves Δ1 left. Move Δ1 down the left side of the carrier until Δ1 reads −3 dB. Press the Delta softkey again to move the reference there. Then move Δ1 right with ▲ or the knob until Δ1 reads 0 dB. Part 2: press MEAS, then the Channel Power softkey. Set Channel BW to 1.2 MHz and wait for a sweep, then set 1 MHz and wait again.`,
+      after: 'Part 1: the ΔMkr1 readout shows about 1 MHz, the symbol rate. The noise floor adds a little to the carrier’s sides, so the width reads slightly over 1 MHz. Part 2: Ch Pwr in 1 MHz reads only about 0.2 dB below Ch Pwr in 1.2 MHz, because the sloping sides are wide but hold little power. The extra 0.2 MHz also holds 20% more noise. So C/N, the carrier’s power divided by the noise power, reads about 0.6 dB low if you work it out in the occupied bandwidth. Work out noise and C/N in the 3 dB bandwidth.',
     },
     // A good Delta pair is remembered in seen (cleared at each step start), so the learner may then set the marker back to Normal.
     (st, seen) => (delta3dB(st) && seen.add('delta3dB'), seen.has('delta3dB') && chSwept(seen, 1.2e6) && chSwept(seen, 1e6)),
@@ -272,7 +272,7 @@ export const LESSONS = [
     { setup: () => ({ s: { centerHz: F, spanHz: 100e3, rbwAuto: false, rbwHz: 100, refDbm: -40 }, gen: tone(F, -50) }), spots: ['sweep', 'notes'] }),
   L('fftweak', 'FFT hides a weak neighbor', ['SWEEP', 'MKR'],
     {
-      what: 'A −30 dBm carrier sits at the center of the analyzer screen, and the Sweep label at the bottom-right shows FFT. One FFT capture holds that carrier, so in FFT mode the noise floor sits about 70 dB below the carrier, near −100 dBm. A −94 dBm tone 3 MHz above the carrier, at 1.003 GHz, is buried in that noise floor.',
+      what: 'A carrier with −30 dBm of total power sits at the center of the analyzer screen, and the Sweep label at the bottom-right shows FFT. The carrier’s flat top reads only about −55 dBm, because the 1 kHz Res BW sees a slice of the carrier’s power, as the Channel power step showed. One FFT capture holds the carrier’s whole −30 dBm, so in FFT mode the noise floor sits about 70 dB below that total, near −100 dBm. A −94 dBm tone 3 MHz above the carrier, at 1.003 GHz, is buried in that noise floor.',
       do: `Press SWEEP, then the Sweep Type softkey, ${SK}, until it shows Swept, and wait for the sweep to pass 1.003 GHz. The frequency labels along the bottom edge of the plot show where 1.003 GHz is. Then press MKR, then the Mkr Freq softkey, and type 1003 MHz to put Marker 1 on the weak tone.`,
       after: 'Swept mode has no such limit. In Swept mode the noise floor is the analyzer’s own noise, about 10 dB lower, so the weak tone shows. When a strong and a weak signal share the screen, check in Swept mode, or narrow the span to leave the strong signal out.',
     },
@@ -281,7 +281,7 @@ export const LESSONS = [
   L('search', 'Job: wide search', ['FREQ', 'BW', 'PEAK'],
     {
       what: 'Job: a −75 dBm tone is somewhere between 0.5 and 2.5 GHz. The Span label, at the bottom-right of the analyzer screen, shows the analyzer’s full span. At full span the Res BW label, at the bottom-left of the analyzer screen, shows 3 MHz. With a 3 MHz Res BW the noise floor is near −75 dBm, so the tone is lost in the noise floor.',
-      do: `Press FREQ, then set the Start softkey, ${SK}, to 0.5 GHz and the Stop softkey to 2.5 GHz. Start sets the frequency at the left edge of the analyzer screen, and Stop sets the frequency at the right edge. Then press BW, then the Res BW softkey, and lower the Res BW to about 30 kHz, until the tone stands out above the noise floor. Then press PEAK.`,
+      do: `Press FREQ, then set the Start softkey, ${SK}, to 0.5 GHz and the Stop softkey to 2.5 GHz. Start sets the frequency at the left edge of the analyzer screen, and Stop sets the frequency at the right edge. Then press BW, then the Res BW softkey, and lower the Res BW to about 30 kHz, until the tone stands out above the noise floor. Wait for a full sweep, then press PEAK.`,
       after: 'Found it. Each time the Res BW became ten times narrower, the noise floor fell 10 dB, but the sweep became 100 times slower. The Sweep label, at the bottom-right of the analyzer screen, shows about 6 s at 30 kHz. You trade sweep time for sensitivity. Narrow the frequency band first, so the slow sweep covers less.',
     },
     // within 100 kHz, or on the tone's own point when a point is wider than that
@@ -290,8 +290,8 @@ export const LESSONS = [
     { setup: (st, seed = 1) => ({ s: { ...FULL, refDbm: -20 }, gen: tone(Math.round(0.5e9 + mulberry32(seed)() * 2e9), -75) }), target: { centerHz: 1.5e9, spanHz: 2e9, rbwAuto: false, rbwHz: 30e3 }, spots: ['span', 'rbw', 'sweep'] }),
   L('cw', 'Job: CW power measurement', ['FREQ', 'SPAN', 'PEAK'],
     {
-      what: 'Job: measure the tone at 1234.5 MHz to within 0.5 dB. At full span the tone is only about 7 dB above the noise floor, and the noise floor steps up toward the right of the analyzer screen, where the frequencies are higher. So PEAK would find a peak of the noise floor instead of the tone. The power of the noise floor also adds to the tone, so each reading lands somewhere different.',
-      do: `Press SPAN, then the Span softkey, ${SK}, and type 100 MHz. Then press FREQ, then the Center softkey, and type 1234.5 MHz. (At full span the center can’t move, so set the span first.) Press PEAK on a few sweeps and watch the marker readout, at the top-right of the analyzer screen: the readings wander by a dB or more. Then set the span to 1 MHz and press PEAK once a sweep until three readings agree within 0.5 dB, with no UNCAL or OVERLOAD warning.`,
+      what: 'Job: measure the tone at 1234.5 MHz to within 0.5 dB. At full span the tone is only about 7 dB above the noise floor, too little to pick out by eye, and the noise floor steps up toward the right of the analyzer screen, where the frequencies are higher. So PEAK would find a peak of the noise floor instead of the tone. The power of the noise floor also adds to the tone, so each reading lands somewhere different.',
+      do: `Press SPAN, then the Span softkey, ${SK}, and type 100 MHz. Then press FREQ, then the Center softkey, and type 1234.5 MHz. (At full span the center can’t move, so set the span first.) Press PEAK on a few sweeps and watch the marker readout, at the top-right of the analyzer screen: the readings wander by a dB or more. Then set the span to 1 MHz and press PEAK once a sweep until three readings agree within 0.5 dB, with no MEAS UNCAL or IF OVERLOAD warning.`,
       after: 'Three readings from three sweeps agree: the tone is −67.5 dBm. Each narrower span brought a narrower Res BW and a lower noise floor. At 100 MHz span the power of the noise floor added to the tone and moved the readings. Trust a level when repeated readings agree and the tone is well clear of the noise floor.',
     },
     (st) => {
@@ -304,7 +304,7 @@ export const LESSONS = [
     {
       setup: () => ({ s: { ...FULL, refDbm: -40 }, gen: tone(1.2345e9, -67.5) }), target: { centerHz: 1.2345e9, spanHz: 1e6 },
       spots: ['readout', 'span', 'center'],
-      hint: 'Readings restart: clear the UNCAL or OVERLOAD warning first.',
+      hint: 'Readings restart: clear the MEAS UNCAL or IF OVERLOAD warning first.',
       // The reading counter main shows under the step; it names the 20 dB rule, so three agreeing readings never look like a pass when they aren't.
       progress: (st) => {
         const d = lastReadings(st.readings).map((x) => x.dbm), up = toneAbove(st, t1(st));
@@ -314,18 +314,18 @@ export const LESSONS = [
     }),
   L('watch', 'Job: transponder watch', ['TRACE'],
     {
-      what: 'Job: watch a carrier for changes. You need three traces: a live trace, a frozen average of the carrier at its normal level to compare with, and a record of anything brief. In the TRACE menu, the Trace 1, Trace 2 and Trace 3 softkeys pick which trace the other softkeys set. The Tr labels, at the top-left of the analyzer screen, show each trace that is on and its mode.',
-      do: `Leave Trace 1 on Clear/Write. Press TRACE, then the Trace 2 softkey, ${SK}. Set Avg Count to 20 and choose Average. When Avg 20/20 shows at the top-left of the analyzer screen, choose View to freeze Trace 2. Then press the Trace 3 softkey and choose Max Hold. The Show/Hide softkey hides or shows the selected trace.`,
-      after: 'Trace 2 is the frozen average of the carrier at its normal level. Trace 1 is live. Trace 3 keeps anything brief. Max Hold sits about 10 dB above the frozen average because Max Hold keeps the peaks of the noise floor, so judge a drop against Trace 2. Freezing Trace 2 restarts the other traces, so set Max Hold after it. The Watch tab has five carriers.',
+      what: 'Job: watch a carrier for changes. You need three traces: a live trace, a frozen average of the carrier at its normal level to compare with, and a record of anything brief. Trace 1 is yellow, Trace 2 is blue and Trace 3 is purple. In the TRACE menu, the Trace 1, Trace 2 and Trace 3 softkeys pick which trace the other softkeys set. The Average trace mode, not the Average detector, averages whole sweeps: Avg Count sets how many, and the Avg label at the top-left of the analyzer screen counts them, such as Avg 7/20.',
+      do: `Leave Trace 1 on Clear/Write. Press TRACE, then the Trace 2 softkey, ${SK}. Press Avg Count, type 20 on the keypad, then press Enter. Avg Count has no unit, so Enter saves the number. Then choose Average. When Avg 20/20 shows, choose View to freeze Trace 2. Then press the Trace 3 softkey and choose Max Hold. The Show/Hide softkey hides or shows the selected trace.`,
+      after: 'Trace 2 is the frozen average of the carrier at its normal level. Trace 1 is live. Trace 3 keeps anything brief. Max Hold sits about 10 dB above the frozen average because Max Hold keeps the peaks of the noise floor, so judge a drop against Trace 2. While a trace averages, the Det label reads Det Avg Log (Auto). Freezing Trace 2 restarts the other traces, so set Max Hold after it. The Watch tab has five carriers.',
     },
     (st) => st.s.traces[1].mode === 'view' && st.frozenAvgSweeps[1] >= 10 && st.s.traces[2].show && st.s.traces[2].mode === 'max',
     { setup: () => ({ s: { centerHz: 1.01e9, spanHz: 5e6, refDbm: -20 }, gen: { ...off, carrier: { on: true } } }), tab: 'watch', spots: ['trace', 'avg'] }),
-  L('flow', 'Job: signal flow', [],
+  L('flow', 'Job: signal flow', ['AMPTD'],
     {
-      what: 'Job: on the Station tab you follow a test tone through a ground station. You read the tone’s level at each test point to find the faulty part, then mark the faulty part on the station diagram. You have used every analyzer key the Station tab needs but one: the Ref Lvl Offset softkey in the AMPTD menu.',
-      do: 'Some Station cables carry 15 V DC to the LNA (low-noise amplifier), so check with the Meter button on the Station tab and fit a DC block first. The HPA (high-power amplifier) is too strong to connect to directly. The HPA’s coupler has a sample port that passes a copy of the HPA’s output 40 dB weaker. At that −40 dB sample port, press AMPTD, then the Ref Lvl Offset softkey, and set 40 dB. The analyzer screen then reads the HPA’s real output power, and Offst 40.0 dB shows at the top-left of the analyzer screen.',
-      after: 'The Station tab has the rest: the DC hazard, the Meter button, the coupler ports and the offset. Use the button below to go there.',
+      what: 'Job: on the Station tab you follow a test tone through a ground station, from the modem through the HPA (high-power amplifier) and back through the LNA (low-noise amplifier). You read the tone’s level at each test point to find the faulty part. The HPA’s output is too strong to connect to directly. The HPA’s coupler has a sample port that passes a copy of the HPA’s output 40 dB weaker. The Ref Lvl Offset softkey, in the AMPTD menu, adds that 40 dB back to every reading.',
+      do: `Press AMPTD, then the Ref Lvl Offset softkey, ${SK}. Type 40, then press the dB key on the keypad.`,
+      after: 'Offst 40.0 dB now shows at the top-left of the analyzer screen, and every reading shows 40 dB higher. At the coupler’s −40 dB sample port, the analyzer then reads the HPA’s real output power. The Station tab has the rest, including the DC voltage some cables carry, the Meter button and the DC block. Use the button below to go there.',
     },
-    () => true,
+    (st) => Math.abs(st.s.refOffsetDb - 40) < 0.05,
     { tab: 'station', spots: [] }),
 ];
