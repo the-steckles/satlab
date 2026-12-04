@@ -455,7 +455,8 @@ function controlTick(dtS, date) {
 function sweep() {
   const { ticks, tickS } = controlTicks(S.timeRate, SWEEP_S), startMs = simDate().getTime();
   let tick = null;
-  for (let i = 1; i <= ticks; i++) tick = controlTick(tickS, new Date(startMs + i * tickS * 1000)) ?? tick;
+  S.trackHeld = false; // At 600× a sweep spans exactly one 20 s Track interval and ends as a cycle starts, so the hold shows only within the sweep.
+  for (let i = 1; i <= ticks; i++) { tick = controlTick(tickS, new Date(startMs + i * tickS * 1000)) ?? tick; S.trackHeld ||= S.ctlKind === 'track' && S.ctl.waiting; }
   S.timeOffsetMs += SWEEP_S * (S.timeRate - 1) * 1000;
   if (!tick) return;
   const { l, off, f, gain, visible, carrierDbm, tempK, trackNoise, date } = tick;
@@ -544,7 +545,7 @@ function updateControlStatus(l) {
       S.target = { az: wrap360(t.az + S.frame.az), el: clamp(t.el + S.frame.el, 0, 90) };
       const { fits } = S.ctl.explain.scan;
       const clean = fitsSettled(fits) && fits.el.center >= expectedDbm(l) - 8;
-      if (clean) S.fixedRef = { az: wrap360(t.az + S.frame.az), el: clamp(t.el + S.frame.el, 0, 90) };
+      if (clean) { S.fixedRef = { az: wrap360(t.az + S.frame.az), el: clamp(t.el + S.frame.el, 0, 90) }; see('peaked'); }
       stopControl(clean ? 'Peaked.' : 'Stopped without a clean peak. The level is low or the fit did not settle.');
       $('status').className = clean ? 'ok' : 'warn';
     } else if (S.ctl.phase === 'notfound') {
@@ -834,7 +835,7 @@ function wire() {
     $('reveal').textContent = S.reveal ? 'Hide offset' : 'Reveal offset';
     if (!S.reveal) $('rOff').textContent = 'hidden';
   });
-  $('mispoint').addEventListener('click', () => mispoint());
+  $('mispoint').addEventListener('click', () => { mispoint(); see('mispoint'); });
   $('goPredicted').addEventListener('click', () => {
     stopControl(S.ctl ? 'Manual control.' : undefined); // Also clears a side-lobe note that no longer applies.
     const l = look(S.satrec, S.station, simDate());
@@ -849,6 +850,7 @@ function wire() {
     stopControl();
     const lobe = firstSideLobe(S.diameterM, freqHz());
     S.target = { az: l.az, el: clamp(l.el + lobe.offDeg, 0, 90) };
+    see('goSideLobe');
     setStatus(`Moving to the first side lobe, ${lobe.offDeg.toFixed(2)}° off axis and ${Math.abs(lobe.relDb).toFixed(1)} dB below the peak. Small moves make it look like a peak, but it is far below Expected on-axis.`, 'warn');
   });
   $('autoPeak').addEventListener('click', () => startControl('peak'));
@@ -988,6 +990,7 @@ function applySetup(setup) {
   });
   $('dish').value = p.dishM;
   $('timeRate').value = p.rate;
+  showCycleNote(); // the cycle note follows the speed
   $('program').checked = p.program;
   $('band').replaceChildren(); option($('band'), 'Ku', 'Ku', true);
   $('beacon').replaceChildren(); option($('beacon'), 0, beaconText(beacon));
@@ -1008,7 +1011,7 @@ function learnView() {
     jogMode: S.jogMode, jogStep: +$('step').value, azRead: azRead(), elRead: elRead(), start: opened.start, diameterM: S.diameterM,
     ...readingsView(S.readings, S.fixedDb), fixedDb: S.fixedDb,
     fixedDropDb: S.fixedRef && l ? peakGainDbi(S.diameterM, f) - gainDbi(offAxisDeg(S.fixedRef.az, S.fixedRef.el, l.az, l.el), S.diameterM, f) : 0,
-    program: $('program').checked, ctlKind: S.ctlKind, cycles: track?.cycles ?? 0, waiting: track?.waiting ?? false,
+    program: $('program').checked, ctlKind: S.ctlKind, cycles: track?.cycles ?? 0, waiting: !!track && (track.waiting || S.trackHeld),
   };
 }
 

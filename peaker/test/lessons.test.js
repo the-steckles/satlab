@@ -167,3 +167,142 @@ test('the numbers in steps 2 to 7 match the model', async () => {
   near(off, 0.39, 0.005); has('loss', 'after', 'about 0.39°');
   near(peakGainDbi(2.4, f) - gainDbi(off, 2.4, f), 4, 0.1); has('loss', 'after', 'about 4 dB below Expected on-axis');
 });
+
+test('steps 12 to 14 run at 600× on Galaxy 13 from their own setup', () => {
+  for (const s of STEPS.slice(11)) assert.deepEqual([s.setup.sat, s.setup.rate], ['g13', 600], s.id);
+});
+test('the last step sends the learner to the Pointing tab', () => assert.equal(STEPS.at(-1).tab, 'pointing'));
+test('there are 14 steps in the spec order', () => assert.deepEqual(STEPS.map((s) => s.id),
+  ['beacon', 'geo', 'angles', 'predicted', 'gain', 'beam', 'loss', 'peak', 'sidelobe', 'mainlobe', 'autopeak', 'inclined', 'program', 'steptrack']));
+
+test('steps 8 to 14 open on the pinned setups', () => {
+  assert.deepEqual(STEPS.slice(7).map((s) => { const p = fullSetup(s.setup); return [s.id, p.sat, p.point, p.rate, p.program, p.fixedRef, p.jog.mode, p.jog.step]; }), [
+    ['peak', 'g16', 'predicted', 1, false, false, 'step', 0.05],
+    ['sidelobe', 'g16', 'exact', 1, false, false, 'hold', 0.1],
+    ['mainlobe', 'g16', 'sidelobe', 1, false, false, 'step', 0.1],
+    ['autopeak', 'g16', 'exact', 1, false, false, 'hold', 0.1],
+    ['inclined', 'g13', 'exact', 600, false, true, 'hold', 0.1],
+    ['program', 'g13', 'exact', 600, false, true, 'hold', 0.1],
+    ['steptrack', 'g13', 'exact', 600, true, true, 'hold', 0.1],
+  ]);
+});
+
+test('steps 8 to 14 show the rows from the plan table', () => {
+  assert.deepEqual(STEPS.slice(7).map((s) => s.show), [[], ['lobe', 'sideLobe', 'status', 'pattern'], [],
+    ['mispoint', 'autoPeak', 'scanPattern', 'trackSettings', 'stages'], ['fixed', 'advice'], ['program'], ['stepTrack', 'nextCycle', 'history']]);
+});
+
+test('steps 8 to 14 carry their concept tags', () => {
+  assert.deepEqual(STEPS.slice(7).map((s) => [s.introduces, s.uses]), [
+    [['peaking'], ['pointing-loss', 'beamwidth', 'look-angles']],
+    [['side-lobe'], ['main-lobe', 'pointing-loss', 'peaking']],
+    [[], ['side-lobe', 'main-lobe', 'peaking']],
+    [['auto-peak'], ['peaking', 'main-lobe', 'side-lobe', 'beamwidth']],
+    [['inclined-orbit'], ['geostationary-orbit', 'beamwidth', 'pointing-loss', 'peaking']],
+    [['program-track'], ['inclined-orbit', 'look-angles', 'pointing-loss']],
+    [['step-track'], ['inclined-orbit', 'peaking', 'program-track', 'auto-peak']],
+  ]);
+});
+
+test('step 8 needs a hand peak within 1 dB', () => {
+  const d = by('peak').done, v = { ctlKind: null, levelDbm: -114.5, expectedDbm: -113.9 };
+  assert.equal(d(v, new Set(['jog'])), true);
+  assert.equal(d(v, new Set()), false);
+  assert.equal(d({ ...v, levelDbm: -115.5 }, new Set(['jog'])), false);
+  assert.equal(d({ ...v, ctlKind: 'peak' }, new Set(['jog'])), false);
+  assert.equal(d({ ...v, levelDbm: undefined }, new Set(['jog'])), false);
+});
+
+test('step 9 needs Go to a side lobe and Lobe check saying so', () => {
+  const d = by('sidelobe').done;
+  assert.equal(d({ lobe: 'side lobe or far off' }, new Set(['goSideLobe'])), true);
+  assert.equal(d({ lobe: 'main lobe' }, new Set(['goSideLobe'])), false);
+  assert.equal(d({ lobe: 'side lobe or far off' }, new Set(['jog'])), false);
+});
+
+test('step 10 needs a jog back to the main lobe within 1 dB', () => {
+  const d = by('mainlobe').done, v = { lobe: 'main lobe', levelDbm: -114.5, expectedDbm: -113.9 };
+  assert.equal(d(v, new Set(['jog'])), true);
+  assert.equal(d(v, new Set()), false);
+  assert.equal(d({ ...v, lobe: 'main lobe, off peak' }, new Set(['jog'])), false);
+  assert.equal(d({ ...v, levelDbm: -116 }, new Set(['jog'])), false);
+});
+
+test('step 11 needs New mispoint, then a clean Auto-peak within 1 dB', () => {
+  const d = by('autopeak').done, v = { levelDbm: -114.2, expectedDbm: -113.9 };
+  assert.equal(d(v, new Set(['mispoint', 'peaked'])), true);
+  assert.equal(d(v, new Set(['peaked'])), false);
+  assert.equal(d(v, new Set(['mispoint'])), false);
+  assert.equal(d({ ...v, levelDbm: -116 }, new Set(['mispoint', 'peaked'])), false);
+});
+
+test('step 12 needs the fixed dish 1 dB off its peak', () => {
+  assert.equal(by('inclined').done({ fixedDropDb: 1.2 }, new Set()), true);
+  assert.equal(by('inclined').done({ fixedDropDb: 0.4 }, new Set()), false);
+});
+
+test('step 13 needs Program track on the peak with the fixed dish 1 dB behind', () => {
+  const d = by('program').done, v = { program: true, fixedLossDb: 1.5, levelDbm: -114.6, expectedDbm: -114.3 };
+  assert.equal(d(v, new Set()), true);
+  assert.equal(d({ ...v, program: false }, new Set()), false);
+  assert.equal(d({ ...v, fixedLossDb: 0.5 }, new Set()), false);
+  assert.equal(d({ ...v, levelDbm: -116 }, new Set()), false);
+});
+
+test('step 14 needs a full Step-track cycle, holding on the peak, with Program track off', () => {
+  const d = by('steptrack').done, v = { program: false, ctlKind: 'track', cycles: 1, waiting: true, levelDbm: -114.6, expectedDbm: -114.3 };
+  assert.equal(d(v, new Set()), true);
+  assert.equal(d({ ...v, program: true }, new Set()), false);
+  assert.equal(d({ ...v, ctlKind: 'peak' }, new Set()), false);
+  assert.equal(d({ ...v, cycles: 0 }, new Set()), false);
+  assert.equal(d({ ...v, waiting: false }, new Set()), false);
+  assert.equal(d({ ...v, levelDbm: -116 }, new Set()), false);
+});
+
+test('the texts of steps 8 to 14 say what the spec and the rulings ask', () => {
+  const t = (id, part) => by(id)[part];
+  assert.match(t('peak', 'do'), /◀ or ▶[^]*Then[^]*▲ and ▼/); // azimuth, then elevation
+  assert.match(t('sidelobe', 'after'), /below Expected on-axis/);
+  assert.match(t('sidelobe', 'after'), /Lobe check reads side lobe or far off/);
+  assert.match(t('sidelobe', 'after'), /analyzer/);
+  for (const c of ['Auto-peak pattern', 'Track interval', 'Time per point', 'How it works', 'Spiral search', 'Refine', 'Peaked']) assert.match(t('autopeak', 'what'), new RegExp(c));
+  assert.match(t('inclined', 'what'), /now Galaxy 13/);
+  assert.match(t('inclined', 'what'), /already 600×/);
+  assert.match(t('inclined', 'what'), /figure-8/);
+  assert.match(t('inclined', 'what'), /note under/);
+  assert.match(t('inclined', 'do'), /Fixed dish would read/);
+  assert.doesNotMatch(t('inclined', 'do'), /set Simulation speed/i);
+  assert.match(t('steptrack', 'what'), /Pointing history, in the How it works panel/);
+  assert.match(t('steptrack', 'do'), /blue[^]*orange[^]*green/);
+  assert.match(t('steptrack', 'after'), /Open the Pointing tab/);
+});
+
+// Every number the texts of steps 8 to 14 state, checked against the model at the Learn start.
+test('the numbers in steps 8 to 14 match the model', async () => {
+  const { beamwidthDeg, firstSideLobe, gainDbi, offAxisDeg, peakGainDbi } = await import('../src/antenna.js');
+  const { dailyMotion, look, makeSatrec } = await import('../src/orbit.js');
+  const { LEARN_BIAS, LEARN_NEW_MISPOINT, LEARN_SATS, LEARN_START, LEARN_STATION, offsetPoint } = await import('../src/scenario.js');
+  const near = (x, want, tol) => assert.ok(Math.abs(x - want) <= tol, `${x} is not about ${want}`);
+  const has = (id, part, s) => assert.ok(by(id)[part].includes(s), `${id}.${part} lacks "${s}"`);
+  const f16 = 11701e6, f13 = 11700.5e6, loss = (off, f) => peakGainDbi(2.4, f) - gainDbi(off, 2.4, f);
+  const at = (k, s) => look(makeSatrec(LEARN_SATS[k].omm), LEARN_STATION, new Date(LEARN_START + s * 1000));
+  const l16 = at('g16', 0), l13 = at('g13', 0);
+
+  const p = offsetPoint(l16, LEARN_BIAS);
+  near(loss(offAxisDeg(p.az, p.el, l16.az, l16.el), f16), 4, 0.1); has('peak', 'what', 'about 4 dB below Expected on-axis');
+  near(beamwidthDeg(2.4, f16), 0.69, 0.005); has('peak', 'what', '0.69°');
+  assert.equal(Math.round(LEARN_BIAS.azSky / 0.05), 6); assert.equal(Math.round(-LEARN_BIAS.el / 0.05), 5);
+  has('peak', 'after', 'about 6 steps in azimuth and 5 in elevation');
+
+  const sl = firstSideLobe(2.4, f16);
+  near(sl.offDeg, 1.1, 0.01); has('sidelobe', 'after', 'about 1.1°'); has('mainlobe', 'what', 'about 1.1°');
+  near(-sl.relDb, 21, 0.3); has('sidelobe', 'after', 'about 21 dB below Expected on-axis'); has('mainlobe', 'after', 'about 21 dB');
+  near(Math.hypot(LEARN_NEW_MISPOINT.azSky, LEARN_NEW_MISPOINT.el), 1.5, 0.001); has('autopeak', 'do', '1.5°');
+
+  near(LEARN_SATS.g13.omm.INCLINATION, 1.8, 0.05); has('inclined', 'what', 'about 1.8°');
+  near(dailyMotion(makeSatrec(LEARN_SATS.g13.omm), LEARN_STATION, new Date(LEARN_START)).peakDeg, 1.95, 0.005); has('inclined', 'what', '1.95°');
+  const fixedLoss = (s) => { const l = at('g13', s); return loss(offAxisDeg(l13.az, l13.el, l.az, l.el), f13); };
+  near(fixedLoss(3600), 3.5, 0.1); has('inclined', 'after', 'about 3.5 dB in the first lab hour, 6 seconds on screen');
+  const l3 = at('g13', 3 * 3600);
+  assert.ok(offAxisDeg(l13.az, l13.el, l3.az, l3.el) > firstSideLobe(2.4, f13).offDeg); has('inclined', 'after', 'Three lab hours later');
+});
