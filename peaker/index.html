@@ -119,7 +119,8 @@
   /* Learn hides the waterfall, so the spectrum would fill the column and push the bar under it off the screen. */
   @media (min-width: 1181px) { body[data-tab=learn] #specWrap { flex:none; } body[data-tab=learn] #spectrum { flex:none; height:300px; } }
   /* One column: a column with nothing shown goes too. */
-  @media (max-width: 1180px) { body[data-tab=learn] main > .col:not(:has(.shown)) { display:none; } }  #learnBox { height:100%; display:flex; align-items:flex-start; gap:14px; font-size:13px; line-height:1.3; }
+  @media (max-width: 1180px) { body[data-tab=learn] main > .col:not(:has(.shown)) { display:none; } }
+  #learnBox { height:100%; display:flex; align-items:flex-start; gap:14px; font-size:13px; line-height:1.3; }
   #lBody { flex:1; min-width:0; max-height:100%; overflow-y:auto; display:flex; flex-direction:column; gap:1px; }
   #lBody > p { margin:0; }
   #lAfterBox { color:var(--accent); }

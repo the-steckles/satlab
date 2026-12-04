@@ -274,8 +274,10 @@ test('step 13 says to tick Program track first and how to recover a short peak',
 });
 
 // box names place the controls on every layout, page positions do not hold on a phone.
-test('the steps name boxes, not page positions', () => {
-  for (const s of STEPS) for (const part of ['what', 'do', 'after']) assert.doesNotMatch(s[part], /on the right|on the left|top right|bottom right|in the middle of the page/,`${s.id}.${part}`);
+test('the steps and the experiments name boxes, not page positions', () => {
+  const page = /on the right|on the left|top right|bottom right|in the middle of the page|analyzer in the middle/;
+  for (const s of STEPS) for (const part of ['what', 'do', 'after']) assert.doesNotMatch(s[part], page, `${s.id}.${part}`);
+  for (const g of GUIDE) assert.doesNotMatch(g.text, page, g.title);
 });
 
 test('step 14 needs a full Step-track cycle, holding on the peak, with Program track off', () => {
@@ -394,7 +396,7 @@ test('the experiments and the notes follow the writing rules', () => {
 // Pointing opens on any satellite, so a beam width is only an example, and the learner reads the real one off the page.
 test('the experiments read the beam from 3 dB beamwidth and match Program track ticking itself', () => {
   for (const g of GUIDE) assert.doesNotMatch(g.text.replace(/for a [\d.]+° beam/g, ''), /[\d.]+° beam/, g.title);
-  for (const i of [0, 2]) assert.match(GUIDE[i].text, /3 dB beamwidth, which is under Antenna pattern at the bottom right/);
+  for (const i of [0, 2]) assert.match(GUIDE[i].text, /3 dB beamwidth, in the Antenna pattern box/);
   const [p1, p2] = GUIDE[3].text.split('Part 2:');
   assert.match(p1, /untick Program track first[^]*Step-track/);
   assert.match(p2, /Program track ticks itself for an inclined satellite, so check that Program track is ticked/);
