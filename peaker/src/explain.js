@@ -20,6 +20,9 @@ function fitSentence(fit, axis) {
 // A clean result ends on a real peak on both axes, with a final move smaller than the limit.
 export const fitsSettled = (fits) => [fits?.az, fits?.el].every((f) => f && f.peak !== false && Math.abs(f.delta) < f.step - 1e-9);
 
+// A Pointing history sample's stage. It holds if the controller held at any moment since the last sample, because at 600× the sample instant always lands as a Step-track cycle starts.
+export const historyPhase = (info, heldInWindow) => (!info ? null : info.phase === 'search' ? 'search' : info.phase === 'hold' || heldInWindow ? 'hold' : 'measure');
+
 const dbm = (v) => `${v.toFixed(1)} dBm`;
 const relDb = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)} dB`;
 // Controllers work in their own frame, which program track shifts along the orbit.

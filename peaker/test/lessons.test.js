@@ -180,7 +180,7 @@ test('steps 8 to 14 open on the pinned setups', () => {
     ['peak', 'g16', 'predicted', 1, false, false, 'step', 0.05],
     ['sidelobe', 'g16', 'exact', 1, false, false, 'hold', 0.1],
     ['mainlobe', 'g16', 'sidelobe', 1, false, false, 'step', 0.1],
-    ['autopeak', 'g16', 'exact', 1, false, false, 'hold', 0.1],
+    ['autopeak', 'g16', 'exact', 60, false, false, 'hold', 0.1],
     ['inclined', 'g13', 'exact', 600, false, true, 'hold', 0.1],
     ['program', 'g13', 'exact', 600, false, true, 'hold', 0.1],
     ['steptrack', 'g13', 'exact', 600, true, true, 'hold', 0.1],
@@ -274,6 +274,7 @@ test('the texts of steps 8 to 14 say what the spec and the rulings ask', () => {
   assert.doesNotMatch(t('inclined', 'do'), /set Simulation speed/i);
   assert.match(t('steptrack', 'what'), /Pointing history, in the How it works panel/);
   assert.match(t('steptrack', 'do'), /blue[^]*orange[^]*green/);
+  assert.match(t('steptrack', 'do'), /At 600× [^.]*strip shows green/);
   assert.match(t('steptrack', 'after'), /Open the Pointing tab/);
 });
 
@@ -305,4 +306,31 @@ test('the numbers in steps 8 to 14 match the model', async () => {
   near(fixedLoss(3600), 3.5, 0.1); has('inclined', 'after', 'about 3.5 dB in the first lab hour, 6 seconds on screen');
   const l3 = at('g13', 3 * 3600);
   assert.ok(offAxisDeg(l13.az, l13.el, l3.az, l3.el) > firstSideLobe(2.4, f13).offDeg); has('inclined', 'after', 'Three lab hours later');
+});
+
+// main.js's controlTick in miniature: the dish slews at 3°/s (SLEW_DEG_S for this beam) and the controller reads only on arrival.
+test('a full Auto-peak from Learn\'s New mispoint ends within 120 simulated seconds and 150 sweeps (5 s on screen at 30 sweeps a second) at step 11\'s speed', async () => {
+  const { beamwidthDeg, gainDbi, offAxisDeg } = await import('../src/antenna.js');
+  const { look, makeSatrec } = await import('../src/orbit.js');
+  const { noiseDbm, receivedDbm, systemTempK } = await import('../src/link.js');
+  const { controlTicks, createAutoPeak } = await import('../src/track.js');
+  const { LEARN_NEW_MISPOINT, LEARN_SATS, LEARN_START, LEARN_STATION, offsetPoint } = await import('../src/scenario.js');
+  const f = 11701e6, l = look(makeSatrec(LEARN_SATS.g16.omm), LEARN_STATION, new Date(LEARN_START));
+  const bw = beamwidthDeg(2.4, f), noise = noiseDbm(systemTempK(11701), 3000), slew = Math.max(3, Math.min(12, bw * 3));
+  const { ticks, tickS } = controlTicks(fullSetup(by('autopeak').setup).rate, 1 / 30);
+  for (const pattern of ['spiral', 'raster']) {
+    let p = offsetPoint(l, LEARN_NEW_MISPOINT), n = 0;
+    const c = createAutoPeak({ az: p.az, el: p.el, beamwidthDeg: bw, radiusDeg: bw * 5, noiseDbm: noise, dwell: 1, pattern });
+    while (!['done', 'notfound'].includes(c.phase) && n++ < 1e5) {
+      const t = c.target(), m = slew * tickS, dAz = ((t.az - p.az + 540) % 360) - 180, dEl = t.el - p.el;
+      p = { az: p.az + Math.max(-m, Math.min(m, dAz)), el: p.el + Math.max(-m, Math.min(m, dEl)) };
+      if (Math.abs(dAz) > m || Math.abs(dEl) > m) continue;
+      const rx = receivedDbm({ eirpDbw: 14, rangeKm: l.rangeKm, freqMHz: 11701, elDeg: l.el, gainDbi: gainDbi(offAxisDeg(p.az, p.el, l.az, l.el), 2.4, f) });
+      c.update(10 * Math.log10(10 ** (rx / 10) + 10 ** (noise / 10)));
+    }
+    assert.equal(c.phase, 'done', pattern);
+    assert.ok(n * tickS <= 120, `${pattern}: ${n * tickS} simulated s`);
+    assert.ok(n / ticks <= 150, `${pattern}: ${n / ticks} sweeps`);
+  }
+  assert.match(by('autopeak').do, /set to 60×[^]*under two minutes of lab time/);
 });

@@ -1,7 +1,7 @@
 import { beamwidthDeg, firstSideLobe, gainDbi, isModelReliable, offAxisDeg, peakGainDbi } from './antenna.js';
 import { BANDS, bandOf, bandsFor, resolveBeacons } from './frequencies.js';
 import { PLOT_MARGIN, createWaterfall, drawExplainer, drawHistory, drawMotion, drawPattern, drawSpectrum } from './display.js';
-import { describeController, describeRecord, fitsSettled, recordView } from './explain.js';
+import { describeController, describeRecord, fitsSettled, historyPhase, recordView } from './explain.js';
 import { findChip, nextGroup, prevGroup } from './timeline.js';
 import { TRANSPONDER_EIRP_DBW, atmosphericLossDb, beaconEirpDbw, computeTrace, dopplerHz, fsplDb, noiseDbm, peakNear, receivedDbm, systemTempK } from './link.js';
 import { dailyMotion, isGeostationary, isInclinedGeo, look, makeSatrec, nextPass, orbitName } from './orbit.js';
@@ -457,6 +457,7 @@ function sweep() {
   let tick = null;
   S.trackHeld = false; // At 600× a sweep spans exactly one 20 s Track interval and ends as a cycle starts, so the hold shows only within the sweep.
   for (let i = 1; i <= ticks; i++) { tick = controlTick(tickS, new Date(startMs + i * tickS * 1000)) ?? tick; S.trackHeld ||= S.ctlKind === 'track' && S.ctl.waiting; }
+  S.heldWindow ||= S.trackHeld; // and so for each Pointing history sample, which spans three sweeps
   S.timeOffsetMs += SWEEP_S * (S.timeRate - 1) * 1000;
   if (!tick) return;
   const { l, off, f, gain, visible, carrierDbm, tempK, trackNoise, date } = tick;
@@ -490,8 +491,8 @@ function sweep() {
 }
 
 function recordHistory(t, l, db) {
-  const info = S.ctl ? S.explainInfo : null;
-  const phase = !info ? null : info.phase === 'search' ? 'search' : info.phase === 'hold' ? 'hold' : 'measure';
+  const phase = historyPhase(S.ctl ? S.explainInfo : null, S.heldWindow);
+  S.heldWindow = false;
   S.history.push({ t, az: S.az, el: S.el, db, satAz: l.az, satEl: l.el, phase, fixedDb: S.fixedDb });
   if (S.history.length > 6000) S.history.shift(); // About 10 minutes of samples at any simulation speed.
 }
