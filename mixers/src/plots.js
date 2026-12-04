@@ -153,7 +153,7 @@ export function drawSpectrum(canvas, { list, loHz, hiHz, topDbm, bottomDbm, floo
   return hit;
 }
 
-export function drawSlope(canvas, data, operatingPin) {
+export function drawSlope(canvas, data, operatingPin, marks = { p1dB: true, p1dBTwoTone: true }) {
   const { ctx, w, h } = prepare(canvas);
   if (!data || !data.points.every((p) => Number.isFinite(p.single))) {
     ctx.fillStyle = C.axis;
@@ -232,13 +232,13 @@ export function drawSlope(canvas, data, operatingPin) {
   };
   ctx.font = '10px ui-monospace, Consolas, monospace';
   ctx.fillStyle = C.text;
-  if (data.p1dBTwoTone) {
+  if (data.p1dBTwoTone && marks.p1dBTwoTone) {
     dot(data.p1dBTwoTone.pin, data.p1dBTwoTone.pout, '#5f7df0');
     ctx.fillStyle = C.text;
     ctx.textAlign = 'left';
     ctx.fillText('2-tone', X(data.p1dBTwoTone.pin) + 7, Y(data.p1dBTwoTone.pout) + 13);
   }
-  if (data.p1dB) {
+  if (data.p1dB && marks.p1dB) {
     dot(data.p1dB.pin, data.p1dB.pout, '#c9780f');
     ctx.fillStyle = C.text;
     ctx.textAlign = 'right';

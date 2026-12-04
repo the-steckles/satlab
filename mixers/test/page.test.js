@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const html = read('../index.html'), main = read('../src/main.js'), plots = read('../src/plots.js'), model = read('../src/model.js');
+
+const ROWS = ['signalBox', 'loSection', 'optionsBox', 'chainBox', 'planBox', 'specBox', 'filterBox', 'productsBox', 'lessonBox', 'measuredBox', 'slopeBox',
+  'rfMHz', 'rfDbm', 'twoTone', 'spacingMHz', 'unevenTones', 'loMHz', 'loDbm', 'product', 'holdOutput', 'mixerType', 'filtersOn', 'imageOn', 'imageDbm', 'reset',
+  'rbw', 'specCenter', 'specSpan', 'specRef', 'specRange', 'viewAll', 'viewNear', 'viewLevel', 'stageNote', 'specNote', 'slopeLegend',
+  'mCarrier', 'mGain', 'mGainActual', 'mNf', 'mSense', 'mWorst', 'mIm3', 'mIip3', 'mOip3', 'mP1', 'mP1Two', 'mIbo', 'mObo'];
+test('every planned row is on the page', () => { for (const r of ROWS) assert.match(html, new RegExp(`data-row="${r}"`), r); });
+test('each Measured row names both halves', () => {
+  for (const id of ROWS.filter((r) => /^m[A-Z]/.test(r))) assert.match(html, new RegExp(`<dt data-row="${id}">[^<]+</dt><dd id="${id}" data-row="${id}">`), id);
+});
+test('chips and legend items carry their row names', () => {
+  assert.match(main, /dataset\.row = i === 0 \? 'chain:input' : `chain:\$\{/);
+  assert.match(main, /dataset\.row = `legend:\$\{/);
+});
+test('the slope plot can leave out each marker', () => assert.match(plots, /export function drawSlope\(canvas, data, operatingPin, marks = \{ p1dB: true, p1dBTwoTone: true \}\)/));
+test('every slope redraw reads the one marker setting', () => {
+  const calls = main.match(/drawSlope\([^;]*\)/g);
+  assert.deepEqual(calls, ["drawSlope($('slope'), S.slope, S.params.rfDbm, S.slopeMarks)"]);
+});
+test('the stage notes name nothing Learn has not taught', () => {
+  assert.match(model, /plus weaker products/); assert.doesNotMatch(model, /weaker harmonics|Converts Ku-band to L-band/);
+});

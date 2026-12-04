@@ -8,7 +8,7 @@ import { SITE_LESSONS } from './site/lessons.js';
 const $ = (id) => document.getElementById(id);
 // Each jump names the tone scene's section and the C-band site's, and goes to whichever is showing.
 const suite = mountSuite('mixers', { jumps: [[['lessonBox', 'siteLessonBox'], 'Lesson'], [['chainBox', 'siteChainBox'], 'Chain'], [['specBox', 'siteSpecBox'], 'Spectrum'], [['signalBox', 'siteCarrierBox'], 'Controls']] });
-const S = { sceneId: 'bench', params: {}, saved: {}, filterId: null, nodeIndex: 1, span: 'all', view: null, refDbm: 0, rangeDb: 100, drag: null, rbw: 100000, lesson: 0, result: null, hoverX: null, slope: null, slopeKey: '', slopeTimer: 0 };
+const S = { sceneId: 'bench', params: {}, saved: {}, filterId: null, nodeIndex: 1, span: 'all', view: null, refDbm: 0, rangeDb: 100, drag: null, rbw: 100000, lesson: 0, result: null, hoverX: null, slope: null, slopeKey: '', slopeTimer: 0, slopeMarks: { p1dB: true, p1dBTwoTone: true } };
 const NUMBERS = ['rfMHz', 'loMHz', 'spacingMHz'], RANGES = ['rfDbm', 'loDbm', 'imageDbm'], CHECKS = ['twoTone', 'unevenTones', 'imageOn', 'filtersOn', 'holdOutput'];
 const dbText = (v, unit = 'dB') => (v === null || v === undefined || !Number.isFinite(v) ? '–' : `${v.toFixed(1).replace('-', '−')} ${unit}`);
 
@@ -80,6 +80,7 @@ function renderChain() {
     box.dataset.scene = S.sceneId;
     box.replaceChildren(...nodes.map((n, i) => {
       const b = document.createElement('button');
+      b.dataset.row = i === 0 ? 'chain:input' : `chain:${S.result.scene.stages[i - 1].id}`;
       b.append(n.name, document.createElement('small'));
       b.addEventListener('click', () => {
         S.nodeIndex = i;
@@ -251,14 +252,17 @@ function renderLesson(node, s) {
   }));
 }
 
+// Every slope redraw goes through here, so the marker setting cannot differ between paths.
+const paintSlope = () => drawSlope($('slope'), S.slope, S.params.rfDbm, S.slopeMarks);
+
 // shortcut: the sweep runs on the main thread after input settles, move it to a Web Worker if it ever causes visible lag.
 function scheduleSlope() {
   const { rfDbm, imageOn, imageDbm, twoTone, ...rest } = S.params;
   const key = JSON.stringify([S.sceneId, S.nodeIndex, rest]);
-  if (key === S.slopeKey) { drawSlope($('slope'), S.slope, rfDbm); return; }
+  if (key === S.slopeKey) { paintSlope(); return; }
   S.slopeKey = key;
   S.slope = null;
-  drawSlope($('slope'), null);
+  paintSlope();
   clearTimeout(S.slopeTimer);
   S.slopeTimer = setTimeout(() => {
     S.slope = sweep(S.sceneId, S.params, S.nodeIndex, 21);
@@ -335,8 +339,9 @@ function wire() {
   siteButton.textContent = 'C-band site';
   siteButton.addEventListener('click', () => setScene('site'));
   $('scenes').append(siteButton);
-  $('legend').append(...Object.values(KINDS).map((k) => {
+  $('legend').append(...Object.entries(KINDS).map(([kind, k]) => {
     const span = document.createElement('span'), i = document.createElement('i');
+    span.dataset.row = `legend:${kind}`;
     i.style.background = k.color;
     span.append(i, k.name);
     return span;
@@ -435,7 +440,7 @@ function wire() {
   }, { passive: false });
   window.addEventListener('resize', () => {
     if (document.body.dataset.scene === 'site') return; // the tone plots are hidden and may never have run
-    renderPlan(); renderSpectrum(); renderFilter(); drawSlope($('slope'), S.slope, S.params.rfDbm); });
+    renderPlan(); renderSpectrum(); renderFilter(); paintSlope(); });
 }
 
 wire();
