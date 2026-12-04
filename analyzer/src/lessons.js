@@ -61,7 +61,34 @@ function imInNoise(st) {
   return frontEnd(sig, st.s, st.c).signals.slice(sig.length).every((x) => x.dbm <= noiseDbm(st.s, st.c, -Infinity, x.freqHz) + 3);
 }
 
-const L = (id, title, keys, { what, do: act, after }, done, extra = {}) => ({ id, title, keys, what, do: act, after, done, ...extra });
+// The concepts each step introduces and uses (ids from lib/concepts.js). lib/concepts.test.js walks them in order.
+const T = (introduces, uses) => ({ introduces: introduces ? introduces.split(' ') : [], uses: uses.split(' ') });
+const TAGS = {
+  find: T('spectrum trace test-tone noise-floor marker peak-search', 'frequency power-db signal noise'),
+  center: T('center-frequency', 'marker peak-search frequency'),
+  zoom: T('filter span rbw auto-setting', 'center-frequency noise-floor test-tone'),
+  ref: T('reference-level attenuation mixer overload', 'marker peak-search power-db noise-floor'),
+  atten: T('manual-setting', 'attenuation noise-floor auto-setting test-tone'),
+  overload: T('intermodulation', 'attenuation mixer overload noise-floor manual-setting test-tone'),
+  preamp: T('gain noise-figure preamp', 'noise-floor marker peak-search test-tone'),
+  rbw: T('sweep-time', 'rbw filter noise-floor manual-setting auto-setting'),
+  resolve: T('next-peak', 'rbw filter marker peak-search noise-floor manual-setting'),
+  sweep: T('uncal', 'sweep-time rbw filter marker peak-search manual-setting'),
+  vbw: T('vbw', 'rbw filter sweep-time noise-floor'),
+  detectors: T('detector display-point', 'span rbw peak-search test-tone'),
+  avgtype: T('log-power-average db-per-div', 'detector noise-floor'),
+  burst: T('burst trace-mode max-hold', 'trace noise-floor'),
+  markers: T('delta-marker noise-marker', 'marker peak-search rbw detector log-power-average noise-floor'),
+  chpower: T('carrier symbol-rate roll-off channel-power', 'vbw detector log-power-average marker peak-search filter rbw'),
+  fftspeed: T('fft', 'sweep-time rbw noise-floor spectrum'),
+  fftweak: T('', 'fft carrier noise-floor marker test-tone'),
+  search: T('start-stop', 'span rbw sweep-time noise-floor peak-search'),
+  cw: T('', 'span center-frequency rbw noise-floor uncal overload marker peak-search'),
+  watch: T('trace-average', 'trace trace-mode max-hold carrier noise-floor'),
+  flow: T('lna hpa coupler dc-block ref-level-offset', 'reference-level power-db test-tone satellite-relay'),
+};
+
+const L = (id, title, keys, { what, do: act, after }, done, extra = {}) => ({ id, title, keys, what, do: act, after, done, ...TAGS[id], ...extra });
 
 // Where things are, in the words every step uses, so the learner always hears the same place named the same way.
 const SK = 'in the softkeys beside the analyzer screen (below it on a phone)';
@@ -70,7 +97,7 @@ const SK = 'in the softkeys beside the analyzer screen (below it on a phone)';
 export const LESSONS = [
   L('find', 'Find the tone', ['PEAK'],
     {
-      what: 'The large dark plot at the top-left of the page is the analyzer screen. The yellow line across it is the trace: the power the analyzer measured at each frequency. Frequency runs from left to right, and the frequency labels along the bottom edge of the plot show the frequencies. Power runs from bottom to top, and the dBm labels down the left edge of the plot show the power levels. The tall spike right of the center of the analyzer screen is a test tone. The ragged band near −80 dBm is the noise floor.',
+      what: 'The large dark plot at the top-left of the page is the analyzer screen. The yellow line across it is the trace: the power the analyzer measured at each frequency. A plot of power against frequency like this one is called a spectrum. Frequency runs from left to right, and the frequency labels along the bottom edge of the plot show the frequencies. Power runs from bottom to top, and the dBm labels down the left edge of the plot show the power levels. The tall spike right of the center of the analyzer screen is a test tone. The ragged band near −80 dBm is the noise floor.',
       do: 'Press the PEAK key. The keys a step uses are outlined in yellow on the front panel at the far right of the page. White outlines on the analyzer screen mark the labels a step talks about. PEAK runs a peak search: it puts Marker 1, a small diamond, on the highest point of the trace.',
       after: 'Marker 1 sits on the tip of the tone. The marker readout, in yellow at the top-right of the analyzer screen, gives the marker’s frequency and level: about 1.0312 GHz and −30 dBm. The noise floor is noise, much of it made inside the analyzer itself, and a signal weaker than the noise floor cannot be seen. The labels at the top-left and along the bottom of the analyzer screen show the settings. Later steps explain each label as you use it.',
     },
@@ -86,7 +113,7 @@ export const LESSONS = [
     { target: { centerHz: F }, spots: ['centerline', 'center'] }),
   L('zoom', 'Zoom in', ['SPAN'],
     {
-      what: 'The Span label, at the bottom-right of the analyzer screen, shows the width of the frequency window: 100 MHz. At 100 MHz each of the ten columns of the plot is 10 MHz wide, so the tone is a thin spike. The Res BW label, at the bottom-left of the analyzer screen under Center, shows the resolution bandwidth: 1 MHz. The resolution bandwidth is the width of the filter the analyzer looks through. Res BW is on Auto, which you can tell because no # sign stands in front of Res BW. On Auto, the Res BW follows the span.',
+      what: 'The Span label, at the bottom-right of the analyzer screen, shows the width of the frequency window: 100 MHz. At 100 MHz each of the ten columns of the plot is 10 MHz wide, so the tone is a thin spike. The Res BW label, at the bottom-left of the analyzer screen under Center, shows the resolution bandwidth: 1 MHz. A filter passes a band of frequencies and blocks the frequencies outside that band. The resolution bandwidth is the width of the filter the analyzer looks through. Res BW is on Auto, which you can tell because no # sign stands in front of Res BW. On Auto, the Res BW follows the span.',
       do: `Press the SPAN key. Then press the Span softkey, ${SK}. Turn the knob, the round dial on the front panel, down to 1 MHz or less. The up and down arrow keys on your keyboard turn the knob too.`,
       after: 'The Span label now shows 1 MHz, so the analyzer screen covers 1 MHz around the same center. The tone stayed in view and looks wider. The Res BW label followed the span from 1 MHz down to 10 kHz. The noise floor fell about 20 dB, because a narrower filter lets in less noise.',
     },
@@ -123,7 +150,7 @@ export const LESSONS = [
     }),
   L('preamp', 'Preamp', ['AMPTD', 'PEAK'],
     {
-      what: 'A −112 dBm tone sits at the center of the analyzer screen, hidden below the noise floor. The noise figure is a number for how much noise a piece of equipment adds to a signal. This analyzer has a noise figure of about 24 dB, so most of the noise floor is noise the analyzer makes itself. A preamp is a low-noise amplifier at the analyzer’s input. This preamp has 20 dB of gain and a noise figure of about 9 dB.',
+      what: 'A −112 dBm tone sits at the center of the analyzer screen, hidden below the noise floor. The noise figure is a number for how much noise a piece of equipment adds to a signal. This analyzer has a noise figure of about 24 dB, so most of the noise floor is noise the analyzer makes itself. An amplifier makes a signal stronger, and the amplifier’s gain says by how many dB. A preamp is a low-noise amplifier at the analyzer’s input. This preamp has 20 dB of gain and a noise figure of about 9 dB.',
       do: `Press AMPTD, then the Preamp softkey, ${SK}, to turn the preamp on. Then press PEAK to read the tone.`,
       after: 'PA On now shows in the line of labels at the top-left of the analyzer screen. The noise floor dropped about 15 dB, and the tone came out. The marker readout, at the top-right of the analyzer screen, shows about −112 dBm. The analyzer shows levels as they are at its input, so the preamp’s gain does not change the readings. The preamp lowered only the noise floor.',
     },
@@ -204,7 +231,7 @@ export const LESSONS = [
     { setup: () => ({ s: { centerHz: F, spanHz: 1e6, refDbm: -20, ...SW }, gen: tone(F, -30) }), spots: (st) => ['readout', ...(st.s.markers.some((m) => m.mode === 'noise') ? ['det'] : [])] }),
   L('chpower', 'Channel power', ['MEAS', 'PEAK'],
     {
-      what: 'A carrier fills the center of the analyzer screen. The carrier sends 1 million symbols a second, where a symbol is one data state. The carrier’s transmit filter widens the carrier by 20% (called the roll-off), so the carrier is flat-topped and about 1.2 × 1 MHz = 1.2 MHz wide. The carrier’s power is spread over that whole width. The VBW label, at the bottom-left of the analyzer screen, shows #VBW 300 Hz, set low so readings hold still.',
+      what: 'A carrier, a signal that carries data, fills the center of the analyzer screen. The carrier sends 1 million symbols a second, where a symbol is one data state. The carrier’s transmit filter widens the carrier by 20% (called the roll-off), so the carrier is flat-topped and about 1.2 × 1 MHz = 1.2 MHz wide. The carrier’s power is spread over that whole width. The VBW label, at the bottom-left of the analyzer screen, shows #VBW 300 Hz, set low so readings hold still.',
       do: `Press MEAS, then the Channel Power softkey, ${SK}. Press the Channel BW softkey and type 1.2 MHz on the keypad. Then press PEAK and compare the marker reading with the Ch Pwr reading. Both readings show in the marker readout, at the top-right of the analyzer screen.`,
       after: 'Ch Pwr adds up all the power in the Ch BW band, the shaded band at the center of the analyzer screen labeled Ch BW at its top: about −30 dBm, the carrier’s total power. The marker reads only the slice of power inside one Res BW, about 15 dB lower. Channel Power switches the detector to averaged power so that it adds up true power. The Det label at the top-left of the analyzer screen shows Det Avg Pwr (Ch Pwr).',
     },
