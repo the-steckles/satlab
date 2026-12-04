@@ -20,6 +20,7 @@ const randomAt = (i) => {
 export function drawSpectrum(canvas, { list, loHz, hiHz, topDbm, bottomDbm, floorDbm, noiseAt = () => floorDbm, hoverX }) {
   const { ctx, w, h } = prepare(canvas);
   const pw = w - M.l - M.r, ph = h - M.t - M.b;
+  if (pw <= 0 || ph <= 0) return; // a hidden canvas: nothing to draw, and a width of 0 or less would never end the trace loop
   const X = (hz) => M.l + ((hz - loHz) / (hiHz - loHz)) * pw;
   const Y = (db) => M.t + ((topDbm - db) / (topDbm - bottomDbm)) * ph;
 
