@@ -1,4 +1,4 @@
-import { LESSONS } from './lessons.js';
+import { LESSONS, lessonParams } from './lessons.js';
 import { amplifierBackoff, filterEdges, filterLossAtDb, filterSettings, loForProduct, noiseFloorDbm, noiseProfile, PRODUCTS, runScene, SCENES, summarize, sweep, wantedMHz } from './model.js';
 import { drawFilter, drawPlan, drawSlope, drawSpectrum, KINDS, M } from './plots.js';
 import { mountSuite, writeLesson } from '../../lib/suite.js';
@@ -306,13 +306,6 @@ function markRows() {
   const chips = $('chain').children;
   for (const el of document.querySelectorAll('[data-row]')) el.classList.toggle('shown', shown.has(el.dataset.row) || (el === chips[chips.length - 1] && shown.has('chain:last')));
   S.slopeMarks = { p1dB: shown.has('mP1'), p1dBTwoTone: false };
-}
-
-// Lessons build on one another, so a step's settings are the defaults plus every step up to it.
-function lessonParams(sceneId, index) {
-  const params = { ...SCENES[sceneId].defaults, filters: {} };
-  for (let i = 0; i <= index; i++) Object.assign(params, LESSONS[sceneId][i].set);
-  return params;
 }
 
 function applyLesson(index) {

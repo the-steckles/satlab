@@ -1,133 +1,171 @@
-// Guided experiments. Each sets the controls, then explains the result using live numbers.
-import { amplifierBackoff } from './model.js';
+// Guided experiments for learners who have done Learn. Each sets the controls, then explains the result using live numbers.
+import { amplifierBackoff, filterSettings, PRODUCTS, SCENES } from './model.js';
 
-const db = (v) => (v === null || v === undefined || !Number.isFinite(v) ? '–' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}`);
+// Rounded before the sign is chosen, so a tiny value reads 0.0 rather than +0.0.
+const db = (v) => { if (v === null || v === undefined || !Number.isFinite(v)) return '–'; const x = +v.toFixed(1); return `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(1)}`; };
 const mhz = (v) => `${+v.toFixed(3)} MHz`;
+const MIXER_TYPES = { single: 'Single-ended', balanced: 'Single-balanced', double: 'Double-balanced' };
 const backoffText = (r) => { const b = amplifierBackoff(r, 'twta'); return `The TWTA is ${b.iboDb < 0 ? `driven ${(-b.iboDb).toFixed(1)} dB past saturation` : `at ${b.iboDb.toFixed(1)} dB input backoff`} and ${b.oboDb.toFixed(1)} dB output backoff`; };
+const TUBE_NOTE = 'This scene and later labs use different typical tube models, not measured ones. Across normal backoff the two differ by up to about 7 dB in Third-order IM and 1.4 dB in OBO.';
 
 export const LESSONS = {
   bench: [
     {
       title: 'Sum and difference', show: ['rfMHz', 'loMHz', 'specBox', 'mCarrier'], set: {}, span: 'all',
-      text: ({ r, s, node }) => `Multiplying ${mhz(r.params.rfMHz)} by a ${mhz(r.params.loMHz)} LO creates a difference at ${mhz(Math.abs(r.params.rfMHz - r.params.loMHz))} and a sum at ${mhz(r.params.rfMHz + r.params.loMHz)}. The wanted product is ${db(s.carrier?.dbm)} dBm${s.carrier ? `, so this mixer has ${(r.params.rfDbm - s.carrier.dbm).toFixed(1)} dB of conversion loss` : ''}. Weaker lines are real products too. Hover over or tap them to read their names. ${node.products.length} products are being tracked.`,
+      introduces: [], uses: ['sum-difference', 'lo'],
+      text: ({ r, s }) => `Learn step 3 again, on this scene’s own numbers. F1 at ${mhz(r.params.rfMHz)} and an LO at ${mhz(r.params.loMHz)} give a difference at ${mhz(Math.abs(r.params.rfMHz - r.params.loMHz))} and a sum at ${mhz(r.params.rfMHz + r.params.loMHz)}. Wanted carrier, in the Measured at this point box, reads the wanted product at ${db(s.carrier?.dbm)} dBm. Hover over a product in the Spectrum box, or tap a product, to read the product’s name. Try this yourself: which two LO frequencies put the difference at 500 MHz?`,
     },
     {
-      title: 'You choose the product', show: ['product', 'filtersOn', 'specBox'], set: { product: 'sum', filtersOn: true }, span: 'all',
-      text: ({ r, s }) => `The mixer always makes both sidebands. The filter decides which one you use. It now keeps F1 + LO at ${mhz(r.wantedMHz)}, at ${db(s.carrier?.dbm)} dBm. Use Wanted product to try each option. Real equipment uses all three: F1 + LO, F1 − LO and LO − F1, depending on the frequency plan.`,
+      title: 'You choose the product', show: ['product', 'holdOutput', 'filtersOn', 'specBox'], set: { product: 'sum', filtersOn: true }, span: 'all',
+      introduces: [], uses: ['sum-difference', 'filter', 'if'],
+      text: ({ r, s }) => `Learn step 5 kept F1 − LO. Here Wanted product, in the Mixer box, picks ${PRODUCTS[r.params.product]}, and the Output filter keeps that product, the IF, at ${mhz(r.wantedMHz)} and ${db(s.carrier?.dbm)} dBm. Keep output frequency, in the Mixer box, works the other way round. Keep output frequency holds the IF still and retunes the LO for each product. Try this yourself: turn Keep output frequency on, then pick LO − F1 in Wanted product. Which LO keeps the IF at 3700 MHz?`,
     },
     {
       title: 'Filter the difference', show: ['product', 'chain:ifFilter', 'filterBox', 'mWorst'], set: { product: 'rfMinusLo', filtersOn: true }, span: 'all',
-      text: ({ s }) => `Back to F1 − LO. A mixer has no idea which product you want, so a filter after it keeps that one and rejects the rest. With the filter in, the strongest unwanted product is ${db(s.worstDbc)} dBc (${s.worst?.label ?? 'none'}).`,
+      introduces: ['insertion-loss'], uses: ['filter', 'spur', 'dbc'],
+      text: ({ r, s }) => `Back to F1 − LO. The Filter response box plots one filter’s loss against frequency, with a dot for each product arriving. Filter picks the filter. Center and 3 dB bandwidth set the passband, and Order (poles) sets how steep the edges are. Insertion loss is the loss inside the passband, here ${filterSettings(r.scene.stages.find((x) => x.id === 'ifFilter'), r.scene, r.params).lossDb.toFixed(1)} dB. Center follows the signal keeps Center on the wanted product. This filter in circuit takes one filter out, and Reset this filter undoes your changes. Worst unwanted reads the spur ${s.worst?.label ?? 'none'} at ${db(s.worstDbc)} dBc. What does Worst unwanted read at Order 1?`,
     },
     {
       title: 'What an image is', show: ['imageOn', 'imageDbm', 'planBox', 'specBox'], set: { imageOn: true, imageDbm: -10 }, span: 'near',
-      text: ({ r, s }) => `Subtraction loses the sign: ${+r.params.rfMHz} − ${+r.params.loMHz} and ${+r.params.loMHz} − ${+r.imageMHz} are both ${+r.wantedMHz}. So a mixer converts signals from both sides of its LO to the same output. Your input is at ${mhz(r.params.rfMHz)}, and its mirror across the LO, the image, is at ${mhz(r.imageMHz)}. Anything there lands on your carrier, here at ${db(s.imageDbc)} dBc. The diagram shows the two equal distances. After mixing they occupy one frequency, so only a filter before the mixer can remove the image.`,
+      introduces: [], uses: ['image', 'image-filter', 'lo'],
+      text: ({ r, s }) => `Learn step 7 on this scene’s numbers. F1 at ${mhz(r.params.rfMHz)} and the image at ${mhz(r.imageMHz)} sit ${mhz(Math.abs(r.params.rfMHz - r.params.loMHz))} either side of the ${mhz(r.params.loMHz)} LO, so both convert to ${mhz(r.wantedMHz)}.${s.imageDbc === null ? '' : ` The image, at ${db(r.params.imageDbm)} dBm, reads ${db(s.imageDbc)} dBc.`} The Frequency plan and image box draws the two equal distances. Only an image filter before the mixer can stop the image. Try this yourself: which LO puts the image exactly on a second carrier at 2200 MHz?`,
     },
     {
       title: 'Why balance matters', show: ['mixerType', 'mWorst', 'specBox'], set: { mixerType: 'single', filtersOn: false, imageOn: false }, span: 'all',
-      text: ({ s }) => `A single-ended mixer passes much of its inputs straight through. LO leakage at the output is ${db(s.loDbc)} dBc, and the worst unwanted product is ${s.worst?.label ?? 'none'}. Switch to Single-balanced and Double-balanced to watch the feedthrough and even-order products drop.`,
+      introduces: [], uses: ['lo-leakage', 'balanced-mixer', 'spur', 'dbc'],
+      text: ({ r, s }) => `Learn step 8 on this scene’s numbers, with Filters in circuit off, so every product reaches the output. With the ${MIXER_TYPES[r.params.mixerType]} mixer, the LO leakage line reads ${db(s.loDbc)} dBc. Worst unwanted, in the Measured at this point box, names the strongest spur, here ${s.worst?.label ?? 'none'} at ${db(s.worstDbc)} dBc. A balanced mixer cancels much of the LO line. Try this yourself: switch Mixer type, in the Mixer box, to Single-balanced, then to Double-balanced. Which product takes over as Worst unwanted once the LO line drops?`,
     },
     {
       title: 'Double-balanced mixer', show: ['mixerType', 'specBox'], set: { mixerType: 'double' }, span: 'all',
-      text: ({ s }) => `Diode-ring symmetry cancels even-order LO products and isolates the ports. LO leakage is now ${db(s.loDbc)} dBc. Odd-order products such as 3·LO − F1 remain, because a switching mixer multiplies by a near square wave, which contains odd harmonics.`,
+      introduces: [], uses: ['balanced-mixer', 'spur', 'lo'],
+      text: ({ r, s }) => `A Double-balanced mixer’s diode ring is balanced at both the LO port and the RF port. The ring cancels the even-order products and keeps the ports apart, so the LO line now reads ${db(s.loDbc)} dBc. Odd-order spurs such as 3·LO − F1, here at ${mhz(Math.abs(3 * r.params.loMHz - r.params.rfMHz))}, remain. A switching mixer multiplies by a near square wave, and a square wave holds only odd harmonics of the LO. Hover over the spurs in the Spectrum box to find 3·LO − F1.`,
     },
     {
       title: 'Starve the LO', show: ['loDbm', 'mCarrier', 'mIip3'], set: { loDbm: -3 }, span: 'all',
-      text: ({ r, s, node }) => `A mixer needs enough LO drive to switch its diodes fully. At ${db(r.params.loDbm)} dBm, the wanted product is ${db(s.carrier?.dbm)} dBm and the input intercept is ${db(node.iip3Dbm)} dBm, so a starved mixer is both lossier and less linear. In the field, higher conversion loss with a correct input level often points to a weak LO.`,
+      introduces: [], uses: ['lo-drive', 'conversion-loss', 'ip3'],
+      text: ({ r, s, node }) => `Learn step 12 on this scene’s numbers. At ${db(r.params.loDbm)} dBm of LO drive, Wanted carrier reads ${db(s.carrier?.dbm)} dBm, a conversion loss of ${(r.params.rfDbm - s.carrier?.dbm).toFixed(1)} dB, and Input IP3 reads ${db(node.iip3Dbm)} dBm. At +7 dBm of LO drive the conversion loss was 6.9 dB and Input IP3 was +15.0 dBm. Try this yourself: raise LO drive, in the Mixer box, to +17 dBm. Does Input IP3 climb above +15.0 dBm?`,
     },
     {
-      title: 'Two tones reveal linearity', show: ['twoTone', 'specBox', 'mIm3'], set: { loDbm: 7, twoTone: true, rfDbm: -20 }, span: 'near',
-      text: ({ s }) => `Two close carriers create third-order products at 2f1 − f2 and 2f2 − f1. They sit right next to the carriers, so filters cannot remove them. Here they are ${db(s.im3Dbc)} dBc.`,
+      title: 'Two tones reveal linearity', show: ['twoTone', 'spacingMHz', 'specBox', 'mIm3'], set: { loDbm: 7, twoTone: true, rfDbm: -20 }, span: 'near',
+      introduces: [], uses: ['two-tone-test', 'intermodulation', 'dbc'],
+      text: ({ r, s }) => `Learn step 9 on this scene’s numbers. In this two-tone test, two ${db(r.params.rfDbm)} dBm tones ${mhz(r.params.spacingMHz)} apart give third-order intermodulation products ${mhz(r.params.spacingMHz)} outside each tone. Third-order IM, in the Measured at this point box, reads ${db(s.im3Dbc)} dBc. Try this yourself: Tone spacing, in the Signal box, sets the gap between F1 and F2. Set Tone spacing to 5 MHz. How far from each tone do the third-order products sit now?`,
     },
     {
       title: 'The 3:1 rule', show: ['rfDbm', 'mIm3', 'mOip3', 'slope'], set: { rfDbm: -10 }, span: 'near',
-      text: ({ s }) => `Raising the input 10 dB raised the carriers about 10 dB, and the third-order products about 30 dB. They are now ${db(s.im3Dbc)} dBc. Extend those two slopes on the plot and they meet at the intercept point, IP3. This chain measures ${db(s.oip3)} dBm at its output.`,
+      introduces: [], uses: ['ip3', 'two-tone-test', 'dbc'],
+      text: ({ r, s }) => `Learn step 10 on this scene’s numbers. At ${db(r.params.rfDbm)} dBm per tone, the two-tone test gives Third-order IM ${db(s.im3Dbc)} dBc, and Output IP3 reads ${db(s.oip3)} dBm. The tones rise 1 dB for each 1 dB of input and the third-order products rise 3 dB, so Third-order IM changes 2 dB for each 1 dB. Try this yourself: what do you predict Third-order IM reads at −20 dBm per tone? Set Level per tone, in the Signal box, to −20 dBm to check.`,
     },
     {
       title: 'Compression and saturation', show: ['rfDbm', 'mCarrier', 'mP1', 'slope'], set: { twoTone: false, rfDbm: 10 }, span: 'near',
-      text: ({ r, s, node }) => `Every device has a limit on how much power it can deliver. Near that limit, more input yields less additional output. This is compression, and P1dB is the point where gain has dropped 1 dB. Pushed further, output stops rising at all. That is saturation. At ${db(r.params.rfDbm)} dBm in, an ideal mixer would output ${db(r.params.rfDbm + node.gainDb)} dBm, but this one gives ${db(s.carrier?.dbm)} dBm. The flattening curve on the output plot shows it. The same limit creates the third-order products you just measured.`,
+      introduces: [], uses: ['compression', 'p1db', 'saturation'],
+      text: ({ r, s, node, slope }) => `Learn step 11 on this scene’s numbers. At ${db(r.params.rfDbm)} dBm in, a mixer without compression would give ${db(r.params.rfDbm + node.gainDb)} dBm, but Wanted carrier reads ${db(s.carrier?.dbm)} dBm.${slope?.p1dB ? ` Input P1dB, one tone, reads ${db(slope.p1dB.pin)} dBm, where the gain has dropped 1 dB.` : ''} Past P1dB the One tone line in the Output against input box bends over toward saturation. Try this yourself: raise Level per tone, in the Signal box, to +20 dBm. How much does Wanted carrier rise for those 10 dB?`,
     },
     {
       title: 'Two tones compress sooner', show: ['twoTone', 'mP1', 'mP1Two', 'slope'], set: { twoTone: true, rfDbm: -5 }, span: 'near',
-      text: ({ slope }) => `Two tones add and subtract as they drift in and out of phase, so their combined peaks reach the device’s limit earlier than one steady tone. ${slope?.p1dB && slope?.p1dBTwoTone ? `Here P1dB is ${db(slope.p1dB.pin)} dBm with one tone and ${db(slope.p1dBTwoTone.pin)} dBm per tone with two, ${(slope.p1dB.pin - slope.p1dBTwoTone.pin).toFixed(1)} dB lower. The total input at that point is ${db(slope.p1dBTwoTone.pin + 3)} dBm.` : slope ? 'This test point has no compression to measure. Click the last test point to see both markers.' : 'The slope plot marks both compression points once it finishes measuring.'} For a device with a cubic limit, the per-tone figure sits about 4.8 dB below the one-tone P1dB.`,
+      introduces: [], uses: ['compression', 'p1db', 'two-tone-test'],
+      text: ({ slope }) => `Two tones drift in and out of phase, so the combined peaks reach the mixer’s limit sooner than one steady tone does. ${slope?.p1dB && slope?.p1dBTwoTone ? `Input P1dB, one tone, reads ${db(slope.p1dB.pin)} dBm, and Input P1dB, two tones, reads ${db(slope.p1dBTwoTone.pin)} dBm per tone, ${(slope.p1dB.pin - slope.p1dBTwoTone.pin).toFixed(1)} dB lower. The two tones then total ${db(slope.p1dBTwoTone.pin + 3)} dBm.` : slope ? 'This setup has no compression to measure.' : 'The Output against input box marks both compression points once the plot has measured.'} For a mixer with a cubic limit, the per-tone figure sits about 4.8 dB below the one-tone P1dB. So a two-tone test shows compression sooner than a one-tone test.`,
     },
     {
       title: 'High-side LO flips the spectrum', show: ['loMHz', 'product', 'unevenTones', 'chain:input', 'chain:last', 'mSense'], set: { twoTone: true, unevenTones: true, loMHz: 2300, product: 'loMinusRf', rfDbm: -20 }, span: 'near',
       see: { href: '/troubleshoot/?lesson=5', text: 'Practice this fault: Field Troubleshooter' },
-      text: ({ r, s }) => `With the LO above the RF, IF = LO − RF, so a higher RF gives a lower IF. F2 is now 6 dB weaker to make this visible. At the input the strong tone is on the left, and at the output it is on the right, at ${mhz((s.carrier?.hz ?? 0) / 1e6)}. Click the first and last test points to compare them. Modems need to know this, because inverted carriers will not lock without the matching setting.`,
+      introduces: [], uses: ['high-side-lo', 'spectral-inversion'],
+      text: ({ r }) => `Learn step 13 on this scene’s numbers. The ${mhz(r.params.loMHz)} LO sits ${r.params.loMHz > r.params.rfMHz ? 'above F1, a high-side LO' : 'below F1, a low-side LO'}, so the wanted product is ${PRODUCTS[r.params.product]} at ${mhz(r.wantedMHz)}. F2, the weaker tone, sits above F1 at the RF in test point and ${r.inverted ? 'below' : 'above'} F1 at the Output filter test point. There Spectrum, in the Measured at this point box, reads ${r.inverted ? 'Inverted. That flip is spectral inversion' : 'Normal'}. Try this yourself: set LO frequency, in the Mixer box, to 1700 MHz, a low-side LO. Does Spectrum still read Inverted?`,
     },
   ],
   groundUp: [
     {
       title: 'Up to Ku-band', show: ['chainBox', 'mCarrier', 'mGain'], set: {}, span: 'near',
-      text: ({ r, s, node }) => `The modem’s ${mhz(r.params.rfMHz)} carrier leaves the HPA near ${mhz(r.wantedMHz)} at ${db(s.carrier?.dbm)} dBm per tone, ${db(node.gainDb)} dB of total gain. Click any block to probe the signal at that point.`,
+      introduces: [], uses: ['buc', 'hpa', 'gain'],
+      text: ({ r, s, node }) => `The BUC mixer moves the modem’s ${mhz(r.params.rfMHz)} carrier up to ${mhz(r.wantedMHz)}, and the HPA raises each tone to ${db(s.carrier?.dbm)} dBm. Small-signal gain, in the Measured at this point box, reads ${db(node.gainDb)} dB for the whole chain, from the Modem IF test point to the HPA. Click any chip in the Signal chain box to probe the signal at that test point.`,
     },
     {
       title: 'Why the Tx filter is there', show: ['filtersOn', 'chain:rfFilter', 'specBox', 'mWorst'], set: { filtersOn: false }, span: 'all',
-      text: ({ r, s }) => `Without the band filter, the HPA also amplifies the LO and the unwanted sideband near ${mhz(Math.abs(r.params.loMHz - r.params.rfMHz))}. The worst unwanted product is ${s.worst?.label ?? 'none'} at ${db(s.worstDbc)} dBc, which would radiate out of band and waste HPA power.`,
+      introduces: [], uses: ['filter', 'lo-leakage', 'spur', 'dbc', 'hpa'],
+      text: ({ r, s }) => `With Filters in circuit off, the Tx band filter no longer sits between the BUC mixer and the HPA. The HPA then amplifies the LO leakage at ${mhz(r.params.loMHz)}, here ${db(s.lo?.dbm)} dBm, and the other sideband near ${mhz(Math.abs(r.params.loMHz - r.params.rfMHz))}. Worst unwanted reads ${s.worst?.label ?? 'none'} at ${db(s.worstDbc)} dBc. That spur would radiate out of band from the dish and waste HPA power.`,
     },
     {
       title: 'Overdrive the HPA', show: ['rfDbm', 'chain:hpa', 'mIm3'], set: { filtersOn: true, rfDbm: -15 }, span: 'near',
-      text: ({ s }) => `Pushing the modem level 15 dB harder drives both the BUC mixer and the HPA toward compression. Third-order products are now ${db(s.im3Dbc)} dBc. These land in neighboring channels, so uplink power is limited by linearity, not just by the HPA’s rating.`,
+      introduces: [], uses: ['hpa', 'compression', 'intermodulation', 'dbc'],
+      text: ({ r, s }) => `Raising the modem level 15 dB, to ${db(r.params.rfDbm)} dBm per tone, drives both the BUC mixer and the HPA into compression. Third-order IM reads ${db(s.im3Dbc)} dBc. These intermodulation products land in neighboring channels, so linearity, not the HPA’s power rating, limits the uplink power.`,
     },
     {
       title: 'A high-side upconverter', show: ['loMHz', 'product', 'mSense'], set: { rfDbm: -30, unevenTones: true, loMHz: 15450, product: 'loMinusRf' }, span: 'near',
-      text: ({ r, s }) => `Upconversion is not always LO + IF. With a ${mhz(r.params.loMHz)} LO, LO − IF also reaches ${mhz(r.wantedMHz)}, at ${db(s.carrier?.dbm)} dBm. This output is spectrally inverted, so the modem or receiver must be set to match. Both plans are valid, and the choice usually comes down to LO availability and where the unwanted products fall.`,
+      introduces: [], uses: ['high-side-lo', 'spectral-inversion', 'buc'],
+      text: ({ r, s }) => `A BUC does not always use F1 + LO. With a ${mhz(r.params.loMHz)} LO, a high-side LO, LO − F1 also reaches ${mhz(r.wantedMHz)}, at ${db(s.carrier?.dbm)} dBm. The output then carries spectral inversion, so the modem or the receiver must be set to match. Both plans work, and the choice usually comes down to which LO is on hand and where the unwanted products fall.`,
     },
   ],
   satRx: [
     {
       title: 'A very weak arrival', show: ['rfDbm', 'loMHz', 'mCarrier', 'mNf'], set: {}, span: 'near',
-      text: ({ r, node, s }) => `The uplink arrives at ${db(r.params.rfDbm)} dBm per tone. After the LNA, a ${mhz(r.params.loMHz)} LO shifts it to ${mhz(r.wantedMHz)}, leaving at ${db(s.carrier?.dbm)} dBm. The chain’s noise figure is ${node.nfDb.toFixed(2)} dB, set almost entirely by the first stages.`,
+      introduces: ['transponder'], uses: ['lna', 'noise-figure', 'frequency-conversion'],
+      text: ({ r, node, s }) => `A transponder is the satellite’s chain that receives one uplink channel, converts the channel and sends the channel down. The uplink arrives at ${db(r.params.rfDbm)} dBm per tone. The LNA amplifies the uplink, then a ${mhz(r.params.loMHz)} LO moves the carrier from ${mhz(r.params.rfMHz)} to ${mhz(r.wantedMHz)}. That frequency conversion is the transponder’s core job. The carrier leaves at ${db(s.carrier?.dbm)} dBm. Noise figure, in the Measured at this point box, reads ${node.nfDb.toFixed(1)} dB, set almost entirely by the first stages, up to the LNA.`,
     },
     {
       title: 'Image on the satellite', show: ['filtersOn', 'imageOn', 'imageDbm', 'planBox', 'mNf'], set: { filtersOn: false, imageOn: true, imageDbm: -80 }, span: 'near',
-      text: ({ r, s, node }) => `Energy near ${mhz(r.imageMHz)} reaches the same channel through Image + LO, here at ${db(s.imageDbc)} dBc. With the filters out, the LNA’s amplified noise at that frequency also converts onto your carrier, so the noise figure is now ${node.nfDb.toFixed(2)} dB.`,
+      introduces: [], uses: ['image', 'noise-figure', 'dbc'],
+      text: ({ r, s, node }) => `With Filters in circuit off, a ${db(r.params.imageDbm)} dBm signal at the image frequency, ${mhz(r.imageMHz)}, converts onto the carrier through IMG + LO, at ${db(s.imageDbc)} dBc. Amplified noise at the image frequency converts onto the carrier too, so Noise figure rises from 1.5 dB to ${node.nfDb.toFixed(1)} dB.`,
     },
     {
       title: 'Filters restored', show: ['filtersOn', 'chain:imageFilter', 'mNf'], set: { filtersOn: true, imageOn: true, imageDbm: -80 }, span: 'near',
-      text: ({ s, node }) => `With the filters in, the image contribution ${s.imageDbc === null ? 'falls below anything this model tracks' : `drops to ${db(s.imageDbc)} dBc`} and the noise figure recovers to ${node.nfDb.toFixed(2)} dB. The image filter sits after the LNA because a filter before it could not remove the noise the LNA adds itself.`,
+      introduces: [], uses: ['image-filter', 'noise-figure', 'lna'],
+      text: ({ s, node }) => `With Filters in circuit back on, the image ${s.imageDbc === null ? 'falls below anything this model tracks' : `falls ${(-s.imageDbc).toFixed(1)} dB below the carrier`}, and Noise figure recovers to ${node.nfDb.toFixed(1)} dB. The Image filter sits after the LNA, so the image filter also removes the LNA’s own noise at the image frequency. An image filter before the LNA could not touch noise that the LNA adds after that filter.`,
     },
     {
       title: 'Another translation plan', show: ['loMHz', 'product', 'mSense'], set: { imageOn: false, loMHz: 26750, product: 'loMinusRf' }, span: 'near',
-      text: ({ r }) => `Satellites do not all translate with F − LO. Here a ${mhz(r.params.loMHz)} LO gives LO − F = ${mhz(r.wantedMHz)}, the same downlink from a different plan. Because the LO is above the input, the transponder inverts the spectrum. A ground station must account for that when it sets its carrier frequency and spectral sense.`,
+      introduces: [], uses: ['high-side-lo', 'spectral-inversion', 'transponder'],
+      text: ({ r }) => `Not every satellite moves the uplink with F1 − LO. Here a ${mhz(r.params.loMHz)} LO, a high-side LO, gives LO − F1 = ${mhz(r.wantedMHz)}, the same downlink from another frequency plan. With the LO above the uplink, the transponder adds spectral inversion. A ground station must allow for the flip when the station sets the carrier frequency and the spectral sense.`,
     },
   ],
   satTx: [
     {
       title: 'What a TWTA is', show: ['chain:twta'], set: {}, span: 'near',
-      text: () => 'A traveling-wave tube amplifier (TWTA) is the satellite’s final power stage. An electron beam runs along a helix, and the RF wave on that helix takes energy from the beam. The beam’s DC power limits how much RF the tube can produce. That maximum is called saturation. Click the TWTA block to probe its output. This scene starts at a higher level than Satellite receive ended, because driver stages between them, not drawn here, add gain.',
+      introduces: ['twta'], uses: ['saturation', 'hpa'],
+      text: () => 'A traveling-wave tube amplifier, or TWTA, is the satellite’s HPA, the final power stage. An electron beam runs along a helix, and the RF wave on the helix takes energy from the beam. The beam’s DC power caps the RF the tube can give, and that cap is called saturation. Click the TWTA chip in the Signal chain box to probe the TWTA output. This scene starts at a higher level than Sat receive ended, because driver stages between the two, not drawn here, add gain.',
     },
     {
       title: 'Operating with backoff', show: ['mIbo', 'mObo', 'mIm3'], set: {}, span: 'near',
-      text: ({ r, s }) => `Backoff means deliberately running below saturation. Input backoff (IBO) measures it at the tube’s input, and output backoff (OBO) at its output. ${backoffText(r)}. ${amplifierBackoff(r, 'twta').iboDb > 3 ? 'The amplifier is more linear there, so it adds less distortion.' : 'At this drive it has little or no backoff left, so distortion is high.'} Each tone leaves at ${db(s.carrier?.dbm)} dBm, and third-order products are ${db(s.im3Dbc)} dBc. Both this scene and later labs use typical tube models rather than measured ones, and across normal backoff they can differ by up to about 7 dB in C/IM and 1.4 dB in OBO.`,
+      introduces: ['backoff'], uses: ['twta', 'saturation', 'intermodulation', 'dbc'],
+      text: ({ r, s }) => `Backoff means running the TWTA below saturation on purpose. Input backoff, IBO, is how far the drive sits below the drive that saturates the tube. Output backoff, OBO, is how far the output sits below the saturated output. ${backoffText(r)}. ${amplifierBackoff(r, 'twta').iboDb > 3 ? 'There the tube is more linear and adds less intermodulation.' : 'At this drive the tube has little backoff left, so intermodulation is high.'} Each tone leaves at ${db(s.carrier?.dbm)} dBm, and Third-order IM reads ${db(s.im3Dbc)} dBc. ${TUBE_NOTE}`,
     },
     {
       title: 'Into saturation', show: ['rfDbm', 'mIbo', 'mObo', 'mIm3', 'slope'], set: { rfDbm: -35 }, span: 'near',
       see: { href: '/interference/?lesson=11', text: 'See what this does to shared carriers: Power robbing' },
-      text: ({ r, s }) => `${amplifierBackoff(r, 'twta').iboDb > 3 ? `${backoffText(r)}, so at this level it is below its ceiling. Each tone is ${db(s.carrier?.dbm)} dBm, and third-order products are ${db(s.im3Dbc)} dBc.` : `Adding 17 dB of drive gives far less than 17 dB more output, because the tube is running out of beam power. ${backoffText(r)}, so it is at its ceiling. Each tone is now ${db(s.carrier?.dbm)} dBm, and third-order products have climbed to ${db(s.im3Dbc)} dBc.`} This is why multi-carrier transponders run with backoff. Both this scene and later labs use typical tube models rather than measured ones, and across normal backoff they can differ by up to about 7 dB in C/IM and 1.4 dB in OBO.`,
+      introduces: [], uses: ['twta', 'backoff', 'saturation', 'intermodulation', 'dbc'],
+      text: ({ r, s }) => `${amplifierBackoff(r, 'twta').iboDb > 3 ? `${backoffText(r)}, so the tube is still below saturation. Each tone is ${db(s.carrier?.dbm)} dBm, and Third-order IM reads ${db(s.im3Dbc)} dBc.` : `Adding 17 dB of drive gives far less than 17 dB more output, because the tube is running out of beam power. ${backoffText(r)}, so the tube is close to saturation. Each tone is now ${db(s.carrier?.dbm)} dBm, and Third-order IM has climbed to ${db(s.im3Dbc)} dBc.`} This is why a TWTA carrying many carriers runs with backoff, to keep intermodulation down. ${TUBE_NOTE}`,
     },
     {
       title: 'Backing off', show: ['rfDbm', 'mIbo', 'mObo', 'mIm3'], set: { rfDbm: -62 }, span: 'near',
-      text: ({ r, s }) => `Backing the input off gives up output power, now ${db(s.carrier?.dbm)} dBm per tone, but third-order products fall to ${db(s.im3Dbc)} dBc. ${backoffText(r)}. Operators choose this tradeoff for each transponder.`,
+      introduces: [], uses: ['backoff', 'twta', 'intermodulation'],
+      text: ({ r, s }) => `Backing the drive off to ${db(r.params.rfDbm)} dBm gives up output power, now ${db(s.carrier?.dbm)} dBm per tone, but the third-order intermodulation falls to ${(-s.im3Dbc).toFixed(1)} dB below each tone. ${backoffText(r)}. Operators pick this trade between power and intermodulation for each TWTA.`,
     },
   ],
   groundDown: [
     {
-      title: 'Inside an LNB', show: ['chainBox', 'mCarrier', 'mNf'], set: {}, span: 'all',
-      text: ({ r, node, s }) => `After the long trip from the satellite, the signal reaches the feed extremely weak. The LNB turns a ${db(r.params.rfDbm)} dBm Ku-band carrier into ${db(s.carrier?.dbm)} dBm at ${mhz(r.wantedMHz)}, using a ${mhz(r.params.loMHz)} LO. Its ${node.nfDb.toFixed(2)} dB noise figure is nearly all the LNA’s, because its high gain hides the noise of later stages.`,
+      title: 'Inside an LNB', show: ['chainBox', 'loMHz', 'mCarrier', 'mNf'], set: {}, span: 'all',
+      introduces: [], uses: ['lnb', 'noise-figure', 'lna'],
+      text: ({ r, node, s }) => `Learn step 14 on a Ku-band LNB. A ${mhz(r.params.loMHz)} LO turns a ${db(r.params.rfDbm)} dBm carrier at ${mhz(r.params.rfMHz)} into ${db(s.carrier?.dbm)} dBm at ${mhz(r.wantedMHz)}. Noise figure reads ${node.nfDb.toFixed(1)} dB, the LNA’s own figure, because the LNA’s gain hides the later stages. Try this yourself: a universal LNB switches between a 9750 MHz and a 10600 MHz LO. Set each one in LO frequency, in the Mixer box. Which LO puts this carrier inside L-band, 950 to 2150 MHz?`,
     },
     {
       title: 'Remove the image filter', show: ['filtersOn', 'chain:imageFilter', 'specBox'], set: { filtersOn: false }, span: 'near',
-      text: ({ r, s }) => `A strong signal at ${mhz(r.imageMHz)} now converts directly onto your IF at ${db(s.imageDbc)} dBc. On a spectrum analyzer this looks like interference appearing from nowhere, even though the signal is nowhere near your carrier’s frequency.`,
+      introduces: [], uses: ['image', 'image-filter', 'dbc'],
+      text: ({ r, s }) => `Learn step 15 on a Ku-band LNB. With Filters in circuit off, the Image filter is bypassed, and a ${db(r.params.imageDbm)} dBm signal at the image frequency, ${mhz(r.imageMHz)}, lands on the carrier at ${db(s.imageDbc)} dBc. On a spectrum analyzer the image looks like interference from nowhere, though the source sits ${mhz(Math.abs(r.params.rfMHz - r.imageMHz))} from the carrier. Try this yourself: lower Image level, in the Options box. Which Image level brings the image down to −20 dBc?`,
     },
     {
       title: 'Restore the image filter', show: ['filtersOn', 'chain:imageFilter'], set: { filtersOn: true }, span: 'near',
-      text: ({ s }) => `With the filter back between the LNA and mixer, the image falls to ${db(s.imageDbc)} dBc. A filter after the mixer could not do this, because by then the image and the carrier share one frequency.`,
+      introduces: [], uses: ['image-filter', 'image'],
+      text: ({ s }) => `Learn step 15 again. With the Image filter back between the LNA and the LNB mixer, the image ${s.imageDbc === null ? 'falls below anything this model tracks' : `falls ${(-s.imageDbc).toFixed(1)} dB below the carrier`}. A filter after the mixer could not do this, because after the mixer the image and the carrier share one frequency. Try this yourself: click the LNA chip, then the Image filter chip, in the Signal chain box. How far does the image drop against the carrier across the Image filter?`,
     },
     {
       title: 'A high-side C-band LNB', show: ['rfMHz', 'loMHz', 'product', 'unevenTones', 'planBox', 'mSense'], set: { twoTone: true, unevenTones: true, imageOn: false, rfMHz: 3950, loMHz: 5150, product: 'loMinusRf', filters: { imageFilter: { centerMHz: 3950, bwMHz: 1000 } } }, span: 'near',
-      text: ({ r, s }) => `A common C-band LNB places its ${mhz(r.params.loMHz)} LO above the 3.7 to 4.2 GHz band. LO − RF puts a ${mhz(r.params.rfMHz)} carrier at ${mhz(r.wantedMHz)}, at ${db(s.carrier?.dbm)} dBm. The image is now at ${mhz(r.imageMHz)}, above the LO, and the IF is inverted, so the modem’s spectral sense has to match.`,
+      introduces: [], uses: ['lnb', 'high-side-lo', 'spectral-inversion', 'image'],
+      text: ({ r, s }) => `Learn step 14’s C-band LNB, now with two tones. The ${mhz(r.params.loMHz)} LO sits above the 3.7 to 4.2 GHz band, a high-side LO, so LO − F1 puts the ${mhz(r.params.rfMHz)} carrier at ${mhz(r.wantedMHz)}, at ${db(s.carrier?.dbm)} dBm. The image sits at ${mhz(r.imageMHz)}, above the LO. Spectrum reads ${r.inverted ? 'Inverted' : 'Normal'}, so the modem’s spectral inversion setting has to match. Try this yourself: which high-side LO puts this carrier at 950 MHz, the bottom of L-band?`,
     },
   ],
 };
+
+// Lessons build on one another, so a step's settings are the defaults plus every step up to it.
+export function lessonParams(sceneId, index) {
+  const params = { ...SCENES[sceneId].defaults, filters: {} };
+  for (let i = 0; i <= index; i++) Object.assign(params, LESSONS[sceneId][i].set);
+  return params;
+}

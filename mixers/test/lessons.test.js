@@ -1,0 +1,175 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { LESSONS, lessonParams } from '../src/lessons.js';
+import { amplifierBackoff, filterSettings, loForProduct, runScene, SCENES, summarize, sweep } from '../src/model.js';
+import { carrierToImDb, twtaOutput } from '../../lib/twta.js';
+import { learnerTextFaults } from '../../lib/learner-text.js';
+
+// The text as the Scenes tab renders the experiment: its own settings, read at the chain's output.
+const cache = new Map(); // each experiment's sweep is slow, and every test reads the same render
+const rendered = (scene, k) => cache.get(`${scene} ${k}`) ?? cache.set(`${scene} ${k}`, render(scene, k)).get(`${scene} ${k}`);
+function render(scene, k) {
+  const params = lessonParams(scene, k), r = runScene(scene, params), out = r.nodes.at(-1);
+  const slope = sweep(scene, params, r.nodes.length - 1, 21);
+  return LESSONS[scene][k].text({ r, s: summarize(out), node: out, slope });
+}
+
+test('every experiment reads clean at its own setup', () => {
+  for (const [scene, list] of Object.entries(LESSONS)) list.forEach((l, k) => {
+    const t = rendered(scene, k), at = `${scene} ${k + 1}`;
+    assert.doesNotMatch(t, /NaN|undefined|Infinity/, at); assert.ok(t.length <= 600, `${at}: ${t.length}`);
+    assert.deepEqual(learnerTextFaults(t), [], at); assert.doesNotMatch(t, /\b(it|its)\b|on the (left|right)/i, at);
+    assert.ok(Array.isArray(l.introduces) && Array.isArray(l.uses), at);
+  });
+});
+test('Bench variants name their Learn step and ask a question', () => {
+  for (const [k, n] of [[0, 3], [1, 5], [3, 7], [4, 8], [6, 12], [7, 9], [8, 10], [9, 11], [11, 13]]) {
+    const t = rendered('bench', k); assert.match(t, new RegExp(`Learn step ${n}\\b`), `bench ${k + 1}`); assert.match(t, /\?/, `bench ${k + 1}`);
+  }
+});
+test('Bench 3 teaches the Filter response box', () => {
+  const t = rendered('bench', 2);
+  for (const w of ['Filter response', 'Order', 'Insertion loss', 'Center follows the signal', 'This filter in circuit']) assert.ok(t.includes(w), w);
+  assert.ok(LESSONS.bench[2].show.includes('filterBox'));
+});
+test('the experiment counts and outbound links stay', () => {
+  assert.deepEqual(Object.values(LESSONS).map((l) => l.length), [12, 4, 4, 4, 4]);
+  assert.equal(LESSONS.bench[11].see.href, '/troubleshoot/?lesson=5');
+  assert.equal(LESSONS.satTx[2].title, 'Into saturation'); assert.equal(LESSONS.satTx[2].see.href, '/interference/?lesson=11');
+});
+
+test('every experiment carries the tags from the plan table', () => {
+  const tags = (scene) => LESSONS[scene].map((l) => [l.introduces, l.uses]);
+  assert.deepEqual(tags('bench'), [
+    [[], ['sum-difference', 'lo']], [[], ['sum-difference', 'filter', 'if']], [['insertion-loss'], ['filter', 'spur', 'dbc']], [[], ['image', 'image-filter', 'lo']],
+    [[], ['lo-leakage', 'balanced-mixer', 'spur', 'dbc']], [[], ['balanced-mixer', 'spur', 'lo']], [[], ['lo-drive', 'conversion-loss', 'ip3']], [[], ['two-tone-test', 'intermodulation', 'dbc']],
+    [[], ['ip3', 'two-tone-test', 'dbc']], [[], ['compression', 'p1db', 'saturation']], [[], ['compression', 'p1db', 'two-tone-test']], [[], ['high-side-lo', 'spectral-inversion']],
+  ]);
+  assert.deepEqual(tags('groundUp'), [[[], ['buc', 'hpa', 'gain']], [[], ['filter', 'lo-leakage', 'spur', 'dbc', 'hpa']], [[], ['hpa', 'compression', 'intermodulation', 'dbc']], [[], ['high-side-lo', 'spectral-inversion', 'buc']]]);
+  assert.deepEqual(tags('satRx'), [[['transponder'], ['lna', 'noise-figure', 'frequency-conversion']], [[], ['image', 'noise-figure', 'dbc']], [[], ['image-filter', 'noise-figure', 'lna']], [[], ['high-side-lo', 'spectral-inversion', 'transponder']]]);
+  assert.deepEqual(tags('satTx'), [[['twta'], ['saturation', 'hpa']], [['backoff'], ['twta', 'saturation', 'intermodulation', 'dbc']], [[], ['twta', 'backoff', 'saturation', 'intermodulation', 'dbc']], [[], ['backoff', 'twta', 'intermodulation']]]);
+  assert.deepEqual(tags('groundDown'), [[[], ['lnb', 'noise-figure', 'lna']], [[], ['image', 'image-filter', 'dbc']], [[], ['image-filter', 'image']], [[], ['lnb', 'high-side-lo', 'spectral-inversion', 'image']]]);
+  // C8: Sat receive 1 keeps the word, so transponder is introduced there and used in Sat receive 4.
+  assert.match(rendered('satRx', 0), /\btransponder\b/); assert.match(rendered('satRx', 3), /\btransponder\b/);
+});
+test('the rewrite keeps every title, set, span and see, and adds only the show ids the text needs', () => {
+  assert.deepEqual(Object.values(LESSONS).flat().map((l) => l.title), ['Sum and difference', 'You choose the product', 'Filter the difference', 'What an image is', 'Why balance matters', 'Double-balanced mixer',
+    'Starve the LO', 'Two tones reveal linearity', 'The 3:1 rule', 'Compression and saturation', 'Two tones compress sooner', 'High-side LO flips the spectrum',
+    'Up to Ku-band', 'Why the Tx filter is there', 'Overdrive the HPA', 'A high-side upconverter', 'A very weak arrival', 'Image on the satellite', 'Filters restored', 'Another translation plan',
+    'What a TWTA is', 'Operating with backoff', 'Into saturation', 'Backing off', 'Inside an LNB', 'Remove the image filter', 'Restore the image filter', 'A high-side C-band LNB']);
+  assert.deepEqual(LESSONS.bench[1].show, ['product', 'holdOutput', 'filtersOn', 'specBox']);
+  assert.deepEqual(LESSONS.bench[7].show, ['twoTone', 'spacingMHz', 'specBox', 'mIm3']);
+  assert.deepEqual(LESSONS.groundDown[0].show, ['chainBox', 'loMHz', 'mCarrier', 'mNf']);
+  assert.deepEqual(lessonParams('satTx', 2), { ...SCENES.satTx.defaults, filters: {}, rfDbm: -35 });
+  assert.equal(Object.values(LESSONS).flat().filter((l) => l.see).length, 2);
+});
+
+// Every number an experiment states, each checked against the model under that experiment's own settings.
+const t = (v) => v.toFixed(1).replace('-', '−'), say = (v) => `${+v.toFixed(1) > 0 ? '+' : ''}${t(v)}`;
+const run = (scene, k, change = {}) => runScene(scene, { ...lessonParams(scene, k), ...change });
+const outOf = (r) => summarize(r.nodes.at(-1));
+const PINS = {
+  bench: [
+    () => { const r = run('bench', 0), p = r.params;
+      // Two LOs put the difference at 500 MHz, one each side of F1.
+      assert.equal(run('bench', 0, { loMHz: 1500 }).wantedMHz, 500); assert.equal(run('bench', 0, { loMHz: 2500, product: 'loMinusRf' }).wantedMHz, 500);
+      return ['step 3', `${p.rfMHz} MHz`, `${p.loMHz} MHz`, `${r.wantedMHz} MHz`, `${p.rfMHz + p.loMHz} MHz`, `${say(outOf(r).carrier.dbm)} dBm`, '500 MHz']; },
+    () => { const r = run('bench', 1), lo = loForProduct('loMinusRf', r.params.rfMHz, r.wantedMHz);
+      assert.equal(lo, 5700); assert.equal(run('bench', 1, { loMHz: lo, product: 'loMinusRf', holdOutput: true }).wantedMHz, 3700);
+      return ['step 5', `${r.wantedMHz} MHz`, `${say(outOf(r).carrier.dbm)} dBm`]; },
+    () => { const r = run('bench', 2), s = outOf(r), order1 = outOf(run('bench', 2, { filters: { ifFilter: { poles: 1 } } }));
+      assert.equal(r.scene.stages[1].poles, 5); assert.ok(order1.worstDbc > s.worstDbc + 40, 'Order 1 lets the spur up');
+      return [`${filterSettings(r.scene.stages[1], r.scene, r.params).lossDb.toFixed(1)} dB`, '3 dB bandwidth', `${s.worst.label} at ${t(s.worstDbc)} dBc`, 'Order 1']; },
+    () => { const r = run('bench', 3), p = r.params;
+      assert.equal(run('bench', 3, { loMHz: 2100, product: 'loMinusRf' }).imageMHz, 2200);
+      assert.equal(Math.abs(p.rfMHz - p.loMHz), Math.abs(r.imageMHz - p.loMHz));
+      return ['step 7', `${p.rfMHz} MHz`, `${r.imageMHz} MHz`, `${Math.abs(p.rfMHz - p.loMHz)} MHz either`, `${p.loMHz} MHz`, `${r.wantedMHz} MHz`, `${t(p.imageDbm)} dBm`, `${t(Math.abs(outOf(r).imageDbc))} dBc`, '2200 MHz']; },
+    () => { const s = outOf(run('bench', 4));
+      assert.equal(s.worst.label, 'LO');
+      for (const mixerType of ['balanced', 'double']) assert.equal(outOf(run('bench', 4, { mixerType })).worst.label, 'F1 + LO', mixerType);
+      return ['step 8', `${say(s.loDbc)} dBc`, `${say(s.worstDbc)} dBc`]; },
+    () => { const r = run('bench', 5), s = outOf(r), at = 3 * r.params.loMHz - r.params.rfMHz;
+      assert.ok(r.nodes.at(-1).products.some((x) => x.label === '3·LO − F1' && x.hz === at * 1e6));
+      return [`${t(s.loDbc)} dBc`, '3·LO − F1', `${at} MHz`]; },
+    () => { const r = run('bench', 6), s = outOf(r), strong = run('bench', 6, { loDbm: 7 }), loud = run('bench', 6, { loDbm: 17 });
+      assert.equal(r.params.loDbm, -3);
+      assert.equal(t(-10 - outOf(strong).carrier.dbm), '6.9'); assert.equal(strong.nodes.at(-1).iip3Dbm, 15); assert.equal(loud.nodes.at(-1).iip3Dbm, 15);
+      return ['step 12', '−3.0 dBm', `${t(s.carrier.dbm)} dBm`, `${t(r.params.rfDbm - s.carrier.dbm)} dB`, `${say(r.nodes.at(-1).iip3Dbm)} dBm`, '+7 dBm', '6.9 dB', '+15.0 dBm', '+17 dBm']; },
+    () => { const r = run('bench', 7), s = outOf(r), wide = outOf(run('bench', 7, { spacingMHz: 5 }));
+      assert.equal(r.params.spacingMHz, 1); assert.equal(Math.abs(s.im3.hz - (r.wantedMHz + 0.5) * 1e6), 1e6);
+      assert.equal(Math.abs(wide.im3.hz - (r.wantedMHz + 2.5) * 1e6), 5e6);
+      return ['step 9', `${t(r.params.rfDbm)} dBm`, '1 MHz', `${t(s.im3Dbc)} dBc`, '5 MHz']; },
+    () => { const r = run('bench', 8), s = outOf(r), low = outOf(run('bench', 8, { rfDbm: -20 }));
+      assert.ok(Math.abs(s.im3Dbc - low.im3Dbc - 20) < 0.2, 'about 2 dB for each of the 10 dB');
+      assert.equal(t(sweep('bench', r.params, 2, 21).oip3), t(s.oip3));
+      return ['step 10', `${t(r.params.rfDbm)} dBm`, `${t(s.im3Dbc)} dBc`, `${say(s.oip3)} dBm`, '1 dB', '3 dB', '2 dB', '−20 dBm']; },
+    () => { const r = run('bench', 9), s = outOf(r), p1 = sweep('bench', r.params, 2, 21).p1dB.pin, top = outOf(run('bench', 9, { rfDbm: 20 }));
+      assert.ok(top.carrier.dbm - s.carrier.dbm < 5, 'the 10 dB rise gives far less than 10 dB');
+      return ['step 11', `${say(r.params.rfDbm)} dBm`, `${say(r.params.rfDbm + r.nodes.at(-1).gainDb)} dBm`, `${say(s.carrier.dbm)} dBm`, `${say(p1)} dBm`, '1 dB', '+20 dBm', '10 dB']; },
+    () => { const r = run('bench', 10), sw = sweep('bench', r.params, 2, 21), gap = sw.p1dB.pin - sw.p1dBTwoTone.pin;
+      assert.ok(Math.abs(gap - 10 * Math.log10(3)) < 0.5, `${gap} near the cubic 4.8 dB`); assert.equal(t(10 * Math.log10(3)), '4.8');
+      return [`${say(sw.p1dB.pin)} dBm`, `${say(sw.p1dBTwoTone.pin)} dBm`, `${t(gap)} dB`, `${say(sw.p1dBTwoTone.pin + 10 * Math.log10(2))} dBm`, '4.8 dB']; },
+    () => { const r = run('bench', 11);
+      assert.equal(r.inverted, true); assert.equal(run('bench', 11, { loMHz: 1700, product: 'rfMinusLo' }).inverted, false);
+      return ['step 13', `${r.params.loMHz} MHz`, `${r.wantedMHz} MHz`, '1700 MHz']; },
+  ],
+  groundUp: [
+    () => { const r = run('groundUp', 0); return [`${r.params.rfMHz} MHz`, `${r.wantedMHz} MHz`, `${say(outOf(r).carrier.dbm)} dBm`, `${say(r.nodes.at(-1).gainDb)} dB`]; },
+    () => { const r = run('groundUp', 1), s = outOf(r); return [`${r.params.loMHz} MHz`, `${say(s.lo.dbm)} dBm`, `${r.params.loMHz - r.params.rfMHz} MHz`, `${s.worst.label} at ${t(Math.abs(s.worstDbc))} dBc`]; },
+    () => { const r = run('groundUp', 2), rise = r.params.rfDbm - SCENES.groundUp.defaults.rfDbm;
+      assert.ok(r.params.rfDbm > sweep('groundUp', r.params, 4, 21).p1dB.pin, 'past the chain P1dB');
+      return [`${rise} dB`, `${t(r.params.rfDbm)} dBm`, `${t(outOf(r).im3Dbc)} dBc`]; },
+    () => { const r = run('groundUp', 3); assert.equal(r.inverted, true); return [`${r.params.loMHz} MHz`, `${r.wantedMHz} MHz`, `${say(outOf(r).carrier.dbm)} dBm`]; },
+  ],
+  satRx: [
+    () => { const r = run('satRx', 0); return [`${t(r.params.rfDbm)} dBm`, `${r.params.loMHz} MHz`, `${r.params.rfMHz} MHz`, `${r.wantedMHz} MHz`, `${t(outOf(r).carrier.dbm)} dBm`, `${t(r.nodes.at(-1).nfDb)} dB`]; },
+    () => { const r = run('satRx', 1), s = outOf(r);
+      assert.equal(s.image.label, 'IMG + LO');
+      return [`${t(r.params.imageDbm)} dBm`, `${r.imageMHz} MHz`, `${say(s.imageDbc)} dBc`, `${t(run('satRx', 0).nodes.at(-1).nfDb)} dB to`, `${t(r.nodes.at(-1).nfDb)} dB`]; },
+    () => { const r = run('satRx', 2); return [`${t(-outOf(r).imageDbc)} dB`, `${t(r.nodes.at(-1).nfDb)} dB`]; },
+    () => { const r = run('satRx', 3); assert.equal(r.inverted, true); return [`${r.params.loMHz} MHz`, `${r.wantedMHz} MHz`]; },
+  ],
+  satTx: [
+    () => [],
+    () => { const r = run('satTx', 1), b = amplifierBackoff(r, 'twta'), s = outOf(r); return [`${t(b.iboDb)} dB input`, `${t(b.oboDb)} dB output`, `${say(s.carrier.dbm)} dBm`, `${t(s.im3Dbc)} dBc`, ...TUBE]; },
+    () => { const r = run('satTx', 2), b = amplifierBackoff(r, 'twta'), s = outOf(r);
+      assert.equal(r.params.rfDbm - lessonParams('satTx', 1).rfDbm, 17);
+      return ['17 dB', `${t(b.iboDb)} dB input`, `${t(b.oboDb)} dB output`, `${say(s.carrier.dbm)} dBm`, `${t(s.im3Dbc)} dBc`, ...TUBE]; },
+    () => { const r = run('satTx', 3), b = amplifierBackoff(r, 'twta'), s = outOf(r); return [`${t(r.params.rfDbm)} dBm`, `${say(s.carrier.dbm)} dBm`, `${t(-s.im3Dbc)} dB`, `${t(b.iboDb)} dB input`, `${t(b.oboDb)} dB output`]; },
+  ],
+  groundDown: [
+    () => { const r = run('groundDown', 0), p = r.params;
+      assert.equal(r.nodes.at(-1).nfDb.toFixed(1), r.scene.stages[0].nfDb.toFixed(1), 'the LNA’s own figure');
+      assert.equal(run('groundDown', 0, { loMHz: 9750 }).wantedMHz, 2750); assert.equal(run('groundDown', 0, { loMHz: 10600 }).wantedMHz, 1900);
+      return ['step 14', `${p.loMHz} MHz`, `${t(p.rfDbm)} dBm`, `${p.rfMHz} MHz`, `${t(outOf(r).carrier.dbm)} dBm`, `${r.wantedMHz} MHz`, `${t(r.nodes.at(-1).nfDb)} dB`, '9750 MHz', '10600 MHz', '950 to 2150 MHz']; },
+    () => { const r = run('groundDown', 1);
+      assert.equal(t(outOf(run('groundDown', 1, { imageDbm: -115 })).imageDbc), '−20.0');
+      return ['step 15', `${t(r.params.imageDbm)} dBm`, `${r.imageMHz} MHz`, `${say(outOf(r).imageDbc)} dBc`, `${r.params.rfMHz - r.imageMHz} MHz`, '−20 dBc']; },
+    () => { const r = run('groundDown', 2), at = (id) => summarize(r.nodes.find((n) => n.id === id)).imageDbc;
+      assert.equal(t(at('lna') - at('imageFilter')), '80.0', 'the drop the question asks for');
+      return ['step 15', `${t(-outOf(r).imageDbc)} dB`]; },
+    () => { const r = run('groundDown', 3);
+      assert.equal(r.inverted, true); assert.equal(runScene('groundDown', { ...r.params, loMHz: 4900, holdOutput: false }).wantedMHz, 950);
+      return ['step 14', `${r.params.loMHz} MHz`, '3.7 to 4.2 GHz', `${r.params.rfMHz} MHz`, `${r.wantedMHz} MHz`, `${t(outOf(r).carrier.dbm)} dBm`, `${r.imageMHz} MHz`, '950 MHz']; },
+  ],
+};
+// Sat downlink's caveat: across normal backoff (IBO 3 dB and more) this scene's tube and lib/twta.js differ by up to these amounts.
+const TUBE = ['7 dB', '1.4 dB'];
+test('the Sat downlink caveat matches the two tube models', () => {
+  let im = 0, obo = 0;
+  for (let rfDbm = -70; rfDbm <= -36; rfDbm += 0.5) {
+    const r = runScene('satTx', { rfDbm }), b = amplifierBackoff(r, 'twta'), d = 10 ** (-b.iboDb / 10);
+    if (b.iboDb < 3) continue;
+    im = Math.max(im, Math.abs(-summarize(r.nodes[2]).im3Dbc - carrierToImDb(d))); obo = Math.max(obo, Math.abs(b.oboDb + 10 * Math.log10(twtaOutput(d))));
+  }
+  assert.equal(Math.round(im), 7); assert.equal(obo.toFixed(1), '1.4');
+});
+test('every number an experiment states is pinned to the model', () => {
+  for (const [scene, list] of Object.entries(LESSONS)) list.forEach((_, k) => {
+    let text = rendered(scene, k);
+    const pins = PINS[scene][k]();
+    for (const n of pins) assert.ok(text.includes(n), `${scene} ${k + 1} says ${n}`);
+    for (const n of [...pins].sort((a, b) => b.length - a.length)) text = text.split(n).join('');
+    assert.doesNotMatch(text.replace(/\b(F1|F2|IP3|P1dB|IBO|OBO)\b/g, ''), /\d/, `${scene} ${k + 1}`);
+  });
+});
