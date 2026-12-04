@@ -9,7 +9,7 @@ Peaker is lab 2. A learner arrives from the Spectrum Analyzer Lab able to read a
 ## Goals
 
 - A Learn tab first. It is a 14-step ramp from "I can't see the beacon" to bringing it up from the predicted angles, peaking it by hand within 1 dB, telling the main lobe from a side lobe, running Auto-peak, and choosing program track or step-track for an inclined satellite.
-- Today's page stays whole as a Pointing tab for experts and for practice. The guided first task becomes four optional experiments.
+- Today's page stays whole as a Pointing tab for experts and for practice. The guided first task becomes five optional experiments.
 - Peaker joins the concept walk (`lib/concepts.test.js`). Every new concept is introduced before use, and every analyzer concept it uses comes from lab 1.
 - The analyzer's Learn engine moves into `lib/` in this piece, as the umbrella design decided. The analyzer switches to it with no change in behavior.
 
@@ -79,11 +79,14 @@ Each step has What's happening, Do and What happened, and passes only when the s
 ### Pointing tab and experiments (stand-in)
 
 - The Pointing tab is today's page, unchanged for experts.
-- The Guided first task box becomes **Experiments**, in the same spot. Today's four steps are rewritten to the writing standard:
+- The Guided first task box becomes **Experiments**, in the same spot. Today's four steps are rewritten to the writing standard, as five experiments:
   1. find the beacon;
   2. confirm the main lobe, using Lobe check's own words;
   3. peak it;
-  4. keep it peaked, as Part 1 step-track and Part 2 program track on an inclined satellite.
+  4. keep it peaked with step-track;
+  5. keep it peaked with program track on an inclined satellite.
+- Five, not four (stand-in, clarity round 1): as one experiment, step-track finished it at once and hid the program-track half, which often needs another satellite.
+- Each experiment counts only what the learner does after it becomes current, so one Go to predicted cannot finish several.
 - The closing GUIDE_DONE no longer names polarization skew.
 - A short intro note on the Pointing tab says its default satellite depends on the time and the station.
 

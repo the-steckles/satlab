@@ -276,7 +276,7 @@ test('the steps and the experiments name boxes, not page positions', () => {
 });
 
 test('step 14 needs full Step-track cycles, holding on the peak, with Program track off', () => {
-  const d = by('steptrack').done, v = { program: false, ctlKind: 'track', cycles: 3, waiting: true, levelDbm: -114.6, expectedDbm: -114.3 };
+  const d = by('steptrack').done, v = { program: false, ctlKind: 'track', cycles: 3, trackWallS: 10, waiting: true, levelDbm: -114.6, expectedDbm: -114.3 };
   assert.equal(d(v, new Set()), true);
   assert.equal(d({ ...v, program: true }, new Set()), false);
   assert.equal(d({ ...v, ctlKind: 'peak' }, new Set()), false);
@@ -380,22 +380,37 @@ test('the experiments and the notes follow the writing rules', () => {
     assert.ok(g.text.length <= 600, `${g.title} length`);
   }
   assert.deepEqual(learnerTextFaults(GUIDE_DONE), []);
-  assert.deepEqual(GUIDE.map((g) => g.title), ['Find the beacon', 'Confirm the main lobe', 'Peak it', 'Keep it peaked']);
+  assert.deepEqual(GUIDE.map((g) => g.title), ['Find the beacon', 'Confirm the main lobe', 'Peak it', 'Keep it peaked: Step-track', 'Keep it peaked: Program track']);
   assert.doesNotMatch(GUIDE_DONE, /polari[sz]ation|skew/i);
+  assert.match(GUIDE_DONE, /stayed peaked with Step-track and with Program track/);
   assert.match(GUIDE[1].text, /main lobe/); assert.match(GUIDE[1].text, /side lobe or far off/);
-  assert.match(GUIDE[3].text, /Part 1[^]*Step-track[^]*Part 2[^]*inclined[^]*Program track/);
   assert.match(GUIDE[0].text, /0\.2 °\/s/);
   assert.match(GUIDE[2].text, /Step[^]*0\.05°[^]*0\.7° beam/);
+  // Each experiment ends with its completion sentence.
+  for (const g of GUIDE) assert.match(g.text, /This experiment completes when [^]*\.$/, g.title);
+});
+
+// Clarity round 1 on Pointing: the experiments wait for their own action, and the texts say what the picks ask.
+test('the experiment texts say what the Pointing clarity picks ask', () => {
+  assert.match(GUIDE[0].text, /search by hand: choose Hold to move, hold ◀ or ▶ until Azimuth matches Predicted Az, then ▲ or ▼ until Elevation matches Predicted El, and watch the analyzer\./);
+  assert.match(GUIDE[0].text, /On this page the mount has no pointing error, unlike Learn, so Go to predicted lands on the peak\. A hand search is the practice\./);
+  assert.match(GUIDE[0].text, /reaches 6 dB, enough to be sure the beacon is not noise\.$/);
+  assert.match(GUIDE[1].text, /scan across the lobes with the arrow buttons and stop at the strongest peak, because the main lobe is the strongest\./);
+  assert.match(GUIDE[1].text, /still for 2 seconds/);
+  assert.match(GUIDE[2].text, /^Press Step, under the arrow buttons in the Pointing box, then set the Step list to the choice nearest a tenth of 3 dB beamwidth/);
+  assert.match(GUIDE[2].text, /If the dish is already on the peak, press New mispoint first, then peak the dish again\./);
+  assert.match(GUIDE[3].text, /untick Program track\.[^]*press Step-track, in the Auto control box[^]*Track interval, in the Auto control box[^]*completes when Step-track first holds the peak\.$/);
+  assert.match(GUIDE[4].text, /If Orbit, in the Satellite box, reads Inclined GEO, stay on this satellite\. If not, choose one you can see, such as Galaxy 13 \(HORIZONS-1\) from the Americas, or set Ground station to Denver first\./);
+  assert.deepEqual(GUIDE[3].uses, ['step-track']);
+  assert.deepEqual(GUIDE[4].uses, ['program-track', 'inclined-orbit']);
 });
 
 // Pointing opens on any satellite, so a beam width is only an example, and the learner reads the real one off the page.
 test('the experiments read the beam from 3 dB beamwidth and match Program track ticking itself', () => {
   for (const g of GUIDE) assert.doesNotMatch(g.text.replace(/for a [\d.]+° beam/g, ''), /[\d.]+° beam/, g.title);
   for (const i of [0, 2]) assert.match(GUIDE[i].text, /3 dB beamwidth, in the Antenna pattern box/);
-  const [p1, p2] = GUIDE[3].text.split('Part 2:');
-  assert.match(p1, /untick Program track first[^]*Step-track/);
-  assert.match(p2, /Program track ticks itself for an inclined satellite, so check that Program track is ticked/);
-  assert.doesNotMatch(p2, /\btick Program track/);
+  assert.match(GUIDE[3].text, /^If Program track, under Go to a side lobe, is ticked, untick Program track\./);
+  assert.match(GUIDE[4].text, /Tick Program track, set Simulation speed to 600× and press Auto-peak\./);
 });
 
 // Each note sits by its readout and hides with that readout's row in Learn.
@@ -409,7 +424,7 @@ test('each learner-trap note is on the page with clean text', () => {
     assert.ok(text.length <= 300, `${id} is one line`);
   }
   assert.match(html.match(/id="nOffset"[^>]*>(.*?)</)[1], /hidden[^]*Reveal offset/);
-  assert.match(html.match(/id="pointingIntro"[^>]*>(.*?)</)[1], /time[^]*station/);
+  assert.equal(html.match(/id="pointingIntro"[^>]*>(.*?)</)[1], 'Pointing opens on the satellite, among those with a published beacon, that stands highest in the sky from your station when you open Pointing. Changing the station later keeps that satellite.');
 });
 
 // the motion plot frames the whole path plus the beam, so the dot and the circle stay inside it.
@@ -449,17 +464,26 @@ test('steps 8 and 10 pass only within 0.3 dB of Expected on-axis', () => {
   }
 });
 
-test('step 12 passes once Lobe check reads side lobe or far off, 8 dB down', () => {
+test('step 12 passes once Lobe check reads side lobe or far off', () => {
   const d = by('inclined').done;
-  assert.equal(d({ lobe: 'side lobe or far off', fixedDropDb: 8.2 }, new Set()), true);
-  assert.equal(d({ lobe: 'main lobe, off peak', fixedDropDb: 3.5 }, new Set()), false);
-  assert.equal(d({ lobe: 'main lobe, off peak', fixedDropDb: 8.2 }, new Set()), false);
+  assert.equal(d({ lobe: 'side lobe or far off' }, new Set()), true);
+  assert.equal(d({ lobe: 'main lobe, off peak' }, new Set()), false);
 });
 
 test('step 14 needs three finished Step-track cycles', () => {
-  const d = by('steptrack').done, v = { program: false, ctlKind: 'track', cycles: 3, waiting: true, levelDbm: -114.6, expectedDbm: -114.3 };
+  const d = by('steptrack').done, v = { program: false, ctlKind: 'track', cycles: 3, trackWallS: 10, waiting: true, levelDbm: -114.6, expectedDbm: -114.3 };
   assert.equal(d(v, new Set()), true);
   assert.equal(d({ ...v, cycles: 2 }, new Set()), false);
+});
+
+// At 600× three cycles take about 0.15 s on screen, too short to see Pointing history fill.
+test('step 14 waits for 10 s on screen of Step-track, which What happened states', () => {
+  const d = by('steptrack').done, v = { program: false, ctlKind: 'track', cycles: 3, trackWallS: 10, waiting: true, levelDbm: -114.6, expectedDbm: -114.3 };
+  assert.equal(d({ ...v, trackWallS: 9.9 }, new Set()), false);
+  assert.equal(d({ ...v, trackWallS: undefined }, new Set()), false);
+  const rate = fullSetup(by('steptrack').setup).rate;
+  assert.equal((10 * rate) / 60, 100); // 10 s on screen at 600× is 100 lab minutes
+  assert.match(by('steptrack').after, /In Pointing history, about 100 lab minutes of the strip, 10 seconds on screen, have filled in mostly green\./);
 });
 
 test('step 11 runs in Real time', () => assert.equal(fullSetup(by('autopeak').setup).rate, 1));
@@ -478,7 +502,8 @@ test('the clarity round 1 texts say what the picks ask', async () => {
   assert.match(t('beam', 'do'), /Use ▼ only\. As step 3 showed, azimuth degrees are not degrees across the sky, but elevation degrees are\.$/);
   assert.match(t('loss', 'what'), /The lab has Reveal offset to show that error/);
   assert.doesNotMatch(t('loss', 'what'), /That is why/);
-  assert.match(t('loss', 'after'), /The pair in brackets is where Galaxy 16 really is\. That pair matches the readouts only because the readouts carry the mount's error\./);
+  assert.match(t('loss', 'after'), /The pair in brackets is where Galaxy 16 really is\. That pair matches the readouts because Go to predicted set the readouts to the prediction, and the prediction is right\./);
+  assert.doesNotMatch(t('loss', 'after'), /only because the readouts carry/);
   assert.match(html.match(/id="nOffset"[^>]*>(.*?)</)[1], /^True offset stays hidden until you press Reveal offset, below the arrow buttons, because a real dish cannot know its own pointing error\.$/);
   assert.match(t('sidelobe', 'after'), /the status line, in the Auto control box, warns that a small move either way would lower Beacon level, just as at the true peak/);
   assert.match(t('mainlobe', 'do'), /first drops into a deep dip, so keep pressing the same arrow\. If Beacon level is still in the noise floor after 8 presses, scan the other way\. Stop where Beacon level is highest\.$/);

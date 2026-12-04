@@ -201,19 +201,47 @@ test('step-track holds still on noise and resumes when the signal returns', () =
   assert.equal(t.phase, 'tracking');
 });
 
-test('the first-task guide advances in order and never moves back', () => {
-  const r = { cnDb: -5, levelDbm: -140, expectedDbm: -114, tracking: true };
+test('the experiments advance one at a time and never move back', () => {
+  const r = { cnDb: -5, levelDbm: -140, expectedDbm: -114, stillS: 0, seen: new Set(), holding: false, program: false, fixedLossDb: 0 };
+  // Everything true at once still finishes only the current experiment.
+  const all = { ...r, cnDb: 30, levelDbm: -114, stillS: 5, seen: new Set(['step', 'peaked', 'stepTrack']), holding: true, program: true, fixedLossDb: 2 };
+  for (let i = 0; i < 5; i++) assert.equal(guideProgress(i, all), i + 1);
+  assert.equal(guideProgress(5, r), 5);
   assert.equal(guideProgress(0, r), 0);
   assert.equal(guideProgress(0, { ...r, cnDb: 7, levelDbm: -125 }), 1);
-  assert.equal(guideProgress(1, { ...r, cnDb: 20, levelDbm: -119 }), 2);
-  assert.equal(guideProgress(0, { ...r, cnDb: 30, levelDbm: -114, stepTracking: true }), 4);
-  const peaked = { ...r, cnDb: 30, levelDbm: -114 };
-  assert.equal(guideProgress(3, { ...peaked, stepTracking: true }), 4);
-  assert.equal(guideProgress(3, { ...r, stepTracking: true }), 3, 'tracking a side lobe does not finish the guide');
-  assert.equal(guideProgress(3, { ...peaked, tracking: true, fixedLossDb: 0.2 }), 3, 'program track alone does not finish the guide');
-  assert.equal(guideProgress(3, { ...peaked, tracking: true, fixedLossDb: 1.2 }), 4);
-  assert.equal(guideProgress(1, { ...r, cnDb: 30, levelDbm: -114, searching: true }), 1, 'a pass during search does not count');
-  assert.equal(guideProgress(2, { ...r, tracking: false }), 2);
+});
+
+test('experiment 2 waits for the dish to stand still 2 s on the main lobe', () => {
+  const r = { cnDb: 20, levelDbm: -119, expectedDbm: -114, stillS: 2, seen: new Set() };
+  assert.equal(guideProgress(1, r), 2);
+  assert.equal(guideProgress(1, { ...r, stillS: 1.9 }), 1);
+  assert.equal(guideProgress(1, { ...r, levelDbm: -125 }), 1, 'side lobe or far off');
+});
+
+test('experiment 3 needs a Step jog or an Auto-peak since it began, and a still dish on the peak', () => {
+  const r = { cnDb: 30, levelDbm: -114.5, expectedDbm: -114, stillS: 0.1, seen: new Set(['step']) };
+  assert.equal(guideProgress(2, r), 3);
+  assert.equal(guideProgress(2, { ...r, seen: new Set(['peaked']) }), 3);
+  assert.equal(guideProgress(2, { ...r, seen: new Set(['jog']) }), 2, 'a held jog is not a Step jog');
+  assert.equal(guideProgress(2, { ...r, stillS: 0 }), 2);
+  assert.equal(guideProgress(2, { ...r, levelDbm: -115.5 }), 2);
+});
+
+test('experiment 4 needs Step-track started since it began and holding on the peak', () => {
+  const r = { cnDb: 30, levelDbm: -114.5, expectedDbm: -114, seen: new Set(['stepTrack']), holding: true };
+  assert.equal(guideProgress(3, r), 4);
+  assert.equal(guideProgress(3, { ...r, holding: false }), 3, 'measuring is not holding');
+  assert.equal(guideProgress(3, { ...r, seen: new Set() }), 3);
+  assert.equal(guideProgress(3, { ...r, levelDbm: -116 }), 3, 'holding a side lobe');
+});
+
+test('experiment 5 needs an Auto-peak with Program track and the fixed dish 1 dB behind', () => {
+  const r = { cnDb: 30, levelDbm: -114.5, expectedDbm: -114, seen: new Set(['peaked']), program: true, fixedLossDb: 1.2 };
+  assert.equal(guideProgress(4, r), 5);
+  assert.equal(guideProgress(4, { ...r, fixedLossDb: 0.2 }), 4);
+  assert.equal(guideProgress(4, { ...r, program: false }), 4);
+  assert.equal(guideProgress(4, { ...r, seen: new Set() }), 4);
+  assert.equal(guideProgress(4, { ...r, levelDbm: -115.5 }), 4);
 });
 
 test('step-track holds a drifting inclined satellite at every simulation speed', () => {

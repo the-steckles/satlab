@@ -39,7 +39,7 @@ const S = {
   centerHz: 11.7e9, spanHz: 1e6, rbwHz: 10e3, rbwAuto: true, avgN: 4, avgTrace: null, holdTrace: null, topDbm: -40, bottomDbm: -130,
   jogMode: 'hold', jogSpeed: 0.2, held: new Map(), trackIntervalS: 20, trackDwellS: 1.5, scanPattern: 'spiral',
   history: [], historyWindowS: 30, hoverX: null, explainInfo: null, sweepCount: 0, stepsKey: null,
-  timeRate: 1, fixedRef: null, fixedDb: null, guideDone: 0, guideShown: -1,
+  timeRate: 1, fixedRef: null, fixedDb: null, guideDone: 0, guideShown: -1, guideSeen: new Set(), guideStill: null, ctlWallMs: 0,
   paused: false, pausedSimMs: 0, run: null, reviewIndex: 0, dirty: false,
   ctl: null, ctlKind: null, reveal: false, beamwidth: 1, trackEma: null, passDate: null, satToken: 0,
 };
@@ -205,9 +205,15 @@ function resetTraces() {
 
 function freqHz() { return S.beacon.freqMHz * 1e6; }
 
+// Experiment 5 may send the learner to another satellite or station, so those changes keep experiment 5 current. Anything else starts over.
+function resetGuide() {
+  S.guideDone = S.guideDone === 4 ? 4 : 0;
+  S.guideSeen.clear(); S.guideStill = null;
+}
+
 function updateSignalSetup() {
   // Readings and peaks from another band, beacon or dish say nothing about this one.
-  S.trackEma = null; S.frameData = null; S.fixedRef = null; S.fixedDb = null; S.guideDone = 0;
+  S.trackEma = null; S.frameData = null; S.fixedRef = null; S.fixedDb = null; resetGuide();
   showAntenna();
   stopControl();
   checkVisibility();
@@ -291,7 +297,7 @@ function mispoint(aim) {
   S.target = aim?.(l) ?? (tab === 'learn' ? offsetPoint(l, LEARN_NEW_MISPOINT)
     : { az: wrap360(l.az + (r * Math.cos(angle)) / Math.max(0.1, Math.cos((l.el * Math.PI) / 180))), el: clamp(l.el + r * Math.sin(angle), 0, 90) });
   S.az = S.target.az; S.el = S.target.el;
-  S.fixedRef = null; S.fixedDb = null; S.guideDone = 0;
+  S.fixedRef = null; S.fixedDb = null; resetGuide();
   S.trackEma = null; S.frameData = null; // The last peak's reading must not credit the new start.
   S.reveal = false;
   $('reveal').textContent = 'Reveal offset';
@@ -341,6 +347,8 @@ function startControl(kind) {
   const base = { az: S.az, el: S.el, beamwidthDeg: S.beamwidth, noiseDbm: noise };
   S.ctl = kind === 'peak' ? createAutoPeak({ ...base, radiusDeg: Math.min(MAX_MISPOINT_DEG * 1.25, S.beamwidth * 5), dwell: 1, pattern: S.scanPattern }) : createStepTrack({ ...base, dwell: dwellSweeps(), intervalS: S.trackIntervalS });
   S.ctlKind = kind;
+  S.ctlWallMs = performance.now(); // Learn's step 14 waits for screen time, not lab time
+  if (kind === 'track') see('stepTrack');
   // Only a real peak is a fair reference for what a fixed dish would have kept.
   if (kind === 'track' && S.frameData && 10 * Math.log10(S.trackEma) >= S.frameData.expected - 1) S.fixedRef = { az: S.az, el: S.el };
   S.run = S.ctl.run;
@@ -350,7 +358,7 @@ function startControl(kind) {
 function jog(dAz, dEl) {
   if (S.paused) return;
   stopControl(S.ctl ? 'Manual control.' : undefined); // Moving also retires any earlier result or side-lobe note.
-  see('jog');
+  see('jog'); see('step');
   const step = +$('step').value;
   S.target = { az: wrap360(S.target.az + (dAz * step) / Math.max(0.05, Math.cos((S.target.el * Math.PI) / 180))), el: clamp(S.target.el + dEl * step, 0, 90) };
 }
@@ -584,11 +592,16 @@ function renderMotion(d) {
 }
 
 function renderGuide(cnDb, levelDbm, expected) {
-  const stepTracking = S.ctlKind === 'track' && S.ctl.level !== null && S.ctl.phase !== 'lost';
   // A manual peak counts too, so the fixed-versus-tracked comparison is available without Auto-peak.
   if (S.guideDone >= 3 && !S.fixedRef && !S.ctl && levelDbm >= expected - 1) S.fixedRef = { az: S.az, el: S.el };
   const fixedLossDb = S.fixedDb === null ? 0 : levelDbm - S.fixedDb;
-  S.guideDone = guideProgress(S.guideDone, { cnDb, levelDbm, expectedDbm: expected, searching: S.ctlKind === 'peak' && S.ctl.phase === 'search', stepTracking, tracking: stepTracking || $('program').checked, fixedLossDb });
+  const now = performance.now();
+  // Still: no slew, no held arrow and no Auto-peak running.
+  if (dishArrived() && S.ctlKind !== 'peak') S.guideStill ??= now; else S.guideStill = null;
+  const holding = S.ctlKind === 'track' && S.ctl.phase !== 'lost' && (S.ctl.waiting || S.trackHeld);
+  const was = S.guideDone;
+  S.guideDone = guideProgress(was, { cnDb, levelDbm, expectedDbm: expected, stillS: S.guideStill === null ? 0 : (now - S.guideStill) / 1000, seen: S.guideSeen, holding, program: $('program').checked, fixedLossDb });
+  if (S.guideDone !== was) { S.guideSeen.clear(); S.guideStill = null; } // the next experiment counts only what comes after
   if (S.guideDone === S.guideShown) return;
   S.guideShown = S.guideDone;
   $('guide').replaceChildren(...GUIDE.map((step, i) => {
@@ -989,7 +1002,7 @@ function show(t) {
 
 // ---- Learn --------------------------------------------------------------------
 // Records a learner action for the step's check, for the controls later steps teach. Only what the learner does on the Learn tab counts.
-const see = (e) => { if (tab === 'learn') record(seen, e); };
+const see = (e) => record(tab === 'learn' ? seen : S.guideSeen, e);
 
 const AIM = {
   mispoint: (l) => offsetPoint(l, LEARN_MISPOINT),
@@ -1024,14 +1037,13 @@ function applySetup(setup) {
 
 // What a step's done() sees.
 function learnView() {
-  const l = S.frameData?.l, f = S.beacon ? freqHz() : 0;
   const track = S.ctlKind === 'track' ? S.ctl : null;
   return {
     centerHz: S.centerHz, rate: S.timeRate, simS: (simDate().getTime() - opened.simMs) / 1000, satMoveDeg: opened.moveDeg,
     jogMode: S.jogMode, jogStep: +$('step').value, azRead: azRead(), elRead: elRead(), start: opened.start, diameterM: S.diameterM,
     ...readingsView(S.readings, S.fixedDb), arrived: dishArrived(),
-    fixedDropDb: S.fixedRef && l ? peakGainDbi(S.diameterM, f) - gainDbi(offAxisDeg(S.fixedRef.az, S.fixedRef.el, l.az, l.el), S.diameterM, f) : 0,
     program: $('program').checked, ctlKind: S.ctlKind, cycles: track?.cycles ?? 0, waiting: !!track && (track.waiting || S.trackHeld),
+    trackWallS: track ? (performance.now() - S.ctlWallMs) / 1000 : 0,
   };
 }
 

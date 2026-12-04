@@ -1,25 +1,27 @@
 // A first task that follows the field procedure and checks each step from the live readings.
 export const GUIDE = [
-  { title: 'Find the beacon', text: 'Press Go to predicted, in the Pointing box, or search by hand with the arrow buttons in the Pointing box. For a hand search, choose Hold to move and set Jog speed, in °/s, to about a third of 3 dB beamwidth, in the Antenna pattern box. That speed crosses the beam in about 3 seconds, such as 0.2 °/s for a 0.7° beam, slow enough to see the beacon pass on the analyzer. This experiment completes when the beacon rises out of the noise floor and C/N in 3 kHz, in the Beacon level box, reaches 6 dB.', introduces: [], uses: ['beacon', 'look-angles', 'beamwidth', 'noise-floor', 'cn'] },
-  { title: 'Confirm the main lobe', text: 'A side lobe also shows the beacon as a peak, so check which lobe the dish is on. Lobe check, in the Beacon level box, compares Beacon level with Expected on-axis. Lobe check reads "main lobe" within 3 dB of Expected on-axis, "main lobe, off peak" within 8 dB, and "side lobe or far off" below that. This experiment completes when Lobe check reads "main lobe" or "main lobe, off peak". If Lobe check reads "side lobe or far off", jog across the peak to find a stronger peak, because the main lobe is the strongest.', introduces: [], uses: ['main-lobe', 'side-lobe'] },
-  { title: 'Peak it', text: 'Choose Step, below the arrow buttons in the Pointing box, and set Step to the choice nearest a tenth of 3 dB beamwidth, in the Antenna pattern box, such as 0.05° for a 0.7° beam. On one axis, step the way Beacon level rises, and step back once when Beacon level falls. Then do the same on the other axis. Or press Auto-peak, in the Auto control box. This experiment completes when Beacon level is within 1 dB of Expected on-axis.', introduces: [], uses: ['peaking', 'beamwidth', 'auto-peak'] },
-  { title: 'Keep it peaked', text: 'Part 1: if Program track, under Go to a side lobe, is ticked, untick Program track first. With the dish peaked, press Step-track in the Auto control box, and Step-track repeaks the dish every Track interval. Part 2: choose an inclined satellite such as Galaxy 13 in the Satellite box, and the experiments start again. Program track ticks itself for an inclined satellite, so check that Program track is ticked. Back at this experiment, set Simulation speed to 600×. Part 1 completes once Step-track holds the peak, Part 2 once Fixed dish would read falls 1 dB below Beacon level.', introduces: [], uses: ['step-track', 'program-track', 'inclined-orbit'] },
+  { title: 'Find the beacon', text: 'Press Go to predicted, in the Pointing box, or search by hand: choose Hold to move, hold ◀ or ▶ until Azimuth matches Predicted Az, then ▲ or ▼ until Elevation matches Predicted El, and watch the analyzer. Set Jog speed, in °/s, to about a third of 3 dB beamwidth, in the Antenna pattern box, such as 0.2 °/s for a 0.7° beam. On this page the mount has no pointing error, unlike Learn, so Go to predicted lands on the peak. A hand search is the practice. This experiment completes when C/N in 3 kHz, in the Beacon level box, reaches 6 dB, enough to be sure the beacon is not noise.', introduces: [], uses: ['beacon', 'look-angles', 'beamwidth', 'noise-floor', 'cn'] },
+  { title: 'Confirm the main lobe', text: 'A side lobe also shows the beacon as a peak, so check which lobe the dish is on. Lobe check, in the Beacon level box, compares Beacon level with Expected on-axis. Lobe check reads "main lobe" within 3 dB of Expected on-axis, "main lobe, off peak" within 8 dB, and "side lobe or far off" below that. If Lobe check reads "side lobe or far off", scan across the lobes with the arrow buttons and stop at the strongest peak, because the main lobe is the strongest. This experiment completes when the dish has stood still for 2 seconds with Lobe check reading "main lobe" or "main lobe, off peak".', introduces: [], uses: ['main-lobe', 'side-lobe'] },
+  { title: 'Peak it', text: 'Press Step, under the arrow buttons in the Pointing box, then set the Step list to the choice nearest a tenth of 3 dB beamwidth, in the Antenna pattern box, such as 0.05° for a 0.7° beam. On one axis, step the way Beacon level rises, and step back once when Beacon level falls. Then do the same on the other axis. Or press Auto-peak, in the Auto control box. If the dish is already on the peak, press New mispoint first, then peak the dish again. This experiment completes when Beacon level is within 1 dB of Expected on-axis with the dish still.', introduces: [], uses: ['peaking', 'beamwidth', 'auto-peak'] },
+  { title: 'Keep it peaked: Step-track', text: 'If Program track, under Go to a side lobe, is ticked, untick Program track. With the dish peaked, press Step-track, in the Auto control box. Step-track measures each axis, moves to the top and holds until Track interval, in the Auto control box, runs out. This experiment completes when Step-track first holds the peak.', introduces: [], uses: ['step-track'] },
+  { title: 'Keep it peaked: Program track', text: 'Program track only helps on an inclined satellite. If Orbit, in the Satellite box, reads Inclined GEO, stay on this satellite. If not, choose one you can see, such as Galaxy 13 (HORIZONS-1) from the Americas, or set Ground station to Denver first. Tick Program track, set Simulation speed to 600× and press Auto-peak. This experiment completes when Fixed dish would read falls 1 dB below Beacon level while Beacon level stays within 1 dB of Expected on-axis.', introduces: [], uses: ['program-track', 'inclined-orbit'] },
 ];
 
-export const GUIDE_DONE = 'Done. The dish has found the beacon, peaked on the main lobe and stayed peaked. Try another satellite, station or dish size, or press New mispoint and peak the dish again.';
+export const GUIDE_DONE = 'Done. The dish has found the beacon, peaked on the main lobe, and stayed peaked with Step-track and with Program track. Try another satellite, station or dish size, or press New mispoint and peak the dish again.';
 
+// seen and stillS count only from the moment the current experiment began (main.js resets both), so one action cannot finish several.
 const CHECKS = [
   (r) => r.cnDb >= 6,
-  (r) => !r.searching && r.levelDbm >= r.expectedDbm - 8,
-  (r) => !r.searching && r.levelDbm >= r.expectedDbm - 1,
+  (r) => r.stillS >= 2 && ['main lobe', 'main lobe, off peak'].includes(lobeCheck(r.levelDbm, r.expectedDbm, r.cnDb)),
+  (r) => (r.seen.has('step') || r.seen.has('peaked')) && r.stillS > 0 && r.levelDbm >= r.expectedDbm - 1,
+  (r) => r.seen.has('stepTrack') && r.holding && r.levelDbm >= r.expectedDbm - 1,
   // Program track alone proves nothing until the learner has seen what it prevents.
-  (r) => r.levelDbm >= r.expectedDbm - 1 && (r.stepTracking || (r.tracking && r.fixedLossDb >= 1)),
+  (r) => r.seen.has('peaked') && r.program && r.fixedLossDb >= 1 && r.levelDbm >= r.expectedDbm - 1,
 ];
 
-// Progress only moves forward, so a noisy reading cannot undo a finished step.
+// One experiment per call and never back, so a noisy reading cannot undo a finished experiment.
 export function guideProgress(done, readings) {
-  while (done < CHECKS.length && CHECKS[done](readings)) done++;
-  return done;
+  return done < CHECKS.length && CHECKS[done](readings) ? done + 1 : done;
 }
 
 // Near the peak, reading against the predicted level is the practical test for which lobe you are on.

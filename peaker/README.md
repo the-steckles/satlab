@@ -6,7 +6,7 @@ A browser simulator for pointing and peaking a ground antenna on a real satellit
 
 ## Learn and Pointing
 
-Peaker opens on a 14-step Learn tab. It uses a fixed scenario that never needs the network: Denver, a 2.4 m dish, Galaxy 16 and later Galaxy 13, and a frozen start time. Use `?tab=learn` or `?tab=pointing` to pick a tab, and `?lesson=N` or `?lesson=<id>` to open a step. The Pointing tab is the full simulator, with four Experiments to try.
+Peaker opens on a 14-step Learn tab. It uses a fixed scenario that never needs the network: Denver, a 2.4 m dish, Galaxy 16 and later Galaxy 13, and a frozen start time. Use `?tab=learn` or `?tab=pointing` to pick a tab, and `?lesson=N` or `?lesson=<id>` to open a step. The Pointing tab is the full simulator, with five Experiments to try.
 
 ## Run
 

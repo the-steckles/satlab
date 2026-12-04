@@ -11,3 +11,12 @@ test('a history sample is holding when the controller held at any moment of its 
   assert.equal(historyPhase({ phase: 'refine' }, false), 'measure');
   assert.equal(historyPhase(null, true), null);
 });
+
+// Clarity round 1 on Pointing: LEO is never defined on the learner's path, and the bumps need a place.
+test('How it works names a low orbit in words and says where the side-lobe bumps show', async () => {
+  const { describeController } = await import('../src/explain.js');
+  const notFound = describeController({ kind: 'peak', pattern: 'spiral', phase: 'notfound' }).text;
+  assert.doesNotMatch(notFound, /LEO/);
+  assert.match(notFound, /a satellite in low orbit, which crosses the sky in minutes,/i);
+  assert.match(describeController(null).text, /Small bumps in Beacon level are side lobes, and the tall peak is the main lobe\./);
+});
