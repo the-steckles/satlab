@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { NEVER_IN_LEARN, STEPS, fullSetup, readingsView, shownRows } from '../src/lessons.js';
 import { learnerTextFaults } from '../../lib/learner-text.js';
+import { GUIDE, GUIDE_DONE } from '../src/guide.js';
+
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 test('fullSetup fills every default', () => {
   assert.deepEqual(fullSetup({ sat: 'g13', point: 'exact' }),
@@ -15,16 +18,14 @@ test('rows add up step by step', () => {
   assert.ok(!rows.has('azel'));
 });
 
-// Every row in the plan's table. `pointingIntro` (Task 6) arrives with its own task.
+// Every row in the plan's table.
 const PLANNED = ['spectrum', 'center', 'span', 'rbw', 'avg', 'rate', 'motion', 'azel', 'predicted', 'jog', 'goPredicted', 'level', 'cn',
   'dish', 'band', 'beacon', 'gain', 'beamwidth', 'beam', 'expected', 'offset', 'reveal', 'lobe', 'sideLobe', 'status', 'pattern',
   'mispoint', 'autoPeak', 'scanPattern', 'trackSettings', 'stages', 'fixed', 'advice', 'program', 'stepTrack', 'nextCycle', 'history'];
-const LATER = ['pointingIntro'];
 
 test('every row a step shows exists on the page, and no step shows a never-row', () => {
-  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const rows = new Set([...PLANNED, ...NEVER_IN_LEARN, ...shownRows(STEPS, STEPS.length - 1)]);
-  for (const r of rows) if (!LATER.includes(r)) assert.ok(html.includes(`data-row="${r}"`), `no data-row="${r}"`);
+  for (const r of rows) assert.ok(html.includes(`data-row="${r}"`), `no data-row="${r}"`);
   for (const s of STEPS) for (const r of s.show) assert.ok(!NEVER_IN_LEARN.includes(r), `${s.id} shows ${r}`);
 });
 
@@ -333,4 +334,38 @@ test('a full Auto-peak from Learn\'s New mispoint ends within 120 simulated seco
     assert.ok(n / ticks <= 150, `${pattern}: ${n / ticks} sweeps`);
   }
   assert.match(by('autopeak').do, /set to 60×[^]*under two minutes of lab time/);
+});
+
+test('the experiments and the notes follow the writing rules', () => {
+  for (const g of GUIDE) {
+    assert.deepEqual(learnerTextFaults(g.text), [], g.title);
+    assert.ok(g.text.length <= 600, `${g.title} length`);
+  }
+  assert.deepEqual(learnerTextFaults(GUIDE_DONE), []);
+  assert.deepEqual(GUIDE.map((g) => g.title), ['Find the beacon', 'Confirm the main lobe', 'Peak it', 'Keep it peaked']);
+  assert.doesNotMatch(GUIDE_DONE, /polari[sz]ation|skew/i);
+  assert.match(GUIDE[1].text, /main lobe/); assert.match(GUIDE[1].text, /side lobe or far off/);
+  assert.match(GUIDE[3].text, /Part 1[^]*Step-track[^]*Part 2[^]*inclined[^]*Program track/);
+  assert.match(GUIDE[0].text, /0\.2 °\/s/);
+  assert.match(GUIDE[2].text, /Step[^]*0\.05°[^]*0\.7° beam/);
+});
+
+// Each note sits by its readout and hides with that readout's row in Learn.
+const NOTES = { nNorad: 'satellite', nElements: 'satellite', nOffset: 'offset', nLobe: 'lobe', nCn: 'cn', nFixed: 'fixed', nS580: 'patternNote', nDoppler: 'doppler', pointingIntro: 'pointingIntro' };
+test('each learner-trap note is on the page with clean text', () => {
+  for (const [id, row] of Object.entries(NOTES)) {
+    const m = html.match(new RegExp(`<p class="note" id="${id}" data-row="${row}">(.*?)</p>`));
+    assert.ok(m, `${id} with data-row="${row}"`);
+    const text = m[1].replace(/<[^>]*>/g, '').replace(/&\w+;/g, '’'); // entities are quote marks, not semicolons
+    assert.deepEqual(learnerTextFaults(text), [], id);
+    assert.ok(text.length <= 300, `${id} is one line`);
+  }
+  assert.match(html.match(/id="nOffset"[^>]*>(.*?)</)[1], /hidden[^]*Reveal offset/);
+  assert.match(html.match(/id="pointingIntro"[^>]*>(.*?)</)[1], /time[^]*station/);
+});
+
+test('How it works no longer uses the id learn', () => {
+  assert.doesNotMatch(html, /id="learn"|#learn\b/);
+  assert.match(html, /<details id="howItWorks" open>\s*<summary>How it works<\/summary>/);
+  assert.match(html, /<section id="guideBox" data-row="experiments">\s*<h2>Experiments<\/h2>/);
 });

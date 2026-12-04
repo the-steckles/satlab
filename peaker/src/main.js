@@ -331,6 +331,7 @@ function startControl(kind) {
   setPaused(false);
   if (S.ctlKind === kind) { stopControl('Stopped.'); return; }
   stopControl();
+  S.heldWindow = false; // A hold from the last run must not mark the new run's first history sample.
   const noise = noiseDbm(systemTempK(S.beacon.freqMHz), TRACK_BW_HZ);
   S.frame = { az: 0, el: 0 };
   const base = { az: S.az, el: S.el, beamwidthDeg: S.beamwidth, noiseDbm: noise };

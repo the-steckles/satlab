@@ -57,8 +57,8 @@
   #dock .dockActions { display:flex; gap:4px; margin-top:2px; }
   #dock .dockActions button { flex:1; width:auto; margin:0; min-height:32px; padding:2px 4px; font:12px system-ui, "Segoe UI", sans-serif; }
   #status { min-height:20px; font-size:13px; margin:0; }
-  #learn { flex:none; }
-  #learn summary { cursor:pointer; color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.08em; padding:2px 0 6px; }
+  #howItWorks { flex:none; }
+  #howItWorks summary { cursor:pointer; color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.08em; padding:2px 0 6px; }
   .learnGrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.35fr); gap:10px; height:410px; }
   .learnGrid section { min-height:0; }
   #ctlSteps { display:flex; flex-wrap:wrap; gap:4px; list-style:none; margin:0 0 6px; padding:0; }
@@ -147,8 +147,9 @@
 </div>
 <main>
   <div class="col">
+    <p class="note" id="pointingIntro" data-row="pointingIntro">Pointing opens on the satellite with beacon data that stands highest in the sky from your station at the time you open Pointing, so the first satellite depends on the time and the station.</p>
     <section id="guideBox" data-row="experiments">
-      <h2>Guided first task</h2>
+      <h2>Experiments</h2>
       <ol id="guide"></ol>
       <p class="note" id="guideText"></p>
     </section>
@@ -162,6 +163,8 @@
       <dl class="readout" style="margin-top:8px">
         <dt>NORAD</dt><dd id="rNorad">–</dd><dt>Orbit</dt><dd id="rOrbit">–</dd><dt>Elements</dt><dd id="rEpoch">–</dd>
       </dl>
+      <p class="note" id="nNorad" data-row="satellite">NORAD is the satellite&rsquo;s number in the public catalog of objects in orbit.</p>
+      <p class="note" id="nElements" data-row="satellite">Elements is the time of the orbit data that Predicted Az and Predicted El come from, and older orbit data predicts the satellite less well.</p>
     </section>
     <section data-row="station">
       <h2>Ground station</h2>
@@ -205,7 +208,7 @@
       <label data-row="hold"><span><input id="hold" type="checkbox" />Max hold</span><button id="clearHold">Clear</button></label>
       <button id="recenter" data-row="recenter">Center beacon</button>
     </section>
-    <details id="learn" open>
+    <details id="howItWorks" open>
       <summary>How it works</summary>
       <div class="learnGrid">
         <section>
@@ -243,6 +246,9 @@
       <dl class="readout">
         <dt data-row="cn">C/N in 3 kHz</dt><dd id="rCn" data-row="cn">–</dd><dt data-row="expected">Expected on-axis</dt><dd id="rExpected" data-row="expected">–</dd><dt data-row="fixed">Fixed dish would read</dt><dd id="rFixed" data-row="fixed">–</dd><dt data-row="lobe">Lobe check</dt><dd id="rLobe" data-row="lobe">–</dd>
       </dl>
+      <p class="note" id="nCn" data-row="cn">C/N in 3 kHz is how far the beacon stands above the noise floor in the tracking receiver&rsquo;s own 3 kHz filter, not in the analyzer&rsquo;s RBW.</p>
+      <p class="note" id="nFixed" data-row="fixed">Fixed dish would read is the level a dish left still at your last peak would read now, which shows what tracking saves.</p>
+      <p class="note" id="nLobe" data-row="lobe">Lobe check compares Beacon level with Expected on-axis: &ldquo;main lobe&rdquo; within 3 dB, &ldquo;main lobe, off peak&rdquo; within 8 dB, and &ldquo;side lobe or far off&rdquo; further down.</p>
     </section>
     <section>
       <h2>Pointing</h2>
@@ -251,6 +257,7 @@
         <dt data-row="predicted">Predicted Az</dt><dd id="rPredAz" data-row="predicted">–</dd><dt data-row="predicted">Predicted El</dt><dd id="rPredEl" data-row="predicted">–</dd>
         <dt data-row="offset">True offset</dt><dd id="rOff" data-row="offset">hidden</dd>
       </dl>
+      <p class="note" id="nOffset" data-row="offset">True offset reads hidden because the lab keeps the dish&rsquo;s real pointing error secret until you press Reveal offset, below the arrow buttons.</p>
       <div class="jog" aria-label="Jog antenna" data-row="jog">
         <button id="up" aria-label="Elevation up">▲</button><button id="left" aria-label="Azimuth left">◀</button>
         <button id="right" aria-label="Azimuth right">▶</button><button id="down" aria-label="Elevation down">▼</button>
@@ -301,7 +308,8 @@
       <dl class="readout" style="margin-top:8px">
         <dt data-row="gain">Peak gain</dt><dd id="rGain" data-row="gain">–</dd><dt data-row="beamwidth">3 dB beamwidth</dt><dd id="rBw" data-row="beamwidth">–</dd><dt data-row="range">Range</dt><dd id="rRange" data-row="range">–</dd><dt data-row="doppler">Doppler</dt><dd id="rDoppler" data-row="doppler">–</dd>
       </dl>
-      <p class="note" data-row="patternNote">Dashed line: ITU-R S.580 envelope. Dot appears after reveal.</p>
+      <p class="note" id="nDoppler" data-row="doppler">Doppler is how far the satellite&rsquo;s motion toward or away from your station shifts the beacon&rsquo;s frequency, small for a geostationary satellite and large for a low orbit.</p>
+      <p class="note" id="nS580" data-row="patternNote">Dashed line: the ITU-R S.580 envelope, the limit a dish&rsquo;s side lobes should stay under so the dish does not pick up the satellites next door. The dot appears after Reveal offset.</p>
     </section>
   </div>
 </main>
