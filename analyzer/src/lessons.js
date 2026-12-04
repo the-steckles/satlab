@@ -40,6 +40,18 @@ export const lastReadings = (readings) => {
   return clean.filter((r, i) => clean[i + 1]?.sweepNo !== r.sweepNo).slice(-3);
 };
 
+// A Channel Power sweep finished at about this width (within 5%).
+const chSwept = (seen, bwHz) => [...seen].some((e) => e.startsWith('sweep:chbw:') && Math.abs(Number(e.slice(11)) - bwHz) <= 0.05 * bwHz);
+
+// The Delta pair spans the carrier's 3 dB bandwidth: about one symbol rate apart, both points about 3 dB under the flat top.
+function delta3dB(st) {
+  const m = st.s.markers.find((x) => x.mode === 'delta'), car = st.gen.carrier, t = st.traces[0];
+  if (!m) return false;
+  const top = floorDb(t.slice(idxOf(car.freqHz - 0.3 * car.symbolRateHz, st.s), idxOf(car.freqHz + 0.3 * car.symbolRateHz, st.s)));
+  return Math.abs(Math.abs(freqOf(m.idx, st.s) - freqOf(m.refIdx, st.s)) - car.symbolRateHz) <= 0.1 * car.symbolRateHz
+    && [m.idx, m.refIdx].every((i) => Math.abs(t[i] - (top - 3)) <= 1);
+}
+
 const markerNear = (st, f, tol) => st.s.markers.some((m) => Math.abs(freqOf(m.idx, st.s) - f) <= tol);
 const toneAbove = (st, f) => levelAt(st.traces[0], st.s, f) - floorDb(st.traces[0]);
 const t1 = (st) => st.gen.tone1.freqHz;
@@ -79,7 +91,8 @@ const TAGS = {
   avgtype: T('log-power-average db-per-div', 'detector noise-floor'),
   burst: T('burst trace-mode max-hold', 'trace noise-floor'),
   markers: T('delta-marker noise-marker', 'marker peak-search rbw detector log-power-average noise-floor'),
-  chpower: T('carrier symbol-rate roll-off channel-power', 'vbw detector log-power-average marker peak-search filter rbw manual-setting'),
+  chpower: T('carrier symbol-rate roll-off channel-power occupied-bandwidth','vbw detector log-power-average marker peak-search filter rbw manual-setting'),
+  bw3db: T('3db-bandwidth cn', 'carrier symbol-rate roll-off occupied-bandwidth channel-power noise-floor marker peak-search delta-marker'),
   fftspeed: T('fft', 'sweep-time rbw noise-floor spectrum filter span auto-setting'),
   fftweak: T('', 'fft carrier noise-floor marker test-tone'),
   search: T('start-stop', 'span rbw sweep-time noise-floor peak-search'),
@@ -231,13 +244,22 @@ export const LESSONS = [
     { setup: () => ({ s: { centerHz: F, spanHz: 1e6, refDbm: -20, ...SW }, gen: tone(F, -30) }), spots: (st) => ['readout', ...(st.s.markers.some((m) => m.mode === 'noise') ? ['det'] : [])] }),
   L('chpower', 'Channel power', ['MEAS', 'PEAK'],
     {
-      what: 'A carrier, a signal that carries data, fills the center of the analyzer screen. The carrier sends 1 million symbols a second, where a symbol is one data state. A carrier’s width in hertz is about equal to the carrier’s symbol rate in symbols a second, so 1 million symbols a second makes the carrier about 1 MHz wide. The carrier’s transmit filter widens the carrier by a further 20% (called the roll-off), so the carrier is flat-topped and about 1.2 × 1 MHz = 1.2 MHz wide. The carrier’s power is spread over that whole width.',
+      what: 'A carrier, a signal that carries data, fills the center of the analyzer screen. The carrier sends 1 million symbols a second, where a symbol is one data state. A carrier’s width at the points 3 dB below the carrier’s flat top is about equal to the carrier’s symbol rate, so 1 million symbols a second makes the carrier about 1 MHz wide at those points. The carrier’s transmit filter adds a further 20% (called the roll-off), so the carrier’s full width, called the occupied bandwidth, is about 1.2 × 1 MHz = 1.2 MHz. The carrier’s power is spread over that whole width.',
       do: `Press MEAS, then the Channel Power softkey, ${SK}. Press the Channel BW softkey and type 1.2 MHz on the keypad. The VBW label, at the bottom-left of the analyzer screen, shows #VBW 300 Hz, set low so the readings hold still. Then press PEAK and compare the marker reading with the Ch Pwr reading. Both readings show in the marker readout, at the top-right of the analyzer screen.`,
       after: 'Ch Pwr adds up all the power in the Ch BW band, the shaded band at the center of the analyzer screen labeled Ch BW at its top: about −30 dBm, the carrier’s total power. The marker reads only the slice of power inside one Res BW, about 15 dB lower. Channel Power switches the detector to averaged power so that it adds up true power. The Det label at the top-left of the analyzer screen shows Det Avg Pwr (Ch Pwr).',
     },
     (st, seen) => seen.has('peak') && !!st.s.meas && Math.abs(st.s.meas.bwHz - 1.2 * st.gen.carrier.symbolRateHz) <= 0.24 * st.gen.carrier.symbolRateHz,
     // VBW 300 Hz: a 30 kHz RBW point is then the mean of about 100 readings, so PEAK finds the level, not one noise spike.
     { setup: () => ({ s: { centerHz: 1.01e9, spanHz: 5e6, refDbm: -20, vbwAuto: false, vbwHz: 300, ...SW }, gen: { ...off, carrier: { on: true } } }), target: { meas: { bwHz: 1.2e6 } }, spots: (st) => ['vbw', 'readout', ...(st.s.meas ? ['det'] : [])] }),
+  L('bw3db', '3 dB bandwidth', ['PEAK', 'MKR', 'MEAS'],
+    {
+      what: 'The same kind of carrier fills the center of the analyzer screen: 1 million symbols a second with a 20% roll-off. This time the carrier’s flat top sits only 10 dB above the noise floor, about what a satellite downlink gives. The last step measured the occupied bandwidth, 1.2 MHz, the full width the carrier needs clear of other carriers. A carrier has a second width. The 3 dB bandwidth, also called the noise bandwidth or effective bandwidth, is the width between the two points 3 dB below the flat top. The 3 dB bandwidth equals the symbol rate.',
+      do: `Part 1: press PEAK and note the flat top’s level in the marker readout, at the top-right of the analyzer screen. Turn the knob to move Marker 1 down the left side of the carrier until Marker 1 reads 3 dB below that level. Press MKR, then the Delta softkey, ${SK}. Turn the knob to move Δ1 across to the right side until Δ1 reads 0 dB. Part 2: press MEAS, then the Channel Power softkey. Set Channel BW to 1.2 MHz and wait for a sweep, then set 1 MHz and wait for another sweep.`,
+      after: 'Part 1: the ΔMkr1 readout shows about 1 MHz, the symbol rate. The noise floor adds a little to the carrier’s sides, so the width reads slightly over 1 MHz. Part 2: Ch Pwr in 1 MHz reads only about 0.2 dB below Ch Pwr in 1.2 MHz, because the sloping sides are wide but hold little power. The extra 0.2 MHz also holds 20% more noise, so a C/N (carrier-to-noise ratio) worked out in the occupied bandwidth reads about 0.6 dB low. Work out noise and C/N in the 3 dB bandwidth, and keep the occupied bandwidth clear of other carriers.',
+    },
+    (st, seen) => delta3dB(st) && chSwept(seen, 1.2e6) && chSwept(seen, 1e6),
+    // −70 dBm puts the flat top 10 dB over the noise floor in the 30 kHz auto RBW, like a satellite downlink. VBW 300 Hz steadies the −3 dB points.
+    { setup: () => ({ s: { centerHz: 1.01e9, spanHz: 5e6, refDbm: -60, vbwAuto: false, vbwHz: 300, ...SW }, gen: { ...off, carrier: { on: true, dbm: -70 } } }), target: { meas: { bwHz: 1e6 } }, spots: ['readout'] }),
   L('fftspeed', 'Swept versus FFT speed', ['SWEEP'],
     {
       what: 'The Sweep label, at the bottom-right of the analyzer screen, ends in (FFT). A swept analyzer moves one narrow filter across the span, and at 100 Hz Res BW that would take 25 s here. FFT mode captures a slice of spectrum at once and computes every point from that capture, in about 20 ms. So at a narrow Res BW, Auto picks FFT.',

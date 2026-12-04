@@ -4,7 +4,7 @@ import { LESSONS, mergeGen, lastReadings } from '../src/lessons.js';
 import { MENUS } from '../src/panel.js';
 import { DEFAULTS, couple, POINTS } from '../src/settings.js';
 import { BENCH_DEFAULTS } from '../src/bench.js';
-import { noiseDbm, mulberry32 } from '../src/engine.js';
+import { noiseDbm, mulberry32, signalDbmAt } from '../src/engine.js';
 import { floorCheck } from '../src/learn.js';
 import { SPOT_IDS } from '../src/screen.js';
 import { CASES as STATION_CASES } from '../src/station.js';
@@ -25,6 +25,16 @@ const put = (st, f, db, k = 0) => { st.traces[k][idx(f, st.s)] = db; return st; 
 const mk = (st, f, mode = 'normal') => ({ mode, idx: idx(f, st.s), trace: 0 });
 const withMarkers = (st, fs) => { st.s = { ...st.s, markers: fs.map((f) => mk(st, f)) }; return st; };
 const set = (...xs) => new Set(xs);
+
+// The bw3db carrier as the analyzer draws it: raised-cosine top 10 dB above the noise floor, with a Delta pair at ±halfHz.
+const FC = 1.01e9, RS = 1e6;
+const rc = (df) => { const f = Math.abs(df), lo = 0.4 * RS, hi = 0.6 * RS; return f <= lo ? 1 : f > hi ? 0 : 0.5 * (1 + Math.cos(Math.PI / (0.2 * RS) * (f - lo))); };
+function bwView(halfHz) {
+  const st = make({ gen: { tone1: { on: false }, carrier: { on: true, dbm: -70 } }, s: { centerHz: FC, spanHz: 5e6 } });
+  st.traces[0] = Float32Array.from({ length: POINTS }, (_, i) => 10 * Math.log10(10 ** -8.5 * rc(FC - st.s.spanHz / 2 + i * st.s.spanHz / (POINTS - 1) - FC) + 10 ** -9.5));
+  st.s = { ...st.s, markers: [{ mode: 'delta', trace: 0, refIdx: idx(FC - halfHz, st.s), idx: idx(FC + halfHz, st.s) }] };
+  return st;
+}
 
 // [satisfying, not satisfying] as [view, seen]; null means the step has no failing state.
 const CASES = {
@@ -85,6 +95,8 @@ const CASES = {
     const v = (seen) => [make({ gen: { tone1: { on: false }, carrier: { on: true } }, s: { centerHz: 1.01e9, spanHz: 5e6, meas: { bwHz: 1.2e6 } } }), seen];
     return [v(set('peak')), v(set())];
   },
+  // Delta reference on the left −3 dB point and Δ1 on the right one, and Channel Power swept at both widths.
+  bw3db: () => [[bwView(0.5e6), set('sweep:chbw:1200000', 'sweep:chbw:1000000')], [bwView(0.5e6), set('sweep:chbw:1200000')]],
   fftspeed: () => {
     const v = (sweptS) => make({ s: { centerHz: F, spanHz: 100e3, rbwAuto: false, rbwHz: 100, sweepType: 'fft' }, sweptS });
     return [[v(3.5), set('sweep:type:fft')], [v(1), set('sweep:type:fft', 'type:swept')]];
@@ -113,8 +125,21 @@ const CASES = {
   flow: () => [[make(), set()], null],
 };
 
-test('there are 22 lessons with what, do and after text', () => {
-  assert.equal(LESSONS.length, 22);
+test('bw3db needs the Delta pair about one symbol rate apart, on matching −3 dB points', () => {
+  const l = LESSONS.find((x) => x.id === 'bw3db'), seen = set('sweep:chbw:1200000', 'sweep:chbw:1000000');
+  assert.equal(l.done(bwView(0.3e6), seen), false, 'markers on the flat top, 0.6 MHz apart');
+  assert.equal(l.done(bwView(0.6e6), seen), false, 'markers at the occupied edges, 1.2 MHz apart');
+  assert.equal(l.done(bwView(0.52e6), set('sweep:chbw:1150000', 'sweep:chbw:1050000')), true, 'widths within 5% count');
+});
+
+test('the bw3db carrier top sits 10 dB above the noise floor, as on a satellite downlink', () => {
+  const p = LESSONS.find((x) => x.id === 'bw3db').setup(), s = { ...DEFAULTS, ...p.s }, c = couple(s), car = mergeGen(BENCH_DEFAULTS, p.gen).carrier;
+  const top = signalDbmAt(car.freqHz, [{ kind: 'carrier', ...car }], c.rbwHz) - noiseDbm(s, c, -Infinity, car.freqHz);
+  assert.ok(Math.abs(top - 10) <= 0.5, `${top}`);
+});
+
+test('there are 23 lessons with what, do and after text', () => {
+  assert.equal(LESSONS.length, 23);
   for (const l of LESSONS) for (const k of ['what', 'do', 'after']) assert.ok(typeof l[k] === 'string' && l[k].length > 0, `${l.id} ${k}`);
   assert.deepEqual(LESSONS.map((l) => l.id), Object.keys(CASES));
 });

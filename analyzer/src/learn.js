@@ -7,7 +7,9 @@ import { mergeGen, floorDb } from './lessons.js';
 
 // What a completed sweep showed, so a step can ask that each mode was actually seen.
 // The avg type counts only when the learner chose it (not Auto), and carries dB/div so a step can ask for a readable scale.
-export const sweepEvents = (s, c) => [`sweep:det:${c.detector}`, `sweep:avg:${c.avgAuto ? 'auto' : c.avgType}:${s.dbPerDiv}dB`, `sweep:type:${c.type}`];
+// With Channel Power on it also carries the channel width, so a step can ask for a reading at each width.
+export const sweepEvents = (s, c) => [`sweep:det:${c.detector}`, `sweep:avg:${c.avgAuto ? 'auto' : c.avgType}:${s.dbPerDiv}dB`, `sweep:type:${c.type}`,
+  ...(s.meas ? [`sweep:chbw:${Math.round(s.meas.bwHz)}`] : [])];
 
 // Fresh copies, so the learner's edits never reach the saved start.
 export const restartPlan = (snap) => structuredClone({ s: snap.s, gen: snap.gen });

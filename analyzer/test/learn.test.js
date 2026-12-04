@@ -11,6 +11,9 @@ test('a completed sweep records its detector, avg type (with dB/div) and sweep t
   // an avg type the analyzer picked on Auto is not one the learner chose
   const a = { ...s, avgType: 'auto', dbPerDiv: 2 };
   assert.equal(sweepEvents(a, couple(a))[1], 'sweep:avg:auto:2dB');
+  // with Channel Power on, a sweep also records the channel width it measured
+  const m = { ...s, meas: { bwHz: 1.2e6 } };
+  assert.equal(sweepEvents(m, couple(m))[3], 'sweep:chbw:1200000');
 });
 
 test('restart returns the snapshot, not the learner\'s changes', () => {
