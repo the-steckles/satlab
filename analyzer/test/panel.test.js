@@ -118,8 +118,15 @@ test('the knob moves a marker one screen point, and the step keys one column', (
   const s = { ...DEFAULTS, spanHz: 5e6 };
   assert.equal(PARAMS.mkrFreq.knobStep(s), 5e6 / (POINTS - 1));
   assert.equal(PARAMS.mkrFreq.stepKey(s), 5e6 / 10);
+  // center: the knob is fine (span/100), the step keys use CF Step (Auto = one column, span/10)
+  assert.equal(stepOf(PARAMS.center, s, false), 5e4);
+  assert.equal(stepOf(PARAMS.center, s, true), 5e5);
+  assert.equal(stepOf(PARAMS.center, { ...s, cfStepHz: 36e6 }, true), 36e6);
+  // ref level: the knob is 1 dB, the step keys one division
+  assert.equal(stepOf(PARAMS.ref, s, false), 1);
+  assert.equal(stepOf(PARAMS.ref, { ...s, dbPerDiv: 5 }, true), 5);
   // other settings: the step keys move as far as the knob
-  assert.equal(stepOf(PARAMS.center, s, true), PARAMS.center.knobStep(s));
+  assert.equal(stepOf(PARAMS.atten, s, true), PARAMS.atten.knobStep(s));
   assert.equal(stepOf(PARAMS.mkrFreq, s, false), PARAMS.mkrFreq.knobStep(s));
   assert.equal(stepOf(PARAMS.mkrFreq, s, true), 5e5);
 });

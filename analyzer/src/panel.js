@@ -55,7 +55,8 @@ const setMarker = (s, n, patch) => {
 const setTrace = (s, n, patch) => ({ ...s, traces: s.traces.map((t, i) => (i === n ? { ...t, ...patch } : t)) });
 
 export const PARAMS = {
-  center: P('centerHz', 'Center Freq', 'Hz', 'MHz', FREQ_MIN_HZ, FREQ_MAX_HZ, { knobStep: (s) => s.cfStepHz || s.spanHz / 10 }),
+  // The knob tunes finely; the step keys jump by CF Step (Auto: one column), as on a bench analyzer.
+  center: P('centerHz', 'Center Freq', 'Hz', 'MHz', FREQ_MIN_HZ, FREQ_MAX_HZ, { knobStep: (s) => s.spanHz / 100, stepKey: (s) => s.cfStepHz || s.spanHz / 10 }),
   start: P('centerHz', 'Start Freq', 'Hz', 'MHz', FREQ_MIN_HZ, FREQ_MAX_HZ, {
     get: (s) => s.centerHz - s.spanHz / 2, knobStep: (s) => s.spanHz / 10,
     // an inverted range is ignored rather than guessed at
@@ -71,7 +72,7 @@ export const PARAMS = {
   ref: P('refDbm', 'Ref Level', 'dBm', 'dBm', -150 - 100, MAX_INPUT_DBM + 100, {
     get: (s) => +(s.refDbm + s.refOffsetDb).toFixed(3),
     set: (s, v) => ({ ...s, refDbm: Math.min(MAX_INPUT_DBM, Math.max(-150, v - s.refOffsetDb)) }),
-    knobStep: () => 1,
+    knobStep: () => 1, stepKey: (s) => s.dbPerDiv, // step keys move the top line one division
   }),
   refOffset: P('refOffsetDb', 'Ref Lvl Offset', 'dB', 'dB', -100, 100, { knobStep: () => 1 }),
   dbDiv: P('dbPerDiv', 'dB/div', 'dB', 'dB', 1, 20, { next: stepsNext([1, 2, 5, 10]) }),
