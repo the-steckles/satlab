@@ -113,6 +113,8 @@ test('step 6: two interferers make an in-band third-order product that fails the
 
 test('the site says Need column and error correction, not FEC, and the trap fields carry notes', () => {
   assert.match(textOf(0), /the value in the Need column/);
+  assert.ok(textOf(0).length <= 600, `step 1 is ${textOf(0).length} characters`);
+  assert.match(textOf(4), /duty cycle/);
   SITE_LESSONS.forEach((_, i) => assert.doesNotMatch(textOf(i), /the FEC/, `step ${i + 1}`));
   const strings = stringsOf(ui);
   assert.ok(!strings.some((s) => s.includes('the FEC')), 'ui.js says the FEC');

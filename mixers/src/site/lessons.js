@@ -41,7 +41,7 @@ export const SITE_LESSONS = [
     text: ({ site, results }) => {
       const L = results.runs.clear.stages[0], rows = results.runs.clear.carriers;
       return `This receive site has a ${fmt(site.dish.diameterM)} m dish, a feed, an LNA, a cable and a downconverter, shown left to right in the C-band site chain box. `
-        + `Three satellite carriers arrive with nothing else on the air. The Carriers table compares each carrier's C/(N+I) with the value in the Need column, which is what that carrier's MODCOD (the carrier's modulation and coding setting) needs to decode cleanly. `
+        + `Three satellite carriers arrive with nothing else on the air. The Carriers table compares each carrier's C/(N+I) with the value in the Need column, which is what that carrier's MODCOD (the carrier's modulation and coding setting) needs. `
         + `Carrier ${rows.map((c) => `${c.id} has ${fmt(c.marginDb)} dB of margin`).join(', ')}, so ${allLocked(results) ? 'every carrier is Locked' : 'not every carrier is Locked'}. `
         + `The LNA input is ${fmt(L.inDbm)} dBm, ${vsP1(L)}, so the LNA is far from compression.`;
     },
@@ -124,7 +124,7 @@ export const SITE_LESSONS = [
         + `The LNA gain collapses, noise from later stages takes over, and the Outage column in the Carriers table reads "${out ? out.text : 'None'}". `
         + `The site still ${results.verdict.pass ? 'passes' : 'fails'}, because a main-beam pass never fails the site. The model treats each state as steady, which is pessimistic for a short pulse that the receiver's error correction can often ride through. `
         + `An ASR-11 in the same place peaks ${fmt(r9.peakEirpDbm - r11.peakEirpDbm)} dB lower, so the ASR-11 main beam leaves ${altMain.id} ${RECEIVER_NAMES[altMain.state]} with ${fmt(altMain.marginDb)} dB of margin. `
-        + `But the long ASR-11 pulse lasts ${longUs} µs against ${r9.pulseUs} µs, so ASR-11 pulses fill ${pctText(duty11)} of the time against ${pctText(duty(r9))} for the ASR-9. `
+        + `But the long ASR-11 pulse lasts ${longUs} µs against ${r9.pulseUs} µs, so the ASR-11 duty cycle is ${pctText(duty11)} of the time against ${pctText(duty(r9))} for the ASR-9. `
         + "A long ASR-11 pulse wipes out many more symbols in a row, so a long pulse is much harder for the receiver's error correction to ride through. The model treats every pulse as steady, so the tables do not show that difference. "
         + `To see the ASR-11 tables, remove the ASR-9 in the Interferers section, add an ASR-11, and set the ASR-11 distance to ${fmt(r9.distanceM, 0)} m and height to ${fmt(r9.heightM, 0)} m.`;
     },

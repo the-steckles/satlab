@@ -60,7 +60,7 @@ const FIELD_NOTES = {
   crestDb: 'Crest factor: how far the interferer’s peaks rise above the interferer’s average power.',
   prfHz: 'PRF, the pulse repetition frequency: how many pulses the radar sends each second.',
 };
-const PRE_FIELDS =[['lossDb', 'Insertion loss (dB)'], ['stopDb', 'Stopband limit (dB below the passband)'], ['rejectionDb', 'Rejection at 3980 MHz (dB)']];
+const PRE_FIELDS = [['lossDb', 'Insertion loss (dB)'], ['stopDb', 'Stopband limit (dB below the passband)'], ['rejectionDb', 'Rejection at 3980 MHz (dB)']];
 const OIP3_NOTE = 'Real parts seldom have OIP3 this far from P1dB + 10 dB.';
 const OOBE_TEXT = 'A filter at your site can’t fix this. Out-of-band emission from a 5G transmitter lands inside your receive band, so the emission must be reduced at the source.';
 const STATE_RULE = "Locked needs at least 1 dB of margin. Marginal is 0 to 1 dB. Below the need, the receiver's error correction fails. Below −3 dB the demodulator loses the carrier.";
@@ -361,9 +361,11 @@ export function mountSite({ suite, onLessonChange }) {
       grid.append(...[...COMMON, ...BY_TYPE[i.type]].flatMap(([key, label]) => {
         const f = field(label, numInput(i, key, `interferer.${key}`, `${k0}.${key}`));
         if (!FIELD_NOTES[key]) return [f];
-        const note = el('p', undefined, 'note');
+        // One cell holds the field and the note, so the note sits under the field in the same column.
+        const note = el('p', undefined, 'note'), box = el('div');
         suite.text(note, FIELD_NOTES[key]);
-        return [f, note];
+        box.append(f, note);
+        return [box];
       }));
       const typed = el('input');
       Object.assign(typed, { type: 'checkbox', checked: i.feedDbm !== undefined });
