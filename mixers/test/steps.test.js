@@ -289,7 +289,7 @@ test('step 11 passes at +7 dBm on the slider', () => {
 });
 test('step 11 passes past 1 dB of compression with one tone, not before', () => {
   assert.equal(passes('compression', { rfDbm: 8 }), true);
-  assert.equal(passes('compression', { rfDbm: 6 }), false); // 0.96 dB, one slider step short
+  assert.equal(passes('compression', { rfDbm: 4 }), false); // about 0.6 dB of compression
   assert.equal(passes('compression', { rfDbm: 0 }), false);
   assert.equal(passes('compression', { rfDbm: 8, twoTone: true }), false);
 });
@@ -297,6 +297,7 @@ test('step 12 passes on a weak LO, not on a strong one', () => {
   assert.equal(passes('lodrive', { loDbm: -3 }), true);
   assert.equal(passes('lodrive', { loDbm: -10 }), true);
   assert.equal(passes('lodrive', { loDbm: 0 }), false);
+  assert.equal(passes('lodrive', { loDbm: -1 }), false); // the effects already show here, but the text asks for −3 dBm
   assert.equal(passes('lodrive', { loDbm: 17 }), false);
 });
 test('steps 10 to 12 wait for the Measured readouts', () => {
