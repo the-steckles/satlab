@@ -140,6 +140,13 @@ test('bw3db needs the Delta pair about one symbol rate apart, on matching −3 d
   assert.equal(l.done(bwView(0.52e6), set('sweep:chbw:1150000', 'sweep:chbw:1050000')), true, 'widths within 5% count');
 });
 
+test('search refuses a lucky PEAK before the Res BW is lowered', () => {
+  const l = LESSONS.find((x) => x.id === 'search'), [[st, seen]] = CASES.search();
+  const wide = { ...st, c: { ...st.c, rbwHz: 300e3 } };
+  assert.equal(l.done(wide, seen), false, 'Res BW 300 kHz');
+  assert.equal(l.done(st, seen), true);
+});
+
 test('preamp passes a PEAK that noise put a few points off the tone tip', () => {
   const l = LESSONS.find((x) => x.id === 'preamp'), [[st, seen]] = CASES.preamp();
   const off = { ...st, s: { ...st.s, markers: [{ mode: 'normal', idx: st.s.markers[0].idx + 4, trace: 0 }] } };

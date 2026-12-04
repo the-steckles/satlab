@@ -32,7 +32,9 @@ The owner's request (2026-12-04): finish the analyzer, then rework every remaini
 
 - Spectrum Analyzer Lab: in progress.
   - Learn round 3: the stand-in picked 15 of 16 findings. It skipped #11 because the owner chose "also called the noise bandwidth or effective bandwidth". All 15 are fixed on `auto/analyzer`.
-  - The Station and Watch confirming review was killed by a session interruption and has been restarted. The preview upload waits for it.
+  - Station and Watch round 3: the stand-in picked all 15 findings, including carrier numbers on the Watch screen, a wider margin for Log reading, the five-part how-to, and "set the Span first". All are fixed and pushed.
+  - Learn round 4: a confirming review found 2 important and 10 minor items. The stand-in picked 11 and skipped one, lesson 16's looser check, under the owner's any-sensible-order rule. All 11 are fixed. Their browser checks and the upload wait for the Station and Watch round 4 review, which is running.
+  - Note: one reviewer was stopped by low memory. Keep browser sessions short.
 
 ## For the owner
 
