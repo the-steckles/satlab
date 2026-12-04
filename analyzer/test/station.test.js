@@ -2,12 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { mulberry32 } from '../src/engine.js';
+import { DC_BLOCK_LOSS_DB } from '../src/settings.js';
 import { CHAIN, TEST_POINTS, PICKS, CASES, expectedLevels, makeCase, connect, checkAnswer, freshSweep, meterVolts, pointLabel, readingProblem, hpaOutputDbm, checkHpa, levelPlotPoints, INPUT_NOTE } from '../src/station.js';
 
 const base = (extra = {}) => ({ id: 0, faults: [], lnaType: 'separate', showExpected: true, seed: 1, ...extra });
 const level = (c, id, t = 0) => connect(c, id, { dcBlock: true }, t).input.signals[0].dbm + 0.5;
 const ids = TEST_POINTS.map((p) => p.id);
-const OPEN = 'The line is open, so the LNA has no power';
+const OPEN = 'The line is open, so the LNA has no power. Read the two test tees, with the DC block in, instead';
 
 test('expected levels add up along the chain and close the loop at -25 +/- 3 dBm', () => {
   const e = expectedLevels(base());
@@ -139,7 +140,7 @@ test('readingProblem refuses overload, buried tones and off-frequency peaks', ()
   const ok = { overload: false, uncal: false, toneDbm: -40, floorDbm: -80, peakHz: 1e9, expectHz: 1e9, binHz: 1e3 };
   assert.equal(readingProblem(ok), null);
   // each warning names its own cure, so a learner at the strong sample port knows to raise the Ref Level
-  assert.equal(readingProblem({ ...ok, overload: true }), 'IF OVERLOAD: raise the Ref Level until the warning clears.');
+  assert.equal(readingProblem({ ...ok, overload: true }), 'IF OVERLOAD: raise the Ref Level until the warning clears (raising the Ref Level raises the attenuation).');
   assert.equal(readingProblem({ ...ok, uncal: true }), 'MEAS UNCAL: set Sweep Time back to Auto.');
   const lost = 'Tone not found above the noise floor: narrow the span or RBW.';
   assert.equal(readingProblem({ ...ok, toneDbm: -71 }), lost);
@@ -337,4 +338,21 @@ test('third clarity round: case texts', () => {
   assert.match(t(3), /Hover over or tap each part/);
   assert.match(t(4), /LNA output, the Rx cable far end or the downconverter input/);
   for (const id of [4, 5, 6]) assert.match(t(id), /as in case 3/, `case ${id}`);
+});
+
+test('fourth clarity round: open-line and input-port notes, case and how-to text', () => {
+  const dc = base({ lnaType: 'dcOverCoax' });
+  assert.match(connect(dc, 'lna:out', { dcBlock: true }, 0).note, /Read the two test tees, with the DC block in, instead/);
+  assert.equal(INPUT_NOTE, 'Input port: only noise here. Read the cable end that feeds the part');
+  const t = (id) => CASES.find((c) => c.id === id).text;
+  assert.match(t(1), /orange dot marks a reading more than 3 dB below Expected/);
+  assert.match(t(2), /moves the Ref Level label from \+10 to \+50 dBm by itself/);
+  assert.match(t(3), /Find the first part whose output jumps while the cable end feeding the part is steady/);
+  assert.match(t(5), /as in case 4. Tune as in case 3/);
+  assert.match(t(6), /Hover over the LNA/);
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /A test tee, on the Rx cable, has a test port 20 dB below the line/);
+  assert.ok(html.includes('A DC block passes the signal and stops DC, at a cost of ' + DC_BLOCK_LOSS_DB + ' dB'));
+  assert.match(html, /press TRACE, the Trace 1 softkey, then Average/);
+  assert.match(html, /Extra means a report that matches no event/);
 });

@@ -299,7 +299,7 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
   function logReading() {
     const msg = (t) => { $('stMsg').textContent = t; };
     if (!st.point) return msg('Connect a test point first.');
-    if (isInputPort(st.point)) return msg(`${st.note || INPUT_NOTE}.`);
+    if (isInputPort(st.point) || st.note) return msg(`${st.note || INPUT_NOTE}.`); // an input port, or an open line: no tone to log
     // setInputSource restarts the sweep, so done counts only sweeps of this connection.
     if (!freshSweep(state.sweep.done)) return msg('Wait for the sweep to finish.');
     if (!state.markers.length) panel.commit({ ...state.s, markers: [{ mode: 'normal', idx: (POINTS - 1) / 2, trace: 0 }] });

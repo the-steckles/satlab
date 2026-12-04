@@ -25,9 +25,10 @@ export const RUN_S = 180;
 export const canCheck = (elapsedS) => elapsedS >= RUN_S;
 export function makeTimeline(rand, durationS = RUN_S) {
   const types = TYPES.map((t) => [rand(), t]).sort((a, b) => a[0] - b[0]).map((x) => x[1]).slice(0, 3 + Math.floor(rand() * 2));
-  const slot = (durationS - 30) / types.length, ids = TRANSPONDER.carriers.map((c) => c.id);
+  // Events start after 45 s, the time the Set up presses take, and end by 02:50.
+  const slot = (durationS - 55) / types.length, ids = TRANSPONDER.carriers.map((c) => c.id);
   return types.map((type, i) => {
-    const ev = { type, atS: Math.round(20 + i * slot + rand() * (slot - 22)) };
+    const ev = { type, atS: Math.round(45 + i * slot + rand() * (slot - 22)) };
     if (type === 'drop' || type === 'slip') ev.carrierId = ids.splice(Math.floor(rand() * ids.length), 1)[0];
     if (type === 'slip') ev.db = Math.round((3 + rand() * 3) * 10) / 10;
     if (type === 'burst') Object.assign(ev, { durS: Math.round((0.05 + rand() * 0.25) * 100) / 100, periodS: 15 + Math.floor(rand() * 16) });
@@ -120,6 +121,7 @@ export function mountWatch({ state, panel, setInputSource }) {
   // Before Start the timeline is empty, so the transponder is steady.
   const source = (t, win) => watchInput(w.timeline, t - (w.runStart ?? t), win);
   const msg = (t) => { $('wMsg').textContent = t; };
+  const addMsg = (t) => { $('wAddMsg').textContent = t; }; // Add's own errors show next to the Add row
 
   function renderPicks() {
     $('wList').replaceChildren(...w.picks.map((p, i) => {
@@ -135,7 +137,7 @@ export function mountWatch({ state, panel, setInputSource }) {
     Object.assign(w, { timeline: makeTimeline(mulberry32(1000 + ++w.seed)), runStart: state.sweep.simTimeS, picks: [], typed: false });
     $('wStart').textContent = 'Restart';
     $('wResult').replaceChildren();
-    msg(''); renderPicks();
+    msg(''); addMsg(''); renderPicks();
     $('wCheck').disabled = true;
     setInputSource(source);
   }
@@ -146,6 +148,7 @@ export function mountWatch({ state, panel, setInputSource }) {
     const line = (cls, text) => Object.assign(document.createElement('div'), { className: cls, textContent: text });
     out.replaceChildren(
       line('ok', `Matched ${r.matched.length} of ${w.timeline.length}. Missed ${r.missed.length}. Extra ${r.extra.length}. Seen again ${r.repeats.length}.`),
+      ...(r.extra.length ? [line('ok', 'Extra means a report that matches no event.')] : []),
       ...r.extra.map((p) => line('bad', `Extra: ${mmss(p.approxS)} ${TYPE_LABEL[p.type]}`)),
       ...r.repeats.map((p) => line('ok', `Seen again: ${mmss(p.approxS)} ${TYPE_LABEL[p.type]}`)),
       line('hd', 'What happened:'),
@@ -157,14 +160,14 @@ export function mountWatch({ state, panel, setInputSource }) {
   $('wCarrier').innerHTML = `<option value="">carrier: any</option>${TRANSPONDER.carriers.map((c) => `<option value="${c.id}">carrier ${c.id}</option>`).join('')}`;
   $('wStart').addEventListener('click', start);
   $('wAdd').addEventListener('click', () => {
-    if (w.runStart == null) return msg('Press Start first.');
+    if (w.runStart == null) return addMsg('Press Start first.');
     const typedTime = $('wTime').value;
     w.typed = false; $('wTyped').textContent = ''; // any Add, good or not, lets the box follow the clock again
     const approxS = parseTime(typedTime);
-    if (Number.isNaN(approxS)) return msg('Time as mm:ss, for example 01:30.');
+    if (Number.isNaN(approxS)) return addMsg('Time as mm:ss, for example 01:30.');
     const pick = makePick($('wType').value, approxS, Number($('wCarrier').value) || undefined);
-    if (pick.error) return msg(pick.error);
-    msg('');
+    if (pick.error) return addMsg(pick.error);
+    addMsg('');
     w.picks.push(pick);
     renderPicks();
   });

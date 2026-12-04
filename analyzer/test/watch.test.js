@@ -23,7 +23,7 @@ test('timelines are seeded, repeatable, 3-4 events 20 s apart', () => {
     assert.deepEqual(a, b);
     assert.ok(a.length >= 3 && a.length <= 4);
     a.forEach((e, i) => i && assert.ok(e.atS - a[i - 1].atS >= 20));
-    assert.ok(a.every((e) => e.atS >= 20 && e.atS < 180));
+    assert.ok(a.every((e) => e.atS >= 45 && e.atS <= 170), 'first event after the Set up presses, last before 02:50');
     for (const e of a) {
       if (e.type === 'slip') assert.ok(e.db >= 3 && e.db <= 6);
       if (e.type === 'burst') assert.ok(e.durS >= 0.05 && e.durS <= 0.3 && e.periodS >= 15 && e.periodS <= 30);
