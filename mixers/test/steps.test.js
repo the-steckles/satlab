@@ -199,6 +199,12 @@ test('steps 3 and 10 point at the steps that follow up', () => {
   assert.match(by('sumdiff').what, /Step 5 deals with those weaker products\./); assert.equal(STEPS.findIndex((s) => s.id === 'filter'), 4);
   assert.match(by('ip3').what, /as step 11 shows\./); assert.equal(STEPS.findIndex((s) => s.id === 'compression'), 10);
 });
+test('the Learn step N pointers in lessons.js and step 15 in steps.js name the step at that position', () => {
+  const src = readFileSync(new URL('../src/lessons.js', import.meta.url), 'utf8');
+  for (const [n, id] of [[3, 'sumdiff'], [7, 'image'], [8, 'leakage'], [9, 'twotone'], [10, 'ip3'], [11, 'compression'], [12, 'lodrive'], [13, 'highside'], [14, 'lnb'], [15, 'imagefilter']]) {
+    assert.ok(src.includes(`Learn step ${n}`), n); assert.equal(STEPS.findIndex((s) => s.id === id), n - 1, id);
+  }
+});
 test('steps 5 and 7 name the legend item they show', () => {
   assert.match(textOf('filter'), /In the legend under the spectrum, Other spur marks/);
   assert.match(textOf('image'), /In the legend under the spectrum, Image marks/);

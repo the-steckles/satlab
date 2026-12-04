@@ -5,7 +5,7 @@ import { DEMOD_HOLD_DB, MARGINAL_DB, RECEIVER_NAMES } from '../../../lib/receive
 import { LO_HZ, runSite } from './cascade.js';
 import { PRE_FILTERS, preFilterOf, productList } from './blocks.js';
 import { channelsOf, dutyOf, oobeBlock, radarOutage, stateNames, stateShare } from './sources.js';
-import { decodeSite, interfererDefault } from './url.js';
+import { decodeSite, encodeSite, interfererDefault } from './url.js';
 import { fmt, pctText } from './format.js';
 import { siteVerdict } from './verdict.js';
 
@@ -216,6 +216,8 @@ export const SITE_LESSONS = [
 ];
 
 export const lessonSite = (i) => SITE_LESSONS[i].set(decodeSite(''));
+// The site still matches step i's text when it is the step's setup, or that setup with the step's Do done.
+export const matchesStep = (i, site) => { const s = lessonSite(i), apply = SITE_LESSONS[i].apply; return [s, ...(apply ? [apply(s)] : [])].some((x) => encodeSite(x) === encodeSite(site)); };
 
 // The three parts of step i, worked out from the step's own setup unless a site is given.
 export function stepText(i, site = lessonSite(i)) {

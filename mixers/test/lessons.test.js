@@ -49,6 +49,7 @@ test('the live branches read right once the learner strays', () => {
   const passes = /wide enough to pass that spur/; // only a spur the passband really lets through
   assert.equal(outOf(run('bench', 1, { product: 'rfMinusLo' })).worstDbc < -60, true); assert.doesNotMatch(renderAt('bench', 1, { product: 'rfMinusLo' }), passes);
   const lo = run('bench', 1, { product: 'loMinusRf', holdOutput: true, loMHz: 5700 }); assert.notEqual(outOf(lo).worst.kind, 'spur'); assert.doesNotMatch(renderAt('bench', 1, { product: 'loMinusRf', holdOutput: true, loMHz: 5700 }), passes);
+  const off = renderAt('bench', 1, { filtersOn: false, mixerType: 'balanced' }); assert.doesNotMatch(off, passes); assert.ok(off.length <= 600, `${off.length}`); // nothing filters with the filter off
   assert.doesNotMatch(rendered('bench', 6), rated); assert.match(renderAt('bench', 6, { loDbm: 17 }), rated);
 });
 test('the experiment counts and outbound links stay', () => {

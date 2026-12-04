@@ -10,7 +10,7 @@ const backoffText = (r) => { const b = amplifierBackoff(r, 'twta'); return `The 
 const rise = (r) => r.params.rfDbm - SCENES.satTx.defaults.rfDbm; // drive added since Sat downlink experiment 2, which runs at the default level
 const atImageFilter = (r) => summarize(r.nodes.find((n) => n.id === 'imageFilter'));
 // The strongest product the chain output carries near a frequency, by the label the Products table shows.
-const otherNear = (r, atMHz) => [...r.nodes.at(-1).products].filter((x) => Math.abs(x.hz / 1e6 - atMHz) < 1).sort((a, b) => b.dbm - a.dbm)[0]?.label ?? 'none';
+const otherNear = (r, atMHz) => r.nodes.at(-1).products.filter((x) => Math.abs(x.hz / 1e6 - atMHz) < 1).sort((a, b) => b.dbm - a.dbm)[0]?.label ?? 'none';
 
 export const LESSONS = {
   bench: [
@@ -22,7 +22,7 @@ export const LESSONS = {
     {
       title: 'You choose the product', show: ['product', 'holdOutput', 'filtersOn', 'specBox'], set: { product: 'sum', filtersOn: true }, span: 'all',
       introduces: [], uses: ['sum-difference', 'filter', 'if', 'spur', 'dbc'],
-      text: ({ r, s }) => `Wanted product, in the Mixer box, picks the ${r.params.product === 'sum' ? 'sum' : 'difference'}, ${PRODUCTS[r.params.product]}, and the Output filter keeps that product, the IF, at ${mhz(r.wantedMHz)} and ${db(s.carrier?.dbm)} dBm.${s.worst?.kind === 'spur' && s.worstDbc > -60 ? ` Worst unwanted, in the Measured at this point box, still shows ${s.worst.label} at ${db(s.worstDbc)} dBc, because the Output filter’s passband is wide enough to pass that spur as well as the IF.` : ''} Normally the LO stays put and the output moves when you pick another product. Keep output frequency, in the Mixer box, holds the IF still and moves the LO instead. Try this yourself: turn Keep output frequency on, then pick LO − F1 in Wanted product. Which LO keeps the IF at 3700 MHz?`,
+      text: ({ r, s }) => `Wanted product, in the Mixer box, picks the ${r.params.product === 'sum' ? 'sum' : 'difference'}, ${PRODUCTS[r.params.product]}, and the Output filter keeps that product, the IF, at ${mhz(r.wantedMHz)} and ${db(s.carrier?.dbm)} dBm.${r.params.filtersOn && s.worst?.kind === 'spur' && s.worstDbc > -60 ? ` Worst unwanted, in the Measured at this point box, still shows ${s.worst.label} at ${db(s.worstDbc)} dBc, because the Output filter’s passband is wide enough to pass that spur as well as the IF.` : ''} Normally the LO stays put and the output moves when you pick another product. Keep output frequency, in the Mixer box, holds the IF still and moves the LO instead. Try this yourself: turn Keep output frequency on, then pick LO − F1 in Wanted product. Which LO keeps the IF at 3700 MHz?`,
     },
     {
       title: 'Filter the difference', show: ['product', 'chain:ifFilter', 'filterBox', 'mWorst'], set: { product: 'rfMinusLo', filtersOn: true }, span: 'all',
@@ -129,13 +129,13 @@ export const LESSONS = {
     {
       title: 'Operating with backoff', show: ['mIbo', 'mObo', 'mIm3'], set: {}, span: 'near',
       introduces: ['backoff'], uses: ['twta', 'saturation', 'intermodulation', 'dbc'],
-      text: ({ r, s }) => `Backoff means running the TWTA below saturation on purpose. Input backoff, IBO, is how far the drive sits below the drive that saturates the tube. Output backoff, OBO, is how far the output sits below the saturated output. TWTA input backoff and TWTA output backoff, in the Measured at this point box, show ${fmt(amplifierBackoff(r, 'twta').iboDb)} dB and ${fmt(amplifierBackoff(r, 'twta').oboDb)} dB. ${amplifierBackoff(r, 'twta').iboDb > 3 ? 'There the tube is more linear and adds less intermodulation.' : 'At this drive the tube has little backoff left, so intermodulation is high.'} Each tone leaves at ${db(s.carrier?.dbm)} dBm, and Third-order IM reads ${db(s.im3Dbc)} dBc.`,
+      text: ({ r, s }) => { const b = amplifierBackoff(r, 'twta'); return `Backoff means running the TWTA below saturation on purpose. Input backoff, IBO, is how far the drive sits below the drive that saturates the tube. Output backoff, OBO, is how far the output sits below the saturated output. TWTA input backoff and TWTA output backoff, in the Measured at this point box, show ${fmt(b.iboDb)} dB and ${fmt(b.oboDb)} dB. ${b.iboDb > 3 ? 'There the tube is more linear and adds less intermodulation.' : 'At this drive the tube has little backoff left, so intermodulation is high.'} Each tone leaves at ${db(s.carrier?.dbm)} dBm, and Third-order IM reads ${db(s.im3Dbc)} dBc.`; },
     },
     {
       title: 'Into saturation', show: ['rfDbm', 'mIbo', 'mObo', 'mIm3', 'slope'], set: { rfDbm: -35 }, span: 'near',
       see: { href: '/interference/?lesson=11', text: 'See what this does to shared carriers: Power robbing' },
       introduces: [], uses: ['twta', 'backoff', 'saturation', 'intermodulation', 'dbc'],
-      text: ({ r, s }) => `${amplifierBackoff(r, 'twta').iboDb > 3 ? `${backoffText(r)}, so the tube is still below saturation. Each tone is ${db(s.carrier?.dbm)} dBm, and Third-order IM reads ${db(s.im3Dbc)} dBc.` : `${rise(r) > 0 ? `Raising the drive ${rise(r)} dB above experiment 2 gives far less than ${rise(r)} dB more output, because the tube is running out of beam power. ` : ''}${backoffText(r)}, so the tube is ${amplifierBackoff(r, 'twta').iboDb < 0 ? 'saturated' : 'close to saturation'}. Each tone is now ${db(s.carrier?.dbm)} dBm, and Third-order IM has climbed to ${db(s.im3Dbc)} dBc.`} This is why a TWTA carrying many carriers runs with backoff, to keep intermodulation down. Later labs model a slightly different typical tube, so their Third-order IM can differ from this scene’s by up to about 7 dB.`,
+      text: ({ r, s }) => { const b = amplifierBackoff(r, 'twta'); return `${b.iboDb > 3 ? `${backoffText(r)}, so the tube is still below saturation. Each tone is ${db(s.carrier?.dbm)} dBm, and Third-order IM reads ${db(s.im3Dbc)} dBc.` : `${rise(r) > 0 ? `Raising the drive ${rise(r)} dB above experiment 2 gives far less than ${rise(r)} dB more output, because the tube is running out of beam power. ` : ''}${backoffText(r)}, so the tube is ${b.iboDb < 0 ? 'saturated' : 'close to saturation'}. Each tone is now ${db(s.carrier?.dbm)} dBm, and Third-order IM has climbed to ${db(s.im3Dbc)} dBc.`} This is why a TWTA carrying many carriers runs with backoff, to keep intermodulation down. Later labs model a slightly different typical tube, so their Third-order IM can differ from this scene’s by up to about 7 dB.`; },
     },
     {
       title: 'Backing off', show: ['rfDbm', 'mIbo', 'mObo', 'mIm3'], set: { rfDbm: -62 }, span: 'near',

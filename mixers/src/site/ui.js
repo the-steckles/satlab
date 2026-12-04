@@ -10,7 +10,7 @@ import {
   DEFAULT_SITE, PAIR_KINDS, carrierFeedDbm, channelsOf, radarChannels, hitShare, interfererFeed, oobeBlock, overlapText, pairOverlap, radarOutage, stateShare,
   stateKind, stateNames, stateRadars,
 } from './sources.js';
-import { SITE_LESSONS, lessonSite, stepText } from './lessons.js';
+import { SITE_LESSONS, lessonSite, matchesStep, stepText } from './lessons.js';
 import { MAX_CARRIERS, MAX_INTERFERERS, RANGES, decodeSite, encodeSite, interfererDefault } from './url.js';
 import { rejectionNeeded, siteVerdict } from './verdict.js';
 
@@ -523,7 +523,7 @@ export function mountSite({ suite, onLessonChange }) {
     suite.text($('siteWhat'), t.what);
     suite.text($('siteDo'), t.do);
     suite.text($('siteAfter'), t.after);
-    $('siteLessonChanged').hidden = encodeSite(S.site) === encodeSite(lessonSite(S.lesson));
+    $('siteLessonChanged').hidden = matchesStep(S.lesson, S.site);
     $('siteLessonPos').textContent = `${S.lesson + 1} of ${SITE_LESSONS.length}`;
     $('siteLessonBack').disabled = S.lesson === 0;
     $('siteLessonNext').disabled = S.lesson === SITE_LESSONS.length - 1;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { SITE_LESSONS, lessonSite, siteResults, stepText } from '../src/site/lessons.js';
+import { SITE_LESSONS, lessonSite, matchesStep, siteResults, stepText } from '../src/site/lessons.js';
 import { decodeSite, encodeSite, interfererDefault } from '../src/site/url.js';
 import { rejectionNeeded } from '../src/site/verdict.js';
 import { productList } from '../src/site/blocks.js';
@@ -211,6 +211,17 @@ test('step 7: an ASR-11 at 700 m and 15 m, the main beam leaves c3 Locked, and t
   assert.ok(p.after.includes(share) && p.after.includes('0.10%'), p.after);
   assert.match(p.after, /optimistic for the ASR-11’s 80 µs pulses, which wipe out many symbols in a row/);
   assert.doesNotMatch(all(p), /8\.1%/);
+  assert.ok(p.after.includes('−24.4 dBm') && p.after.includes('Locked with 3.9 dB'), p.after);
+});
+
+test('steps 4 and 6: doing the Do keeps the step unchanged, and only a real change shows the changed note', () => {
+  for (const i of [3, 5]) {
+    const s = lessonSite(i), done = SITE_LESSONS[i].apply(s);
+    assert.notEqual(encodeSite(done), encodeSite(s), i);
+    assert.equal(matchesStep(i, s), true, i); assert.equal(matchesStep(i, done), true, i);
+    assert.equal(matchesStep(i, { ...done, cableLossDb: done.cableLossDb + 1 }), false, i);
+  }
+  for (const [i, l] of SITE_LESSONS.entries()) if (!l.apply) assert.equal(matchesStep(i, lessonSite(i)), true, i);
 });
 
 test('the site says Need column and error correction, not FEC, and the trap fields carry notes', () => {
