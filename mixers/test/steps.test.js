@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { LEARN_BASE, NEVER_IN_LEARN, STEPS, VIRTUAL_ROWS, fullSetup, learnView, shownRows } from '../src/steps.js';
-import { runScene, SCENES, STOPBAND_DB, summarize } from '../src/model.js';
+import { runScene, SCENES, STOPBAND_DB, summarize, sweep } from '../src/model.js';
 import { learnerTextFaults } from '../../lib/learner-text.js';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -10,13 +10,18 @@ const by = (id) => STEPS.find((s) => s.id === id);
 
 // The step as the learner first sees it: its setup, its test point and its analyzer window.
 // With a change, the view after the learner changed those params (and maybe the test point), against that arrival.
-function arrive(step, change = {}, node) {
-  const f = fullSetup(step.setup);
-  const view = typeof f.span === 'object' ? { centerHz: f.span.centerMHz * 1e6, spanHz: f.span.spanMHz * 1e6 } : { centerHz: 5e9, spanHz: 10e9 };
-  const at = (p, n) => ({ result: runScene(f.scene, p), nodeIndex: n === 'input' ? 0 : SCENES[f.scene].stages.findIndex((s) => s.id === n) + 1, view, slope: null });
-  return learnView(at({ ...f.params, ...change }, node ?? f.node), learnView(at(f.params, f.node)));
+// slope stands for the Output against input sweep: null while the plot is measuring.
+function arrive(step, change = {}, node, slope = null) {
+  const f = fullSetup(step.setup), index = (n) => (n === 'input' ? 0 : SCENES[f.scene].stages.findIndex((s) => s.id === n) + 1);
+  const first = runScene(f.scene, f.params), p = first.params;
+  // 'near' as main.js's presetView sets the window: around the carrier at the arrival test point.
+  const half = Math.max(5e6, (p.twoTone ? 8 : 4) * p.spacingMHz * 1e6);
+  const view = typeof f.span === 'object' ? { centerHz: f.span.centerMHz * 1e6, spanHz: f.span.spanMHz * 1e6 }
+    : f.span === 'near' ? { centerHz: (first.nodes[index(f.node)].pastMixer ? first.wantedMHz : p.rfMHz) * 1e6, spanHz: 2 * half } : { centerHz: 5e9, spanHz: 10e9 };
+  const at = (q, n, s) => ({ result: runScene(f.scene, q), nodeIndex: index(n), view, slope: s });
+  return learnView(at({ ...f.params, ...change }, node ?? f.node, slope), learnView(at(f.params, f.node, null)));
 }
-const passes = (id, change, node) => by(id).done(arrive(by(id), change, node), new Set());
+const passes = (id, change, node, seen = new Set(), slope = {}) => by(id).done(arrive(by(id), change, node, slope), seen);
 const t = (v) => v.toFixed(1).replace('-', '−');
 
 test('fullSetup sets every parameter of the scene, so no step inherits one', () => {
@@ -55,7 +60,8 @@ test('every step has three texts within 600 characters that follow the writing r
     assert.doesNotMatch(s[part], /\b(it|its)\b|on the (left|right)/i, `${s.id}.${part}`);
   }
 });
-test('no step passes on arrival', () => { for (const s of STEPS) assert.equal(s.done(arrive(s), new Set()), false, s.id); });
+// The plot finishes measuring a moment after arrival, so arrival is checked with the readouts in.
+test('no step passes on arrival', () => { for (const s of STEPS) assert.equal(s.done(arrive(s, {}, undefined, {}), new Set()), false, s.id); });
 test('step 1 passes once 3950 MHz is on screen at the RF in test point', () => {
   const v = { ...arrive(by('carrier')) };
   assert.equal(by('carrier').done({ ...v, centerHz: 3950e6 }, new Set()), true);
@@ -89,11 +95,20 @@ const PINNED = {
   if: ['3500 MHz', '450 MHz', '950 and 2150 MHz'],
   image: ['1650 MHz', '1150 MHz', '−10 dBm', '0 dBc', 'step 15'],
   leakage: ['−3.0 dBm', '13.9 dB', '−33.0 dBm'],
+  twotone: ['−20 dBm', '1 MHz', '−70.0 dBc'],
+  ip3: ['3:1', '10 dB', '30 dB', '9.9 dB', '29.8 dB', '−20 dBm', '−10 dBm', '−50.1 dBc', '15.0 dBm', '7.6 dBm'],
+  compression: ['1 dB', '6.1 dBm', '+8 dBm', '−8.8 dB', '−7.4 dB'],
+  lodrive: ['+7 dBm', '−3 dBm', '11.4 dB', '4.0 dB', '5.0 dBm', '15.0 dBm'],
+  highside: ['5150 MHz', '1200 MHz', '6 dB'],
+  lnb: ['3950 MHz', '5150 MHz', '−95 dBm', '−40 dBm', '−48.4 dBm', '−23.9 dBm', '1200 MHz', '71.1 dB', '0.8 dB'],
+  imagefilter: ['6350 MHz', '−85 dBm', '−49.0 dBc', '+10.0 dBc', '3.8 dB'],
+  buc: ['1200 MHz', '13050 MHz', '14250 MHz', '+36.4 dBm', '−42.2 dBc'],
 };
 test('every number a step states is pinned', () => {
   for (const s of STEPS) {
     let t = ['what', 'do', 'after'].map((p) => s[p]).join(' ');
-    for (const n of PINNED[s.id] ?? []) t = t.split(n).join('');
+    // Longest first, so '1 dB' cannot eat the middle of '6.1 dBm' and leave a stray digit.
+    for (const n of [...PINNED[s.id] ?? []].sort((a, b) => b.length - a.length)) t = t.split(n).join('');
     t = t.replace(/\b(step|steps|Part|lab) \d+/gi, '').replace(/\b(F1|F2|IP3|IM3|P1dB)\b/g, '');
     assert.doesNotMatch(t, /\d/, s.id);
   }
@@ -209,4 +224,156 @@ test('the numbers steps 2 to 8 state come from the model', () => {
   const single = summarize(bench('leakage').nodes[1]), double = summarize(bench('leakage', { mixerType: 'double' }).nodes[1]);
   states('leakage', `${t(single.lo.dbm)} dBm`); states('leakage', `${t(single.loDbc)} dB`); states('leakage', `${t(double.lo.dbm)} dBm`);
   assert.ok(single.loDbc > 0, 'the single-ended LO line sits above the wanted product');
+});
+
+test('there are 16 steps in the spec order', () => assert.deepEqual(STEPS.map((s) => s.id),
+  ['carrier', 'lo', 'sumdiff', 'loss', 'filter', 'if', 'image', 'leakage', 'twotone', 'ip3', 'compression', 'lodrive', 'highside', 'lnb', 'imagefilter', 'buc']));
+test('the last step opens the Scenes tab and links the site tab', () => {
+  assert.equal(STEPS.at(-1).tab, 'scenes'); assert.equal(STEPS.at(-1).see.href, '?tab=site');
+  assert.equal(STEPS.at(-1).see.text, 'Open the C-band site tab');
+  assert.ok(STEPS.slice(0, -1).every((s) => !s.tab && !s.see));
+});
+test('steps 14 and 15 run on Ground down and step 16 on Ground up, each from its own setup', () => {
+  assert.deepEqual(STEPS.map((s) => fullSetup(s.setup).scene), [...Array(13).fill('bench'), 'groundDown', 'groundDown', 'groundUp']);
+  assert.deepEqual(fullSetup(by('lnb').setup).params.filters, { imageFilter: { centerMHz: 3950, bwMHz: 1000 } });
+});
+test('steps 9 to 16 open on the pinned setups', () => {
+  assert.deepEqual(STEPS.slice(8).map((s) => { const f = fullSetup(s.setup), p = f.params; return [s.id, f.scene, f.node, f.span, p.rfDbm, p.loMHz, p.loDbm, p.twoTone, p.unevenTones, p.filtersOn, p.imageOn]; }), [
+    ['twotone', 'bench', 'ifFilter', 'near', -20, 2800, 7, false, false, true, false],
+    ['ip3', 'bench', 'ifFilter', 'near', -20, 2800, 7, true, false, true, false],
+    ['compression', 'bench', 'ifFilter', 'near', -10, 2800, 7, false, false, true, false],
+    ['lodrive', 'bench', 'ifFilter', 'near', -10, 2800, 7, false, false, true, false],
+    ['highside', 'bench', 'mixer', 'near', -20, 2800, 7, true, true, true, false],
+    ['lnb', 'groundDown', 'input', 'near', -95, 5150, 7, false, false, true, false],
+    ['imagefilter', 'groundDown', 'ifAmp', 'near', -95, 5150, 7, false, false, true, true],
+    ['buc', 'groundUp', 'input', 'near', -30, 13050, 7, true, false, true, false],
+  ]);
+});
+test('steps 9 to 16 show the rows and carry the tags from the plan table', () => {
+  assert.deepEqual(STEPS.slice(8).map((s) => [s.id, s.show, s.introduces, s.uses]), [
+    ['twotone', ['twoTone', 'mIm3', 'legend:im3'], ['two-tone-test'], ['intermodulation', 'dbc', 'filter']],
+    ['ip3', ['slopeBox', 'slopeLegend', 'mIip3', 'mOip3'], ['ip3'], ['two-tone-test', 'intermodulation', 'dbc']],
+    ['compression', ['mGain', 'mGainActual', 'mP1'], ['compression', 'p1db', 'saturation'], ['gain', 'conversion-loss', 'ip3']],
+    ['lodrive', ['loDbm'], ['lo-drive'], ['lo', 'conversion-loss', 'ip3']],
+    ['highside', ['unevenTones', 'mSense', 'chain:last'], ['high-side-lo', 'spectral-inversion'], ['lo', 'if', 'two-tone-test']],
+    ['lnb', ['mNf', 'chain:lna', 'chain:imageFilter', 'chain:ifAmp'], ['lnb'], ['lna', 'noise-figure', 'gain', 'high-side-lo', 'if', 'filter']],
+    ['imagefilter', [], ['image-filter'], ['image', 'lnb', 'dbc', 'noise-figure']],
+    ['buc', ['chain:rfFilter', 'chain:hpa'], ['buc'], ['hpa', 'frequency-conversion', 'if', 'lo']],
+  ]);
+  // The P1dB marker follows mP1 (C3), so the slope shows the marker from step 11 and not before.
+  assert.equal(shownRows(STEPS, 9).has('mP1'), false);
+  assert.equal(shownRows(STEPS, 10).has('mP1'), true);
+  // Every chip of the three scenes is shown by the step that opens the scene.
+  for (const [scene, at] of [['bench', 12], ['groundDown', 13], ['groundUp', 15]]) {
+    for (const s of SCENES[scene].stages) assert.ok(shownRows(STEPS, at).has(`chain:${s.id}`), `${scene} ${s.id}`);
+  }
+});
+
+test('step 9 passes once two tones put the third-order products on screen', () => {
+  assert.equal(passes('twotone', { twoTone: true }), true);
+  assert.equal(passes('twotone', {}), false);
+  assert.equal(passes('twotone', { twoTone: true }, 'input'), false); // no third-order product before the mixer
+  const r = runScene('bench', { ...fullSetup(by('twotone').setup).params, twoTone: true });
+  assert.equal(by('twotone').done(learnView({ result: r, nodeIndex: 2, view: { centerHz: 1200e6, spanHz: 10e6 }, slope: null }), new Set()), false);
+});
+test('step 10 passes on a 10 dB raise with two tones, not short of it', () => {
+  assert.equal(passes('ip3', { rfDbm: -10 }), true);
+  assert.equal(passes('ip3', { rfDbm: -5 }), true);
+  assert.equal(passes('ip3', { rfDbm: -15 }), false);
+  assert.equal(passes('ip3', { rfDbm: -30 }), false);
+  assert.equal(passes('ip3', { rfDbm: -10, twoTone: false }), false);
+});
+test('step 11 passes at +7 dBm on the slider', () => {
+  const r = runScene('bench', { ...fullSetup(by('compression').setup).params, rfDbm: 7 });
+  assert.equal(by('compression').done(learnView({ result: r, nodeIndex: 2, view: { centerHz: 1150e6, spanHz: 10e6 }, slope: {} }), new Set()), true);
+});
+test('step 11 passes past 1 dB of compression with one tone, not before', () => {
+  assert.equal(passes('compression', { rfDbm: 8 }), true);
+  assert.equal(passes('compression', { rfDbm: 6 }), false); // 0.96 dB, one slider step short
+  assert.equal(passes('compression', { rfDbm: 0 }), false);
+  assert.equal(passes('compression', { rfDbm: 8, twoTone: true }), false);
+});
+test('step 12 passes on a weak LO, not on a strong one', () => {
+  assert.equal(passes('lodrive', { loDbm: -3 }), true);
+  assert.equal(passes('lodrive', { loDbm: -10 }), true);
+  assert.equal(passes('lodrive', { loDbm: 0 }), false);
+  assert.equal(passes('lodrive', { loDbm: 17 }), false);
+});
+test('steps 10 to 12 wait for the Measured readouts', () => {
+  for (const [id, change] of [['ip3', { rfDbm: -10 }], ['compression', { rfDbm: 8 }], ['lodrive', { loDbm: -3 }]]) {
+    assert.equal(passes(id, change, undefined, new Set(), {}), true, id);
+    assert.equal(passes(id, change, undefined, new Set(), null), false, id);
+  }
+});
+test('step 13 passes on an inverted output once RF in and the last chip were opened', () => {
+  const both = new Set(['chain:input', 'chain:last', 'chain:ifFilter']);
+  // The page switches Wanted product to LO − F1 by itself, and the output is inverted either way.
+  for (const product of ['loMinusRf', 'rfMinusLo']) assert.equal(passes('highside', { loMHz: 5150, product }, 'ifFilter', both), true, product);
+  assert.equal(passes('highside', { loMHz: 5150, product: 'loMinusRf' }, 'ifFilter', new Set(['chain:input'])), false);
+  assert.equal(passes('highside', { loMHz: 5150, product: 'loMinusRf' }, 'ifFilter', new Set(['chain:last'])), false);
+  assert.equal(passes('highside', {}, 'ifFilter', both), false);
+});
+test('step 14 passes once every chip after the Feed was opened', () => {
+  const all = ['lna', 'imageFilter', 'mixer', 'ifFilter', 'ifAmp'].map((id) => `chain:${id}`);
+  assert.equal(passes('lnb', {}, 'ifAmp', new Set(all)), true);
+  for (const miss of all) assert.equal(passes('lnb', {}, 'ifAmp', new Set(all.filter((x) => x !== miss))), false, miss);
+});
+test('step 15 needs the filters taken out first, then put back', () => {
+  const d = by('imagefilter').done;
+  assert.equal(d({ filtersOn: true, imageDbc: -49 }, new Set()), false);
+  assert.equal(d({ filtersOn: true, imageDbc: -49 }, new Set(['filters:off'])), true);
+  assert.equal(d({ filtersOn: false, imageDbc: 10 }, new Set(['filters:off'])), false);
+  assert.equal(passes('imagefilter', {}, undefined, new Set(['filters:off', 'filters:on'])), true);
+  assert.equal(passes('imagefilter', { filtersOn: false }, undefined, new Set(['filters:off'])), false);
+});
+test('step 16 passes on the BUC mixer and HPA chips, in either order', () => {
+  assert.equal(passes('buc', {}, 'hpa', new Set(['chain:hpa', 'chain:mixer'])), true);
+  assert.equal(passes('buc', {}, 'hpa', new Set(['chain:hpa'])), false);
+  assert.equal(passes('buc', {}, 'mixer', new Set(['chain:mixer'])), false);
+});
+
+const run = (id, change = {}) => { const f = fullSetup(by(id).setup); return runScene(f.scene, { ...f.params, ...change }); };
+const say = (v) => `${v > 0 ? '+' : ''}${t(v)}`;
+test('the numbers steps 9 to 16 state come from the model', () => {
+  // twotone: two −20 dBm tones 1 MHz apart, at the Output filter.
+  const two = (rfDbm) => summarize(run('twotone', { twoTone: true, rfDbm }).nodes[2]);
+  assert.equal(fullSetup(by('twotone').setup).params.rfDbm, -20); states('twotone', '−20 dBm');
+  assert.equal(fullSetup(by('twotone').setup).params.spacingMHz, 1); states('twotone', '1 MHz');
+  states('twotone', `${t(two(-20).im3Dbc)} dBc`);
+  // ip3: the rise from −20 to −10 dBm, and the intercepts.
+  const lo = two(-20), hi = two(-10);
+  states('ip3', `${t(hi.carrier.dbm - lo.carrier.dbm)} dB`); states('ip3', `${t(hi.im3.dbm - lo.im3.dbm)} dB`);
+  states('ip3', `${t(hi.im3Dbc)} dBc`); states('ip3', '−20 dBm'); states('ip3', '−10 dBm');
+  for (const n of ['3:1', '10 dB', '30 dB']) states('ip3', n);
+  const sw = sweep('bench', run('ip3').params, 2, 21);
+  states('ip3', `${t(sw.iip3)} dBm`); states('ip3', `${t(sw.oip3)} dBm`);
+  // compression: P1dB, and the gains at +8 dBm.
+  const c = run('compression', { rfDbm: 8 }).nodes[2];
+  states('compression', `${t(sweep('bench', run('compression').params, 2, 21).p1dB.pin)} dBm`);
+  states('compression', `${t(summarize(c).carrier.dbm - 8)} dB`); states('compression', `${t(c.gainDb)} dB`);
+  states('compression', '+8 dBm'); states('compression', '1 dB');
+  // lodrive: conversion loss and Input IP3 at +7 and −3 dBm.
+  const at = (loDbm) => { const o = run('lodrive', { loDbm }).nodes[2]; return { loss: -10 - summarize(o).carrier.dbm, iip3: o.iip3Dbm }; };
+  const strong = at(7), weak = at(-3);
+  assert.equal(fullSetup(by('lodrive').setup).params.loDbm, 7); states('lodrive', '+7 dBm'); states('lodrive', '−3 dBm');
+  states('lodrive', `${t(weak.loss)} dB`); states('lodrive', `${t(weak.loss - strong.loss)} dB`);
+  states('lodrive', `${t(weak.iip3)} dBm`); states('lodrive', `${t(strong.iip3)} dBm`);
+  // highside
+  const hs = run('highside', { loMHz: 5150, product: 'loMinusRf' });
+  assert.equal(hs.inverted, true); states('highside', '5150 MHz'); states('highside', `${hs.wantedMHz} MHz`); states('highside', '6 dB');
+  // lnb: the carrier through Ground down, and the whole chain's gain and noise figure.
+  const gd = run('lnb'), level = (id) => `${t(summarize(gd.nodes.find((n) => n.id === id)).carrier.dbm)} dBm`.replace('.0 ', ' ');
+  states('lnb', `${gd.params.rfMHz} MHz`); states('lnb', `${gd.params.loMHz} MHz`); states('lnb', `${gd.wantedMHz} MHz`);
+  for (const id of ['in', 'lna', 'mixer', 'ifAmp']) states('lnb', level(id));
+  states('lnb', `${t(gd.nodes.at(-1).gainDb)} dB`); states('lnb', `${t(gd.nodes.at(-1).nfDb)} dB`);
+  // imagefilter: the image with the filters in and out.
+  const fin = run('imagefilter'), fout = run('imagefilter', { filtersOn: false });
+  states('imagefilter', `${fin.imageMHz} MHz`); states('imagefilter', `${t(fin.params.imageDbm)} dBm`.replace('.0', ''));
+  states('imagefilter', `${t(summarize(fin.nodes.at(-1)).imageDbc)} dBc`); states('imagefilter', `${say(summarize(fout.nodes.at(-1)).imageDbc)} dBc`);
+  states('imagefilter', `${t(fout.nodes.at(-1).nfDb)} dB`);
+  assert.equal(fout.nodes.find((n) => n.id === 'imageFilter').bypassed, true);
+  // buc: Ground up's defaults.
+  const gu = run('buc'), hpa = summarize(gu.nodes.at(-1));
+  states('buc', `${gu.params.rfMHz} MHz`); states('buc', `${gu.params.loMHz} MHz`); states('buc', `${gu.wantedMHz} MHz`);
+  states('buc', `${say(hpa.carrier.dbm)} dBm`); states('buc', `${t(hpa.im3Dbc)} dBc`);
 });

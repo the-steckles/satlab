@@ -4,13 +4,14 @@ import { readFileSync } from 'node:fs';
 import { startFromSearch, TABS } from '../src/address.js';
 import { LESSONS } from '../src/lessons.js';
 
-// Learn cases that need more than step 1 (?lesson=3, ?lesson=lo, ?scene=bogus&lesson=3) are added in Task 4.
 const cases = [
   ['', 'learn', 'bench', 0], ['?lesson=carrier', 'learn', 'bench', 0], ['?lesson=99', 'learn', 'bench', 0], ['?lesson=nope', 'learn', 'bench', 0],
   ['?scene=satTx&lesson=3', 'scenes', 'satTx', 2], ['?scene=groundUp', 'scenes', 'groundUp', 0], ['?scene=bench&lesson=13', 'scenes', 'bench', 0],
   ['?scene=site&lesson=5&site=abc', 'site', 'bench', 4], ['?tab=scenes', 'scenes', 'bench', 0], ['?tab=learn&scene=satTx&lesson=1', 'learn', 'satTx', 0],
   ['?tab=site', 'site', 'bench', 0], ['?tab=bogus&scene=groundUp', 'scenes', 'groundUp', 0],
   ['?tab=site&lesson=3&site=abc', 'site', 'bench', 2],
+  ['?lesson=3', 'learn', 'bench', 2], ['?lesson=lo', 'learn', 'bench', 1], ['?scene=bogus&lesson=3', 'learn', 'bench', 2],
+  ['?tab=learn&scene=satTx&lesson=3', 'learn', 'satTx', 2], ['?lesson=16', 'learn', 'bench', 15], ['?lesson=buc', 'learn', 'bench', 15],
 ];
 test('every address opens the tab, scene and step the plan names', () => {
   assert.deepEqual(TABS, ['learn', 'scenes', 'site']);
