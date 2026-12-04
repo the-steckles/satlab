@@ -1,14 +1,21 @@
 import { LESSONS } from './lessons.js';
 import { amplifierBackoff, filterEdges, filterLossAtDb, filterSettings, loForProduct, noiseFloorDbm, noiseProfile, PRODUCTS, runScene, SCENES, summarize, sweep, wantedMHz } from './model.js';
 import { drawFilter, drawPlan, drawSlope, drawSpectrum, KINDS, M } from './plots.js';
-import { mountSuite, parseLesson, writeLesson } from '../../lib/suite.js';
+import { mountSuite, writeLesson } from '../../lib/suite.js';
+import { mountLearn } from '../../lib/learn.js';
 import { mountSite } from './site/ui.js';
-import { SITE_LESSONS } from './site/lessons.js';
+import { startFromSearch, TABS } from './address.js';
+import { fullSetup, learnView, shownRows, STEPS } from './steps.js';
 
 const $ = (id) => document.getElementById(id);
-// Each jump names the tone scene's section and the C-band site's, and goes to whichever is showing.
-const suite = mountSuite('mixers', { jumps: [[['lessonBox', 'siteLessonBox'], 'Lesson'], [['chainBox', 'siteChainBox'], 'Chain'], [['specBox', 'siteSpecBox'], 'Spectrum'], [['signalBox', 'siteCarrierBox'], 'Controls']] });
+const start = startFromSearch(location.search); // read before anything rewrites the address
+// Each jump names Learn's, the tone scene's and the C-band site's section, and goes to whichever is showing.
+const suite = mountSuite('mixers', { jumps: [[['learnBox', 'lessonBox', 'siteLessonBox'], 'Lesson'], [['chainBox', 'siteChainBox'], 'Chain'], [['specBox', 'siteSpecBox'], 'Spectrum'], [['signalBox', 'siteCarrierBox'], 'Controls']] });
 const S = { sceneId: 'bench', params: {}, saved: {}, filterId: null, nodeIndex: 1, span: 'all', view: null, refDbm: 0, rangeDb: 100, drag: null, rbw: 100000, lesson: 0, result: null, hoverX: null, slope: null, slopeKey: '', slopeTimer: 0, slopeMarks: { p1dB: true, p1dBTwoTone: true } };
+let tab = null, scenesSaved = null, siteLesson = start.tab === 'site' ? start.lesson : 0, learnSetup = null, learnStart = null;
+const seen = new Set(); // what the learner did in this Learn step
+let shown = new Set(); // the rows this Learn step shows
+const hoverOn = () => tab !== 'learn' || shown.has('hover');
 const NUMBERS = ['rfMHz', 'loMHz', 'spacingMHz'], RANGES = ['rfDbm', 'loDbm', 'imageDbm'], CHECKS = ['twoTone', 'unevenTones', 'imageOn', 'filtersOn', 'holdOutput'];
 const dbText = (v, unit = 'dB') => (v === null || v === undefined || !Number.isFinite(v) ? '–' : `${v.toFixed(1).replace('-', '−')} ${unit}`);
 
@@ -18,6 +25,7 @@ function syncControls() {
   for (const id of RANGES) { $(id).value = p[id]; $(`${id}Out`).textContent = dbText(p[id], 'dBm'); }
   for (const id of CHECKS) $(id).checked = !!p[id];
   $('mixerType').value = p.mixerType;
+  $('rbw').value = S.rbw;
   syncProducts(scene, p);
   $('rfName').textContent = scene.inputName;
   $('loSection').hidden = !!scene.noLo;
@@ -83,6 +91,10 @@ function renderChain() {
       b.dataset.row = i === 0 ? 'chain:input' : `chain:${S.result.scene.stages[i - 1].id}`;
       b.append(n.name, document.createElement('small'));
       b.addEventListener('click', () => {
+        if (tab === 'learn') {
+          seen.add(b.dataset.row);
+          if (i === S.result.nodes.length - 1) seen.add('chain:last');
+        }
         S.nodeIndex = i;
         const stage = S.result.scene.stages[i - 1];
         if (stage?.type === 'filter') S.filterId = stage.id;
@@ -189,6 +201,7 @@ function renderSpectrum() {
   for (const [id, v] of [['specCenter', view.centerHz / 1e6], ['specSpan', view.spanHz / 1e6], ['specRef', S.refDbm], ['specRange', S.rangeDb]]) {
     if (document.activeElement !== $(id)) $(id).value = mhzLabel(v);
   }
+  lesson.check(seen); // the view changes without a full render, so the step checks once the spectrum is drawn
 }
 
 function renderTable(node, s) {
@@ -282,9 +295,17 @@ function render() {
   renderSpectrum();
   renderFilter();
   renderTable(node, s);
-  renderLesson(node, s);
+  if (tab === 'learn') markRows(); else renderLesson(node, s);
   scheduleSlope();
   renderMeasures(node, s);
+  lesson.check(seen);
+}
+
+// Learn shows the rows its steps have introduced. A chip is named by its stage, and chain:last names the chain's output.
+function markRows() {
+  const chips = $('chain').children;
+  for (const el of document.querySelectorAll('[data-row]')) el.classList.toggle('shown', shown.has(el.dataset.row) || (el === chips[chips.length - 1] && shown.has('chain:last')));
+  S.slopeMarks = { p1dB: shown.has('mP1'), p1dBTwoTone: false };
 }
 
 // Lessons build on one another, so a step's settings are the defaults plus every step up to it.
@@ -308,23 +329,91 @@ function applyLesson(index) {
   render();
 }
 
-const site = mountSite({ suite, onLessonChange: (index) => { S.saved.site = index; } });
+const site = mountSite({ suite, onLessonChange: (index) => { siteLesson = index; } });
 
-function setScene(id, lesson = S.saved[id] ?? 0) {
+// The scene picker and the filter list follow the scene. Learn and Scenes both use this.
+function useScene(id) {
   document.body.dataset.scene = id;
   for (const b of $('scenes').children) {
     const on = b.dataset.scene === id;
     b.classList.toggle('active', on);
     b.setAttribute('aria-pressed', on);
   }
-  if (id === 'site') { site.enter(lesson); return; }
-  site.leave();
   S.sceneId = id;
   const filters = SCENES[id].stages.filter((x) => x.type === 'filter');
   S.filterId = filters[0].id;
   $('filterPick').replaceChildren(...filters.map((x) => new Option(x.name, x.id)));
+}
+
+function setScene(id, lesson = S.saved[id] ?? 0) {
+  useScene(id);
   applyLesson(lesson);
 }
+
+// ---- Tabs ---------------------------------------------------------------------
+// Scenes keeps its own state while the learner is away, so nothing done in Learn reaches Scenes, and the reverse.
+function leaveScenes() {
+  const { sceneId, params, filterId, nodeIndex, span, view, refDbm, rangeDb, rbw, lesson: at, saved } = S;
+  scenesSaved = structuredClone({ sceneId, params, filterId, nodeIndex, span, view, refDbm, rangeDb, rbw, lesson: at, saved });
+  suite.related(null, false);
+}
+
+function enterScenes() {
+  S.slopeMarks = { p1dB: true, p1dBTwoTone: true };
+  if (!scenesSaved) { setScene(start.scene, start.tab === 'scenes' ? start.lesson : 0); return; }
+  useScene(scenesSaved.sceneId);
+  Object.assign(S, structuredClone(scenesSaved), { hoverX: null });
+  writeLesson(S.lesson, { scene: S.sceneId });
+  render();
+}
+
+function show(t, at) {
+  if (t === tab) return;
+  if (tab === 'scenes') leaveScenes();
+  if (tab === 'site') site.leave();
+  suite.spotlight(); // the tab being entered marks its own
+  tab = t;
+  document.body.dataset.tab = t;
+  for (const x of TABS) $(`tab-${x}`).setAttribute('aria-pressed', String(x === t));
+  if (t === 'learn') lesson.open(at ?? lesson.i);
+  else if (t === 'site') site.enter(siteLesson);
+  else enterScenes();
+}
+
+// ---- Learn --------------------------------------------------------------------
+const nodeOf = (scene, node) => (node === 'input' ? 0 : SCENES[scene].stages.findIndex((x) => x.id === node) + 1);
+const viewNow = (begin = null) => learnView({ result: S.result, nodeIndex: S.nodeIndex, view: S.view, slope: S.slope }, begin);
+
+function applySetup(setup) {
+  const full = fullSetup(setup);
+  learnSetup = setup;
+  useScene(full.scene);
+  S.params = structuredClone(full.params);
+  S.nodeIndex = nodeOf(full.scene, full.node);
+  S.rbw = 100000; S.hoverX = null; S.view = null; S.span = 'all';
+  render();
+  if (typeof full.span === 'object') S.view = { centerHz: full.span.centerMHz * 1e6, spanHz: full.span.spanMHz * 1e6, side: sideOf(S.nodeIndex) };
+  else presetView(full.span);
+  autoLevel();
+  renderSpectrum();
+}
+
+const lesson = mountLearn({
+  steps: STEPS, text: suite.text,
+  active: () => tab === 'learn',
+  apply: applySetup,
+  snapshot: () => learnSetup,
+  restore: applySetup,
+  begin: (l) => {
+    seen.clear();
+    shown = shownRows(STEPS, STEPS.indexOf(l));
+    markRows();
+    paintSlope(); // the setup drew the slope before this step's markers were known
+    learnStart = viewNow();
+  },
+  view: () => viewNow(learnStart),
+  openTab: show,
+});
 
 function wire() {
   $('scenes').append(...Object.entries(SCENES).map(([id, scene]) => {
@@ -334,11 +423,7 @@ function wire() {
     b.addEventListener('click', () => setScene(id));
     return b;
   }));
-  const siteButton = document.createElement('button');
-  siteButton.dataset.scene = 'site';
-  siteButton.textContent = 'C-band site';
-  siteButton.addEventListener('click', () => setScene('site'));
-  $('scenes').append(siteButton);
+  for (const t of TABS) $(`tab-${t}`).addEventListener('click', () => show(t));
   $('legend').append(...Object.entries(KINDS).map(([kind, k]) => {
     const span = document.createElement('span'), i = document.createElement('i');
     span.dataset.row = `legend:${kind}`;
@@ -366,6 +451,7 @@ function wire() {
   for (const id of RANGES) $(id).addEventListener('input', (e) => { S.params[id] = +e.target.value; render(); });
   for (const id of CHECKS) $(id).addEventListener('change', (e) => {
     S.params[id] = e.target.checked;
+    if (id === 'filtersOn' && tab === 'learn') seen.add(`filters:${e.target.checked ? 'on' : 'off'}`);
     if (id === 'twoTone' && e.target.checked && S.params.spacingMHz / 2 >= S.params.rfMHz) S.params.spacingMHz = S.params.rfMHz;
     render();
   });
@@ -414,13 +500,15 @@ function wire() {
   $('lessonNext').addEventListener('click', () => applyLesson(S.lesson + 1));
   const canvas = $('spectrum');
   const plotWidth = () => canvas.getBoundingClientRect().width - M.l - M.r;
+  // Learn shows no product labels under the pointer until a step introduces them.
+  const hoverAt = (e) => (hoverOn() ? e.clientX - canvas.getBoundingClientRect().left : null);
   canvas.addEventListener('pointerdown', (e) => {
     S.drag = { x: e.clientX, centerHz: currentView().centerHz, moved: false };
-    S.hoverX = e.clientX - canvas.getBoundingClientRect().left;
+    S.hoverX = hoverAt(e);
     renderSpectrum();
   });
   canvas.addEventListener('pointermove', (e) => {
-    S.hoverX = e.clientX - canvas.getBoundingClientRect().left;
+    S.hoverX = hoverAt(e);
     const dx = S.drag && e.buttons ? e.clientX - S.drag.x : 0;
     if (S.drag && Math.abs(dx) > 4) S.drag.moved = true; // A small wobble is still a tap for the marker.
     if (S.drag?.moved) {
@@ -439,14 +527,10 @@ function wire() {
     setView(at + (view.centerHz - at) * (span / view.spanHz), span);
   }, { passive: false });
   window.addEventListener('resize', () => {
-    if (document.body.dataset.scene === 'site') return; // the tone plots are hidden and may never have run
+    if (document.body.dataset.tab === 'site') return; // the tone plots are hidden and may never have run
     renderPlan(); renderSpectrum(); renderFilter(); paintSlope(); });
 }
 
 wire();
-const query = new URLSearchParams(location.search).get('scene');
-if (query === 'site') setScene('site', parseLesson(location.search, SITE_LESSONS.length));
-else {
-  const startScene = Object.hasOwn(SCENES, query ?? '') ? query : 'bench';
-  setScene(startScene, parseLesson(location.search, LESSONS[startScene].length));
-}
+// Learn opens only when the address asks for Learn, so a shared site link keeps its &site= until the site reads it.
+show(start.tab, start.lesson);
