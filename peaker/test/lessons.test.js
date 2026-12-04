@@ -292,7 +292,7 @@ test('the texts of steps 8 to 14 say what the spec and the rulings ask', () => {
   for (const c of ['Auto-peak pattern', 'How it works', 'Spiral search', 'Refine', 'Peaked']) assert.match(t('autopeak', 'what'), new RegExp(c));
   assert.match(t('inclined', 'what'), /now Galaxy 13/);
   assert.match(t('inclined', 'what'), /already 600×/);
-  assert.match(t('inclined', 'what'), /long, very thin figure-8 across the sky each day, which shows as a line on the Daily satellite motion plot/);
+  assert.match(t('inclined', 'what'), /long, thin figure-8 across the sky each day, which shows as a line on the Daily satellite motion plot/);
   assert.match(t('inclined', 'what'), /note under/);
   assert.match(t('inclined', 'do'), /Fixed dish would read/);
   assert.doesNotMatch(t('inclined', 'do'), /set Simulation speed/i);
@@ -523,7 +523,7 @@ test('the clarity round 1 texts say what the picks ask', async () => {
   assert.match(t('autopeak', 'do'), /^Simulation speed, in the Pointing box, is set to Real time here, so you can watch each stage\./);
   assert.match(trackingAdvice(1.95, 0.69), /mostly north and south, which the plot shows as a slanted line unless the satellite is due south\./);
   assert.match(t('inclined', 'what'), /names program track and step-track, which the next two steps teach\./);
-  assert.match(t('steptrack', 'what'), /The dish starts peaked on Galaxy 13, and Program track holds the dish there until you take over with Step-track\./);
+  assert.match(t('steptrack', 'what'), /The dish starts peaked on Galaxy 13, and Program track holds the dish there until you take over\./);
   assert.match(t('steptrack', 'what'), /Track interval[^.]*start of one cycle to the start of the next[^]*Time per point[^.]*each point/);
   assert.doesNotMatch(t('steptrack', 'do'), /spans/);
 });
@@ -638,7 +638,7 @@ test('the clarity round 4 texts say what the picks ask', () => {
   assert.match(t('steptrack', 'do'), /Window, above the plot, counts seconds on screen, so at 600× the 30 s window holds 300 lab minutes\./);
   assert.match(t('steptrack', 'do'), /The line under the status line reads Running az\/el cycle… at 600×\. At this speed that line never shows the wait between cycles, so watch the strip instead\.$/);
   assert.match(t('steptrack', 'do'), /Step-track holds a little over half the time, so the strip is mostly green\./);
-  assert.match(t('mainlobe', 'do'), /Past the dip, Lobe check can read side lobe or far off for two or three presses as Beacon level climbs\. Keep going while Beacon level rises\./);
+  assert.match(t('mainlobe', 'do'), /Past the dip, Lobe check can read side lobe or far off for two or three presses\. Keep going while Beacon level rises\./);
   assert.match(t('autopeak', 'what'), /three stage labels, which light up in turn/);
   assert.doesNotMatch(t('autopeak', 'what'), /stage buttons/);
   assert.match(t('beacon', 'do'), /set Center \(MHz\) to 11701 and press Enter\./);
@@ -666,7 +666,12 @@ test('the clarity round 5 texts say what the picks ask, and only what the screen
   assert.equal(t('sidelobe', 'what').match(/Antenna pattern plot/g).length, 1, 'the plot is described once');
   assert.doesNotMatch(t('sidelobe', 'what'), /rings/);
   assert.match(t('inclined', 'what'), /moves up to 1\.95° either side of its average position/);
-  assert.match(html.match(/id="nFixed"[^>]*>(.*?)</)[1], /^Fixed dish would read is the level a dish left still at your last peak, or where the dish started if the dish has not been peaked, would read now\. That level shows what tracking saves\.$/);
+  // Before any peak the readout says "no peak yet" (main.js), so the note claims nothing about an unpeaked dish.
+  assert.match(html.match(/id="nFixed"[^>]*>(.*?)</)[1], /^Fixed dish would read is the level a dish left still at your last peak would read now\. That level shows what tracking saves\.$/);
+  assert.match(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), /S\.fixedDb === null \? 'no peak yet'/);
+  assert.match(t('inclined', 'what'), /either side of its average position, as seen from Denver\./);
+  assert.match(t('mainlobe', 'do'), /Beacon level first dips deeply/);
+  assert.match(t('steptrack', 'after'), /The Pointing tab has the full page, with any satellite and station\./);
   assert.match(t('steptrack', 'do'), /The dashed orange line on the Beacon lane is Fixed dish would read\./);
   assert.match(t('gain', 'what'), /reads 11701\.000 MHz V \(Conus\)/);
   assert.match(t('gain', 'do'), /read both again \(scroll back up for Beacon level\)/);
@@ -675,7 +680,7 @@ test('the clarity round 5 texts say what the picks ask, and only what the screen
   assert.match(t('program', 'do'), /^Tick Program track \(follow orbit\), under Go to a side lobe/);
   for (const id of ['mainlobe', 'inclined', 'steptrack']) {
     const s = by(id), n = s.what.length + s.do.length + s.after.length;
-    assert.ok(n <= { mainlobe: 1229, inclined: 1358, steptrack: 1374 }[id], `${id} grew to ${n}`);
+    assert.ok(n <= { mainlobe: 1228, inclined: 1353, steptrack: 1364 }[id], `${id} grew to ${n}`);
   }
   // What the screen shows: the history's dashed Fixed line is orange (C.hold), the Beacon list text, the label, and the motion grid.
   const display = readFileSync(new URL('../src/display.js', import.meta.url), 'utf8');
