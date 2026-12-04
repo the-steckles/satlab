@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { mulberry32 } from '../src/engine.js';
 import { DC_BLOCK_LOSS_DB } from '../src/settings.js';
-import { CHAIN, TEST_POINTS, PICKS, CASES, expectedLevels, makeCase, connect, checkAnswer, freshSweep, meterVolts, pointLabel, readingProblem, hpaOutputDbm, checkHpa, levelPlotPoints, INPUT_NOTE } from '../src/station.js';
+import { addReading, CHAIN, TEST_POINTS, PICKS, CASES, expectedLevels, makeCase, connect, checkAnswer, freshSweep, meterVolts, pointLabel, readingProblem, hpaOutputDbm, checkHpa, levelPlotPoints, INPUT_NOTE } from '../src/station.js';
 
 const base = (extra = {}) => ({ id: 0, faults: [], lnaType: 'separate', showExpected: true, seed: 1, ...extra });
 const level = (c, id, t = 0) => connect(c, id, { dcBlock: true }, t).input.signals[0].dbm + 0.5;
@@ -142,7 +142,7 @@ test('readingProblem refuses overload, buried tones and off-frequency peaks', ()
   // each warning names its own cure, so a learner at the strong sample port knows to raise the Ref Level
   assert.equal(readingProblem({ ...ok, overload: true }), 'IF OVERLOAD: raise the Ref Level until the warning clears (raising the Ref Level raises the attenuation).');
   assert.equal(readingProblem({ ...ok, uncal: true }), 'MEAS UNCAL: set Sweep Time back to Auto.');
-  const lost = 'Tone not found above the noise floor: narrow the span or RBW.';
+  const lost = 'Tone not found above the noise floor: narrow the Span or Res BW.';
   assert.equal(readingProblem({ ...ok, toneDbm: -71 }), lost);
   assert.equal(readingProblem({ ...ok, peakHz: 1e9 + 2.5e3 }), lost);
   assert.equal(readingProblem({ ...ok, peakHz: 1e9 - 2e3 }), null);
@@ -332,10 +332,10 @@ test('third clarity round: case texts', () => {
   const t = (id) => CASES.find((c) => c.id === id).text;
   assert.match(t(1), /starts from preset, with no Ref Lvl Offset/);
   assert.match(t(1), /about 300 Hz or less/);
-  assert.match(t(2), /When the HPA is healthy/);
+  assert.match(t(2), /Points near the HPA can overload the analyzer at preset/); // round 5 replaced "When the HPA is healthy"
   assert.match(t(2), /set the Ref Lvl Offset back to 0 dB and the Ref Level back to 0 dBm/);
   assert.match(t(3), /Set the Span first/);
-  assert.match(t(3), /Hover over or tap each part/);
+  assert.match(t(3), /Hover over or tap a part to see the part’s specs and frequencies/);
   assert.match(t(4), /LNA output, the Rx cable far end or the downconverter input/);
   for (const id of [4, 5, 6]) assert.match(t(id), /as in case 3/, `case ${id}`);
 });
@@ -355,4 +355,29 @@ test('fourth clarity round: open-line and input-port notes, case and how-to text
   assert.ok(html.includes('A DC block passes the signal and stops DC, at a cost of ' + DC_BLOCK_LOSS_DB + ' dB'));
   assert.match(html, /press TRACE, the Trace 1 softkey, then Average/);
   assert.match(html, /Extra means a report that matches no event/);
+});
+
+test('a reading log row keeps min and max, and starts again on a new offset or Res BW', () => {
+  const log = [];
+  addReading(log, { id: 'lci:out', dbm: -91.9, off: 0, rbwHz: 10e3 });
+  addReading(log, { id: 'lci:out', dbm: -90.5, off: 0, rbwHz: 10e3 });
+  assert.deepEqual([log[0].min, log[0].max], [-91.9, -90.5]);
+  addReading(log, { id: 'lci:out', dbm: -98.6, off: 0, rbwHz: 300 });
+  assert.deepEqual([log.length, log[0].min, log[0].max], [1, -98.6, -98.6], 'a narrower Res BW starts the row again');
+  addReading(log, { id: 'cpl:out', dbm: 46, off: 40, rbwHz: 300 });
+  assert.equal(log.length, 2);
+});
+
+test('fifth clarity round: case, how-to and Watch text', () => {
+  const t = (id) => CASES.find((c) => c.id === id).text;
+  assert.match(t(2), /The box has its own check, separate from Case solved/);
+  assert.match(t(2), /Points near the HPA can overload the analyzer at preset/);
+  assert.match(t(3), /^The level keeps jumping\. From this case on, connecting no longer tunes/);
+  assert.match(t(4), /inject coupler’s −30 dB port/);
+  assert.match(t(6), /compare how much each part changes the level/);
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /the transmit \(Tx\) path on the top row and the receive \(Rx\) path on the bottom row/);
+  assert.match(html, /Unlike in Learn, average Trace 1 too/);
+  assert.match(html, /Right event, wrong carrier means the time and type match but the carrier does not/);
+  assert.doesNotMatch(html, /Avg 20\/20 again/);
 });

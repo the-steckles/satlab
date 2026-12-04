@@ -1,7 +1,7 @@
 import { mulberry32 } from './engine.js';
 import { DEFAULTS, FREQ_MIN_HZ, FREQ_MAX_HZ, DC_BLOCK_LOSS_DB, POINTS, displayDbm } from './settings.js';
 import { freqOf } from './markers.js';
-import { CHAIN, TEST_POINTS, PICKS, CASES, expectedLevels, makeCase, connect, checkAnswer, freshSweep, pointLabel, meterVolts, readingProblem, hpaOutputDbm, checkHpa, levelPlotPoints, isInputPort, INPUT_NOTE } from './station.js';
+import { addReading, CHAIN, TEST_POINTS, PICKS, CASES, expectedLevels, makeCase, connect, checkAnswer, freshSweep, pointLabel, meterVolts, readingProblem, hpaOutputDbm, checkHpa, levelPlotPoints, isInputPort, INPUT_NOTE } from './station.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const $ = (id) => document.getElementById(id);
@@ -163,7 +163,7 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
     // Scale to the levels being compared (logged points and their expected levels): the +46 dBm HPA points would squash the rest.
     const inView = measured.length ? measured.flatMap((m) => [m.min, m.max, ...(exp.has(m.id) ? [exp.get(m.id)] : [])])
       : expected.filter((e) => !TEST_POINTS.find((q) => q.id === e.id).danger).map((e) => e.dbm);
-    svg('text', { x: L, y: H - 3, class: 'cap' }, p).textContent = inView.length ? 'dBm · line expected, dots logged' : 'Log readings to plot them';
+    svg('text', { x: L, y: H - 3, class: 'cap' }, p).textContent = inView.length ? 'dBm without offset · line expected, dots logged' : 'Log readings to plot them';
     if (!inView.length) return;
     const hi = Math.ceil((Math.max(...inView) + 2) / 10) * 10, lo = Math.min(Math.floor((Math.min(...inView) - 2) / 10) * 10, hi - 30);
     const x = (id) => L + TEST_POINTS.findIndex((q) => q.id === id) * (W - L - 8) / (TEST_POINTS.length - 1);
@@ -312,11 +312,8 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
     });
     if (problem) return msg(offScreen(s) && problem.startsWith('Tone') ? 'Tune the analyzer to the frequency you expect here.' : problem);
     msg('');
-    const dbm = displayDbm(v, s), off = s.refOffsetDb, r = state.log.find((x) => x.id === st.point);
-    // A new offset starts the row again, so min and max never mix offsets.
-    if (r && r.off === off) { r.min = Math.min(r.min, dbm); r.max = Math.max(r.max, dbm); }
-    else if (r) Object.assign(r, { min: dbm, max: dbm, off });
-    else state.log.push({ id: st.point, min: dbm, max: dbm, off });
+    const dbm = displayDbm(v, s), off = s.refOffsetDb;
+    addReading(state.log, { id: st.point, dbm, off, rbwHz: state.c.rbwHz });
     renderLog();
   }
 
