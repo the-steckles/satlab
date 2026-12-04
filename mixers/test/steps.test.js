@@ -17,6 +17,7 @@ function arrive(step, change = {}, node) {
   return learnView(at({ ...f.params, ...change }, node ?? f.node), learnView(at(f.params, f.node)));
 }
 const passes = (id, change, node) => by(id).done(arrive(by(id), change, node), new Set());
+const t = (v) => v.toFixed(1).replace('-', '−');
 
 test('fullSetup sets every parameter of the scene, so no step inherits one', () => {
   for (const s of STEPS) {
@@ -124,11 +125,11 @@ test('step 3 passes on a lower LO too', () => {
   assert.equal(passes('sumdiff', { loMHz: 2850 }), false);
   assert.equal(passes('sumdiff', { loMHz: 2899 }), false);
 });
-test('step 4 passes on a 10 dB move at or below 0 dBm', () => {
+test('step 4 passes on a fall of 10 dB or more, not on a rise', () => {
   assert.equal(passes('loss', { rfDbm: -20 }), true);
-  assert.equal(passes('loss', { rfDbm: 0 }), true);
+  assert.equal(passes('loss', { rfDbm: -30 }), true);
   assert.equal(passes('loss', { rfDbm: -15 }), false);
-  assert.equal(passes('loss', { rfDbm: 5 }), false);
+  assert.equal(passes('loss', { rfDbm: 0 }), false);
 });
 test('step 5 passes with the filters in and F1 − LO kept', () => {
   assert.equal(passes('filter', { filtersOn: true }), true);
@@ -143,19 +144,22 @@ test('step 6 passes on a high-side LO', () => {
   const r = runScene('bench', { ...fullSetup(by('if').setup).params, loMHz: 5000, product: 'loMinusRf' });
   assert.equal(r.wantedMHz, 1050); assert.equal(by('if').done({ wantedMHz: r.wantedMHz }, new Set()), true);
 });
-test('step 7 passes once the image is within 10 dB of the carrier', () => {
+test('step 7 passes once the image reaches 0 dBc, not one slider step short', () => {
   assert.equal(passes('image', { imageOn: true, imageDbm: -10 }), true);
-  assert.equal(passes('image', { imageOn: true, imageDbm: -20 }), false);
+  assert.equal(passes('image', { imageOn: true, imageDbm: -9.5 }), true);
+  assert.equal(passes('image', { imageOn: true, imageDbm: -10.5 }), false);
+  assert.equal(passes('image', { imageOn: true, imageDbm: -15 }), false);
+  assert.equal(passes('image', { imageOn: true, imageDbm: -19.5 }), false);
   assert.equal(passes('image', { imageOn: false, imageDbm: -10 }), false);
 });
 test('step 8 passes through Single-balanced, not on Single-balanced alone', () => {
   const balanced = arrive(by('leakage'), { mixerType: 'balanced' });
   assert.equal(t(balanced.loLineDbm), '−18.0');
   assert.equal(by('leakage').done(balanced, new Set()), false);
-  // The check reads the screen against the arrival, so Double-balanced passes whether or not Single-balanced came first.
+  // done reads only the current view against the arrival, so this Double-balanced view passes the same after Single-balanced.
   const double = arrive(by('leakage'), { mixerType: 'double' });
   assert.equal(t(double.loLineDbm), '−33.0');
-  assert.equal(by('leakage').done(double, new Set(['chain:mixer'])), true);
+  assert.equal(by('leakage').done(double, new Set()), true);
 });
 test('steps 2 to 8 show the rows and carry the tags from the plan table', () => {
   assert.deepEqual(STEPS.slice(1, 8).map((s) => [s.id, s.show, s.introduces, s.uses]), [
@@ -171,8 +175,7 @@ test('steps 2 to 8 show the rows and carry the tags from the plan table', () => 
   assert.equal(shownRows(STEPS, 2).has('hover'), true);
 });
 
-const t = (v) => v.toFixed(1).replace('-', '−');
-const bench = (id, change = {}) => runScene('bench', { ...fullSetup(by(id).setup).params, ...change });
+const bench =(id, change = {}) => runScene('bench', { ...fullSetup(by(id).setup).params, ...change });
 const textOf = (id) => ['what', 'do', 'after'].map((p) => by(id)[p]).join(' ');
 const states = (id, n) => { assert.ok(PINNED[id].includes(n), `${id} pins ${n}`); assert.ok(textOf(id).includes(n), `${id} says ${n}`); };
 test('the numbers steps 2 to 8 state come from the model', () => {
