@@ -803,6 +803,7 @@ function wire() {
   $('nextGroup').addEventListener('click', () => review(nextGroup(S.run.records, S.reviewIndex)));
   $('reviewSlider').addEventListener('input', (e) => review(+e.target.value));
   $('ctlSteps').addEventListener('click', (e) => {
+    if (tab === 'learn') return; // review pauses the lab, and Learn hides the Resume button
     const chip = e.target.closest('button')?.dataset.chip;
     if (chip === undefined || !S.run?.records.length) return;
     const from = S.paused ? S.reviewIndex : S.run.records.length - 1;
@@ -947,6 +948,9 @@ function restoreState(p) {
 function enterPointing() {
   restoreState(pointing);
   if (pointingStarted) return;
+  // Until the catalog opens a satellite, show an empty lab instead of Learn's last frame.
+  for (const id of ['rNorad', 'rOrbit', 'rEpoch', 'level', 'rCn', 'rExpected', 'rFixed', 'rLobe', 'rAz', 'rEl', 'rPredAz', 'rPredEl', 'rGain', 'rBw', 'rRange', 'rDoppler', 'dockLevel', 'dockAz', 'dockEl']) $(id).textContent = '–';
+  for (const id of ['spectrum', 'waterfall', 'explainPlot', 'history', 'motionPlot', 'patternPlot']) $(id).getContext('2d').clearRect(0, 0, $(id).width, $(id).height);
   catalog.then((ok) => {
     if (tab !== 'pointing' || pointingStarted) return;
     if (!ok) { $('banner').style.display = 'block'; $('bannerText').textContent = catalogError; $('jumpPass').hidden = true; return; }

@@ -279,6 +279,18 @@ test('the texts of steps 8 to 14 say what the spec and the rulings ask', () => {
   assert.match(t('steptrack', 'after'), /Open the Pointing tab/);
 });
 
+test('the texts name controls as the page does and say only what the screen shows', () => {
+  const t = (id, part) => by(id)[part];
+  assert.equal(t('geo', 'title'), 'Galaxy 16 stays still in the sky');
+  for (const s of STEPS) for (const part of ['what', 'do', 'after']) assert.doesNotMatch(s[part], /Step size/, `${s.id}.${part}`);
+  assert.match(t('angles', 'do'), /set the Step list to 2\.00°/);
+  for (const id of ['angles', 'beam', 'peak', 'mainlobe']) assert.match(t(id, 'do'), /Step list, under the Hold to move and Step buttons/, id);
+  assert.match(t('autopeak', 'do'), /Simulation speed, in the Pointing box,/);
+  assert.match(t('autopeak', 'after'), /the strongest point the search found/);
+  assert.match(t('inclined', 'after'), /falls about 3\.5 dB/);
+  assert.match(html.match(/id="nLobe"[^>]*>(.*?)</)[1], /no signal/);
+});
+
 // Every number the texts of steps 8 to 14 state, checked against the model at the Learn start.
 test('the numbers in steps 8 to 14 match the model', async () => {
   const { beamwidthDeg, firstSideLobe, gainDbi, offAxisDeg, peakGainDbi } = await import('../src/antenna.js');
