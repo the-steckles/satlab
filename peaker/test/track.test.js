@@ -227,11 +227,11 @@ test('experiment 3 needs a Step jog or an Auto-peak since it began, and a still 
   assert.equal(guideProgress(2, { ...r, levelDbm: -115.5 }), 2);
 });
 
-test('experiment 4 needs Step-track started since it began and holding on the peak', () => {
-  const r = { cnDb: 30, levelDbm: -114.5, expectedDbm: -114, seen: new Set(['stepTrack']), holding: true };
+test('experiment 4 needs Step-track holding on the peak', () => {
+  const r = { cnDb: 30, levelDbm: -114.5, expectedDbm: -114, seen: new Set(), holding: true };
+  // A Step-track run started before experiment 4 counts: pressing Step-track again would stop it.
   assert.equal(guideProgress(3, r), 4);
   assert.equal(guideProgress(3, { ...r, holding: false }), 3, 'measuring is not holding');
-  assert.equal(guideProgress(3, { ...r, seen: new Set() }), 3);
   assert.equal(guideProgress(3, { ...r, levelDbm: -116 }), 3, 'holding a side lobe');
 });
 

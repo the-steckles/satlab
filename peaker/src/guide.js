@@ -14,7 +14,8 @@ const CHECKS = [
   (r) => r.cnDb >= 6,
   (r) => r.stillS >= 2 && ['main lobe', 'main lobe, off peak'].includes(lobeCheck(r.levelDbm, r.expectedDbm, r.cnDb)),
   (r) => (r.seen.has('step') || r.seen.has('peaked')) && r.stillS > 0 && r.levelDbm >= r.expectedDbm - 1,
-  (r) => r.seen.has('stepTrack') && r.holding && r.levelDbm >= r.expectedDbm - 1,
+  // A run started before experiment 4 counts, because a second press would stop Step-track.
+  (r) => r.holding && r.levelDbm >= r.expectedDbm - 1,
   // Program track alone proves nothing until the learner has seen what it prevents.
   (r) => r.seen.has('peaked') && r.program && r.fixedLossDb >= 1 && r.levelDbm >= r.expectedDbm - 1,
 ];

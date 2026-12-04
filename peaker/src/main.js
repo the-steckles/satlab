@@ -348,7 +348,6 @@ function startControl(kind) {
   S.ctl = kind === 'peak' ? createAutoPeak({ ...base, radiusDeg: Math.min(MAX_MISPOINT_DEG * 1.25, S.beamwidth * 5), dwell: 1, pattern: S.scanPattern }) : createStepTrack({ ...base, dwell: dwellSweeps(), intervalS: S.trackIntervalS });
   S.ctlKind = kind;
   S.ctlWallMs = performance.now(); // Learn's step 14 waits for screen time, not lab time
-  if (kind === 'track') see('stepTrack');
   // Only a real peak is a fair reference for what a fixed dish would have kept.
   if (kind === 'track' && S.frameData && 10 * Math.log10(S.trackEma) >= S.frameData.expected - 1) S.fixedRef = { az: S.az, el: S.el };
   S.run = S.ctl.run;
@@ -559,7 +558,8 @@ function updateControlStatus(l) {
       S.target = { az: wrap360(t.az + S.frame.az), el: clamp(t.el + S.frame.el, 0, 90) };
       const { fits } = S.ctl.explain.scan;
       const clean = fitsSettled(fits) && fits.el.center >= expectedDbm(l) - 8;
-      if (clean) { S.fixedRef = { az: wrap360(t.az + S.frame.az), el: clamp(t.el + S.frame.el, 0, 90) }; see('peaked'); }
+      // fixedDb still holds this tick's reading from the old reference, which would credit experiment 5 at once.
+      if (clean) { S.fixedRef = { az: wrap360(t.az + S.frame.az), el: clamp(t.el + S.frame.el, 0, 90) }; S.fixedDb = null; see('peaked'); }
       stopControl(clean ? 'Peaked.' : 'Stopped without a clean peak. The level is low or the fit did not settle.');
       $('status').className = clean ? 'ok' : 'warn';
     } else if (S.ctl.phase === 'notfound') {
