@@ -743,22 +743,34 @@ test('the Pointing round 5 texts say what the picks ask', async () => {
   assert.match(GUIDE[1].text, /finish the search first: Azimuth to Predicted Az, then Elevation to Predicted El\./);
   assert.match(GUIDE[2].text, /\(0\.50° if 3 dB beamwidth is over 2°, smaller on a very narrow beam\)/);
   assert.match(GUIDE[2].text, /Then peak it: step back the way Beacon level rises, and stop when Beacon level is within 1 dB of Expected on-axis\./);
-  assert.doesNotMatch(GUIDE[2].text, /other axis/);
+  assert.match(GUIDE[2].text, /If Beacon level stops rising before that, do the same with ▲ or ▼\./); // an azimuth-only peak can stall short of 1 dB
   assert.match(GUIDE[4].text, /choose GALAXY 13 \(HORIZONS-1\)\./);
   // The review note sits with the review bar, which Learn hides.
   assert.equal(note('nReview'), "Pause freezes the lab so you can step back through a controller's readings with ◀ and ▶. Choosing a stage label also pauses. The arrow buttons don't move the dish until you press Resume.");
   assert.match(html, /id="nReview" data-row="review"/);
   assert.ok(NEVER_IN_LEARN.includes('review'));
   assert.equal(note('nElements'), 'Elements is the time of the orbit data that Predicted Az and Predicted El come from. On a real station, older orbit data predicts the satellite less well. This lab treats the orbit data as exact.');
-  // The 0.50° rule: on a beam over 2°, a few presses pass 1 dB down while still on the main lobe, and one step back is within 1 dB.
-  const { beamwidthDeg, gainDbi, peakGainDbi } = await import('../src/antenna.js');
-  for (const [d, f] of [[1.8, 4e9], [1.2, 4e9], [1.2, 3.7e9]]) {
-    const bw = beamwidthDeg(d, f), loss = (off) => peakGainDbi(d, f) - gainDbi(off, d, f);
-    assert.ok(bw > 2, `${d} m at ${f / 1e9} GHz: ${bw.toFixed(2)}°`);
-    let k = 1;
-    while (loss(0.5 * k) <= 1 && k < 100) k++;
-    assert.ok(k <= 6 && loss(0.5 * k) < 3 && loss(0.5 * (k - 1)) <= 1, `${bw.toFixed(2)}° beam: ${k} presses, ${loss(0.5 * k).toFixed(2)} dB`);
+  // The Step list advice on a grid of the dishes (0.3 to 35 m) and bands the page allows: 0.50° over a 2° beam, else 0.10°, smaller on a very
+  // narrow beam. Works means: within 12 presses Beacon level passes 1 dB down while Lobe check still reads main lobe (under 8 dB), so one
+  // press back is within 1 dB.
+  const { beamwidthDeg, gainDbi, isModelReliable, peakGainDbi } = await import('../src/antenna.js');
+  const { BANDS } = await import('../src/frequencies.js');
+  const works = (loss, s) => { let k = 1; while (loss(s * k) <= 1 && k < 100) k++; return k <= 12 && loss(s * k) < 8; };
+  const fails = [];
+  for (const { gen } of Object.values(BANDS)) for (const mhz of gen) for (const d of [0.3, 0.45, 0.6, 0.9, 1.2, 1.8, 2.4, 3.7, 4.5, 6, 9, 13, 18, 26, 35]) {
+    const f = mhz * 1e6, bw = beamwidthDeg(d, f), loss = (off) => peakGainDbi(d, f) - gainDbi(off, d, f);
+    const step = bw > 2 ? 0.5 : 0.1;
+    if (works(loss, step)) continue;
+    // "smaller on a very narrow beam": a smaller Step list choice works there.
+    if (bw < 0.4 && [0.05, 0.01].some((s) => works(loss, s))) continue;
+    fails.push(bw);
+    assert.ok(!isModelReliable(d, f), `${d} m at ${mhz} MHz fails, and the page does not warn`);
   }
+  // The advice holds up to about a 20° beam, which includes a 0.3 m dish in the C band. It fails only on wider beams (small VHF, UHF, L and
+  // S dishes, which the page already flags as unreliable), where 0.50° needs more than 12 presses.
+  const c03 = beamwidthDeg(0.3, 3.7e9);
+  assert.ok(c03 > 15 && c03 < 20 && works((off) => peakGainDbi(0.3, 3.7e9) - gainDbi(off, 0.3, 3.7e9), 0.5), `0.3 m C band: ${c03.toFixed(1)}°`);
+  assert.ok(fails.length > 0 && Math.min(...fails) > 20, `fails at ${fails.map((b) => b.toFixed(1)).join(', ')}°`);
   const { describeController } = await import('../src/explain.js');
   assert.match(describeController({ kind: 'peak', pattern: 'spiral', phase: 'refine', scan: { axis: 'az', point: 0 }, pass: 1 }).text, /shaped almost like a smooth curve with one top \(a parabola\)/);
 });
