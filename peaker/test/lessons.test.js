@@ -156,7 +156,7 @@ test('the numbers in steps 2 to 7 match the model', async () => {
   const has = (id, part, s) => assert.ok(by(id)[part].includes(s), `${id}.${part} lacks "${s}"`);
 
   let move = 0; for (let t = 0; t <= 7200; t += 60) move = Math.max(move, offAxisDeg(l.az, l.el, at(t).az, at(t).el));
-  assert.ok(move < 0.03); has('geo', 'after', 'less than 0.03°');
+  assert.ok(move < 0.03); has('geo', 'after', 'The dot moved far less than one 0.2° grid square.');
   // jog() turns a sky step into azimuth at the dish's elevation, and step 3's dish starts at the mispoint.
   near(2 / Math.cos((offsetPoint(l, LEARN_MISPOINT).el * Math.PI) / 180), 2.9, 0.05); has('angles', 'after', 'about 2.9°');
   near(l.az, 171, 0.5); near(l.el, 44, 0.5); has('angles', 'after', 'about 171° azimuth and 44° elevation');
@@ -524,7 +524,7 @@ test('the clarity round 1 texts say what the picks ask', async () => {
   assert.match(trackingAdvice(1.95, 0.69), /mostly north and south, which the plot shows as a slanted line unless the satellite is due south\./);
   assert.match(t('inclined', 'what'), /names program track and step-track, which the next two steps teach\./);
   assert.match(t('steptrack', 'what'), /The dish starts peaked on Galaxy 13, and Program track holds the dish there until you take over with Step-track\./);
-  assert.match(t('steptrack', 'what'), /Track interval[^.]*time between cycles[^]*Time per point[^.]*each point/);
+  assert.match(t('steptrack', 'what'), /Track interval[^.]*start of one cycle to the start of the next[^]*Time per point[^.]*each point/);
   assert.doesNotMatch(t('steptrack', 'do'), /spans/);
 });
 
@@ -556,7 +556,7 @@ test('the clarity round 3 texts say what the picks ask', () => {
   const t = (id, part) => by(id)[part];
   assert.match(t('program', 'what'), /Without Program track, a peak starts to decay as soon as Auto-peak ends, because Galaxy 13 keeps moving\. Program track keeps the dish moving with Galaxy 13, so the peak holds\./);
   assert.doesNotMatch(t('program', 'what'), /lands short|has to be peaked while/);
-  assert.equal(t('program', 'do'), 'Tick Program track, under Go to a side lobe, then press Auto-peak, so no time is lost between the peak and the tracking. If Beacon level is more than 1 dB below Expected on-axis after Peaked, press Auto-peak again. Watch Beacon level stay up while Fixed dish would read falls.');
+  assert.equal(t('program', 'do'), 'Tick Program track (follow orbit), under Go to a side lobe, then press Auto-peak, so no time is lost between the peak and the tracking. If Beacon level is more than 1 dB below Expected on-axis after Peaked, press Auto-peak again. Watch Beacon level stay up while Fixed dish would read falls.');
   assert.match(t('inclined', 'do'), /^Watch Fixed dish would read, under Expected on-axis,[^]*Then scroll this column down to Daily satellite motion: the dot has left the circle that shows the 3 dB beamwidth\. Restart step plays the step again if you want to watch the dot from the start\./);
   assert.doesNotMatch(t('steptrack', 'do'), /only a moment/);
   assert.match(t('program', 'after'), /Program track needs an accurate orbit prediction\.$/);
@@ -637,23 +637,57 @@ test('the clarity round 4 texts say what the picks ask', () => {
   assert.match(t('inclined', 'after'), /Lobe check soon reads side lobe or far off\. Lobe check reads that for anything more than 8 dB down, even on the edge of the main lobe\. Beacon level keeps falling until Lobe check reads no signal, then rises and falls as Galaxy 13 crosses the side lobes\./);
   assert.match(t('steptrack', 'do'), /Window, above the plot, counts seconds on screen, so at 600× the 30 s window holds 300 lab minutes\./);
   assert.match(t('steptrack', 'do'), /The line under the status line reads Running az\/el cycle… at 600×\. At this speed that line never shows the wait between cycles, so watch the strip instead\.$/);
-  assert.match(t('steptrack', 'do'), /Step-track holds a little over half the time, so the strip is mostly green\. The dashed Beacon line is Fixed dish would read\./);
-  assert.match(t('mainlobe', 'do'), /Past the dip, Lobe check can read side lobe or far off for two or three presses while Beacon level climbs fast\. Keep going while Beacon level rises\./);
-  assert.match(t('mainlobe', 'do'), /after 8 presses \(the far side takes about 20 more\)/);
+  assert.match(t('steptrack', 'do'), /Step-track holds a little over half the time, so the strip is mostly green\./);
+  assert.match(t('mainlobe', 'do'), /Past the dip, Lobe check can read side lobe or far off for two or three presses as Beacon level climbs\. Keep going while Beacon level rises\./);
   assert.match(t('autopeak', 'what'), /three stage labels, which light up in turn/);
   assert.doesNotMatch(t('autopeak', 'what'), /stage buttons/);
   assert.match(t('beacon', 'do'), /set Center \(MHz\) to 11701 and press Enter\./);
   assert.match(t('beacon', 'what'), /sends a beacon at 11701 MHz, to this lab's ground station in Denver\./);
   assert.match(t('angles', 'after'), /like lines of latitude near a pole\. So one degree of azimuth covers less sky at about 46° elevation, where the dish points now, than at the horizon\./);
-  assert.match(t('gain', 'do'), /^Note Peak gain, in the Antenna pattern box below[^]*and Beacon level\. [^]*set Dish diameter \(m\) to 1\.2 and read both again\. Then set Dish diameter \(m\) back to 2\.4\.$/);
+  assert.match(t('gain', 'do'), /^Note Peak gain, in the Antenna pattern box below[^]*and Beacon level\. [^]*set Dish diameter \(m\) to 1\.2 and read both again \(scroll back up for Beacon level\)\. Then set Dish diameter \(m\) back to 2\.4\.$/);
   assert.match(t('gain', 'what'), /Band list[^]*Ku, the satellite band around 12 GHz[^]*Beacon list[^]*V and Conus[^]*polarization and coverage area[^]*\.$/);
   assert.doesNotMatch(t('gain', 'after'), /Band list|Beacon list/);
   assert.match(t('sidelobe', 'after'), /Elevation differs from Predicted El by about 1\.35°, more than 1\.1°, because the readouts carry the mount's error from step 7\. The 3 dB circle has left the Daily satellite motion plot, because the beam now points 1\.1° away\./);
-  assert.match(t('inclined', 'what'), /Tilted about 1\.8°, Galaxy 13 moves up to 1\.95° across the sky as seen from Denver\./);
+  assert.match(t('inclined', 'what'), /Tilted about 1\.8°, Galaxy 13 moves up to 1\.95° either side of its average position/);
   assert.match(t('inclined', 'do'), /a dish left where the dish started/);
   assert.doesNotMatch(t('inclined', 'do'), /last peak/);
   const s14 = by('steptrack');
   assert.ok(s14.what.length + s14.do.length + s14.after.length <= 1375, 'step 14 must not grow past what fit at 1280×800');
+});
+
+test('the clarity round 5 texts say what the picks ask, and only what the screen shows', async () => {
+  const t = (id, part) => by(id)[part];
+  assert.match(t('mainlobe', 'do'), /If Lobe check still reads no signal after 8 presses, press the other arrow and keep going past the side lobe you started on\. Getting back to the main lobe that way takes about 20 presses\./);
+  assert.doesNotMatch(t('mainlobe', 'do'), /far side/);
+  assert.match(t('steptrack', 'what'), /moves to the top, then holds until the next cycle starts\. Track interval is the time from the start of one cycle to the start of the next\./);
+  assert.match(t('loss', 'what'), /because the mount, the motorized stand that turns the dish, is itself about 0\.4° off\./);
+  assert.match(t('beam', 'after'), /out to the first dip in gain, which step 9 shows on the Antenna pattern plot\./);
+  assert.match(t('sidelobe', 'what'), /^Off the main lobe, a dish still picks up a little signal in weaker lobes called side lobes, the smaller bumps on both sides of the main lobe on the Antenna pattern plot/);
+  assert.equal(t('sidelobe', 'what').match(/Antenna pattern plot/g).length, 1, 'the plot is described once');
+  assert.doesNotMatch(t('sidelobe', 'what'), /rings/);
+  assert.match(t('inclined', 'what'), /moves up to 1\.95° either side of its average position/);
+  assert.match(html.match(/id="nFixed"[^>]*>(.*?)</)[1], /^Fixed dish would read is the level a dish left still at your last peak, or where the dish started if the dish has not been peaked, would read now\. That level shows what tracking saves\.$/);
+  assert.match(t('steptrack', 'do'), /The dashed orange line on the Beacon lane is Fixed dish would read\./);
+  assert.match(t('gain', 'what'), /reads 11701\.000 MHz V \(Conus\)/);
+  assert.match(t('gain', 'do'), /read both again \(scroll back up for Beacon level\)/);
+  assert.match(t('geo', 'after'), /The dot moved far less than one 0\.2° grid square\./);
+  assert.doesNotMatch(t('geo', 'after'), /0\.03°/);
+  assert.match(t('program', 'do'), /^Tick Program track \(follow orbit\), under Go to a side lobe/);
+  for (const id of ['mainlobe', 'inclined', 'steptrack']) {
+    const s = by(id), n = s.what.length + s.do.length + s.after.length;
+    assert.ok(n <= { mainlobe: 1229, inclined: 1358, steptrack: 1374 }[id], `${id} grew to ${n}`);
+  }
+  // What the screen shows: the history's dashed Fixed line is orange (C.hold), the Beacon list text, the label, and the motion grid.
+  const display = readFileSync(new URL('../src/display.js', import.meta.url), 'utf8');
+  assert.match(display, /hold: '#e8a33d'/); assert.match(display, /if \(lane\.alt\) line\(lane\.alt, C\.hold, \[5, 4\]\);/); assert.match(display, /name: 'Beacon \(dBm\)'/);
+  assert.match(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), /beaconText = \(b\) => `\$\{b\.freqMHz\.toFixed\(3\)\} MHz/);
+  assert.match(html, /<input id="program" type="checkbox" \/>Program track \(follow orbit\)<\/label>/);
+  const { motionReach } = await import('../src/display.js');
+  const { dailyMotion, makeSatrec } = await import('../src/orbit.js');
+  const { LEARN_SATS, LEARN_START, LEARN_STATION } = await import('../src/scenario.js');
+  const reach = motionReach(dailyMotion(makeSatrec(LEARN_SATS.g16.omm), LEARN_STATION, new Date(LEARN_START)).rows, 0.69);
+  assert.ok(reach > 0.3 && reach <= 0.8, 'drawMotion draws 0.2° grid squares at this reach');
+  assert.match(display, /const tick = reach > 2 \? 1 : reach > 0\.8 \? 0\.5 : reach > 0\.3 \? 0\.2 : 0\.1;/);
 });
 
 test('the clarity round 4 numbers match the model', async () => {
