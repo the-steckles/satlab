@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseEntry, createUndo, MENUS, PARAMS, HARD_KEYS, afterHardKey, stepOf } from '../src/panel.js';
+import { parseEntry, createUndo, MENUS, PARAMS, HARD_KEYS, afterHardKey, stepOf, nextFn } from '../src/panel.js';
 import { DEFAULTS, couple, displayDbm, FREQ_MIN_HZ, FREQ_MAX_HZ, POINTS } from '../src/settings.js';
 
 test('parseEntry applies units, default units and rejects out-of-range', () => {
@@ -127,6 +127,17 @@ test('the knob moves a marker one screen point, and the step keys one column', (
   assert.equal(stepOf(PARAMS.ref, { ...s, dbPerDiv: 5 }, true), 5);
   // other settings: the step keys move as far as the knob
   assert.equal(stepOf(PARAMS.atten, s, true), PARAMS.atten.knobStep(s));
+  assert.equal(nextFn(PARAMS.rbw, true), PARAMS.rbw.next);
   assert.equal(stepOf(PARAMS.mkrFreq, s, false), PARAMS.mkrFreq.knobStep(s));
   assert.equal(stepOf(PARAMS.mkrFreq, s, true), 5e5);
+});
+
+test('span: the knob steps a fine round ladder, the step keys 1-2-5', () => {
+  const knob = nextFn(PARAMS.span, false), keys = nextFn(PARAMS.span, true);
+  assert.deepEqual([100e6, 1.2e6, 1e6].map((v) => knob(v, -1)), [80e6, 1e6, 0.8e6]);
+  assert.deepEqual([1e6, 2.5e6].map((v) => knob(v, 1)), [1.2e6, 3e6]);
+  // 100 MHz to 1 MHz takes five step-key presses: 50, 20, 10, 5, 2, 1
+  const down = []; let v = 100e6; while (v > 1e6) { v = keys(v, -1); down.push(v / 1e6); }
+  assert.deepEqual(down, [50, 20, 10, 5, 2, 1]);
+  assert.equal(keys(1.5e6, -1), 1e6, 'from an off-ladder span, the next lower 1-2-5 value');
 });

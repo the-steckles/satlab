@@ -40,11 +40,14 @@ const stepsNext = (steps) => (v, dir) => {
   const i = steps.indexOf(nearestStep(v, steps));
   return steps[Math.min(steps.length - 1, Math.max(0, i + dir))];
 };
-const next125 = (v, dir) => {
+// Next round value up or down a ladder of mantissas repeated each decade.
+const ladderNext = (mantissas) => (v, dir) => {
   const e = Math.floor(Math.log10(v) + 1e-9);
-  const ladder = [-1, 0, 1].flatMap((d) => [1, 2, 5].map((m) => m * 10 ** (e + d)));
+  const ladder = [-1, 0, 1].flatMap((d) => mantissas.map((m) => +(m * 10 ** (e + d)).toPrecision(6)));
   return dir > 0 ? ladder.find((x) => x > v * 1.0001) : [...ladder].reverse().find((x) => x < v * 0.9999);
 };
+const next125 = ladderNext([1, 2, 5]);
+const nextFine = ladderNext([1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8]);
 const mk = (s, ui) => s.markers[ui.marker ?? 0];
 const setMarker = (s, n, patch) => {
   const arr = [...s.markers];
@@ -67,7 +70,8 @@ export const PARAMS = {
     set: (s, v) => { const a = s.centerHz - s.spanHz / 2; return v > a ? { ...s, centerHz: (a + v) / 2, spanHz: v - a } : s; },
   }),
   cfStep: P('cfStepHz', 'CF Step', 'Hz', 'MHz', 0, FREQ_MAX_HZ, { get: (s) => s.cfStepHz || s.spanHz / 10, knobStep: (s) => (s.cfStepHz || s.spanHz / 10) / 10 }),
-  span: P('spanHz', 'Span', 'Hz', 'MHz', MIN_SPAN_HZ, FREQ_MAX_HZ - FREQ_MIN_HZ, { next: next125 }),
+  // The knob steps a fine round ladder; the step keys take the 1-2-5 steps.
+  span: P('spanHz', 'Span', 'Hz', 'MHz', MIN_SPAN_HZ, FREQ_MAX_HZ - FREQ_MIN_HZ, { next: nextFine, nextBig: next125 }),
   // Shown and entered in displayed terms; stored input-referred, so auto atten still follows the real input.
   ref: P('refDbm', 'Ref Level', 'dBm', 'dBm', -150 - 100, MAX_INPUT_DBM + 100, {
     get: (s) => +(s.refDbm + s.refOffsetDb).toFixed(3),
@@ -102,6 +106,8 @@ export const PARAMS = {
 
 // How far one knob click (big = false) or one ▲/▼ step key press (big = true) moves a linear setting.
 export const stepOf = (p, s, big) => (big && p.stepKey ? p.stepKey(s) : p.knobStep(s));
+// The same for a stepped setting (next instead of knobStep).
+export const nextFn = (p, big) => (big && p.nextBig) || p.next;
 
 // ---- menus -----------------------------------------------------------------
 // pressed: a param key while it is the knob's job; toggles are never pressed.
@@ -325,7 +331,7 @@ export function mountPanel({ getState, onChange, onAction }) {
     const p = ui.active;
     const { s, c } = getState();
     const v = p.get(s, c, ui);
-    const n = p.next ? p.next(v, dir) : v + dir * stepOf(p, s, big);
+    const n = p.next ? nextFn(p, big)(v, dir) : v + dir * stepOf(p, s, big);
     if (n == null) return;
     ui.entry = '';
     commit(p.set(s, Math.min(p.max, Math.max(p.min, n)), ui, c));

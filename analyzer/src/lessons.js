@@ -78,7 +78,7 @@ const T = (introduces, uses) => ({ introduces: introduces ? introduces.split(' '
 const TAGS = {
   find: T('spectrum trace test-tone noise-floor marker peak-search', 'frequency power-db signal noise'),
   center: T('center-frequency', 'marker peak-search frequency'),
-  zoom: T('filter span rbw auto-setting', 'center-frequency noise-floor test-tone'),
+  zoom: T('filter span rbw auto-setting step-keys','center-frequency noise-floor test-tone'),
   ref: T('reference-level attenuation mixer overload', 'marker peak-search power-db noise-floor'),
   atten: T('manual-setting', 'attenuation noise-floor auto-setting test-tone'),
   overload: T('intermodulation', 'attenuation mixer overload noise-floor manual-setting test-tone'),
@@ -90,7 +90,7 @@ const TAGS = {
   detectors: T('detector display-point', 'span rbw peak-search test-tone auto-setting noise-floor'),
   avgtype: T('log-power-average db-per-div', 'detector noise-floor'),
   burst: T('burst trace-mode max-hold', 'trace noise-floor'),
-  markers: T('delta-marker noise-marker step-keys', 'marker peak-search rbw detector log-power-average noise-floor display-point'),
+  markers: T('delta-marker noise-marker', 'marker peak-search rbw detector log-power-average noise-floor display-point step-keys'),
   chpower: T('carrier symbol-rate roll-off channel-power occupied-bandwidth','vbw detector log-power-average marker peak-search filter rbw manual-setting'),
   bw3db: T('3db-bandwidth cn', 'carrier symbol-rate roll-off occupied-bandwidth channel-power noise-floor marker peak-search delta-marker step-keys'),
   fftspeed: T('fft', 'sweep-time rbw noise-floor spectrum filter span auto-setting'),
@@ -127,7 +127,7 @@ export const LESSONS = [
   L('zoom', 'Zoom in', ['SPAN'],
     {
       what: 'The Span label, at the bottom-right of the analyzer screen, shows the width of the frequency window: 100 MHz. At 100 MHz each of the ten columns of the plot is 10 MHz wide, so the tone is a thin spike. The Res BW label, at the bottom-left of the analyzer screen under Center, shows the resolution bandwidth: 1 MHz. A filter passes a band of frequencies and blocks the frequencies outside that band. The resolution bandwidth is the width of the filter the analyzer looks through. Res BW is on Auto, which you can tell because no # sign stands in front of Res BW. On Auto, the Res BW follows the span.',
-      do: `Press the SPAN key. Then press the Span softkey, ${SK}. Turn the knob, the round dial on the front panel, down to 1 MHz or less. The up and down arrow keys on your keyboard turn the knob too.`,
+      do: `Press the SPAN key. Then press the Span softkey, ${SK}. Press ▼, the step key just below the knob (the round dial on the front panel), until the Span label shows 1 MHz. Each press takes one big step: 50, 20, 10, 5, 2, 1 MHz. Turning the knob changes the span in finer steps. The up and down arrow keys on your keyboard turn the knob too.`,
       after: 'The Span label now shows 1 MHz, so the analyzer screen covers 1 MHz around the same center. The tone stayed in view and looks wider. The Res BW label followed the span from 1 MHz down to 10 kHz. The noise floor fell about 20 dB, because a narrower filter lets in less noise.',
     },
     (st) => st.s.spanHz <= 1e6 && inView(t1(st), st.s),
