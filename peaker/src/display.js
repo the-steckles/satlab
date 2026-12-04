@@ -178,6 +178,16 @@ const PHASE_NAMES = { search: 'Search', measure: 'Measuring', hold: 'Holding' };
 const wrapDelta = (a) => ((a + 540) % 360) - 180;
 
 // Three stacked lanes with their own scales, because az, el and dBm are not comparable.
+// The five time labels under Pointing history. Minute labels are wider, so every other one is left out to keep them apart.
+export function historyLabels(windowS) {
+  const minutes = windowS >= 120;
+  return [0, 1, 2, 3, 4].map((i) => {
+    const secs = windowS * (1 - i / 4);
+    if (minutes && i % 2) return '';
+    return secs ? `−${minutes ? `${secs / 60} min` : `${secs} s`}` : 'now';
+  });
+}
+
 export function drawHistory(canvas, { samples, windowS, nowMs, showSat, hoverX, cursorT = null }) {
   if (!canvas.clientWidth) return;
   const p = prepare(canvas);
@@ -248,11 +258,10 @@ export function drawHistory(canvas, { samples, windowS, nowMs, showSat, hoverX, 
   });
 
   ctx.fillStyle = C.axis;
-  for (let i = 0; i <= 4; i++) {
-    const secs = windowS * (1 - i / 4);
+  historyLabels(windowS).forEach((text, i) => {
     ctx.textAlign = i === 0 ? 'left' : i === 4 ? 'right' : 'center';
-    ctx.fillText(secs ? `−${secs >= 120 ? `${secs / 60} min` : `${secs} s`}` : 'now', left + ((right - left) * i) / 4, h - 9);
-  }
+    ctx.fillText(text, left + ((right - left) * i) / 4, h - 9);
+  });
 
   if (cursorT !== null && x(cursorT) >= left && x(cursorT) <= right) {
     ctx.strokeStyle = C.marker;
@@ -442,11 +451,14 @@ export function drawPattern(canvas, { diameterM, freqHz, beamwidth, offAxis, env
 }
 
 // The satellite's daily path on an equal-angle plot, so the beam is drawn as a true circle.
+// Half the plot's width in degrees: the farthest the satellite swings from its average plus the beam's radius, so a dish on the path keeps its whole circle in view.
+export const motionReach = (rows, beamDeg) => Math.max(beamDeg * 0.75, Math.max(...rows.map((r) => Math.hypot(r.x, r.y))) + beamDeg / 2) * 1.1;
+
 export function drawMotion(canvas, { rows, beamDeg, antenna, sat, showBeam = true }) {
   if (!canvas.clientWidth) return;
   const { ctx, w, h } = prepare(canvas);
   const pad = { l: 44, r: 10, t: 8, b: 30 }, pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
-  const reach = Math.max(beamDeg * 0.75, ...rows.map((r) => Math.max(Math.abs(r.x), Math.abs(r.y)))) * 1.15;
+  const reach = motionReach(rows, beamDeg);
   const scale = Math.min(pw, ph) / (2 * reach), cx = pad.l + pw / 2, cy = pad.t + ph / 2;
   const X = (v) => cx + v * scale, Y = (v) => cy - v * scale;
   const tick = reach > 2 ? 1 : reach > 0.8 ? 0.5 : reach > 0.3 ? 0.2 : 0.1;

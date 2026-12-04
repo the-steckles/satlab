@@ -11,7 +11,7 @@ import { lessonFromSearch, mountLearn, tabFromSearch } from '../../lib/learn.js'
 import { attachPlotPointer, autoRbwHz, boxView, freqAt } from '../../lib/analyzer.js';
 import { GUIDE, GUIDE_DONE, guideProgress, lobeCheck, trackingAdvice } from './guide.js';
 import { LEARN_BIAS, LEARN_MISPOINT, LEARN_NEW_MISPOINT, LEARN_SATS, LEARN_START, LEARN_STATION, offsetPoint, readPoint } from './scenario.js';
-import { STEPS, fullSetup, readingsView, shownRows } from './lessons.js';
+import { STEPS, fullSetup, readingsView, record, shownRows } from './lessons.js';
 
 const suite = mountSuite('peaker');
 const $ = (id) => document.getElementById(id);
@@ -307,8 +307,12 @@ function setStatus(text, cls = '') {
   if (el.className !== cls) el.className = cls;
 }
 
+// No slew pending: the dish is on its target and no jog is held.
+const dishArrived = () => !S.held.size && Math.abs(wrap180(S.target.az - S.az)) <= 0.005 && Math.abs(S.target.el - S.el) <= 0.005;
+
 function stopControl(message) {
   S.ctl = null; S.ctlKind = null;
+  S.sideLobe = null; // any new action retires the side-lobe note before the dish arrives
   $('nextCycle').textContent = '';
   // A finished result stays up to study; an interrupted run goes back to the manual explanation.
   if (!['done', 'notfound'].includes(S.explainInfo?.phase)) S.explainInfo = null;
@@ -620,6 +624,7 @@ function render() {
   const lobe = lobeCheck(level, d.expected, cnDb);
   S.readings = { cnDb, levelDbm: level, expectedDbm: d.expected, lobe };
   if ($('rLobe').textContent !== lobe) $('rLobe').textContent = lobe;
+  if (S.sideLobe && dishArrived()) { setStatus(`On the first side lobe, ${S.sideLobe}`, 'warn'); S.sideLobe = null; }
   $('rFixed').textContent = S.fixedDb === null ? 'no peak yet' : `${S.fixedDb.toFixed(1)} dBm`;
   $('rCn').textContent = cn >= 2 ? `${(10 * Math.log10(cn)).toFixed(1)} dB` : 'not detected';
   $('rExpected').textContent = d.l.el > 0 ? `${d.expected.toFixed(1)} dBm` : 'below horizon';
@@ -724,12 +729,15 @@ function wire() {
   for (const id of ['lat', 'lon', 'alt']) $(id).addEventListener('change', () => { $('city').value = 'custom'; setStation(); });
   $('geo').addEventListener('click', () => {
     if (!navigator.geolocation) { setStatus('Location is not available in this browser.', 'bad'); return; }
+    // The answer can arrive after the learner moved to Learn, whose fixed station must not change. Pointing gets the location in its saved state, as selectSatellite does with fresh elements.
     navigator.geolocation.getCurrentPosition((p) => {
-      S.station = { lat: +p.coords.latitude.toFixed(4), lon: +p.coords.longitude.toFixed(4), altM: Math.round(p.coords.altitude ?? 0) };
+      const station = { lat: +p.coords.latitude.toFixed(4), lon: +p.coords.longitude.toFixed(4), altM: Math.round(p.coords.altitude ?? 0) };
+      if (tab !== 'pointing') { pointing.s.station = station; Object.assign(pointing.form, { city: 'custom', lat: station.lat, lon: station.lon, alt: station.altM }); return; }
+      S.station = station;
       $('city').value = 'custom';
       showStation();
       mispoint();
-    }, (err) => setStatus(`Could not get location: ${err.message}`, 'bad'));
+    }, (err) => { if (tab === 'pointing') setStatus(`Could not get location: ${err.message}`, 'bad'); });
   });
   $('dish').addEventListener('change', (e) => {
     const v = +e.target.value;
@@ -838,7 +846,8 @@ function wire() {
     $('reveal').textContent = S.reveal ? 'Hide offset' : 'Reveal offset';
     if (!S.reveal) $('rOff').textContent = 'hidden';
   });
-  $('mispoint').addEventListener('click', () => { mispoint(); see('mispoint'); });
+  // No readings until the next sweep, so no level check passes on a reading from before the move.
+  $('mispoint').addEventListener('click', () => { mispoint(); S.readings = null; see('mispoint'); });
   $('goPredicted').addEventListener('click', () => {
     stopControl(S.ctl ? 'Manual control.' : undefined); // Also clears a side-lobe note that no longer applies.
     const l = look(S.satrec, S.station, simDate());
@@ -854,7 +863,8 @@ function wire() {
     const lobe = firstSideLobe(S.diameterM, freqHz());
     S.target = { az: l.az, el: clamp(l.el + lobe.offDeg, 0, 90) };
     see('goSideLobe');
-    setStatus(`Moving to the first side lobe, ${lobe.offDeg.toFixed(2)}° off axis and ${Math.abs(lobe.relDb).toFixed(1)} dB below the peak. Small moves make it look like a peak, but it is far below Expected on-axis.`, 'warn');
+    S.sideLobe = `${lobe.offDeg.toFixed(2)}° off axis and ${Math.abs(lobe.relDb).toFixed(1)} dB below the peak. Small moves make it look like a peak, but it is far below Expected on-axis.`;
+    setStatus(`Moving to the first side lobe, ${S.sideLobe}`, 'warn');
   });
   $('autoPeak').addEventListener('click', () => startControl('peak'));
   $('stepTrack').addEventListener('click', () => startControl('track'));
@@ -930,7 +940,7 @@ function saveState() {
 
 // Puts a saved state back as it was: no new mispoint, no new elements, no fetch.
 function restoreState(p) {
-  Object.assign(S, p.s, { frame: { ...p.s.frame }, history: [...p.s.history], bias: ZERO_BIAS, frameData: null, stepsKey: null });
+  Object.assign(S, p.s, { frame: { ...p.s.frame }, history: [...p.s.history], bias: ZERO_BIAS, frameData: null, stepsKey: null, sideLobe: null });
   S.held.clear();
   for (const [id, nodes] of Object.entries(p.lists)) $(id).replaceChildren(...nodes);
   for (const [id, v] of Object.entries(p.form)) $(id)[field(id)] = v;
@@ -949,7 +959,9 @@ function enterPointing() {
   restoreState(pointing);
   if (pointingStarted) return;
   // Until the catalog opens a satellite, show an empty lab instead of Learn's last frame.
-  for (const id of ['rNorad', 'rOrbit', 'rEpoch', 'level', 'rCn', 'rExpected', 'rFixed', 'rLobe', 'rAz', 'rEl', 'rPredAz', 'rPredEl', 'rGain', 'rBw', 'rRange', 'rDoppler', 'dockLevel', 'dockAz', 'dockEl']) $(id).textContent = '–';
+  for (const id of ['rNorad', 'rOrbit', 'rEpoch', 'level', 'rCn', 'rExpected', 'rFixed', 'rLobe', 'rAz', 'rEl', 'rPredAz', 'rPredEl', 'rGain', 'rBw', 'rRange', 'rDoppler', 'dockLevel', 'dockAz', 'dockEl', 'motionText', 'ctlTitle', 'ctlText', 'histNote']) $(id).textContent = '–';
+  $('ctlSteps').replaceChildren();
+  S.motionKey = null; // so the motion text rebuilds once a satellite loads
   for (const id of ['spectrum', 'waterfall', 'explainPlot', 'history', 'motionPlot', 'patternPlot']) $(id).getContext('2d').clearRect(0, 0, $(id).width, $(id).height);
   catalog.then((ok) => {
     if (tab !== 'pointing' || pointingStarted) return;
@@ -962,20 +974,19 @@ function enterPointing() {
 
 function show(t) {
   if (t === tab) return;
-  if (S.ctl) stopControl(tab === 'pointing' ? 'Stopped when you left Pointing.' : undefined);
+  // Pointing shows this when the learner comes back.
+  if (S.ctl) stopControl(tab === 'pointing' ? 'Stopped while you were on Learn. Press Auto-peak or Step-track to start again.' : undefined);
   if (tab === 'pointing') pointing = saveState();
   tab = t;
   document.body.dataset.tab = t;
   for (const x of TABS) $(`tab-${x}`).setAttribute('aria-pressed', String(x === t));
-  if (t === 'pointing') enterPointing();
-  else lesson.open(lesson.i);
-  // Each tab has its own address, and the lesson rides along so a refresh returns to the same Learn step.
-  writeLesson(lesson.i, t === 'learn' ? {} : { tab: t });
+  // Each tab has its own address, and the lesson rides along so a refresh returns to the same Learn step. lesson.open writes Learn's.
+  if (t === 'pointing') { enterPointing(); writeLesson(lesson.i, { tab: t }); } else lesson.open(lesson.i);
 }
 
 // ---- Learn --------------------------------------------------------------------
 // Records a learner action for the step's check, for the controls later steps teach. Only what the learner does on the Learn tab counts.
-const see = (e) => { if (tab === 'learn') seen.add(e); };
+const see = (e) => { if (tab === 'learn') record(seen, e); };
 
 const AIM = {
   mispoint: (l) => offsetPoint(l, LEARN_MISPOINT),
@@ -1015,7 +1026,7 @@ function learnView() {
   return {
     centerHz: S.centerHz, rate: S.timeRate, simS: (simDate().getTime() - opened.simMs) / 1000, satMoveDeg: opened.moveDeg,
     jogMode: S.jogMode, jogStep: +$('step').value, azRead: azRead(), elRead: elRead(), start: opened.start, diameterM: S.diameterM,
-    ...readingsView(S.readings, S.fixedDb), fixedDb: S.fixedDb,
+    ...readingsView(S.readings, S.fixedDb), arrived: dishArrived(),
     fixedDropDb: S.fixedRef && l ? peakGainDbi(S.diameterM, f) - gainDbi(offAxisDeg(S.fixedRef.az, S.fixedRef.el, l.az, l.el), S.diameterM, f) : 0,
     program: $('program').checked, ctlKind: S.ctlKind, cycles: track?.cycles ?? 0, waiting: !!track && (track.waiting || S.trackHeld),
   };

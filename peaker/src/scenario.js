@@ -5,8 +5,8 @@ const G16 = { OBJECT_NAME: 'GALAXY 16 (G-16)', OBJECT_ID: '2006-023A', EPOCH: '2
 const G13 = { OBJECT_NAME: 'GALAXY 13 (HORIZONS-1)', OBJECT_ID: '2003-044A', EPOCH: '2026-11-21T15:10:48.550368', MEAN_MOTION: 1.00274363, ECCENTRICITY: 0.00039936, INCLINATION: 1.8216, RA_OF_ASC_NODE: 81.6663, ARG_OF_PERICENTER: 169.6131, MEAN_ANOMALY: 247.0828, EPHEMERIS_TYPE: 0, CLASSIFICATION_TYPE: 'U', NORAD_CAT_ID: 27954, ELEMENT_SET_NO: 999, REV_AT_EPOCH: 4815, BSTAR: 0, MEAN_MOTION_DOT: 0.00000157, MEAN_MOTION_DDOT: 0 };
 
 export const LEARN_SATS = {
-  g16: { omm: G16, beacon: { freqMHz: 11701, pol: 'V', beam: 'Conus', label: '11701.000 MHz', source: 'Frequency Plan Satellites', url: null } },
-  g13: { omm: G13, beacon: { freqMHz: 11700.5, pol: 'V', beam: 'North America', label: '11700.500 MHz', source: 'Frequency Plan Satellites', url: null } },
+  g16: { omm: G16, beacon: { freqMHz: 11701, pol: 'V', beam: 'Conus' } },
+  g13: { omm: G13, beacon: { freqMHz: 11700.5, pol: 'V', beam: 'North America' } },
 };
 
 export const LEARN_STATION = { lat: 39.7392, lon: -104.9903, altM: 1609 }; // Denver

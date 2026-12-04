@@ -14,6 +14,12 @@ export const readingsView = (r, fixedDb) => ({
   fixedLossDb: r && fixedDb !== null ? r.levelDbm - fixedDb : 0,
 });
 
+// Records a learner action for the step's check. New mispoint moves the dish off any earlier peak, so a step that asks for a peak after it needs a new one.
+export function record(seen, e) {
+  if (e === 'mispoint') seen.delete('peaked');
+  seen.add(e);
+}
+
 const wrap180 = (a) => ((a + 540) % 360) - 180;
 
 export function shownRows(steps, i) {
@@ -24,7 +30,7 @@ export const STEPS = [
   {
     id: 'beacon',
     title: 'A beacon you cannot see',
-    what: 'A beacon is a steady signal that a satellite sends on a fixed frequency, so a ground station can find the satellite and point a dish at the satellite. Galaxy 16, the satellite in this lab, sends a beacon at 11701 MHz. The spectrum analyzer in the middle of the page is the one from lab 1. The analyzer is set to Center 11690 MHz, so the beacon is off the screen. The dish is not pointed at Galaxy 16 yet.',
+    what: 'A beacon is a steady signal that a satellite sends on a fixed frequency, so a ground station can find the satellite and point a dish at the satellite. Galaxy 16, the satellite in this lab, sends a beacon at 11701 MHz. The spectrum analyzer is the one from lab 1. The analyzer is set to Center 11690 MHz, so the beacon is off the screen. The dish is not pointed at Galaxy 16 yet.',
     do: 'In the bar under the spectrum analyzer, set Center (MHz) to 11701. Leave Span at 1 MHz, RBW at Auto and Average at 4. Span, RBW and Average are the same controls you used in lab 1.',
     after: 'The analyzer is now centered on the beacon frequency, but the trace shows only the noise floor. The beacon is there, but the dish points a few degrees away from Galaxy 16, so the beacon arrives too weak to rise above the noise floor. The next steps show where Galaxy 16 is in the sky and how to point the dish at Galaxy 16.',
     setup: { sat: 'g16', point: 'mispoint', centerMHz: 11690 },
@@ -36,8 +42,8 @@ export const STEPS = [
   {
     id: 'geo',
     title: 'Galaxy 16 stays still in the sky',
-    what: 'Galaxy 16 is a geostationary satellite. A geostationary orbit is about 36,000 km above the equator, and a satellite there circles the Earth once a day, in the same time the Earth takes to turn once. Seen from the ground, Galaxy 16 seems to hang still in the sky. The Daily satellite motion plot on the right shows the path of Galaxy 16 across the sky over one day, and the dot on the plot marks where Galaxy 16 is now.',
-    do: 'In the Pointing box on the right, set Simulation speed to 600×. At 600×, one second on screen is ten minutes in the lab. Then watch the dot in the Daily satellite motion plot for two simulated hours, which take about 12 seconds on screen.',
+    what: 'Galaxy 16 is a geostationary satellite. A geostationary orbit is about 36,000 km above the equator, and a satellite there circles the Earth once a day, in the same time the Earth takes to turn once. Seen from the ground, Galaxy 16 seems to hang still in the sky. The Daily satellite motion plot shows the path of Galaxy 16 across the sky over one day, and the dot on the plot marks where Galaxy 16 is now.',
+    do: 'In the Pointing box, set Simulation speed to 600×. At 600×, one second on screen is ten minutes in the lab. Then watch the dot in the Daily satellite motion plot for two simulated hours, which take about 12 seconds on screen.',
     after: 'Two hours went by in the lab, and the dot in Daily satellite motion stayed put. Galaxy 16 moved less than 0.03° in that time. A dish pointed at Galaxy 16 can stay where the dish is. The next step shows how to say where in the sky Galaxy 16 is.',
     setup: { sat: 'g16', point: 'mispoint' },
     done: (v) => v.rate === 600 && v.simS >= 7200 && v.satMoveDeg < 0.1,
@@ -48,7 +54,7 @@ export const STEPS = [
   {
     id: 'angles',
     title: 'Azimuth and elevation',
-    what: 'Two angles say where a dish points. Azimuth is the compass direction, counted clockwise from north, so 90° is east and 180° is south. Elevation is the angle above the horizon, from 0° at the horizon to 90° straight up. The Pointing box on the right shows Azimuth and Elevation, where the dish points now. Under them, Predicted Az and Predicted El show where the orbit says Galaxy 16 is. The two pairs differ by a few degrees, because the dish starts off target.',
+    what: 'Two angles say where a dish points. Azimuth is the compass direction, counted clockwise from north, so 90° is east and 180° is south. Elevation is the angle above the horizon, from 0° at the horizon to 90° straight up. The Pointing box shows Azimuth and Elevation, where the dish points now. Under them, Predicted Az and Predicted El show where the orbit says Galaxy 16 is. The two pairs differ by a few degrees, because the dish starts off target.',
     do: 'The arrow pad under the readouts moves the dish. Hold to move turns the dish while you hold an arrow, at the Jog speed. Step moves the dish by the angle in the Step list, under the Hold to move and Step buttons, on each press. Press Step, set the Step list to 2.00°, then press the right arrow ▶ once and watch the Azimuth readout.',
     after: 'The Azimuth readout grew by about 2.9°, not 2°. Each step is an angle across the sky, and at this elevation 2° across the sky takes more than 2° of azimuth. From Denver, Galaxy 16 is at about 171° azimuth and 44° elevation, a little east of due south.',
     setup: { sat: 'g16', point: 'mispoint' },
@@ -60,11 +66,11 @@ export const STEPS = [
   {
     id: 'predicted',
     title: 'Point at the prediction',
-    what: 'Go to predicted, in the Pointing box on the right, turns the dish to Predicted Az and Predicted El. Beacon level, the big number at the top right, is the beacon power the tracking receiver measures many times a second and smooths, so Beacon level is steadier than the trace on the analyzer. C/N in 3 kHz, under Beacon level, is the carrier-to-noise ratio from lab 1, measured in the tracking receiver\'s own narrow 3 kHz filter. That filter is separate from the analyzer\'s RBW.',
+    what: 'Go to predicted, in the Pointing box, turns the dish to Predicted Az and Predicted El. Beacon level, the big number in the Beacon level box, is the beacon power the tracking receiver measures many times a second and smooths, so Beacon level is steadier than the trace on the analyzer. C/N in 3 kHz, under Beacon level, is the carrier-to-noise ratio from lab 1, measured in the tracking receiver\'s own narrow 3 kHz filter. That filter is separate from the analyzer\'s RBW.',
     do: 'Press Go to predicted. Watch the Azimuth and Elevation readouts move to Predicted Az and Predicted El. Then watch the beacon rise out of the noise floor on the analyzer, and C/N in 3 kHz climb past 6 dB.',
     after: 'The beacon now stands well above the noise floor. C/N in 3 kHz reads about 26 dB and Beacon level reads about -118 dBm. The analyzer shows the beacon as a spike, and Beacon level puts a number on that spike.',
     setup: { sat: 'g16', point: 'mispoint' },
-    done: (v, seen) => seen.has('goPredicted') && v.cnDb >= 6,
+    done: (v, seen) => seen.has('goPredicted') && v.arrived && v.cnDb >= 20,
     show: ['goPredicted', 'level', 'cn'],
     introduces: [],
     uses: ['look-angles', 'beacon', 'noise-floor', 'cn', 'rbw'],
@@ -72,8 +78,8 @@ export const STEPS = [
   {
     id: 'gain',
     title: 'Antenna gain in dBi',
-    what: 'This step points the dish exactly at Galaxy 16. The mount\'s readouts carry an error of about 0.4°, so Azimuth and Elevation no longer match Predicted Az and Predicted El. With that error left in, the wider beam of a smaller dish would hide half the change. Antenna gain says how much a dish strengthens a signal from straight ahead, in dB over an antenna that hears all directions equally (dBi). Peak gain, in the Antenna pattern box at the bottom right, shows the gain of this 2.4 m dish.',
-    do: 'In the Antenna and beacon box on the left, set Dish diameter (m) to 1.2 and watch Peak gain and Beacon level. Then set Dish diameter (m) back to 2.4.',
+    what: 'This step points the dish exactly at Galaxy 16. The mount\'s readouts carry an error of about 0.4°, so Azimuth and Elevation no longer match Predicted Az and Predicted El. With that error left in, the wider beam of a smaller dish would hide half the change. Antenna gain says how much a dish strengthens a signal from straight ahead, in dB over an antenna that hears all directions equally (dBi). Peak gain, in the Antenna pattern box, shows the gain of this 2.4 m dish.',
+    do: 'In the Antenna and beacon box, set Dish diameter (m) to 1.2 and watch Peak gain and Beacon level. Then set Dish diameter (m) back to 2.4.',
     after: 'Halving the dish cut Peak gain from 47.5 dBi to 41.6 dBi, about 6 dB, and Beacon level fell by the same amount. A dish twice as wide collects four times the power, which is 6 dB. The Band and Beacon lists next to Dish diameter (m) show the Ku band and the 11701 MHz beacon this lab uses.',
     setup: { sat: 'g16', point: 'exact' },
     done: (v, seen) => seen.has('dish:1.2') && v.diameterM === 2.4,
@@ -97,7 +103,7 @@ export const STEPS = [
     id: 'loss',
     title: 'Pointing loss',
     what: 'This step points the dish with Go to predicted. Azimuth and Elevation match Predicted Az and Predicted El, yet the beacon is still a few dB down, because the mount itself is about 0.4° off. Expected on-axis, under C/N in 3 kHz, is the level the beacon would reach with the dish pointed exactly at Galaxy 16. Pointing loss is how far Beacon level falls short of Expected on-axis because the dish points off the satellite. That is why the lab has Reveal offset, and why a real station must find the true direction.',
-    do: 'Compare Beacon level with Expected on-axis. Then press Reveal offset in the Pointing box on the right. True offset, under Predicted El, then shows how far the dish really points from Galaxy 16. Reveal offset is a lab-only view, because a real dish cannot know its own true error.',
+    do: 'Compare Beacon level with Expected on-axis. Then press Reveal offset in the Pointing box. True offset, under Predicted El, then shows how far the dish really points from Galaxy 16. Reveal offset is a lab-only view, because a real dish cannot know its own true error.',
     after: 'Beacon level is about 4 dB below Expected on-axis, and True offset reads about 0.39°. That 4 dB is the pointing loss. A real station sees only Beacon level, so the station finds the true direction by moving the dish to where Beacon level is highest. The next step does this by hand.',
     setup: { sat: 'g16', point: 'predicted' },
     done: (v, seen) => seen.has('reveal'),
@@ -120,11 +126,11 @@ export const STEPS = [
   {
     id: 'sidelobe',
     title: 'Side lobes',
-    what: 'Off the main lobe, a dish still picks up a little signal in weaker rings called side lobes. The Antenna pattern plot, at the bottom right, shows gain against the angle off the beam center: the main lobe in the middle, side lobes on both sides. This step points the dish exactly at Galaxy 16. Lobe check, under Expected on-axis, compares Beacon level with Expected on-axis to say which lobe the dish is on.',
+    what: 'Off the main lobe, a dish still picks up a little signal in weaker rings called side lobes. The Antenna pattern plot shows gain against the angle off the beam center: the main lobe in the middle, side lobes on both sides. This step points the dish exactly at Galaxy 16. Lobe check, under Expected on-axis, compares Beacon level with Expected on-axis to say which lobe the dish is on.',
     do: 'Press Go to a side lobe, under Go to predicted in the Pointing box. Then watch the analyzer, Beacon level and Lobe check.',
     after: 'The dish is now about 1.1° off Galaxy 16, on the first side lobe. On the analyzer the beacon is still a small spike above the noise floor, and a small move either way lowers Beacon level, just as at the true peak. Yet Beacon level is about 21 dB below Expected on-axis, and Lobe check reads side lobe or far off. The status line in the Auto control box says the same.',
     setup: { sat: 'g16', point: 'exact' },
-    done: (v, seen) => seen.has('goSideLobe') && v.lobe === 'side lobe or far off',
+    done: (v, seen) => seen.has('goSideLobe') && v.arrived && v.lobe === 'side lobe or far off',
     show: ['lobe', 'sideLobe', 'status', 'pattern'],
     introduces: ['side-lobe'],
     uses: ['main-lobe', 'beacon'],
@@ -156,9 +162,9 @@ export const STEPS = [
   {
     id: 'inclined',
     title: 'Inclined orbits',
-    what: 'The satellite is now Galaxy 13, and Simulation speed is already 600×. The operator of Galaxy 13 no longer corrects the tilt of the orbit, so the orbit is inclined about 1.8°. Galaxy 16 stayed still in the sky, but Galaxy 13 traces a daily figure-8 on the Daily satellite motion plot. The note under the plot says Galaxy 13 moves up to 1.95° from its average position. The dish starts exactly on Galaxy 13, so Azimuth and Elevation differ from Predicted Az and Predicted El by the mount\'s error.',
+    what: 'The satellite is now Galaxy 13, and Simulation speed is already 600×. The operator of Galaxy 13 no longer corrects the tilt of the orbit, so the orbit is inclined about 1.8°. Galaxy 16 stayed still in the sky, but Galaxy 13 traces a long, very thin figure-8 across the sky each day, which shows as a line on the Daily satellite motion plot. The note under the plot says Galaxy 13 moves up to 1.95° from its average position. The dish starts exactly on Galaxy 13, so Azimuth and Elevation differ from Predicted Az and Predicted El by the mount\'s error.',
     do: 'Watch the dot leave the circle that shows the 3 dB beamwidth. Watch Fixed dish would read, under Expected on-axis, which is what a dish left at the last peak would read. The dish does not move here, so Beacon level falls along with Fixed dish would read.',
-    after: 'Fixed dish would read falls about 3.5 dB in the first lab hour, 6 seconds on screen. Three lab hours later, Galaxy 13 is outside the main lobe of a fixed dish. A dish on an inclined satellite has to follow the satellite.',
+    after: 'Fixed dish would read falls about 3.5 dB in the first lab hour, 6 seconds on screen. Within about an hour and a half of lab time, 9 seconds on screen, Lobe check reads side lobe or far off: Galaxy 13 has left the main lobe of a fixed dish. A dish on an inclined satellite has to follow the satellite.',
     setup: { sat: 'g13', point: 'exact', rate: 600, fixedRef: true },
     done: (v) => v.fixedDropDb >= 1,
     show: ['fixed', 'advice'],
@@ -168,11 +174,11 @@ export const STEPS = [
   {
     id: 'program',
     title: 'Program track',
-    what: 'Program track turns the dish along the orbit prediction, by the same amounts that Predicted Az and Predicted El change. Program track keeps whatever error the dish had when Program track started, so Program track needs a peak to start from. The dish starts on Galaxy 13 again, but at 600× Galaxy 13 is already moving off.',
-    do: 'Tick Program track, under Go to a side lobe. Then press Go to predicted, then Auto-peak, to peak on Galaxy 13. Watch Beacon level stay up while Fixed dish would read falls.',
+    what: 'Program track turns the dish along the orbit prediction, by the same amounts that Predicted Az and Predicted El change. Program track keeps whatever error the dish had when Program track started, so Program track needs a peak to start from. The dish starts on Galaxy 13 again, but at 600× Galaxy 13 is already moving off. At 600×, Galaxy 13 moves during an Auto-peak search, so a peak made without Program track lands short of Expected on-axis.',
+    do: 'Tick Program track first, under Go to a side lobe, so the dish follows Galaxy 13 while Auto-peak searches. Then press Go to predicted, then Auto-peak. If Beacon level stays more than 1 dB below Expected on-axis, press Auto-peak again with Program track ticked. Watch Beacon level stay up while Fixed dish would read falls.',
     after: 'Program track holds Beacon level within 1 dB of Expected on-axis while Fixed dish would read falls away. After Auto-peak, Azimuth and Elevation differ from Predicted Az and Predicted El by the mount\'s error, and Program track carries that difference along. Program track needs good orbit data and a well-set mount.',
     setup: { sat: 'g13', point: 'exact', rate: 600, fixedRef: true },
-    done: (v) => v.program && v.fixedLossDb >= 1 && v.levelDbm >= v.expectedDbm - 1,
+    done: (v, seen) => seen.has('peaked') && v.program && v.fixedLossDb >= 1 && v.levelDbm >= v.expectedDbm - 1,
     show: ['program'],
     introduces: ['program-track'],
     uses: ['inclined-orbit', 'look-angles', 'peaking', 'auto-peak', 'beacon'],

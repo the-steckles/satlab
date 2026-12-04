@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sweepEvents, restartPlan, lessonFromSearch, tabFromSearch, floorCheck } from '../src/learn.js';
-import { LESSONS } from '../src/lessons.js';
+import { sweepEvents, restartPlan, floorCheck, TABS } from '../src/learn.js';
+import { tabFromSearch } from '../../lib/learn.js';
 import { DEFAULTS, couple } from '../src/settings.js';
 import { mulberry32 } from '../src/engine.js';
 
@@ -25,18 +25,10 @@ test('restart returns the snapshot, not the learner\'s changes', () => {
   assert.equal(again.gen.tone1.dbm, -40);
 });
 
-test('lesson id or number in the URL', () => {
-  assert.equal(lessonFromSearch('?lesson=rbw', LESSONS), LESSONS.findIndex((l) => l.id === 'rbw'));
-  assert.equal(lessonFromSearch('?lesson=3', LESSONS), 2);
-  assert.equal(lessonFromSearch('?lesson=nope', LESSONS), 0);
-  assert.equal(lessonFromSearch('', LESSONS), 0);
-});
-
-test('?tab= names the tab to open, anything else opens Learn', () => {
-  assert.equal(tabFromSearch('?tab=station'), 'station');
-  assert.equal(tabFromSearch('?tab=bench'), 'bench');
-  assert.equal(tabFromSearch('?tab=watch'), 'watch');
-  for (const bad of ['', '?lesson=3', '?tab=nope', '?tab=']) assert.equal(tabFromSearch(bad), 'learn', bad);
+// lib/learn.test.js tests the helper. This pins the analyzer's tab list, with Learn first.
+test('the analyzer opens bench, station and watch by ?tab=, else Learn', () => {
+  for (const t of ['station', 'bench', 'watch']) assert.equal(tabFromSearch(`?tab=${t}`, TABS), t);
+  assert.equal(tabFromSearch('?tab=nope', TABS), 'learn');
 });
 
 test('floorCheck: Ref −30 with a 10 kHz RBW keeps the floor a division up', () => {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { NEVER_IN_LEARN, STEPS, fullSetup, readingsView, shownRows } from '../src/lessons.js';
+import { NEVER_IN_LEARN, STEPS, fullSetup, readingsView, record, shownRows } from '../src/lessons.js';
 import { learnerTextFaults } from '../../lib/learner-text.js';
 import { GUIDE, GUIDE_DONE } from '../src/guide.js';
 
@@ -97,12 +97,14 @@ test('step 3 needs a 2 degree step in azimuth, across north too', () => {
   assert.equal(d({ ...v, azRead: 171 }, new Set()), false);
 });
 
-test('step 4 needs Go to predicted and the beacon out of the noise floor', () => {
+// QA 3: the step passes only once the dish has arrived and the beacon has risen, so What happened matches the screen.
+test('step 4 needs Go to predicted, the dish arrived and the beacon well out of the noise floor', () => {
   const d = by('predicted').done;
-  assert.equal(d({ cnDb: 25 }, new Set(['goPredicted'])), true);
-  assert.equal(d({ cnDb: 25 }, new Set(['jog'])), false);
-  assert.equal(d({ cnDb: 3 }, new Set(['goPredicted'])), false);
-  assert.equal(d({ cnDb: undefined }, new Set(['goPredicted'])), false);
+  assert.equal(d({ cnDb: 25, arrived: true }, new Set(['goPredicted'])), true);
+  assert.equal(d({ cnDb: 25, arrived: false }, new Set(['goPredicted'])), false);
+  assert.equal(d({ cnDb: 25, arrived: true }, new Set(['jog'])), false);
+  assert.equal(d({ cnDb: 6.3, arrived: true }, new Set(['goPredicted'])), false);
+  assert.equal(d({ cnDb: undefined, arrived: true }, new Set(['goPredicted'])), false);
 });
 
 test('step 5 needs 1.2 m tried and 2.4 m back', () => {
@@ -214,11 +216,12 @@ test('step 8 needs a hand peak within 1 dB', () => {
   assert.equal(d({ ...v, levelDbm: undefined }, new Set(['jog'])), false);
 });
 
-test('step 9 needs Go to a side lobe and Lobe check saying so', () => {
+test('step 9 needs Go to a side lobe, the dish arrived and Lobe check saying so', () => {
   const d = by('sidelobe').done;
-  assert.equal(d({ lobe: 'side lobe or far off' }, new Set(['goSideLobe'])), true);
-  assert.equal(d({ lobe: 'main lobe' }, new Set(['goSideLobe'])), false);
-  assert.equal(d({ lobe: 'side lobe or far off' }, new Set(['jog'])), false);
+  assert.equal(d({ lobe: 'side lobe or far off', arrived: true }, new Set(['goSideLobe'])), true);
+  assert.equal(d({ lobe: 'side lobe or far off', arrived: false }, new Set(['goSideLobe'])), false); // QA 4: mid-slew
+  assert.equal(d({ lobe: 'main lobe', arrived: true }, new Set(['goSideLobe'])), false);
+  assert.equal(d({ lobe: 'side lobe or far off', arrived: true }, new Set(['jog'])), false);
 });
 
 test('step 10 needs a jog back to the main lobe within 1 dB', () => {
@@ -237,17 +240,39 @@ test('step 11 needs New mispoint, then a clean Auto-peak within 1 dB', () => {
   assert.equal(d({ ...v, levelDbm: -116 }, new Set(['mispoint', 'peaked'])), false);
 });
 
+// QA 1: Auto-peak, then New mispoint, must not pass until a second Auto-peak reaches Peaked.
+test('step 11 does not pass on an Auto-peak from before New mispoint', () => {
+  const d = by('autopeak').done, v = { levelDbm: -114.2, expectedDbm: -113.9 }, seen = new Set();
+  record(seen, 'peaked');
+  record(seen, 'mispoint');
+  assert.equal(d(v, seen), false);
+  record(seen, 'peaked');
+  assert.equal(d(v, seen), true);
+});
+
 test('step 12 needs the fixed dish 1 dB off its peak', () => {
   assert.equal(by('inclined').done({ fixedDropDb: 1.2 }, new Set()), true);
   assert.equal(by('inclined').done({ fixedDropDb: 0.4 }, new Set()), false);
 });
 
-test('step 13 needs Program track on the peak with the fixed dish 1 dB behind', () => {
-  const d = by('program').done, v = { program: true, fixedLossDb: 1.5, levelDbm: -114.6, expectedDbm: -114.3 };
-  assert.equal(d(v, new Set()), true);
-  assert.equal(d({ ...v, program: false }, new Set()), false);
-  assert.equal(d({ ...v, fixedLossDb: 0.5 }, new Set()), false);
-  assert.equal(d({ ...v, levelDbm: -116 }, new Set()), false);
+test('step 13 needs an Auto-peak and Program track on the peak with the fixed dish 1 dB behind', () => {
+  const d = by('program').done, v = { program: true, fixedLossDb: 1.5, levelDbm: -114.6, expectedDbm: -114.3 }, peaked = new Set(['peaked']);
+  assert.equal(d(v, peaked), true);
+  assert.equal(d(v, new Set()), false); // QA 5: Program track alone, on the starting peak
+  assert.equal(d({ ...v, program: false }, peaked), false);
+  assert.equal(d({ ...v, fixedLossDb: 0.5 }, peaked), false);
+  assert.equal(d({ ...v, levelDbm: -116 }, peaked), false);
+});
+
+// QA 2: keep the order, say why, and give the way out.
+test('step 13 says to tick Program track first and how to recover a short peak', () => {
+  assert.match(by('program').do, /^Tick Program track first[^]*while Auto-peak searches[^]*press Auto-peak again with Program track ticked/);
+  assert.match(by('program').what, /At 600×, Galaxy 13 moves during an Auto-peak search/);
+});
+
+// QA 11: box names place the controls on every layout, page positions do not hold on a phone.
+test('the steps name boxes, not page positions', () => {
+  for (const s of STEPS) for (const part of ['what', 'do', 'after']) assert.doesNotMatch(s[part], /on the right|on the left|top right|bottom right|in the middle of the page/,`${s.id}.${part}`);
 });
 
 test('step 14 needs a full Step-track cycle, holding on the peak, with Program track off', () => {
@@ -269,7 +294,7 @@ test('the texts of steps 8 to 14 say what the spec and the rulings ask', () => {
   for (const c of ['Auto-peak pattern', 'Track interval', 'Time per point', 'How it works', 'Spiral search', 'Refine', 'Peaked']) assert.match(t('autopeak', 'what'), new RegExp(c));
   assert.match(t('inclined', 'what'), /now Galaxy 13/);
   assert.match(t('inclined', 'what'), /already 600×/);
-  assert.match(t('inclined', 'what'), /figure-8/);
+  assert.match(t('inclined', 'what'), /long, very thin figure-8 across the sky each day, which shows as a line on the Daily satellite motion plot/);
   assert.match(t('inclined', 'what'), /note under/);
   assert.match(t('inclined', 'do'), /Fixed dish would read/);
   assert.doesNotMatch(t('inclined', 'do'), /set Simulation speed/i);
@@ -317,8 +342,9 @@ test('the numbers in steps 8 to 14 match the model', async () => {
   near(dailyMotion(makeSatrec(LEARN_SATS.g13.omm), LEARN_STATION, new Date(LEARN_START)).peakDeg, 1.95, 0.005); has('inclined', 'what', '1.95°');
   const fixedLoss = (s) => { const l = at('g13', s); return loss(offAxisDeg(l13.az, l13.el, l.az, l.el), f13); };
   near(fixedLoss(3600), 3.5, 0.1); has('inclined', 'after', 'about 3.5 dB in the first lab hour, 6 seconds on screen');
-  const l3 = at('g13', 3 * 3600);
-  assert.ok(offAxisDeg(l13.az, l13.el, l3.az, l3.el) > firstSideLobe(2.4, f13).offDeg); has('inclined', 'after', 'Three lab hours later');
+  // QA 8: Lobe check reads side lobe or far off more than 8 dB down, within an hour and a half of lab time (5400 s / 600 = 9 s).
+  assert.ok(fixedLoss(3600) < 8); assert.ok(fixedLoss(5400) > 8);
+  has('inclined', 'after', 'Within about an hour and a half of lab time, 9 seconds on screen, Lobe check reads side lobe or far off: Galaxy 13 has left the main lobe of a fixed dish.');
 });
 
 // main.js's controlTick in miniature: the dish slews at 3°/s (SLEW_DEG_S for this beam) and the controller reads only on arrival.
@@ -384,6 +410,28 @@ test('each learner-trap note is on the page with clean text', () => {
   }
   assert.match(html.match(/id="nOffset"[^>]*>(.*?)</)[1], /hidden[^]*Reveal offset/);
   assert.match(html.match(/id="pointingIntro"[^>]*>(.*?)</)[1], /time[^]*station/);
+});
+
+// QA 7: the motion plot frames the whole path plus the beam, so the dot and the circle stay inside it.
+test('the motion plot reaches past the peak swing plus the beam radius', async () => {
+  const { motionReach } = await import('../src/display.js');
+  const { dailyMotion, makeSatrec } = await import('../src/orbit.js');
+  const { LEARN_SATS, LEARN_START, LEARN_STATION } = await import('../src/scenario.js');
+  const m = dailyMotion(makeSatrec(LEARN_SATS.g13.omm), LEARN_STATION, new Date(LEARN_START));
+  assert.ok(motionReach(m.rows, 0.69) >= m.peakDeg + 0.345);
+  assert.ok(motionReach([{ x: 0, y: 0 }], 0.69) >= 0.69 * 0.75, 'a still satellite keeps room for the beam');
+});
+
+// QA 13: in minutes the five labels overlap, so every other one is drawn.
+test('the history axis drops every other label in minutes', async () => {
+  const { historyLabels } = await import('../src/display.js');
+  assert.deepEqual(historyLabels(30), ['−30 s', '−22.5 s', '−15 s', '−7.5 s', 'now']);
+  assert.deepEqual(historyLabels(18000), ['−300 min', '', '−150 min', '', 'now']);
+});
+
+test('Learn beacons carry only the fields Learn reads', async () => {
+  const { LEARN_SATS } = await import('../src/scenario.js');
+  for (const k of ['g16', 'g13']) assert.deepEqual(Object.keys(LEARN_SATS[k].beacon), ['freqMHz', 'pol', 'beam']);
 });
 
 test('How it works no longer uses the id learn', () => {

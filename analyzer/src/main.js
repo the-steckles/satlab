@@ -7,8 +7,8 @@ import { peakIndex, nextPeakIndex, nextPeakLeft, nextPeakRight, freqOf, noiseMar
 import { BENCH_DEFAULTS, benchInput, mountGenerator } from './bench.js';
 import { mountPanel, PARAMS } from './panel.js';
 import { LESSONS, mergeGen, floorDb } from './lessons.js';
-import { sweepEvents, restartPlan, lessonFromSearch, tabFromSearch, TABS } from './learn.js';
-import { mountLearn } from '../../lib/learn.js';
+import { sweepEvents, restartPlan, TABS } from './learn.js';
+import { lessonFromSearch, mountLearn, tabFromSearch } from '../../lib/learn.js';
 import { mountStation } from './stationui.js';
 import { mountWatch, carrierLabels } from './watch.js';
 import { drawScreen, PLOT, fmtCenter, fmtHz, fmtTime } from './screen.js';
@@ -283,7 +283,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 mountGenerator($('genBox'), gen, () => setInputSource(benchSource));
-const startTab = tabFromSearch(location.search); // read before lesson.open rewrites the address
+const startTab = tabFromSearch(location.search, TABS); // read before lesson.open rewrites the address
 lesson.open(lessonFromSearch(location.search, LESSONS));
 if (startTab !== 'learn') {
   show(startTab);

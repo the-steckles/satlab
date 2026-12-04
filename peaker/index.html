@@ -72,7 +72,7 @@
   #reviewPos { font:11px ui-monospace, Consolas, monospace; color:var(--muted); min-width:58px; text-align:right; white-space:nowrap; }
   #ctlTitle { font-size:13px; margin:0 0 3px; }
   #ctlText { font-size:12px; line-height:1.35; color:var(--muted); margin:0 0 6px; }
-  .histHead { display:flex; align-items:center; gap:10px; margin-bottom:4px; }
+  .histHead { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; margin-bottom:4px; }
   .histHead h2 { margin:0; }
   .histHead label { margin:0 0 0 auto; display:flex; align-items:center; gap:5px; }
   .histHead select { width:auto; margin:0; padding:2px 4px; }
@@ -115,6 +115,11 @@
   #lessonRow { margin:10px 10px 0; height:196px; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:7px 14px; }
   body:not([data-tab=learn]) #lessonRow { display:none; }
   body[data-tab=learn] main { height:calc(100vh - 46px - 206px); }
+  /* Learn hides the waterfall, so the spectrum would fill the column and push the bar under it off the screen. */
+  @media (min-width: 1181px) { body[data-tab=learn] #specWrap { flex:none; } body[data-tab=learn] #spectrum { flex:none; height:300px; } }
+  /* One column: a column with nothing shown, and the dock's room, go too. */
+  @media (max-width: 1180px) { body[data-tab=learn] main > .col:not(:has(.shown)) { display:none; } }
+  @media (max-width: 700px), (max-width: 1180px) and (pointer: coarse) { body[data-tab=learn]:not(:has(#dock .shown)) main { padding-bottom:10px; } }
   #learnBox { height:100%; display:flex; align-items:flex-start; gap:14px; font-size:13px; line-height:1.3; }
   #lBody { flex:1; min-width:0; max-height:100%; overflow-y:auto; display:flex; flex-direction:column; gap:1px; }
   #lBody > p { margin:0; }
