@@ -75,17 +75,17 @@ const TAGS = {
   resolve: T('next-peak', 'rbw filter marker peak-search noise-floor manual-setting'),
   sweep: T('uncal', 'sweep-time rbw filter marker peak-search manual-setting'),
   vbw: T('vbw', 'rbw filter sweep-time noise-floor'),
-  detectors: T('detector display-point', 'span rbw peak-search test-tone'),
+  detectors: T('detector display-point', 'span rbw peak-search test-tone auto-setting noise-floor'),
   avgtype: T('log-power-average db-per-div', 'detector noise-floor'),
   burst: T('burst trace-mode max-hold', 'trace noise-floor'),
   markers: T('delta-marker noise-marker', 'marker peak-search rbw detector log-power-average noise-floor'),
-  chpower: T('carrier symbol-rate roll-off channel-power', 'vbw detector log-power-average marker peak-search filter rbw'),
-  fftspeed: T('fft', 'sweep-time rbw noise-floor spectrum'),
+  chpower: T('carrier symbol-rate roll-off channel-power', 'vbw detector log-power-average marker peak-search filter rbw manual-setting'),
+  fftspeed: T('fft', 'sweep-time rbw noise-floor spectrum filter span auto-setting'),
   fftweak: T('', 'fft carrier noise-floor marker test-tone'),
   search: T('start-stop', 'span rbw sweep-time noise-floor peak-search'),
   cw: T('', 'span center-frequency rbw noise-floor uncal overload marker peak-search'),
   watch: T('trace-average', 'trace trace-mode max-hold carrier noise-floor'),
-  flow: T('lna hpa coupler dc-block ref-level-offset', 'reference-level power-db test-tone satellite-relay'),
+  flow: T('lna hpa coupler dc-block ref-level-offset', 'reference-level power-db test-tone'),
 };
 
 const L = (id, title, keys, { what, do: act, after }, done, extra = {}) => ({ id, title, keys, what, do: act, after, done, ...TAGS[id], ...extra });
@@ -258,7 +258,7 @@ export const LESSONS = [
   L('search', 'Job: wide search', ['FREQ', 'BW', 'PEAK'],
     {
       what: 'Job: a −75 dBm tone is somewhere between 0.5 and 2.5 GHz. The Span label, at the bottom-right of the analyzer screen, shows the analyzer’s full span. At full span the Res BW label, at the bottom-left of the analyzer screen, shows 3 MHz. With a 3 MHz Res BW the noise floor is near −75 dBm, so the tone is lost in the noise floor.',
-      do: `Press FREQ, then set the Start softkey, ${SK}, to 0.5 GHz and the Stop softkey to 2.5 GHz. Then press BW, then the Res BW softkey, and lower the Res BW to about 30 kHz, until the tone stands out above the noise floor. Then press PEAK.`,
+      do: `Press FREQ, then set the Start softkey, ${SK}, to 0.5 GHz and the Stop softkey to 2.5 GHz. Start sets the frequency at the left edge of the analyzer screen, and Stop sets the frequency at the right edge. Then press BW, then the Res BW softkey, and lower the Res BW to about 30 kHz, until the tone stands out above the noise floor. Then press PEAK.`,
       after: 'Found it. Each time the Res BW became ten times narrower, the noise floor fell 10 dB, but the sweep became 100 times slower. The Sweep label, at the bottom-right of the analyzer screen, shows about 6 s at 30 kHz. You trade sweep time for sensitivity. Narrow the frequency band first, so the slow sweep covers less.',
     },
     // within 100 kHz, or on the tone's own point when a point is wider than that

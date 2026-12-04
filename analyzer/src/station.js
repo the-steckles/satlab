@@ -166,17 +166,20 @@ const BAD_CONNECTOR = { kind: 'connector', itemIds: COMPONENTS, dbMin: 8, dbMax:
 const RX_CABLE = { kind: 'cableLoss', itemIds: ['rxc'], dbMin: 6, dbMax: 10 }; // case 4 is about the DC-carrying Rx cable
 const LOW_GAIN = { kind: 'lowGain', itemIds: COMPONENTS, dbMin: 8, dbMax: 12 };
 
+// Concept tags for the "How to work a case" text in analyzer/index.html, walked before the cases. Update them with that text.
+export const HOWTO_TAGS = { introduces: ['cable-loss'], uses: ['noise-floor', 'peak-search', 'test-tone', 'dc-block', 'coupler', 'ref-level-offset', 'power-db'] };
+
 export const CASES = [
-  // introduces and uses: concept ids from lib/concepts.js, walked by lib/concepts.test.js after the Learn steps.
+  // introduces and uses: concept ids from lib/concepts.js, walked by lib/concepts.test.js after the Learn steps and HOWTO_TAGS.
   { id: 1, name: 'Weak signal', showExpected: true, autoTune: true, faults: [CABLE_LOSS], introduces: ['loopback'], uses: ['test-tone', 'power-db'],
     text: 'The loopback signal is a test tone that the station sends out through the transmit path, the top row of the station diagram, and back through the receive path, the bottom row. The loopback signal comes back too weak. Probe along the path and log each level. Compare each reading with the Expected column in the reading log to the right. The level drops where the fault is. Expected already allows for coupler and tee ports, so compare readings as they are.' },
-  { id: 2, name: 'Weak signal again', showExpected: true, autoTune: true, askHpa: true, faults: [LOW_GAIN], introduces: [], uses: ['hpa', 'coupler', 'gain'],
+  { id: 2, name: 'Weak signal again', showExpected: true, autoTune: true, askHpa: true, faults: [LOW_GAIN], introduces: [], uses: ['hpa', 'coupler', 'gain', 'ref-level-offset'],
     text: 'Weak again, with a different kind of fault. Probe, log and compare with Expected. Also report the HPA output in the box below. The HPA output is too hot to connect to, so work from the coupler sample port.' },
   { id: 3, name: 'Level jumps', showExpected: true, faults: [BAD_CONNECTOR], introduces: [], uses: ['trace', 'gain'],
     text: 'The level keeps jumping. Watch the trace live at each point and log each point several times, because the reading log keeps the lowest and highest reading. A level that jumps points to a loose connector. A level that is steadily low points to a weak part. Where does the jumping start? Mark the input connector of that part: turn on the Mark fault button, in the bar under the station diagram, and click the part’s ○ input point.' },
-  { id: 4, name: 'No Expected column', showExpected: false, faults: [RX_CABLE], lnaType: 'dcOverCoax', introduces: [], uses: ['lna', 'dc-block'],
+  { id: 4, name: 'No Expected column', showExpected: false, faults: [RX_CABLE], lnaType: 'dcOverCoax', introduces: [], uses: ['lna', 'dc-block', 'cable-loss'],
     text: 'No Expected column: work the levels out from the part specs. This LNA gets 15 V DC up the Rx cable, so opening that cable unpowers the LNA. Instead, compare the two test tees on the Rx cable, with the DC block in. The Meter button, in the bar under the station diagram, shows where DC is.' },
-  { id: 5, name: 'Specs only', showExpected: false, faults: [LOW_GAIN], lnaType: 'separate', introduces: [], uses: ['gain', 'noise-figure'],
+  { id: 5, name: 'Specs only', showExpected: false, faults: [LOW_GAIN], lnaType: 'separate', introduces: [], uses: ['gain', 'cable-loss'],
     text: 'No Expected column. Find the fault from the part specs. Hover over or tap each part on the station diagram, and the part’s specs show in the bar under the station diagram.' },
   { id: 6, name: 'Two faults', showExpected: false, faults: [CABLE_LOSS, LOW_GAIN, BAD_CONNECTOR], pick: 2, introduces: [], uses: ['lna'], // CABLE_LOSS already covers the Rx cable lnaType: 'random',
     text: 'Two faults at once, and the LNA may be powered over its cable. Find both faults and mark both faults.' },
