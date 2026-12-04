@@ -145,7 +145,7 @@ test('the numbers in steps 2 to 7 match the model', async () => {
   const { beamwidthDeg, gainDbi, offAxisDeg, peakGainDbi } = await import('../src/antenna.js');
   const { look, makeSatrec } = await import('../src/orbit.js');
   const { beaconEirpDbw, noiseDbm, receivedDbm, systemTempK } = await import('../src/link.js');
-  const { LEARN_BIAS, LEARN_SATS, LEARN_START, LEARN_STATION, offsetPoint } = await import('../src/scenario.js');
+  const { LEARN_BIAS, LEARN_MISPOINT, LEARN_SATS, LEARN_START, LEARN_STATION, offsetPoint } = await import('../src/scenario.js');
   const f = 11701e6, sat = makeSatrec(LEARN_SATS.g16.omm);
   const at = (s) => look(sat, LEARN_STATION, new Date(LEARN_START + s * 1000)), l = at(0);
   const rx = (g) => receivedDbm({ eirpDbw: beaconEirpDbw(true), rangeKm: l.rangeKm, freqMHz: 11701, elDeg: l.el, gainDbi: g });
@@ -155,7 +155,8 @@ test('the numbers in steps 2 to 7 match the model', async () => {
 
   let move = 0; for (let t = 0; t <= 7200; t += 60) move = Math.max(move, offAxisDeg(l.az, l.el, at(t).az, at(t).el));
   assert.ok(move < 0.03); has('geo', 'after', 'less than 0.03°');
-  near(2 / Math.cos((l.el * Math.PI) / 180), 2.8, 0.05); has('angles', 'after', 'about 2.8°');
+  // jog() turns a sky step into azimuth at the dish's elevation, and step 3's dish starts at the mispoint.
+  near(2 / Math.cos((offsetPoint(l, LEARN_MISPOINT).el * Math.PI) / 180), 2.9, 0.05); has('angles', 'after', 'about 2.9°');
   near(l.az, 171, 0.5); near(l.el, 44, 0.5); has('angles', 'after', 'about 171° azimuth and 44° elevation');
   near(rx(gainDbi(off, 2.4, f)) - noiseDbm(systemTempK(11701), 3000), 26, 0.5); has('predicted', 'after', 'about 26 dB');
   near(rx(gainDbi(off, 2.4, f)), -118, 0.5); has('predicted', 'after', 'about -118 dBm');
