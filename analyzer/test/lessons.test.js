@@ -140,6 +140,32 @@ test('bw3db needs the Delta pair about one symbol rate apart, on matching −3 d
   assert.equal(l.done(bwView(0.52e6), set('sweep:chbw:1150000', 'sweep:chbw:1050000')), true, 'widths within 5% count');
 });
 
+test('bw3db accepts a Delta pair read −2.5 dB from the PEAK spike, about 1.6 dB under the flat top', () => {
+  const l = LESSONS.find((x) => x.id === 'bw3db'), seen = set('sweep:chbw:1200000', 'sweep:chbw:1000000');
+  assert.equal(l.done(bwView(0.479e6), seen), true);
+});
+
+test('fftspeed hints how to recover when FFT comes before 3 s of Swept', () => {
+  const l = LESSONS.find((x) => x.id === 'fftspeed');
+  const v = (type, sweptS) => make({ s: { centerHz: F, spanHz: 100e3, rbwAuto: false, rbwHz: 100, sweepType: type }, sweptS });
+  assert.match(l.progress(v('fft', 1)), /Sweep Type until it shows Swept/);
+  assert.equal(l.progress(v('swept', 1)), '');
+  assert.equal(l.progress(v('fft', 4)), '');
+});
+
+test('search refuses a lucky PEAK before the Res BW is lowered', () => {
+  const l = LESSONS.find((x) => x.id === 'search'), [[st, seen]] = CASES.search();
+  const wide = { ...st, c: { ...st.c, rbwHz: 300e3 } };
+  assert.equal(l.done(wide, seen), false, 'Res BW 300 kHz');
+  assert.equal(l.done(st, seen), true);
+});
+
+test('preamp passes a PEAK that noise put a few points off the tone tip', () => {
+  const l = LESSONS.find((x) => x.id === 'preamp'), [[st, seen]] = CASES.preamp();
+  const off = { ...st, s: { ...st.s, markers: [{ mode: 'normal', idx: st.s.markers[0].idx + 4, trace: 0 }] } };
+  assert.equal(l.done(off, seen), true, 'within half the Res BW of the tone');
+});
+
 test('sweep needs a PEAK pressed after MEAS UNCAL lit, not only the first one', () => {
   const l = LESSONS.find((x) => x.id === 'sweep'), [[st]] = CASES.sweep(), seen = set('peak', 'uncal');
   assert.equal(l.done(st, seen), false, 'the first PEAK came before UNCAL');
@@ -360,7 +386,7 @@ test('zoom and atten open with the tone centered', () => {
 
 test('watch: Max Hold sits about 10 dB up, and freezing Trace 2 restarts the others', () => {
   const w = LESSONS.find((x) => x.id === 'watch');
-  assert.match(w.after, /about 10 dB/);
-  assert.doesNotMatch(w.after, /a few dB/);
+  // right after the freeze Max Hold is a few dB up, and it creeps up to about 10 dB (clarity review, live)
+  assert.match(w.after, /starts a few dB above the frozen average and creeps up to about 10 dB/);
   assert.match(`${w.do} ${w.after}`, /restarts the other traces/);
 });

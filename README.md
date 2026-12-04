@@ -6,7 +6,7 @@ Interactive browser simulators for learning satellite communications. They are f
 
 The labs build on each other, so work through them in order:
 
-1. [Spectrum Analyzer Lab](https://satlab.steckley.xyz/analyzer/) (`analyzer/`): learn what every setting on a spectrum analyzer does by using one. Guided steps, a bench with signal generators, a satellite station to troubleshoot, and a transponder to watch for changes.
+1. [Spectrum Analyzer Lab](https://satlab.steckley.xyz/analyzer/) (`analyzer/`): learn what every setting on a spectrum analyzer does by using one. 23 guided steps, a bench with signal generators, a satellite station to troubleshoot, and a transponder to watch for changes. The front panel has ▲/▼ step keys for big moves and a knob for fine ones, as on a bench analyzer.
 2. [Peaker](https://satlab.steckley.xyz/peaker/) (`peaker/`): point and peak a ground antenna on a real satellite. Find its beacon on a spectrum analyzer and waterfall, check for side lobes, and step through how auto-peak and step-track work. See [peaker/README.md](peaker/README.md).
 3. [Mixer Lab](https://satlab.steckley.xyz/mixers/) (`mixers/`): follow signals through a bench mixer and a full satellite link. See images, spurs, spectral inversion, compression and third-order products on a movable spectrum analyzer. The C-band site scene puts a receive site next to 5G cells and airport or weather radars, and shows which carriers stay locked and how much filtering would help.
 4. [Link Budget Lab](https://satlab.steckley.xyz/linkbudget/) (`linkbudget/`): follow one carrier from the HPA to the demodulator. See where Es/N0 comes from, how the noise terms add, and how to choose backoff, margin and MODCOD.
@@ -87,7 +87,7 @@ Open http://localhost:5173/. `npm test` runs every lab's tests, and `npm run bui
 ## Layout
 
 - One folder per lab, each with `index.html`, `src/` and `test/`.
-- `lib/` holds code shared by more than one lab: the suite header and glossary, the receiver lock rule, the TWTA model, MODCOD thresholds, constellations, plotting helpers, and the spectrum analyzer helpers that Peaker and the Spectrum Analyzer Lab share (Auto RBW, click to center, drag to zoom).
+- `lib/` holds code shared by more than one lab: the suite header and glossary, the receiver lock rule, the TWTA model, MODCOD thresholds, constellations, plotting helpers, and the spectrum analyzer helpers that Peaker and the Spectrum Analyzer Lab share (Auto RBW, click to center, drag to zoom). `lib/concepts.js` is the concept map for the part 3 rework: every concept the suite teaches, with a test that walks the reworked labs' steps in order and fails when a step uses a concept no earlier step introduced.
 - `public/data/` holds Peaker's satellite, beacon and transponder snapshots.
 - `docs/` holds the [roadmap](docs/ROADMAP.md), each lab's design plan and the independent review reports. Newer designs and build plans are in `docs/superpowers/specs/` and `docs/superpowers/plans/`.
 

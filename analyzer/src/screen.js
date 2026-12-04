@@ -76,7 +76,7 @@ const drawSpots = (g, rects, spots) => {
 };
 
 export function drawScreen(canvas, view) {
-  const { s, c, traces, sweepIdx, markers = [], readout = [], notes = [], segments, box: drag, selected, avg, spots = [] } = view;
+  const { s, c, traces, sweepIdx, markers = [], readout = [], notes = [], segments, box: drag, selected, avg, spots = [], labels: signalLabels = null } = view;
   const rects = {};
   const dpr = window.devicePixelRatio || 1;
   const W = canvas.clientWidth, H = canvas.clientHeight;
@@ -136,6 +136,11 @@ export function drawScreen(canvas, view) {
   };
   traces.forEach((t, k) => line(t, COLORS[k]));
   if (sweepIdx != null) { g.strokeStyle = 'rgba(219,229,234,.55)'; g.beginPath(); g.moveTo(Math.round(xOf(sweepIdx)) + 0.5, y0); g.lineTo(Math.round(xOf(sweepIdx)) + 0.5, y1); g.stroke(); }
+  // Fixed names for signals, such as the Watch carriers' numbers, near the top of the plot over each signal's center.
+  if (signalLabels) for (const l of signalLabels) {
+    const x = x0 + ((l.hz - (s.centerHz - s.spanHz / 2)) / s.spanHz) * pw;
+    if (x > x0 && x < x0 + pw) text(l.text, x, y0 + 12, TEXT, 'center');
+  }
   g.restore();
 
   const diamond = (x, y, fill, z) => {
