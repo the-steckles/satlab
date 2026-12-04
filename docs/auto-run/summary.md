@@ -53,3 +53,27 @@ This lab had already been reworked for the new audience. The run finished its cl
 **Glossary, which every lab shows:** VBW, Noise figure and FFT analysis no longer use ideas the analyzer teaches later.
 
 **Concept map:** `lib/concepts.js`, with a test that walks the analyzer's Learn steps, the Station how-to and cases, and Watch, in order.
+
+## Peaker
+
+Branch `auto/peaker`, merged into `overnight/simulators-auto`. Preview: https://auto-peaker-qa-satlab.restless-rice-0a8b.workers.dev/peaker/
+
+Peaker is now lab 2 in the part 3 shape: a Learn tab first, and today's page kept whole as a Pointing tab.
+
+**Shared Learn engine:** the analyzer's step runner moved to `lib/learn.js` (Back, Next, Restart, the `?lesson=` and `?tab=` addresses, the done check). The analyzer runs on it unchanged, and Peaker is its second user.
+
+**Learn** (`?lesson=1` to `?lesson=14`), on a fixed scenario with no network: Denver, a 2.4 m Ku dish, Galaxy 16's 11701 MHz beacon, and Galaxy 13 for the inclined-orbit steps.
+- The steps: a beacon you cannot see (1), the geostationary orbit (2), look angles (3), Go to predicted and Beacon level (4), antenna gain (5), beamwidth (6), pointing loss with a fixed mount error (7), peaking by hand (8), side lobes (9), finding the main lobe again (10), Auto-peak (11), inclined orbits (12), program track (13) and step-track (14).
+- Each step shows only the rows it has explained. Range, Doppler, the S.580 envelope and the satellite picker stay hidden all through Learn.
+- Pass checks wait for the screen to show the result: step 9 waits for the dish to settle on the side lobe, step 11 needs New mispoint then Auto-peak, step 13 needs Program track to keep the peak while Fixed dish would read falls, and step 14 runs Step-track about 10 s on screen so Pointing history fills.
+- Steps 11 to 14 preset the simulation speed (60× for 11, 600× for 12 to 14), so their events show in seconds.
+
+**Pointing** (`?tab=pointing`), today's page plus:
+- Predicted Az and Predicted El rows, an intro note on how the first satellite is chosen, and one-line notes for NORAD, Elements, True offset, Lobe check, C/N in 3 kHz, Fixed dish would read, the S.580 envelope and Doppler.
+- The Guided first task became five Experiments: find the beacon, confirm the main lobe, peak it (moving off first, by hand or Auto-peak), keep it peaked with Step-track, and keep it peaked with Program track on an inclined satellite. Each experiment counts only what happens after it becomes current, so one Go to predicted no longer completes three at once.
+- Fixes for the expert page too: Pointing history marks a hold anywhere in its sample window (it was all orange at 600×), a chip click no longer freezes Learn, a failed catalog shows a clean empty page, and a late location answer no longer moves Learn's station.
+- The How it works panel's id `learn` became `howItWorks`.
+
+**Concept map:** Peaker's 13 concepts (beacon, geostationary orbit, look angles, antenna gain, beamwidth, main lobe, side lobe, pointing loss, peaking, Auto-peak, inclined orbit, program track, step-track) join the walk after the analyzer's, and every step's tags match its text.
+
+**Calls the stand-in made that you may want to check:** five experiments instead of the design's four; Pointing keeps no mount error, so the experiments say so; steps 11 to 14 preset their speed. See "For the owner" in `progress.md`.
