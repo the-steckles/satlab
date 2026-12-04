@@ -48,7 +48,6 @@ Still open, from the [second review round](reviews/2026-11-22-round-2/README.md)
 - Mixer: the TWTA plot has no Psat line or IBO and OBO markers.
 - Troubleshooter: throughput ignores framing overhead, and the analyzer scale changes between tickets.
 - Spectrum Analyzer Lab, from the QA reviews of 2026-12-02:
-  - In very narrow spans the frequency labels at the left edge of the screen can run together.
   - The Station never warns to mute the HPA before its output is opened.
   - In Watch, a report on the wrong carrier long after a drop still counts as "right event, wrong carrier", not as an extra.
 - Mixer C-band site: carrier labels on the spectrum can overlap when carriers sit close together, and the radar elevation curve is read by eye from a chart (about ±2 dB). Its full list of modeling limits is in the main README.
