@@ -8,7 +8,7 @@ The change of audience is a three-part effort:
 
 1. **Part 1, done:** the Peaker analyzer controls, so Peaker's analyzer behaves like the real one the new lab teaches: Auto RBW, click to center, drag to zoom and azimuth labels. Deployed on 2026-12-02 in PR #1.
 2. **Part 2, done:** the Spectrum Analyzer Lab, the first lab written for the new audience, now lab 1. Deployed on 2026-12-02 in PR #1.
-3. **Part 3, in progress:** reworking the other labs, which were written for working RF and satcom technicians, so each builds on the one before with no gaps. Its design is `superpowers/specs/2026-12-03-part3-audience-rework-design.md`. Piece 1 is done: the concept map in `lib/concepts.js`, with the Spectrum Analyzer Lab tagged, and a test that walks the learning path and fails when a step uses a concept no earlier step introduced. Peaker is next.
+3. **Part 3, in progress:** reworking the other labs, which were written for working RF and satcom technicians, so each builds on the one before with no gaps. Its design is `superpowers/specs/2026-12-03-part3-audience-rework-design.md`. Piece 1 is done: the concept map in `lib/concepts.js`, with the Spectrum Analyzer Lab tagged, and a test that walks the learning path and fails when a step uses a concept no earlier step introduced. Piece 2 is done: the Learn engine moved to `lib/learn.js`, Peaker's Learn tab and Experiments, and Peaker in the concept walk. Its design is `superpowers/specs/2026-12-04-peaker-rework-design.md`. The Mixer Lab is next.
 
 Between parts 2 and 3, the Mixer Lab gained a C-band receive site with 5G and radar interference (PRs #3 to #5). That scene is written in the new style, but the rest of the Mixer Lab still waits for part 3.
 
@@ -21,7 +21,7 @@ Each lab sets up the next. Part 3, the audience rework described above, is under
 | # | Lab | Status | What it adds |
 |---|-----|--------|--------------|
 | 1 | Spectrum Analyzer Lab | Live | What every analyzer setting does: RBW, VBW, detectors, attenuation, preamp, swept and FFT, with a bench, a station to troubleshoot and a transponder to watch |
-| 2 | Peaker | Live | Pointing, peaking, side lobes, auto-peak, step-track, daily satellite motion |
+| 2 | Peaker | Live | Learn tab, pointing, peaking, side lobes, auto-peak, step-track, daily satellite motion |
 | 3 | Mixer Lab | Live | Mixing products, images, spurs, compression and intermodulation through a full link, and a C-band receive site with 5G and radar interference |
 | 4 | Link Budget Lab | Live | Where Es/N0 comes from before anything disturbs it, and choosing backoff and MODCOD |
 | 5 | Interference Lab | Live | Interference types, power robbing, ALC, rain, mispointing, cross-pol, adjacent satellites and the operator's response |

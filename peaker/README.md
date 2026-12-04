@@ -4,6 +4,10 @@ A browser simulator for pointing and peaking a ground antenna on a real satellit
 
 **Try it: [satlab.steckley.xyz/peaker](https://satlab.steckley.xyz/peaker/)**. Peaker is lab 2 in [SatLab](../README.md), after the Spectrum Analyzer Lab.
 
+## Learn and Pointing
+
+Peaker opens on a 14-step Learn tab. It uses a fixed scenario that never needs the network: Denver, a 2.4 m dish, Galaxy 16 and later Galaxy 13, and a frozen start time. Use `?tab=learn` or `?tab=pointing` to pick a tab, and `?lesson=N` or `?lesson=<id>` to open a step. The Pointing tab is the full simulator, with four Experiments to try.
+
 ## Run
 
 ```sh
@@ -36,6 +40,8 @@ Other commands:
 **Signal.** Received power is EIRP minus free-space and clear-sky atmospheric loss, plus antenna gain at the true off-axis angle. Noise is kTB. Doppler comes from the orbit's range rate.
 
 **Auto control.** The controllers see only measured beacon power and their own commanded position. Auto-peak runs a spiral or raster search, moves to the strongest point and refines with three-point fits. Step-track repeats those fits on a configurable interval. The "How it works" panel explains each step live and plots az, el and beacon level over time.
+
+**Learn steps.** The Learn step runner is shared with the other labs in `lib/learn.js`.
 
 ## What is modeled rather than real
 
