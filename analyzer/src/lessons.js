@@ -257,7 +257,8 @@ export const LESSONS = [
       do: `Part 1: press PEAK, then MKR, then the Delta softkey, ${SK}. Δ1 starts on the peak and reads 0 dB in the marker readout, at the top-right of the analyzer screen. Move Δ1 down the left side of the carrier until Δ1 reads −3 dB. Press the Delta softkey again to move the reference there. Then move Δ1 across the carrier until Δ1 reads 0 dB. Use ▲ and ▼ for big moves and the knob for fine ones. Part 2: press MEAS, then the Channel Power softkey. Set Channel BW to 1.2 MHz and wait for a sweep, then set 1 MHz and wait for another sweep.`,
       after: 'Part 1: the ΔMkr1 readout shows about 1 MHz, the symbol rate. The noise floor adds a little to the carrier’s sides, so the width reads slightly over 1 MHz. Part 2: Ch Pwr in 1 MHz reads only about 0.2 dB below Ch Pwr in 1.2 MHz, because the sloping sides are wide but hold little power. The extra 0.2 MHz also holds 20% more noise, so a C/N (carrier-to-noise ratio) worked out in the occupied bandwidth reads about 0.6 dB low. Work out noise and C/N in the 3 dB bandwidth, and keep the occupied bandwidth clear of other carriers.',
     },
-    (st, seen) => delta3dB(st) && chSwept(seen, 1.2e6) && chSwept(seen, 1e6),
+    // A good Delta pair is remembered in seen (cleared at each step start), so the learner may then set the marker back to Normal.
+    (st, seen) => (delta3dB(st) && seen.add('delta3dB'), seen.has('delta3dB') && chSwept(seen, 1.2e6) && chSwept(seen, 1e6)),
     // −70 dBm puts the flat top 10 dB over the noise floor in the 30 kHz auto RBW, like a satellite downlink. VBW 300 Hz steadies the −3 dB points.
     { setup: () => ({ s: { centerHz: 1.01e9, spanHz: 5e6, refDbm: -60, vbwAuto: false, vbwHz: 300, ...SW }, gen: { ...off, carrier: { on: true, dbm: -70 } } }), target: { meas: { bwHz: 1e6 } }, spots: ['readout'] }),
   L('fftspeed', 'Swept versus FFT speed', ['SWEEP'],

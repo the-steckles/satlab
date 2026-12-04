@@ -132,6 +132,15 @@ test('bw3db needs the Delta pair about one symbol rate apart, on matching −3 d
   assert.equal(l.done(bwView(0.52e6), set('sweep:chbw:1150000', 'sweep:chbw:1050000')), true, 'widths within 5% count');
 });
 
+test('bw3db remembers a good Delta measurement after the marker goes back to Normal', () => {
+  const l = LESSONS.find((x) => x.id === 'bw3db'), seen = set('sweep:chbw:1200000');
+  const normal = (st) => ({ ...st, s: { ...st.s, markers: st.s.markers.map((m) => ({ ...m, mode: 'normal' })) } });
+  assert.equal(l.done(normal(bwView(0.5e6)), set('sweep:chbw:1200000', 'sweep:chbw:1000000')), false, 'never measured with Delta');
+  assert.equal(l.done(bwView(0.5e6), seen), false, 'Delta measured, Channel Power at 1 MHz still to do');
+  seen.add('sweep:chbw:1000000');
+  assert.equal(l.done(normal(bwView(0.5e6)), seen), true, 'then the learner sets Marker 1 back to Normal to compare with Ch Pwr');
+});
+
 test('the bw3db carrier top sits 10 dB above the noise floor, as on a satellite downlink', () => {
   const p = LESSONS.find((x) => x.id === 'bw3db').setup(), s = { ...DEFAULTS, ...p.s }, c = couple(s), car = mergeGen(BENCH_DEFAULTS, p.gen).carrier;
   const top = signalDbmAt(car.freqHz, [{ kind: 'carrier', ...car }], c.rbwHz) - noiseDbm(s, c, -Infinity, car.freqHz);
