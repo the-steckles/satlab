@@ -381,7 +381,7 @@ test('the experiments and the notes follow the writing rules', () => {
   assert.match(GUIDE[0].text, /0\.2 °\/s/);
   assert.match(GUIDE[2].text, /^First move the dish off the peak/);
   // Each experiment ends with its completion sentence.
-  for (const g of GUIDE) assert.match(g.text, /This experiment completes when [^]*\.$/, g.title);
+  for (const g of GUIDE) assert.match(g.text, /This experiment completes when,? [^]*\.$/, g.title);
 });
 
 // The Pointing clarity picks: each pin guards a fact or a fix.
@@ -416,10 +416,10 @@ test('the experiment texts say what the Pointing clarity picks ask', async () =>
   assert.doesNotMatch('ticks Program track. Make sure Program track is ticked', tickOrder);
   assert.doesNotMatch(GUIDE[4].text, tickOrder);
   assert.match(GUIDE[4].text, /Make sure Program track is ticked\./);
-  assert.match(GUIDE[4].text, /On a slightly inclined satellite or a wide beam, Fixed dish would read can take a minute or more to fall\./);
+  assert.match(GUIDE[4].text, /With slight inclination or a wide beam, Fixed dish would read can take a minute or more to fall\./);
   assert.match(GUIDE[3].text, /untick Program track, so that Step-track alone keeps the dish on the satellite\./);
   assert.match(GUIDE[4].text, /Simulation speed, in the Pointing box,/);
-  assert.match(GUIDE[4].text, /outside the Americas, first set Preset, in the Ground station box, to Denver\. Type Galaxy 13 in Name or NORAD ID, in the Satellite box, and choose GALAXY 13\./);
+  assert.match(GUIDE[4].text, /outside the Americas, first set Preset, in the Ground station box, to Denver\. Type Galaxy 13 in Name or NORAD ID, in the Satellite box, and choose GALAXY 13 \(HORIZONS-1\)\./);
   assert.deepEqual(GUIDE[3].uses, ['step-track']);
   assert.deepEqual(GUIDE[4].uses, ['program-track', 'inclined-orbit']);
 });
@@ -431,7 +431,7 @@ test('the experiments read the beam from 3 dB beamwidth', () => {
 });
 
 // Each note sits by its readout and hides with that readout's row in Learn.
-const NOTES = { nNorad: 'satellite', nElements: 'satellite', nOffset: 'offset', nLobe: 'lobe', nCn: 'cn', nFixed: 'fixed', nS580: 'patternNote', nDoppler: 'doppler', pointingIntro: 'pointingIntro', nOrbit: 'satellite', nWaterfall: 'waterfall', nRecenter: 'recenter' };
+const NOTES = { nNorad: 'satellite', nElements: 'satellite', nOffset: 'offset', nLobe: 'lobe', nCn: 'cn', nFixed: 'fixed', nS580: 'patternNote', nDoppler: 'doppler', pointingIntro: 'pointingIntro', nOrbit: 'satellite', nWaterfall: 'waterfall', nRecenter: 'recenter', pointingIntro2: 'pointingIntro', nReview: 'review' };
 test('each learner-trap note is on the page with clean text', () => {
   for (const [id, row] of Object.entries(NOTES)) {
     const m = html.match(new RegExp(`<p class="note" id="${id}" data-row="${row}">(.*?)</p>`));
@@ -442,7 +442,7 @@ test('each learner-trap note is on the page with clean text', () => {
   }
   assert.match(html.match(/id="nOffset"[^>]*>(.*?)</)[1], /hidden[^]*Reveal offset/);
   const intro = html.match(/id="pointingIntro"[^>]*>(.*?)</)[1];
-  assert.match(intro, /Ground station box \(Washington, DC to start\)[^]*starts the experiments again, except on the last one, which asks for a new satellite\./);
+  assert.match(intro, /Ground station box \(Washington, DC to start\)/);
   assert.match(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), /CITIES = \[\s*\['Washington, DC'/, 'the first preset, which Pointing starts on');
   assert.match(html, /id="nOrbit"[^>]*>Orbit: Inclined GEO \(geostationary\)/);
 });
@@ -729,4 +729,36 @@ test('the clarity round 4 numbers match the model', async () => {
   const { tickS } = controlTicks(600, 1 / 30), cycleS = dwellTicks(+html.match(/id="trackDwell"[^>]*value="([\d.]+)"/)[1], tickS) * tickS * 6;
   const hold = 1 - cycleS / +html.match(/id="trackInterval"[^>]*value="(\d+)"/)[1];
   assert.ok(hold > 0.5 && hold < 0.6, `${hold}`);
+});
+
+// Pointing clarity round 5: the picked words, and the facts behind them.
+test('the Pointing round 5 texts say what the picks ask', async () => {
+  const note = (id) => html.match(new RegExp(`id="${id}"[^>]*>(.*?)<`))[1].replace(/&rsquo;/g, "'");
+  // A station outside the Americas can leave the satellite below the horizon: the intro says what to do.
+  assert.match(note('pointingIntro'), /A new station keeps that satellite\.$/);
+  assert.equal(note('pointingIntro2'), 'If the banner then says the satellite is below the horizon, set Preset back to Washington, DC, or type a satellite your station can see in Name or NORAD ID. A new satellite or station starts the experiments again, unless you are on the last one, which may ask for a new satellite.');
+  assert.match(html, /id="pointingIntro2" data-row="pointingIntro"/);
+  assert.ok(html.indexOf('id="pointingIntro"') < html.indexOf('id="pointingIntro2"'));
+  assert.match(GUIDE[0].text, /This experiment completes when, after you move the dish, C\/N in 3 kHz, in the Beacon level box, reaches 6 dB, clearly above noise\.$/);
+  assert.match(GUIDE[1].text, /finish the search first: Azimuth to Predicted Az, then Elevation to Predicted El\./);
+  assert.match(GUIDE[2].text, /\(0\.50° if 3 dB beamwidth is over 2°, smaller on a very narrow beam\)/);
+  assert.match(GUIDE[2].text, /Then peak it: step back the way Beacon level rises, and stop when Beacon level is within 1 dB of Expected on-axis\./);
+  assert.doesNotMatch(GUIDE[2].text, /other axis/);
+  assert.match(GUIDE[4].text, /choose GALAXY 13 \(HORIZONS-1\)\./);
+  // The review note sits with the review bar, which Learn hides.
+  assert.equal(note('nReview'), "Pause freezes the lab so you can step back through a controller's readings with ◀ and ▶. Choosing a stage label also pauses. The arrow buttons don't move the dish until you press Resume.");
+  assert.match(html, /id="nReview" data-row="review"/);
+  assert.ok(NEVER_IN_LEARN.includes('review'));
+  assert.equal(note('nElements'), 'Elements is the time of the orbit data that Predicted Az and Predicted El come from. On a real station, older orbit data predicts the satellite less well. This lab treats the orbit data as exact.');
+  // The 0.50° rule: on a beam over 2°, a few presses pass 1 dB down while still on the main lobe, and one step back is within 1 dB.
+  const { beamwidthDeg, gainDbi, peakGainDbi } = await import('../src/antenna.js');
+  for (const [d, f] of [[1.8, 4e9], [1.2, 4e9], [1.2, 3.7e9]]) {
+    const bw = beamwidthDeg(d, f), loss = (off) => peakGainDbi(d, f) - gainDbi(off, d, f);
+    assert.ok(bw > 2, `${d} m at ${f / 1e9} GHz: ${bw.toFixed(2)}°`);
+    let k = 1;
+    while (loss(0.5 * k) <= 1 && k < 100) k++;
+    assert.ok(k <= 6 && loss(0.5 * k) < 3 && loss(0.5 * (k - 1)) <= 1, `${bw.toFixed(2)}° beam: ${k} presses, ${loss(0.5 * k).toFixed(2)} dB`);
+  }
+  const { describeController } = await import('../src/explain.js');
+  assert.match(describeController({ kind: 'peak', pattern: 'spiral', phase: 'refine', scan: { axis: 'az', point: 0 }, pass: 1 }).text, /shaped almost like a smooth curve with one top \(a parabola\)/);
 });

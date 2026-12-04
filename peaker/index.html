@@ -153,7 +153,8 @@
 </div>
 <main>
   <div class="col">
-    <p class="note" id="pointingIntro" data-row="pointingIntro">Pointing first opens on the highest satellite with a published beacon, seen from the station in the Ground station box (Washington, DC to start). A new station keeps that satellite. A new satellite or station starts the experiments again, except on the last one, which asks for a new satellite.</p>
+    <p class="note" id="pointingIntro" data-row="pointingIntro">Pointing first opens on the highest satellite with a published beacon, seen from the station in the Ground station box (Washington, DC to start). A new station keeps that satellite.</p>
+    <p class="note" id="pointingIntro2" data-row="pointingIntro">If the banner then says the satellite is below the horizon, set Preset back to Washington, DC, or type a satellite your station can see in Name or NORAD ID. A new satellite or station starts the experiments again, unless you are on the last one, which may ask for a new satellite.</p>
     <section id="guideBox" data-row="experiments">
       <h2>Experiments</h2>
       <ol id="guide"></ol>
@@ -171,7 +172,7 @@
       </dl>
       <p class="note" id="nNorad" data-row="satellite">NORAD is the satellite&rsquo;s number in the public catalog of objects in orbit.</p>
       <p class="note" id="nOrbit" data-row="satellite">Orbit: Inclined GEO (geostationary) is a geostationary orbit that has tilted, and the number is the tilt. Geostationary is an untilted one.</p>
-      <p class="note" id="nElements" data-row="satellite">Elements is the time of the orbit data that Predicted Az and Predicted El come from, and older orbit data predicts the satellite less well.</p>
+      <p class="note" id="nElements" data-row="satellite">Elements is the time of the orbit data that Predicted Az and Predicted El come from. On a real station, older orbit data predicts the satellite less well. This lab treats the orbit data as exact.</p>
     </section>
     <section data-row="station">
       <h2>Ground station</h2>
@@ -230,6 +231,7 @@
             <button id="nextGroup" aria-label="Next pass or cycle" title="Next pass or cycle">▶|</button>
             <span id="reviewPos"></span>
           </div>
+          <p class="note" id="nReview" data-row="review">Pause freezes the lab so you can step back through a controller&rsquo;s readings with ◀ and ▶. Choosing a stage label also pauses. The arrow buttons don&rsquo;t move the dish until you press Resume.</p>
           <ol id="ctlSteps" aria-label="Controller stages. Choose one to review it." data-row="stages"></ol>
           <h3 id="ctlTitle" data-row="stages"></h3>
           <p id="ctlText" data-row="stages"></p>

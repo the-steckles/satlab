@@ -124,7 +124,7 @@ export function describeController(info) {
     if (info.phase === 'refine') {
       return {
         steps: PEAK_STEPS, active: 1, title: `Refining ${AXIS[info.scan.axis]}: pass ${info.pass} of 3, measuring ${POINT[info.scan.point]}`,
-        text: 'Near the top, the main lobe in dB is shaped almost like a parabola. Three power readings define that curve, so the controller can calculate where the top is and move straight there, then repeat on the other axis.',
+        text: 'Near the top, the main lobe in dB is shaped almost like a smooth curve with one top (a parabola). Three power readings define that curve, so the controller can calculate where the top is and move straight there, then repeat on the other axis.',
       };
     }
     if (info.phase === 'done') {
