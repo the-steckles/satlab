@@ -193,6 +193,11 @@ test('step 10 explains IP3 without compression or linearity, which come later or
 });
 test('step 5 names the orange LO line before step 8 adds the legend item', () => {
   assert.match(by('filter').what, /The orange LO line is the LO itself, and step 8 explains the LO line\./);
+  assert.equal(STEPS.findIndex((s) => s.id === 'leakage'), 7);
+});
+test('steps 3 and 10 point at the steps that follow up', () => {
+  assert.match(by('sumdiff').what, /Step 5 deals with those weaker products\./); assert.equal(STEPS.findIndex((s) => s.id === 'filter'), 4);
+  assert.match(by('ip3').what, /as step 11 shows\./); assert.equal(STEPS.findIndex((s) => s.id === 'compression'), 10);
 });
 test('steps 5 and 7 name the legend item they show', () => {
   assert.match(textOf('filter'), /In the legend under the spectrum, Other spur marks/);
@@ -240,7 +245,7 @@ test('the numbers steps 2 to 8 state come from the model', () => {
   // The check passes from 100 MHz, but the text asks for 500 MHz, which moves the lines far enough to see on 0 to 8000 MHz.
   assert.equal(passes('sumdiff', { loMHz: 2900 }), true); assert.equal(passes('sumdiff', { loMHz: 2899 }), false);
   assert.deepEqual(fullSetup(by('sumdiff').setup).span, { centerMHz: 4000, spanMHz: 8000 }); states('sumdiff', '0 to 8000 MHz');
-  for (const loMHz of [2300, 3300]) {
+  for (const loMHz of [2000, 3000]) {
     const r = bench('sumdiff', { loMHz });
     assert.ok(loMHz < r.params.rfMHz && r.params.rfMHz + loMHz < 8000, loMHz); assert.equal(passes('sumdiff', { loMHz }), true, loMHz);
   }

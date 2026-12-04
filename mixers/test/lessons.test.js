@@ -46,6 +46,9 @@ test('the live branches read right once the learner strays', () => {
   assert.doesNotMatch(oneTone, /each tone|per tone|intermodulation falls/);
   assert.match(oneTone, /With one tone there is no intermodulation to measure\. Turn Two tones back on, in the Signal box, to see the trade\./);
   const rated = /This mixer is rated for \+7 dBm of LO drive, and in this model more drive than that no longer raises Input IP3\./;
+  const passes = /wide enough to pass that spur/; // only a spur the passband really lets through
+  assert.equal(outOf(run('bench', 1, { product: 'rfMinusLo' })).worstDbc < -60, true); assert.doesNotMatch(renderAt('bench', 1, { product: 'rfMinusLo' }), passes);
+  const lo = run('bench', 1, { product: 'loMinusRf', holdOutput: true, loMHz: 5700 }); assert.notEqual(outOf(lo).worst.kind, 'spur'); assert.doesNotMatch(renderAt('bench', 1, { product: 'loMinusRf', holdOutput: true, loMHz: 5700 }), passes);
   assert.doesNotMatch(rendered('bench', 6), rated); assert.match(renderAt('bench', 6, { loDbm: 17 }), rated);
 });
 test('the experiment counts and outbound links stay', () => {
