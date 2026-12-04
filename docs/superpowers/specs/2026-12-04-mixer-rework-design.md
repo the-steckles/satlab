@@ -1,6 +1,6 @@
 # Mixer Lab: part 3 rework design
 
-Status: drafted in the automated run (see `docs/auto-run/`), for the stand-in's approval. Answers marked "stand-in" come from the stand-in's brainstorm (`.superpowers/sdd/mixer-brainstorm.md`). Calls marked "my call" are the drafter's, mostly where the brainstorm met the code. It follows the umbrella design, `2026-12-03-part3-audience-rework-design.md`, and copies the shape of `2026-12-04-peaker-rework-design.md`. Every number below was run through `mixers/src/model.js` on 2026-12-04.
+Status: approved by the stand-in on 2026-12-04, drafted in the automated run (see `docs/auto-run/`). Answers marked "stand-in" come from the stand-in's brainstorm and design review (`.superpowers/sdd/mixer-brainstorm.md`). Calls marked "my call" are the drafter's, mostly where the brainstorm met the code. It follows the umbrella design, `2026-12-03-part3-audience-rework-design.md`, and copies the shape of `2026-12-04-peaker-rework-design.md`. Every number below was run through `mixers/src/model.js` on 2026-12-04.
 
 ## Intent
 
@@ -73,7 +73,7 @@ Each step has What's happening, Do and What happened, and passes only when the s
 | # | Step | Introduces | Shows | Do, and what the check waits for |
 |---|---|---|---|---|
 | 1 | A 4 GHz carrier the modem can't take | `frequency-conversion`, `l-band` | `chain:input`, `specBox` with `specCenter`, `specSpan`, the spectrum and `specTitle` | The setup puts Center at 3000 MHz, Span 200 MHz. Set Center to 3950 MHz. Passes when 3950 MHz is on screen at the RF in test point. The text recalls cable loss and says a modem tunes L-band. |
-| 2 | The local oscillator | `lo`, `mixer` broadened | `loMHz`, `chain:mixer`, `stageNote`, `specNote` | Set LO frequency to 2800 MHz, then click the Mixer chip. Passes on both. The text explains the chips, the product names on the plot, and the spectrum note. |
+| 2 | The local oscillator | `lo` | `loMHz`, `chain:mixer`, `stageNote`, `specNote` | Set LO frequency to 2800 MHz, then click the Mixer chip. Passes on both. The text explains the chips, the product names on the plot, and the spectrum note. |
 | 3 | Sum and difference | `sum-difference` | `viewAll`, product hover | Change LO by 100 MHz or more. Passes when the sum moved up and the difference moved down, or the reverse. |
 | 4 | Conversion loss | `conversion-loss` | `rfDbm`, `mCarrier`, `legend:wanted` | Move Level per tone 10 dB. Passes on a 10 dB move with the level at or below 0 dBm. |
 | 5 | Keep one product | `spur`, `dbc` | `filtersOn`, `chain:ifFilter`, `product`, the products table, `mWorst`, `legend:spur` | Part 1: turn Filters in circuit on. Part 2: read the table. Passes with filters on and F1 − LO selected. |
@@ -114,19 +114,28 @@ What can be hidden today, and what the build adds:
 
 **Glossary changes (my call).** The concept test requires a concept named like a glossary term to take the term's text, so a separate plain IP3 definition fails the test. Instead the IP3 term itself is reworded in plain words, for example "Third-order intercept. The level where the third-order products would catch up with the carrier, if both kept rising at their low-level slopes. A higher IP3 means a more linear device." Compression and Saturation say "an amplifier's". Both become "an amplifier's or a mixer's", which stays true everywhere the terms show.
 
-**`mixer` (stand-in):** lab 1's concept, broadened, with no second mixer concept. New text: "A part that multiplies a signal by a steady local signal to move the signal to new frequencies. The analyzer's first stage is one, and every mixer distorts when the signal reaching the mixer is too strong." Concept text isn't shown in lab 1's UI, no analyzer step changes, and the "move to a new frequency" idea is still introduced as `frequency-conversion` in step 1.
+**`mixer` (stand-in):** lab 1's concept, broadened, with no second mixer concept. New text: "A part that multiplies a signal by a steady local signal to move the signal to new frequencies. The analyzer's first stage is one, and every mixer distorts when the signal reaching the mixer is too strong." Step 2 lists `mixer` under `uses`, not `introduces`, because lab 1 introduces it and the walk fails a second introduction. The broader text is a change to `lib/concepts.js`, not a tag. Concept text isn't shown in lab 1's UI, no analyzer step changes, and the "move to a new frequency" idea is still introduced as `frequency-conversion` in step 1.
 
 **Experiments:** `twta` (fromTerm) at Sat downlink experiment 1, and `backoff` (covering IBO and OBO, `seeAlso: 'IBO'`) at Sat downlink experiment 2 (stand-in). My calls: `insertion-loss` at Bench experiment 3, the first to show the Filter response box. `transponder` (fromTerm) at Sat receive experiment 1, if the rewritten text keeps the word.
 
 **C-band site tags (stand-in: tags only):**
-1. A clean site: introduces `link-margin` and `lock-state` (Locked, Marginal, unlocked). Uses `lna`, `p1db`, `compression`, `carrier`, `cn`.
+1. A clean site: introduces `c-n-i`, `link-margin` and `lock-state` (Locked, Marginal, unlocked). Uses `lna`, `p1db`, `compression`, `carrier`, `cn`.
 2. A 5G macro cell next door: introduces `desensitization` and `spectral-regrowth` (both fromTerm). Uses `spur`, `noise-figure`.
 3. Add the 4000 to 4200 MHz filter: uses `filter`, `insertion-loss`, `noise-floor`.
 4. Emission no site filter can remove: introduces `out-of-band-emission` (fromTerm).
 5. An airport radar sweeping past: introduces `radar-time-states` and `duty-cycle` (fromTerm). Uses Peaker's `main-lobe` and `side-lobe`.
 6. Two cells make an in-band product: uses `intermodulation`, `two-tone-test`, `ip3`.
 
-**Gap for the owner.** Site step 1 says "C/(N+I)", "Es/N0", "MODCOD" and "FEC", and the state note says "FEC fails". Lab 1 taught C/N, but the others come in Link Budget and DVB-S2. My call: `link-margin`'s definition carries the plain idea, the analyzer rule applies (the smallest text fix, one sentence), and the fix goes on the "For the owner" list. Making them concepts here would force Link Budget and DVB-S2 to use them, not introduce them. The Interferers panel's field labels (Crest factor, PRF, Polarization loss) are the same kind of gap, to check while tagging.
+**Link terms on the site (stand-in, design review).** Site step 1 used "C/(N+I)", "Es/N0", "MODCOD" and "FEC" with no earlier step teaching the last three. Es/N0, MODCOD and FEC belong to DVB-S2, so they are not made concepts here, and no field or column is hidden.
+- **Site step 1 introduces `c-n-i`**, C/(N+I): lab 1's C/N with the interference power added to the noise. It is a column on every Carriers row. It has no glossary term, so it is not fromTerm.
+- **Site step 1 introduces `link-margin`:** C/(N+I) minus the Need column, the value the carrier's setting needs.
+- **Plain-word swaps, one sentence each, no other rewording:**
+  - `site/lessons.js` step 1: "compares each carrier's C/(N+I) with the Es/N0 the MODCOD needs" becomes "compares each carrier's C/(N+I) with the value in the Need column, which is what that carrier's MODCOD (its modulation and coding setting) needs to decode cleanly".
+  - Step 5, both places: "the FEC" becomes "the receiver's error correction".
+  - `site/ui.js` `STATE_RULE`: "Below the need the FEC fails" becomes "Below the need, the receiver's error correction fails".
+- **MODCOD stays a column name, not a concept.** Step 1 now names it in plain words. The Need cell's tooltip keeps "Es/N0" and the ETSI reference as expert detail behind a hover, like Peaker's S.580 note.
+- **Crest factor, PRF and Polarization loss stay visible**, each with a one-line note or glossary link (Peaker's learner-trap pattern) and no concept tag, since no site step's text relies on them. A grep of the site's code finds them in four learner-visible places, and each gets the same cover: the Interferers field labels "Polarization loss (dB)" (`site/ui.js:48`), "Crest factor (dB)" (`:51`) and "PRF (Hz)" (`:52`), and the radar overlap tooltip's "PRF × PRF" formula (`:276`). The radar timeline label (`site/plots.js:104`) says "every … ms" and does not use the word. If tagging shows a site step relies on one, the same plain-word fix applies to that sentence.
+- **Later labs:** Link Budget, Interference and DVB-S2 introduce Es/N0, MODCOD, FEC, crest factor, PRF and polarization loss in their own ramps, and use `c-n-i` and `link-margin` from here.
 
 ### Scenes tab and experiments (stand-in)
 
@@ -160,7 +169,9 @@ Outbound links kept: Bench 12 to `/troubleshoot/?lesson=5`, and Sat downlink 3 t
 1. The `data-row` hooks, the `marks` and hover options, and the tests that the Scenes tab looks the same.
 2. The tab shell, the addresses, Learn's own state, and the site in its tab.
 3. The 16 steps, the concepts and glossary changes, and the walk adding the Mixer Lab.
-4. The 28 experiments rewritten, the site tags and text fixes, the header subtitle (for example "What a mixer does, and how a satellite link uses mixers"), and the docs.
+4. The 28 experiments rewritten, the site tags and text fixes, the header subtitle (for example "What a mixer does, and how a satellite link uses mixers"), and the docs. This step adds two items to the "For the owner" list in `docs/auto-run/progress.md`. Both are text changes to approved content, made under the umbrella's small-fix rule:
+   - The site's plain-word swaps (step 1's Need and MODCOD sentence, step 5's two "FEC" phrases, `STATE_RULE`) and the `c-n-i` introduction at site step 1.
+   - The glossary rewording of IP3, Compression and Saturation, which changes text in every lab's Terms dialog.
 
 ## Constraints
 
