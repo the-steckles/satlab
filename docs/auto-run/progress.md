@@ -44,6 +44,20 @@ The owner's request (2026-12-04): finish the analyzer, then rework every remaini
 
 ## For the owner
 
+**Interference Lab** (design review, `docs/superpowers/specs/2026-12-05-interference-rework-design.md`):
+
+- Interference Lab, bookmarks: an old `?lesson=N` link now opens Learn step N, not guided experiment N. The experiments live on at `?tab=experiments&lesson=N`, in the same order. The three in-repo links are rewritten to that form: the Mixer Lab's Sat downlink experiment 3 (with its test, a finished lab's file) and DVB-S2's two "see" links.
+- Interference Lab, labels experts see: "Floor beside carrier" becomes "Noise floor beside carrier", and the two evidence buttons become "Beacon down, noise floor beside the carrier up" and "… flat", because `learnerTextFaults` rejects a bare "floor". "Guided experiments" becomes "Experiments", and "Diagnose it" becomes "Diagnose".
+- Interference Lab, concepts: IQ and Constellation are introduced here, not in DVB-S2 as the Link Budget design noted. DVB-S2's rework then uses them.
+- Interference Lab, crest factor and PRF: not introduced here, though the Mixer and Link Budget designs said Interference would, because this lab has no pulsed or peaky signal. Polarization is introduced. Decide whether DVB-S2, or a C-band site step, should teach crest factor and PRF.
+- Interference Lab, safety framing: Learn now teaches swept and wideband effects to beginners, each framed by how it is recognized and answered. Step 9's task is catching the fault, not tuning the sweep, and no sweep control shows in Learn. Check that this reads as defence, not technique.
+- Interference Lab, Diagnose: each cause still accepts one evidence answer (roadmap open item). Accepting several would change the expert tab's scoring.
+- Interference Lab, random drawing: the trace noise and the IQ dots stay random each frame in Learn. No text or check reads them, and texts quote trace heights as "about", to the whole dB.
+- Interference Lab, margin display (stand-in): a negative margin keeps its sign, so −0.03 dB shows "−0.0 dB" beside FEC failing instead of "0.0 dB", in every tab, including the Sandbox and Diagnose tables. You might prefer a text guard alone, which leaves the expert display as it is.
+- Interference Lab, step 9 (stand-in): the sweep keeps its 8 s period, so Site A is not Locked for about 1.15 s at each crossing, and a pause while Locked shows a retry line. You might prefer a slower sweep, which would change the 81% and 72% shares the step quotes.
+- Interference Lab, Learn layout (stand-in): if Site comparison does not fit under the Learn panel at 1280×800 in steps 14 to 17, those steps hide the site rows their text does not name, and the rows return at the next step. You might prefer every row shown throughout, with shorter text instead.
+- Interference Lab, Type list in Learn (stand-in): from step 7 the Type list offers all five types, including Swept and Partial-band, whose sliders Learn hides. Text guards cover them. You might prefer Learn's Type list to offer only the types taught so far.
+
 - Link Budget Lab, glossary (stand-in): `Es/N0` is reworded to drop “With matched filtering”, so the concept can take the term’s text. It changes text in every lab’s Terms dialog. The approved text keeps two “it”s. A separate concept text would fail the concept test, as IP3 did in the Mixer Lab.
 - Link Budget Lab, bookmarks: an old `?lesson=N` link now opens Learn step N, not walkthrough step N. The walkthrough lives on as Calculator experiments at `?tab=calculator&lesson=N`, in the same order. No link in the repo is affected.
 - Link Budget Lab, throughput: it still ignores framing overhead here, in the Interference Lab and in the Troubleshooter, because they share `lib/modcods.js`. It is left to the Troubleshooter piece. Learn’s text calls it approximate and names the overhead.
