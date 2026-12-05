@@ -71,6 +71,7 @@
   .signatures b { color:var(--text); font-weight:600; }
   body[data-tab=learn] [data-row]:not(.shown) { display:none !important; }
   body[data-tab=learn] section:not(.shown):not(:has(.shown)) { display:none !important; }
+  body[data-tab=learn] #waterfall { height:100px; } /* leaves the power box above the fold at 1280x800 (step 14) */
   body:not([data-tab=learn]) #learnBox { display:none; }
   #learnBox { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px; display:flex; flex-direction:column; gap:8px; font-size:13px; }
   #lBody { display:flex; flex-direction:column; gap:4px; }

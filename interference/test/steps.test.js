@@ -370,20 +370,44 @@ test('steps 10 to 19 quote the model', () => {
   assert.equal(marginText(siteA('respond').margin), '−3.8 dB');
   assert.equal(t1(siteA('report').esn0), '−2.6'); assert.equal(siteA('report').state, 'Demod locked, FEC failing');
 });
+// The 1280×800 fit (answer 3). Candidate lists from the fixed order of site rows, by an estimate of the panel height: not yet measured in a browser.
+const HIDE_ORDER = ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:floor', 'site:ci', 'site:es'];
+const HIDE = {
+  robbing: ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:floor', 'site:es'],
+  alc: ['site:opp', 'site:beacon'],
+  alcrob: ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:floor', 'site:ci'],
+  overdrive: ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:ci', 'site:es'],
+};
+// What's happening plus Do at arrival, at most this many characters: the lengths the lists above were chosen for.
+const FIT = { robbing: 375, alc: 346, alcrob: 237, overdrive: 251 };
 test('steps 10 to 19 show the rows and carry the tags from the plan table', () => {
   const TABLE = [
     ['path', ['iPath', 'view:input', 'view:output'], ['interference-path'], ['satellite-relay', 'transponder', 'interference']],
     ['beacon', ['conditionsBox', 'rainDb', 'mispointDb', 'site:beacon', 'site:carrier'], [], ['rain-fade', 'pointing-loss', 'beacon', 'noise-floor', 'tsys']],
     ['neighbour', [], ['adjacent-satellite-interference'], ['beamwidth', 'main-lobe', 'pointing-loss', 'peaking', 'beacon', 'geostationary-orbit']],
     ['pol', ['pol', 'site:opp'], ['polarization', 'cross-polarization'], ['interference-path']],
-    ['robbing', ['powerBox', 'tpNote'], ['power-robbing'], ['shared-transponder', 'saturation', 'twta', 'interference-path']],
-    ['alc', ['txBox', 'trimDb', 'alc'], ['alc'], ['twta', 'rain-fade', 'shared-transponder']],
-    ['alcrob', [], [], ['power-robbing', 'alc', 'intermodulation', 'saturation']],
-    ['overdrive', ['carrierBox', 'iboDb'], [], ['backoff', 'saturation', 'spectral-regrowth', 'intermodulation']],
+    ['robbing', ['powerBox', 'tpNote'], ['power-robbing'], ['shared-transponder', 'saturation', 'twta', 'interference-path'], HIDE.robbing],
+    ['alc', ['txBox', 'trimDb', 'alc'], ['alc'], ['twta', 'rain-fade', 'shared-transponder'], HIDE.alc],
+    ['alcrob', [], [], ['power-robbing', 'alc', 'intermodulation', 'saturation'], HIDE.alcrob],
+    ['overdrive', ['carrierBox', 'iboDb'], [], ['backoff', 'saturation', 'spectral-regrowth', 'intermodulation'], HIDE.overdrive],
     ['respond', ['carrierMHz', 'modcod', 'rateNote'], [], ['modcod', 'throughput', 'link-margin', 'c-i', 'power-robbing'],
       ['icDb', 'offsetMHz', 'iKind', 'iPath', 'rainDb', 'mispointDb', 'trimDb', 'alc', 'iboDb', 'cwNote', 'narrowMHz', 'wideMHz', 'interfererBox', 'conditionsBox', 'txBox']],
     ['report', [], ['geolocation'], ['interference-path', 'spectrum', 'waterfall']],
   ];
   assert.deepEqual(STEPS.slice(9).map((s) => s.id), TABLE.map((r) => r[0]));
   for (const [id, show, introduces, uses, hide = undefined] of TABLE) assert.deepEqual([by(id).show, by(id).introduces, by(id).uses, by(id).hide], [show, introduces, uses, hide], id);
+});
+// A row is named when the row's name stands alone, so C/IM does not name C/I.
+const ROW_NAME = Object.fromEntries(SITE_ROWS.map((r) => [`site:${r.key}`, r.name])), names = (t, r) => new RegExp(`${ROW_NAME[r].replace(/[/+]/g, '\\$&')}(?![\\w/])`).test(t);
+test('steps 14 to 17 hide only rows their texts do not name', () => {
+  for (const id of Object.keys(HIDE)) {
+    const s = by(id), t = [textOf(s, PASS[id]), part(s.do, moved(s, PASS[id]))].join(' ');
+    assert.deepEqual(s.hide, HIDE[id], id);
+    // Taken in the fixed order, skipping only rows the step names.
+    assert.deepEqual(s.hide, HIDE_ORDER.filter((r) => !names(t, r)).slice(0, s.hide.length), id);
+    for (const r of s.hide) assert.ok(!names(t, r), `${id} names ${ROW_NAME[r]}`);
+  }
+});
+test('steps 14 to 17 fit What\'s happening and Do above the rows they name', () => {
+  for (const [id, n] of Object.entries(FIT)) { const s = by(id), len = part(s.what, arrive(s)).length + part(s.do, arrive(s)).length; assert.ok(len <= n, `${id}: ${len} > ${n}`); }
 });
