@@ -93,16 +93,16 @@ const PINNED = {
   loss: ['1150 MHz', '6.9 dB', '−10 dBm', '−20 dBm', '10 dB', '−26.9 dBm', '0.5 dB'],
   filter: ['−97.4 dBm', '80 dB', '−58.6 dBc', '2·LO − F1'],
   if: ['3500 MHz', '450 MHz', '950 and 2150 MHz'],
-  image: ['1650 MHz', '1150 MHz', '−10 dBm', '0 dBc', 'step 15'],
+  image: ['2800 MHz', '1650 MHz', '1150 MHz', '−10 dBm', '0 dBc', 'step 15'],
   leakage: ['−3.0 dBm', '13.9 dB', '−33.0 dBm'],
   twotone: ['−20 dBm', '1 MHz', '−70.0 dBc', '2·F1 − F2'],
   ip3: ['3:1', '10 dB', '30 dB', '9.9 dB', '29.8 dB', '−20 dBm', '−10 dBm', '−50.1 dBc', '15.0 dBm', '7.6 dBm'],
   compression: ['1 dB', '6.1 dBm', '+8 dBm', '−8.8 dB', '−7.4 dB', '6.9 dB', '0.5 dB'],
   lodrive: ['+7 dBm', '−3 dBm', '11.4 dB', '5.0 dBm', '15.0 dBm', '−11.1 dB', '0.3 dB', '−10 dBm', '−7.4 dB', '6.9 dB', '10.6 dB', '0.5 dB'],
   highside: ['5150 MHz', '1200 MHz', '6 dB'],
-  lnb: ['3950 MHz', '5150 MHz', '−95 dBm', '−40 dBm', '−48.4 dBm', '−23.9 dBm', '1200 MHz', '71.1 dB', '0.8 dB'],
+  lnb: ['2450 MHz', '3950 MHz', '5150 MHz', '−95 dBm', '−40 dBm', '−48.4 dBm', '−23.9 dBm', '1200 MHz', '71.1 dB', '0.8 dB'],
   imagefilter: ['6350 MHz', '−85 dBm', '−49.0 dBc', '+10.0 dBc', '3.8 dB', '+14.4 dBc'],
-  buc: ['1200 MHz', '13050 MHz', '14250 MHz', '+36.4 dBm', '−42.2 dBc', '14 GHz'],
+  buc: ['LO 13050', '1200 MHz', '13050 MHz', '14250 MHz', '+36.4 dBm', '−42.2 dBc', '14 GHz'],
 };
 test('every number a step states is pinned', () => {
   for (const s of STEPS) {
@@ -300,7 +300,7 @@ test('steps point at what the screen shows: the dBm column and the scene buttons
   assert.match(by('ip3').do, /and watch the Spectrum box and the dBm column in the Products at this point box\./);
   // The Scenes tab buttons show each scene's name.
   assert.match(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), /b\.textContent = scene\.name;/);
-  assert.ok(by('lnb').what.includes(`the ${SCENES.groundDown.name} scene`)); assert.ok(by('buc').what.includes(`the ${SCENES.groundUp.name} scene`));
+  assert.ok(by('lnb').what.includes(`tab’s ${SCENES.groundDown.name} scene`)); assert.ok(by('buc').what.includes(`the ${SCENES.groundUp.name} scene`));
 });
 test('there are 16 steps in the spec order', () => assert.deepEqual(STEPS.map((s) => s.id),
   ['carrier', 'lo', 'sumdiff', 'loss', 'filter', 'if', 'image', 'leakage', 'twotone', 'ip3', 'compression', 'lodrive', 'highside', 'lnb', 'imagefilter', 'buc']));
@@ -515,7 +515,7 @@ test('the numbers steps 9 to 16 state come from the model', () => {
   // With the filters out, Worst unwanted names the LO, not the image.
   const sout = summarize(fout.nodes.at(-1)); assert.equal(sout.worst.label, 'LO'); states('imagefilter', `${say(sout.worstDbc)} dBc`);
   assert.match(by('imagefilter').after, /Worst unwanted named the LO, at \+14\.4 dBc, because the Output filter went out too\./);
-  assert.match(by('imagefilter').after, /That closes step 7\.$/);
+  assert.match(by('imagefilter').after, /This is the fix step 7 promised\.$/);
   assert.equal(fout.nodes.find((n) => n.id === 'imageFilter').bypassed, true);
   // buc: Ground up's defaults.
   const gu = run('buc'), hpa = summarize(gu.nodes.at(-1));
@@ -531,6 +531,34 @@ test('steps 7 and 15 name the image product the way the Products and Measured bo
   assert.ok(listed(false).includes('IMG − LO')); assert.ok(!listed(true).includes('IMG − LO'));
   const fin = summarize(run('imagefilter').nodes.at(-1));
   assert.equal(fin.worst.label, 'IMG − LO'); assert.equal(t(fin.worstDbc), '−49.0');
-  assert.match(by('imagefilter').do, /and at the IMG − LO row, the image product, in the Products at this point box\./);
-  assert.match(by('imagefilter').after, /With the filters back in, the IMG − LO row leaves the table, because the image product is now far below the noise floor\. Worst unwanted still reports the image product’s level, −49\.0 dBc\./);
+  assert.match(by('imagefilter').do, /at the IMG − LO row, the image product, in the Products at this point box, and at Noise figure/);
+  assert.match(by('imagefilter').after, /With the filters back in, the IMG − LO row leaves the table, which lists only products near or above the noise floor\. Worst unwanted still reports the image product’s level, −49\.0 dBc\./);
+});
+test('clarity review 3: the readings the Do asks for, the LO the setup chose, and the chains the step names', () => {
+  // Step 8 reads the LO row before the switch, the same LO line the check compares.
+  const single = learnView({ result: bench('leakage'), nodeIndex: 1, view: { centerHz: 0, spanHz: 1 }, slope: null });
+  assert.ok(by('leakage').do.includes(`In the Products at this point box, read the LO row, now ${t(single.loLineDbm)} dBm. Then, in the Mixer box, switch`));
+  // Step 7 opens with the LO the setup put back.
+  const im = fullSetup(by('image').setup).params;
+  assert.ok(by('image').what.startsWith(`The setup put the LO back at ${im.loMHz} MHz, ${im.rfMHz - im.loMHz} MHz below F1. `));
+  assert.match(by('image').do, /raise Image level, under the Signal at the image frequency checkbox, to −10 dBm/);
+  assert.match(html, /<label data-row="imageOn">[^\n]*\n\s*<label id="imageLevelWrap" data-row="imageDbm">Image level/);
+  // Step 14: Ground downlink opens as a Ku-band LNB, and the site uses its own downconverter LO.
+  assert.ok(SCENES.groundDown.defaults.rfMHz > 10000, 'Ground downlink opens at Ku-band');
+  assert.match(by('lnb').what, /The Scenes tab’s Ground downlink scene has the same stages, set up for a Ku-band LNB\./);
+  assert.match(by('lnb').what, /The C-band site tab, later, uses a C-band downconverter with a 2450 MHz LO\./);
+  assert.match(readFileSync(new URL('../src/site/cascade.js', import.meta.url), 'utf8'), /export const LO_HZ = 2450e6;/);
+  // Step 16 quotes the Wanted product label as main.js writes it for a held output.
+  const gu = run('buc');
+  assert.equal(gu.params.loMHz, 13050); assert.equal(gu.params.holdOutput, true);
+  assert.match(by('buc').what, /Wanted product, in the Mixer box, now reads F1 \+ LO \(LO 13050\), giving the LO instead of the output frequency\./);
+  assert.doesNotMatch(textOf('buc'), /Keep output frequency/);
+  // Step 10 leaves the color key to the legend, and step 15 asks for Noise figure before After quotes it.
+  assert.doesNotMatch(by('ip3').what, /Green|Orange|Blue/);
+  assert.match(by('ip3').what, /The Third-order line can sit below the bottom of the plot at low levels and rises into view as Level per tone goes up\./);
+  assert.match(by('imagefilter').do, /and at Noise figure in the Measured at this point box\./);
+  assert.match(by('twotone').what, /The strongest intermodulation products are the third-order products\./);
+  assert.match(by('carrier').what, /A test point is a place in the chain where the analyzer looks\./);
+  assert.match(by('loss').what, /Per tone matters from step 9, when a second tone joins\./);
+  assert.equal(STEPS.findIndex((s) => s.id === 'twotone'), 8);
 });

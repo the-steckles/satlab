@@ -16,7 +16,7 @@ export const SITE_KINDS = {
 
 const M = { l: 56, r: 12, t: 12, b: 40 };
 // A block narrower than 1 MHz, such as a CW tone, puts all its power in one MHz, and a zero width stays finite.
-const densityDbm = (b) => b.avgDbm - 10 * Math.log10(Math.max(b.bwHz, 1e6) / 1e6);
+export const densityDbm = (b) => b.avgDbm - 10 * Math.log10(Math.max(b.bwHz, 1e6) / 1e6);
 
 // Each block is a flat band at its power per MHz, so a wide 5G block and a narrow radar compare fairly.
 export function drawSiteSpectrum(canvas, { blocks, loHz, hiHz, floorDbmPerMHz, band }) {
