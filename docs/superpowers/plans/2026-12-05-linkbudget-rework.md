@@ -14,8 +14,8 @@
 
 - Work on branch `auto/linkbudget`. Do not switch branches and do not push.
 - No new simulation. `linkbudget/src/model.js` does not change. The only additions are the `data-row` hooks, the ladder's `{ stages, noise }` option, a step-level `hide` list, the Learn panel's place on the page, and the pure modules this plan moves code into.
-- Every number a Learn step or an experiment states is pinned by a test against `model.js`. A reading the screen shows is quoted at the screen's precision (one decimal for dB, dBW, dBi, dB/K and dB-Hz, two for degrees). The spec's derived figures `5.65 dB` (step 2) and `1.85 dB` (step 10) are quoted as the spec gives them.
-- Learner text rules (`lib/learner-text.js` and the writing standard): no semicolons, always "the noise floor", no "the noise line" or "the noise in" (name the level diagram's line "the pink dashed line, named Noise at the receiver in the legend"), say where an element is by naming its box (never "on the left/right"), repeat the noun instead of "it" or "its". Each step part (What's happening, Do, What happened) and each rendered experiment is at most 600 characters, measured on rendered text.
+- Every number a Learn step or an experiment states is pinned by a test against `model.js`. A reading the screen shows is quoted at the screen's precision (one decimal for dB, dBW, dBi, dB/K and dB-Hz, two for degrees). A difference the text states is the difference of the two readings as the screen shows them.
+- Learner text rules (`lib/learner-text.js` and the writing standard): no semicolons, "the noise floor" only for the analyzer screen and "the receiver’s noise" for the link (never "the noise" alone), no "the noise line" or "the noise in" (name the level diagram's line "the pink dashed line, named Noise at the receiver in the legend"), say where an element is by naming its box (never "on the left/right"), repeat the noun instead of "it" or "its". Each step part (What's happening, Do, What happened) and each rendered experiment is at most 600 characters, measured on rendered text.
 - A step part is a string or a function of the live view, `(v) => string`. Every part that reads a live value is guarded for every state the step's shown controls reach: no other carrier, overdriven, margin below 0, no MODCOD fits (`best` null), a backoff best point at the edge or none reachable, pointing that closes past a beamwidth, and a MODCOD change. One sweep harness, `linkbudget/test/sweep.test.js`, covers every live text: steps, experiments, the backoff note, the Result values and the table.
 - No step passes on arrival. Each check waits for a value its setup does not have, and a test runs every `done` on its setup view with nothing seen.
 - A check that waits for a named slider value uses `near(p, key, value)`: within half that slider's step. A check with a threshold holds it half-way between slider steps (step 7: 0.25 dB, step 16: 0.32 dB), never on a value one step can land on.
@@ -260,7 +260,8 @@ test('Learn hides a section with nothing shown, and the Learn panel only in the 
   - `/linkbudget/` opens Learn step 1: Power at the HPA, the Level through the link box with only the HPA point ringed, the Carrier and Ringed legend items, the SatLab-1 note. No other slider, table or Result. It passes at 10 W.
   - `?tab=calculator&lesson=11` opens "What backoff should I run?" with every control, and a refresh stays there.
   - Review Focus 1: set 30 W in Learn, open the Calculator, set 200 W and pick experiment 5, go back to Learn (30 W, step 1, no spotlight, address `?lesson=1`), then the Calculator (200 W, experiment 5, address `?tab=calculator&lesson=5`).
-  - Restart in step 1 returns to 20 W.
+  - Restart in step 1 returns to 20 W. Ruling (stand-in): returning to Learn keeps the learner's state with no re-applied setup, and Restart gives a clean start (setup values, seen events cleared).
+  - Open one Mixer Learn step (`/mixers/?lesson=3`): it renders unchanged after the `lib/learn.js` change.
   - Phone width 390 px: the Learn panel, then the level diagram, then Power at the HPA. The Lesson jump goes to the Learn panel in Learn and to the Guided experiment box in the Calculator.
 
 ---
@@ -289,7 +290,7 @@ test('Learn hides a section with nothing shown, and the Learn panel only in the 
 `GT_COLD = budget({ ...LEARN_BASE, rxTempK: 55 }).gtDbK` (24.76), exported from `steps.js`.
 
 Text requirements from the spec (each Do names the box or group that holds the control, such as Transmit site or the Level through the link box):
-- Step 2: twice as wide, +5.65 dB not 6, because the Ruze term makes a bigger dish hold its surface less accurately (said in plain words). Waveguide loss is lab 1's cable loss in a metal pipe.
+- Step 2: twice as wide. The text reads "5.7 dB, a little short of the 6 dB that twice the diameter gives in theory", because the Ruze term makes a bigger dish hold its surface less accurately (said in plain words). Waveguide loss is lab 1's cable loss in a metal pipe.
 - Step 3: the satellite is 2,400 km further away at 10°, and the path crosses more air. Recalls look angles and the geostationary orbit from Peaker.
 - Step 4: SFD and saturated EIRP are given as values, with dBW/m² explained as power per square meter. IBO falls 3.0 dB, the downlink EIRP rises only 2.2 dB: the Mixer Lab's compression, in the TWTA. Says the Mixer Lab's tube numbers differ.
 - Step 5: −6.0 dB at the last point, near −125 dBW (about −95 dBm). 14.25 GHz up loses 1.1 dB more than 12.5 GHz down.
@@ -302,7 +303,7 @@ Text requirements from the spec (each Do names the box or group that holds the c
 
 | id | PASS | pinned strings | model values |
 |---|---|---|---|
-| eirp | `{ txDishM: 7.6 }` | `3.8 m`, `7.6 m`, `53.0 dBi`, `58.7 dBi`, `5.65 dB`, `6 dB`, `65.1 dBW`, `1 dB` | `txGainDbi` at both, their difference `toFixed(2)`, `eirpUpDbw`, `txLossDb` |
+| eirp | `{ txDishM: 7.6 }` | `3.8 m`, `7.6 m`, `53.0 dBi`, `58.7 dBi`, `5.7 dB`, `6 dB`, `65.1 dBW`, `1 dB` | `txGainDbi` at both, the difference of the two one-decimal readings (58.7 − 53.0), `eirpUpDbw`, `txLossDb` |
 | path | `{ txElDeg: 10 }` | `35°`, `10°`, `38,181 km`, `40,586 km`, `2,400 km`, `207.2 dB`, `207.7 dB`, `0.2 dB`, `0.7 dB` | `upRangeKm` (rounded, `en-US`), the range difference to the nearest 100 km, `upPathDb`, `upAtmDb` |
 | transponder | `{ txPowerW: 40 }` | `−88 dBW/m²`, `50 dBW`, `40 W`, `9.8 dB`, `6.8 dB`, `3.0 dB`, `4.6 dB`, `2.4 dB`, `45.4 dBW`, `47.6 dBW`, `2.2 dB` | `iboDb`, `oboDb`, `eirpDownDbw` at 20 and 40 W, both differences |
 | downlink | `{ rxDishM: 0.6 }` | `1.2 m`, `0.6 m`, `42.2 dBi`, `206.0 dB`, `−118.7 dBW`, `−124.7 dBW`, `6.0 dB`, `−125 dBW`, `−95 dBm`, `14.25 GHz`, `12.5 GHz`, `1.1 dB` | `rxGainDbi`, `downPathDb`, `rxCarrierDbw` at both, `upPathDb − downPathDb` |
@@ -364,7 +365,7 @@ Extend `SETUPS`, `PINNED` and `PASS`.
 Step 13's `downRainDb > 0` is this plan's call: the spec's anti-goal bars a pass without doing the thing the step teaches, and steps 11 and 12 already showed the MODCOD list and the dish.
 
 Text requirements from the spec:
-- Step 10: the downlink C/N rose 5.9 dB but Es/N0 only 1.85 dB, because the uplink now sets most of the noise. The noise powers add as fractions, as today's `noiseAddsUp` shows, in at most 600 characters. Does not name MODCOD or 16APSK 3/4. C/D0 is explained per hertz, like N0 in step 8.
+- Step 10: the downlink C/N rose 5.9 dB but Es/N0 only 1.8 dB (21.0 − 19.2 as the Result panel shows them), because the uplink now sets most of the noise. The noise powers add as fractions, as today's `noiseAddsUp` shows, in at most 600 characters. Does not name MODCOD or 16APSK 3/4. C/D0 is explained per hertz, like N0 in step 8.
 - Step 11: says the setup moved the receive dish to 0.6 m and the symbol rate to 15 Msym/s. Explains all four state words. Throughput is symbol rate × bits per symbol × code rate, approximate because framing takes a few percent. What happened reads the live `best`, its margin and rate, and says so when no MODCOD fits.
 - Step 12: Part 1 reads C/N in the occupied bandwidth, about 0.8 dB under Es/N0, from lab 1's roll-off. Part 2: Eb/N0 equals Es/N0 for QPSK 1/2, one data bit per symbol. The modem's own noise caps MER near 28 dB. First place that says the nonlinear distortion depends on the MODCOD, and denser MODCODs suffer more.
 - Step 13: points at the state line at the top of the Result panel. Rain absorbs the carrier and the wet air raises Tsys from 110 K (live in What happened, 323 K at 6.5 dB). Margin is bought mostly for rain. Downlink rain it survives reads 7.2 dB.
@@ -377,7 +378,7 @@ Text requirements from the spec:
 
 | id | PASS | pinned strings |
 |---|---|---|
-| esn0 | `{ rxDishM: 2.4 }` | `1.2 m`, `2.4 m`, `22.3 dB`, `22.5 dB`, `32.6 dB`, `19.2 dB`, `28.4 dB`, `5.9 dB`, `21.0 dB`, `1.85 dB`, `5 Msym/s` |
+| esn0 | `{ rxDishM: 2.4 }` | `1.2 m`, `2.4 m`, `22.3 dB`, `22.5 dB`, `32.6 dB`, `19.2 dB`, `28.4 dB`, `5.9 dB`, `21.0 dB`, `1.8 dB`, `5 Msym/s` (the `5.9 dB` and `1.8 dB` checks use the difference of the two one-decimal readings) |
 | modcod | `{ modcod: '8PSK 3/4' }` | `0.6 m`, `15 Msym/s`, `10.7 dB`, `1 dB`, `10.2 dB`, `0.5 dB`, `7.9 dB`, `2.8 dB`, and the `mbps` of both at `t` |
 | quality | `{ modcod: 'QPSK 1/2' }` | `0.8 dB`, `19.3 dB`, `18.8 dB`, `18.5 dB`, `28 dB` |
 | rain | `{ downRainDb: 6.5 }` | `110 K`, `323 K`, `1 dB`, `7.2 dB` |
@@ -444,6 +445,8 @@ In `address.test.js` add `['?lesson=3', 'learn', 2]`, `['?lesson=rain', 'learn',
 - Consumes: the concept ids from Tasks 2 to 4, `ROW_KEYS`.
 - Produces: every `LESSONS[k]` keeps `title`, `set`, `text({ b })` and `see`, and gains `introduces: []` and `uses`. `show` is still a spotlight list and may gain the ids the rewrite names. Order and count stay (12).
 
+Ruling (stand-in): the `uses` lists below are minimums.
+
 | # | Becomes | show adds | uses (minimum) |
 |---|---|---|---|
 | 1 | A tour of the Calculator page, on the default carrier with one other carrier. Keeps the "Other labs use simplified versions of SatLab-1" sentence. | `backoffBox`, `budgetBox` | link-budget, eirp, es-n0, modcod, link-margin |
@@ -504,7 +507,7 @@ test('every experiment reads clean with each control at each of its values', () 
 - Produces, in `CONCEPTS` under `// Lab 4, Link Budget Lab.`:
   - `fromTerm`: `dbw` ('dBW'), `eirp` ('EIRP'), `sfd` ('SFD'), `g-t` ('G/T'), `cn0` ('C/N0'), `es-n0` ('Es/N0'), `modcod` ('MODCOD'), `fec` ('FEC'), `eb-n0` ('Eb/N0'), `mer` ('MER').
   - Plain `{ name, def }`, one sentence or two, each passing `learnerTextFaults` and agreeing with the step that introduces it:
-    - `link-budget`: 'Every gain and loss from the transmitter to the receiver, added in dB, to find whether the carrier arrives far enough above the noise floor.'
+    - `link-budget`: 'Every gain and loss from the transmitter to the receiver, added in dB, to find whether the carrier arrives far enough above the receiver’s noise.'
     - `free-space-path-loss`: the spreading of the power over distance, which nothing absorbs.
     - `atmospheric-loss`: what the air absorbs on the way, small in clear sky.
     - `thermal-noise`: noise power k·T·B, which rises with temperature and with bandwidth.
@@ -550,11 +553,12 @@ test('the Link Budget Lab introduces Es/N0, MODCOD and FEC, as the Mixer design 
 ### Task 7: Subtitle and docs
 
 **Files:**
-- Modify: `linkbudget/index.html` (header `<span>`), `linkbudget/test/page.test.js`, `README.md:12` and `:19`, `docs/ROADMAP.md`, `docs/auto-run/progress.md`
+- Modify: `linkbudget/index.html` (header `<span>`), `linkbudget/test/page.test.js`, `docs/superpowers/specs/2026-12-05-linkbudget-rework-design.md`, `README.md:12` and `:19`, `docs/ROADMAP.md`, `docs/auto-run/progress.md`
 
-- [ ] **Step 1: Subtitle.** Add to `page.test.js`: `assert.match(html, /<span>How much of the carrier reaches the receiver above the noise floor, and how to choose backoff and MODCOD<\/span>/)`. Run it, see it fail, change the header, see it pass.
+- [ ] **Step 1: Subtitle.** Add to `page.test.js`: `assert.match(html, /<span>How much of the carrier reaches the receiver above the receiver’s noise, and how to choose backoff and MODCOD<\/span>/)`. Run it, see it fail, change the header, see it pass.
+- [ ] **Step 1b: Design doc figures.** In `docs/superpowers/specs/2026-12-05-linkbudget-rework-design.md`, change +5.65 to +5.7 and 1.85 to 1.8 wherever the text quotes them (stand-in plan review), and add the spec to this task's commit.
 - [ ] **Step 2: README.** Line 12: the Link Budget Lab opens on a 17-step Learn tab, then a Calculator tab with today's page and 12 experiments. Line 19: the Link Budget Lab opens a tab with `?tab=learn` or `?tab=calculator`, and an experiment with `?tab=calculator&lesson=N`.
 - [ ] **Step 3: ROADMAP.** In the part 3 line: piece 4 is done, the Link Budget Lab's Learn and Calculator tabs, rewritten experiments, and the lab in the concept walk, with the design at `superpowers/specs/2026-12-05-linkbudget-rework-design.md`. The Interference Lab is next. Update the Link Budget Lab's table row to mention the Learn tab.
 - [ ] **Step 4: For the owner.** Add the spec's four owner items to "For the owner" in `docs/auto-run/progress.md`: the Es/N0 glossary rewording (every lab's Terms dialog), old `?lesson=N` bookmarks now opening Learn step N, throughput still ignoring framing overhead, and SatLab-1 and the TWTA staying separate across labs. Add any hide-list change Task 4's browser walk made. Keep whatever else the file already holds.
 - [ ] **Step 5: Run** `npm test`. Expected: PASS.
-- [ ] **Step 6: Commit** `linkbudget/index.html linkbudget/test/page.test.js README.md docs/ROADMAP.md docs/auto-run/progress.md` as "docs: Link Budget Lab tabs, subtitle and roadmap".
+- [ ] **Step 6: Commit** `linkbudget/index.html linkbudget/test/page.test.js docs/superpowers/specs/2026-12-05-linkbudget-rework-design.md README.md docs/ROADMAP.md docs/auto-run/progress.md` as "docs: Link Budget Lab tabs, subtitle and roadmap".
