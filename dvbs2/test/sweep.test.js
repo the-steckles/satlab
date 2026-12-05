@@ -129,7 +129,7 @@ const ROW_BOX = { 'Es/(N+I) carrier': 'Simulator truth', 'Es/(N+I) overlay': 'Si
   'Needed to decode': 'Monitoring position', 'Total output vs normal': 'Monitoring position', 'Service identity': 'Monitoring position', 'Content signature': 'Monitoring position',
   'Receiver row': 'Decoded video', 'MER row': 'Decoded video', 'Tracking row': 'Decoded video' };
 // The controls all sit in the Simulation box, so the first sentence naming a control, or a sentence before, names that box.
-const CONTROL = /Overlay signal present|Link C\/N|Overlay relative to carrier|Content authentication|MODCOD (QPSK|8PSK|16APSK|32APSK)/;
+const CONTROL = /Overlay signal present|Link C\/N|Ramp up|Overlay relative to carrier|Content authentication|MODCOD (QPSK|8PSK|16APSK|32APSK)/;
 function boxNamed(t, at) {
   const sentences = t.split(/(?<=[.?!:])\s+/), first = sentences.findIndex((x) => CONTROL.test(x));
   if (first >= 0) assert.ok(sentences.slice(0, first + 1).some((x) => x.includes('Simulation box') || x.includes('that box')), `${at}: a control without the Simulation box in "${sentences[first]}"`);
@@ -143,6 +143,7 @@ test('boxNamed catches a row named without the box', () => {
   assert.throws(() => boxNamed('Es/(N+I) carrier reads 6.0 dB.', 'sample'));
   boxNamed('The Simulation box holds the controls. Set Link C/N to 6 dB.', 'sample');
   assert.throws(() => boxNamed('Set Link C/N to 6 dB. The Simulation box holds the controls.', 'sample'));
+  assert.throws(() => boxNamed('Ramp up shows each state. The Simulation box holds the controls.', 'sample'));
 });
 // Every experiment, each control at each value and at random, over every receiver state met from the experiment's start.
 test('every experiment reads clean with each control at each value, in every receiver state reached', (t) => {

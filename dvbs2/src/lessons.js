@@ -109,7 +109,7 @@ export const LESSONS = [
       const now = named ? `The receiver acquired the overlay by frame sync, carrier lock and FEC lock, so ${shown}, and Service identity, in the Monitoring position box, reads UNEXPECTED.`
         : onOverlay && rx.state === 'fecFail' ? 'The receiver tracks the overlay’s headers, but FEC cannot decode the overlay, so the outcome is denied service.'
         : onOverlay && rx.state === 'carrierLock' ? 'The receiver has the overlay’s phase, and FEC has not decided yet.' : `${RX(rx)}, and the receiver does not decode the overlay.`;
-      return ask(`${p.overlayOn ? `Es/(N+I) overlay, in the Simulator truth box, reads ${num(l.overlayEs)}, ${versus(l.overlayEs, l.need)}.` : 'Overlay signal present, in the Simulation box, is unticked, so no overlay can capture the receiver.'} ${now} DVB-S2 alone does not prove the sender. Ramp up shows each state.`,
+      return ask(`${p.overlayOn ? `Es/(N+I) overlay, in the Simulator truth box, reads ${num(l.overlayEs)}, ${versus(l.overlayEs, l.need)}.` : 'Overlay signal present, in the Simulation box, is unticked, so no overlay can capture the receiver.'} ${now} DVB-S2 alone does not prove the sender. Ramp up${p.overlayOn ? ', in the Simulation box,' : ''} shows each state.`,
         `with Overlay signal present ticked, at Link C/N 16 dB on 8PSK 2/3, lower ${OVERLAY} step by step from +10 dB. At what level does Service identity${named ? '' : ', in the Monitoring position box,'} stop reading UNEXPECTED?`);
     },
     introduces: [], uses: ['capture', 'acquisition', 'service-identity', 'overlay', 'iq'],
