@@ -114,3 +114,10 @@ test('every experiment reads clean in the longest states a search found', () => 
   LESSONS.forEach((l, k) => { for (const p of LONGEST) clean(l.text({ b: budget({ ...DEFAULTS, ...l.set, ...p }) }), `experiment ${k + 1} ${JSON.stringify(p)}`); });
   assert.ok(LESSONS[6].text({ b: budget({ ...DEFAULTS, ...LESSONS[6].set, ...LONGEST[2] }) }).length <= 595, 'experiment 7 keeps headroom under 600');
 });
+
+// The longest experiment 2 and 4 states a search over the controls each text reads found.
+test('experiments 2 and 4 keep headroom in their longest states', () => {
+  const len = (k, p) => LESSONS[k].text({ b: budget({ ...DEFAULTS, ...LESSONS[k].set, ...p }) }).length;
+  assert.ok(len(1, { txPowerW: 100, txDishM: 10, txLossDb: 0.2, txPointDeg: 0 }) <= 595, 'experiment 2 keeps headroom under 600');
+  assert.ok(len(3, { rxDishM: 0.6, rxTempK: 110, downRainDb: 0, upRainDb: 0, satGtDb: -5, rxPointDeg: 0, rxElDeg: 5 }) <= 595, 'experiment 4 keeps headroom under 600');
+});
