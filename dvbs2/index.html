@@ -81,39 +81,39 @@
 <body>
 <header><a href="/" class="home">SatLab</a><h1>DVB-S2 Overlay Lab</h1><span>How a receiver loses a signal, captures another, and how operators defend it</span></header>
 <main>
-  <div class="col">
-    <section id="chainBox">
+  <div class="col" id="colMain">
+    <section id="chainBox" data-row="chainBox">
       <h2>Signal chain: choose a block</h2>
-      <div class="chainLabel">Uplink and satellite</div>
-      <div class="chain" id="chainTx"></div>
-      <div class="chainLabel">Receive site</div>
-      <div class="chain" id="chainRx"></div>
-      <div class="chainKey"><span><i style="background:var(--accent)"></i>Working</span><span><i style="background:var(--warn)"></i>Marginal or acquiring</span><span><i style="background:var(--bad)"></i>Failed, and red arrows after it</span><span><i style="background:var(--taken)"></i>Following the overlay</span><span>Pink uplink into the satellite: the overlay</span></div>
-      <p class="note" id="blockNote" aria-live="polite"></p>
+      <div class="chainLabel" data-row="chainTx">Uplink and satellite</div>
+      <div class="chain" id="chainTx" data-row="chainTx"></div>
+      <div class="chainLabel" data-row="chainRx">Receive site</div>
+      <div class="chain" id="chainRx" data-row="chainRx"></div>
+      <div class="chainKey"><span data-row="key:ok"><i style="background:var(--accent)"></i>Working</span><span data-row="key:warn"><i style="background:var(--warn)"></i>Marginal or acquiring</span><span data-row="key:bad"><i style="background:var(--bad)"></i>Failed, and red arrows after it</span><span data-row="key:taken"><i style="background:var(--taken)"></i>Following the overlay</span><span data-row="key:overlayUp">Pink uplink into the satellite: the overlay</span></div>
+      <p class="note" id="blockNote" data-row="blockNote" aria-live="polite"></p>
     </section>
     <div class="row" id="videoRow">
       <div class="stack">
-        <section><h2>Carrier video (sent)</h2><canvas class="video" id="srcCarrier" width="320" height="180" role="img" aria-label="Test pattern sent on the carrier"></canvas></section>
-        <section><h2>Overlay video (sent)</h2><canvas class="video" id="srcOverlay" width="320" height="180" role="img" aria-label="Test pattern sent on the overlay signal"></canvas></section>
+        <section data-row="srcCarrier"><h2>Carrier video (sent)</h2><canvas class="video" id="srcCarrier" width="320" height="180" role="img" aria-label="Test pattern sent on the carrier"></canvas></section>
+        <section data-row="srcOverlay"><h2>Overlay video (sent)</h2><canvas class="video" id="srcOverlay" width="320" height="180" role="img" aria-label="Test pattern sent on the overlay signal"></canvas></section>
       </div>
-      <section><h2>Received IQ</h2><canvas id="iq" role="img" aria-label="Received constellation"></canvas></section>
-      <section><h2>Decoded video</h2><canvas class="video" id="decoded" width="320" height="180" role="img" aria-label="Picture produced by the receiver"></canvas>
+      <section data-row="iq"><h2>Received IQ</h2><canvas id="iq" role="img" aria-label="Received constellation"></canvas></section>
+      <section data-row="decoded"><h2>Decoded video</h2><canvas class="video" id="decoded" width="320" height="180" role="img" aria-label="Picture produced by the receiver"></canvas>
         <dl style="margin-top:10px">
-          <dt>Receiver</dt><dd id="rxState">–</dd>
-          <dt>Tracking</dt><dd id="rxSource">–</dd>
-          <dt>MER</dt><dd id="mer">–</dd>
+          <dt data-row="rxState">Receiver</dt><dd id="rxState" data-row="rxState">–</dd>
+          <dt data-row="rxSource">Tracking</dt><dd id="rxSource" data-row="rxSource">–</dd>
+          <dt data-row="mer">MER</dt><dd id="mer" data-row="mer">–</dd>
         </dl>
       </section>
     </div>
-    <section>
+    <section data-row="history">
       <h2>Es/(N+I) over time</h2>
       <canvas id="history" role="img" aria-label="Carrier and overlay Es/(N+I) over time, with the decoding threshold"></canvas>
       <p class="note"><span style="color:#0f9c7e">■</span> Carrier &nbsp; <span style="color:#d0559a">■</span> Overlay &nbsp; <span style="color:#8fa3b0">■</span> Measured MER &nbsp; Dashed: FEC threshold. Dotted: level the demodulator needs to acquire.</p>
     </section>
   </div>
 
-  <div class="col">
-    <section id="lessonBox">
+  <div class="col" id="colSide">
+    <section id="lessonBox" data-row="lessonBox">
       <h2>Guided walkthrough</h2>
       <h3 id="lessonTitle"></h3>
       <p id="lessonText" aria-live="polite"></p>
@@ -125,35 +125,35 @@
     </section>
     <section id="controlBox">
       <h2>Simulation</h2>
-      <label><input id="overlayOn" type="checkbox" />Overlay signal present</label>
-      <label>Overlay relative to carrier <output id="ratioDbOut"></output><input id="ratioDb" type="range" min="-30" max="15" step="0.5" /></label>
-      <label>Link C/N <output id="cnDbOut"></output><input id="cnDb" type="range" min="6" max="24" step="0.5" /></label>
-      <label>MODCOD<select id="modcod"></select></label>
-      <label><input id="authOn" type="checkbox" />Content authentication</label>
-      <div class="buttons"><button id="ramp">Ramp up</button><button id="rampDown">Ramp down</button><button id="pause">Pause</button><button id="restart">Reset lab</button></div>
+      <label data-row="overlayOn"><input id="overlayOn" type="checkbox" />Overlay signal present</label>
+      <label data-row="ratioDb">Overlay relative to carrier <output id="ratioDbOut"></output><input id="ratioDb" type="range" min="-30" max="15" step="0.5" /></label>
+      <label data-row="cnDb">Link C/N <output id="cnDbOut"></output><input id="cnDb" type="range" min="6" max="24" step="0.5" /></label>
+      <label data-row="modcod">MODCOD<select id="modcod"></select></label>
+      <label data-row="authOn"><input id="authOn" type="checkbox" />Content authentication</label>
+      <div class="buttons"><button id="ramp" data-row="ramp">Ramp up</button><button id="rampDown" data-row="rampDown">Ramp down</button><button id="pause" data-row="pause">Pause</button><button id="restart" data-row="restart">Reset lab</button></div>
     </section>
     <section>
       <h2>Monitoring position: what it can know</h2>
       <dl>
-        <dt>Needed to decode</dt><dd id="esNeed">–</dd>
-        <dt>Total output vs normal</dt><dd id="monLevel">–</dd>
-        <dt>MER</dt><dd id="monMer">–</dd>
-        <dt>Service identity</dt><dd id="monId">–</dd>
-        <dt>Content signature</dt><dd id="monAuth">–</dd>
+        <dt data-row="esNeed">Needed to decode</dt><dd id="esNeed" data-row="esNeed">–</dd>
+        <dt data-row="monLevel">Total output vs normal</dt><dd id="monLevel" data-row="monLevel">–</dd>
+        <dt data-row="monMer">MER</dt><dd id="monMer" data-row="monMer">–</dd>
+        <dt data-row="monId">Service identity</dt><dd id="monId" data-row="monId">–</dd>
+        <dt data-row="monAuth">Content signature</dt><dd id="monAuth" data-row="monAuth">–</dd>
       </dl>
-      <p class="note" id="monAlert"></p>
+      <p class="note" id="monAlert" data-row="monAlert"></p>
     </section>
     <section>
       <h2>Simulator truth: not visible on real equipment</h2>
       <dl>
-        <dt>Signal being tracked</dt><dd id="trueSource">–</dd>
-        <dt>Es/(N+I) carrier</dt><dd id="esCarrier">–</dd>
-        <dt>Es/(N+I) overlay</dt><dd id="esOverlay">–</dd>
-        <dt>Real carrier vs normal</dt><dd id="monCarrier">–</dd>
+        <dt data-row="trueSource">Signal being tracked</dt><dd id="trueSource" data-row="trueSource">–</dd>
+        <dt data-row="esCarrier">Es/(N+I) carrier</dt><dd id="esCarrier" data-row="esCarrier">–</dd>
+        <dt data-row="esOverlay">Es/(N+I) overlay</dt><dd id="esOverlay" data-row="esOverlay">–</dd>
+        <dt data-row="monCarrier">Real carrier vs normal</dt><dd id="monCarrier" data-row="monCarrier">–</dd>
       </dl>
     </section>
-    <p class="note">A simulator with a fictional satellite, random symbols and locally drawn pictures. It generates no real DVB-S2 signal and has no transmit path. Unauthorized transmission to a satellite is illegal.</p>
-    <section class="sources" id="sourcesBox">
+    <p class="note" id="safetyNote" data-row="safetyNote">A simulator with a fictional satellite, random symbols and locally drawn pictures. It generates no real DVB-S2 signal and has no transmit path. Unauthorized transmission to a satellite is illegal.</p>
+    <section class="sources" id="sourcesBox" data-row="sourcesBox">
       <details>
         <summary>Sources and further reading</summary>
         <p class="note">Open references for the ideas in this lab. The simulator simplifies all of them.</p>

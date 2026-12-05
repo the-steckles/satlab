@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { constellation } from '../../lib/constellation.js';
-import { createReceiver, DEFAULTS, iqSamples, levels, MODCODS, monitor, settle, stepReceiver, videoState } from '../src/model.js';
+import { createReceiver, DEFAULTS, iqSamples, isTracking, levels, MODCODS, monitor, settle, stepReceiver, videoState } from '../src/model.js';
 
 const at = (ratioDb, extra = {}) => ({ ...DEFAULTS, ratioDb, ...extra });
 const run = (rx, p, seconds) => { for (let t = 0; t < seconds; t += 0.1) rx = stepReceiver(rx, p, 0.1); return rx; };
@@ -13,6 +13,11 @@ test('every constellation has unit average power and the right size', () => {
     const power = points.reduce((sum, p) => sum + p.i ** 2 + p.q ** 2, 0) / size;
     assert.ok(Math.abs(power - 1) < 1e-9, name);
   }
+});
+
+test('the demodulator tracks a phase from carrier lock on, and not while it searches', () => {
+  for (const state of ['carrierLock', 'fecLock', 'locked', 'degraded', 'fecFail']) assert.equal(isTracking({ state, source: 'carrier', timer: 0 }), true, state);
+  for (const state of ['lost', 'searching', 'frameSync']) assert.equal(isTracking({ state, source: 'carrier', timer: 0 }), false, state);
 });
 
 test('a weak overlay only degrades, and the picture survives', () => {

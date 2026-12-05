@@ -1,0 +1,119 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { drawConstellation } from '../../lib/constellation.js';
+import { SLIDERS } from '../src/controls.js';
+import { DEFAULTS, settle } from '../src/model.js';
+import { drawHistory } from '../src/plots.js';
+import { alertLine, BLOCKS, blockHealth, blockNote, iqLabel, tracking } from '../src/readouts.js';
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const html = read('../index.html'), main = read('../src/main.js');
+globalThis.window = { devicePixelRatio: 1 };
+
+// A canvas whose context logs the name of every call. Copied from interference/test/page.test.js.
+const fake = (w, h, log) => {
+  const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : (...a) => { log.push(k); }) });
+  return { clientWidth: w, clientHeight: h, width: 0, height: 0, getContext: () => ctx };
+};
+
+// Today's block colours, Tracking text, IQ label and alert line, captured from main.js before they moved to readouts.js.
+// Each row: [name, params, settle(params), measured MER, [health of each block in BLOCKS order, Tracking, IQ label, alert]]. Normal MER is 16.
+const P = (x) => ({ ...DEFAULTS, ...x });
+const H = (demod, decoder, demux, display) => [...Array(10).fill(''), demod, decoder, demux, display];
+const ALERT = {
+  normal: 'Normal.',
+  mer: (dB) => `Warning: MER is more than 3 dB below normal. Total level moved only +${dB} dB, so a level alarm alone would miss this.`,
+  down: 'Alarm: service is down, with no decoded stream.',
+  downQuiet: (dB) => `Alarm: service is down, with no decoded stream. Total level moved only +${dB} dB, so a level alarm alone would miss this.`,
+  id: 'Alarm: the received service does not match. Escalate to the satellite operator.',
+};
+const GOLDEN = [
+  ['-25 dB, MER null', P({}), { state: 'locked', source: 'carrier', timer: 21 }, null, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'tracking: expected service', ALERT.normal]],
+  ['-25 dB, MER 10', P({}), { state: 'locked', source: 'carrier', timer: 21 }, 10, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'tracking: expected service', ALERT.mer('0.0')]],
+  ['-25 dB, MER 15.5', P({}), { state: 'locked', source: 'carrier', timer: 21 }, 15.5, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'tracking: expected service', ALERT.normal]],
+  ['-25 dB, auth, MER null', P({ authOn: true }), { state: 'locked', source: 'carrier', timer: 21 }, null, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'tracking: expected service', ALERT.normal]],
+  ['-25 dB, auth, MER 10', P({ authOn: true }), { state: 'locked', source: 'carrier', timer: 21 }, 10, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'tracking: expected service', ALERT.mer('0.0')]],
+  ['-25 dB, auth, MER 15.5', P({ authOn: true }), { state: 'locked', source: 'carrier', timer: 21 }, 15.5, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'tracking: expected service', ALERT.normal]],
+  ['-10 dB, MER null', P({ ratioDb: -10 }), { state: 'locked', source: 'carrier', timer: 36 }, null, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'tracking: expected service', ALERT.normal]],
+  ['-10 dB, MER 10', P({ ratioDb: -10 }), { state: 'locked', source: 'carrier', timer: 36 }, 10, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'tracking: expected service', ALERT.mer('0.2')]],
+  ['-10 dB, MER 15.5', P({ ratioDb: -10 }), { state: 'locked', source: 'carrier', timer: 36 }, 15.5, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'tracking: expected service', ALERT.normal]],
+  ['-10 dB, auth, MER null', P({ ratioDb: -10, authOn: true }), { state: 'locked', source: 'carrier', timer: 36 }, null, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'tracking: expected service', ALERT.normal]],
+  ['-10 dB, auth, MER 10', P({ ratioDb: -10, authOn: true }), { state: 'locked', source: 'carrier', timer: 36 }, 10, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'tracking: expected service', ALERT.mer('0.2')]],
+  ['-10 dB, auth, MER 15.5', P({ ratioDb: -10, authOn: true }), { state: 'locked', source: 'carrier', timer: 36 }, 15.5, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'tracking: expected service', ALERT.normal]],
+  ['-7 dB, MER null', P({ ratioDb: -7 }), { state: 'fecFail', source: 'carrier', timer: 15.5 }, null, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'tracking: unknown signal', ALERT.downQuiet('0.4')]],
+  ['-7 dB, MER 10', P({ ratioDb: -7 }), { state: 'fecFail', source: 'carrier', timer: 15.5 }, 10, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'tracking: unknown signal', ALERT.downQuiet('0.4')]],
+  ['-7 dB, MER 15.5', P({ ratioDb: -7 }), { state: 'fecFail', source: 'carrier', timer: 15.5 }, 15.5, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'tracking: unknown signal', ALERT.downQuiet('0.4')]],
+  ['-7 dB, auth, MER null', P({ ratioDb: -7, authOn: true }), { state: 'fecFail', source: 'carrier', timer: 15.5 }, null, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'tracking: unknown signal', ALERT.downQuiet('0.4')]],
+  ['-7 dB, auth, MER 10', P({ ratioDb: -7, authOn: true }), { state: 'fecFail', source: 'carrier', timer: 15.5 }, 10, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'tracking: unknown signal', ALERT.downQuiet('0.4')]],
+  ['-7 dB, auth, MER 15.5', P({ ratioDb: -7, authOn: true }), { state: 'fecFail', source: 'carrier', timer: 15.5 }, 15.5, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'tracking: unknown signal', ALERT.downQuiet('0.4')]],
+  ['0 dB, MER null', P({ ratioDb: 0 }), { state: 'fecFail', source: 'carrier', timer: 22.5 }, null, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'tracking: unknown signal', ALERT.down]],
+  ['0 dB, MER 10', P({ ratioDb: 0 }), { state: 'fecFail', source: 'carrier', timer: 22.5 }, 10, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'tracking: unknown signal', ALERT.down]],
+  ['0 dB, MER 15.5', P({ ratioDb: 0 }), { state: 'fecFail', source: 'carrier', timer: 22.5 }, 15.5, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'tracking: unknown signal', ALERT.down]],
+  ['0 dB, auth, MER null', P({ ratioDb: 0, authOn: true }), { state: 'fecFail', source: 'carrier', timer: 22.5 }, null, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'tracking: unknown signal', ALERT.down]],
+  ['0 dB, auth, MER 10', P({ ratioDb: 0, authOn: true }), { state: 'fecFail', source: 'carrier', timer: 22.5 }, 10, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'tracking: unknown signal', ALERT.down]],
+  ['0 dB, auth, MER 15.5', P({ ratioDb: 0, authOn: true }), { state: 'fecFail', source: 'carrier', timer: 22.5 }, 15.5, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'tracking: unknown signal', ALERT.down]],
+  ['3 dB, MER null', P({ ratioDb: 3 }), { state: 'fecFail', source: 'overlay', timer: 12.5 }, null, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'tracking: unknown signal', ALERT.down]],
+  ['3 dB, MER 10', P({ ratioDb: 3 }), { state: 'fecFail', source: 'overlay', timer: 12.5 }, 10, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'tracking: unknown signal', ALERT.down]],
+  ['3 dB, MER 15.5', P({ ratioDb: 3 }), { state: 'fecFail', source: 'overlay', timer: 12.5 }, 15.5, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'tracking: unknown signal', ALERT.down]],
+  ['3 dB, auth, MER null', P({ ratioDb: 3, authOn: true }), { state: 'fecFail', source: 'overlay', timer: 12.5 }, null, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'tracking: unknown signal', ALERT.down]],
+  ['3 dB, auth, MER 10', P({ ratioDb: 3, authOn: true }), { state: 'fecFail', source: 'overlay', timer: 12.5 }, 10, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'tracking: unknown signal', ALERT.down]],
+  ['3 dB, auth, MER 15.5', P({ ratioDb: 3, authOn: true }), { state: 'fecFail', source: 'overlay', timer: 12.5 }, 15.5, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'tracking: unknown signal', ALERT.down]],
+  ['10 dB, MER null', P({ ratioDb: 10 }), { state: 'locked', source: 'overlay', timer: 18 }, null, [H('taken', 'taken', 'taken', 'taken'), 'Unexpected service', 'tracking: unexpected service', ALERT.id]],
+  ['10 dB, MER 10', P({ ratioDb: 10 }), { state: 'locked', source: 'overlay', timer: 18 }, 10, [H('taken', 'taken', 'taken', 'taken'), 'Unexpected service', 'tracking: unexpected service', ALERT.id]],
+  ['10 dB, MER 15.5', P({ ratioDb: 10 }), { state: 'locked', source: 'overlay', timer: 18 }, 15.5, [H('taken', 'taken', 'taken', 'taken'), 'Unexpected service', 'tracking: unexpected service', ALERT.id]],
+  ['10 dB, auth, MER null', P({ ratioDb: 10, authOn: true }), { state: 'locked', source: 'overlay', timer: 18 }, null, [H('taken', 'taken', 'bad', 'bad'), 'Unexpected service', 'tracking: unexpected service', ALERT.id]],
+  ['10 dB, auth, MER 10', P({ ratioDb: 10, authOn: true }), { state: 'locked', source: 'overlay', timer: 18 }, 10, [H('taken', 'taken', 'bad', 'bad'), 'Unexpected service', 'tracking: unexpected service', ALERT.id]],
+  ['10 dB, auth, MER 15.5', P({ ratioDb: 10, authOn: true }), { state: 'locked', source: 'overlay', timer: 18 }, 15.5, [H('taken', 'taken', 'bad', 'bad'), 'Unexpected service', 'tracking: unexpected service', ALERT.id]],
+  ['Link C/N 6.5, no overlay, MER null', P({ cnDb: 6.5, overlayOn: false }), { state: 'fecFail', source: 'carrier', timer: 20.5 }, null, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'tracking: unknown signal', ALERT.downQuiet('0.0')]],
+  ['Link C/N 6.5, no overlay, MER 10', P({ cnDb: 6.5, overlayOn: false }), { state: 'fecFail', source: 'carrier', timer: 20.5 }, 10, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'tracking: unknown signal', ALERT.downQuiet('0.0')]],
+  ['Link C/N 6.5, no overlay, MER 15.5', P({ cnDb: 6.5, overlayOn: false }), { state: 'fecFail', source: 'carrier', timer: 20.5 }, 15.5, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'tracking: unknown signal', ALERT.downQuiet('0.0')]],
+];
+
+const ROWS_ON_PAGE = ['overlayOn', 'ratioDb', 'cnDb', 'modcod', 'authOn', 'ramp', 'rampDown', 'pause', 'restart',
+  'rxState', 'rxSource', 'mer', 'esNeed', 'monLevel', 'monMer', 'monId', 'monAuth', 'trueSource', 'esCarrier', 'esOverlay', 'monCarrier',
+  'key:ok', 'key:warn', 'key:bad', 'key:taken', 'key:overlayUp', 'chainBox', 'chainTx', 'chainRx', 'blockNote', 'monAlert', 'lessonBox',
+  'srcCarrier', 'srcOverlay', 'decoded', 'iq', 'history', 'safetyNote', 'sourcesBox'];
+test('every planned row is on the page', () => {
+  for (const r of ROWS_ON_PAGE) assert.match(html, new RegExp(`data-row="${r}"`), r);
+  for (const id of ['colMain', 'colSide']) assert.match(html, new RegExp(`<div class="col" id="${id}">`), id);
+});
+test('the chain labels carry the row names of the chains under them', () => {
+  for (const r of ['chainTx', 'chainRx']) assert.equal((html.match(new RegExp(`data-row="${r}"`, 'g')) ?? []).length, 2, r);
+});
+test('each readout pair carries one row name on both halves', () => {
+  for (const id of ['rxState', 'rxSource', 'mer', 'esNeed', 'monLevel', 'monMer', 'monId', 'monAuth', 'trueSource', 'esCarrier', 'esOverlay', 'monCarrier']) {
+    assert.match(html, new RegExp(`<dt data-row="${id}">[^<]*</dt><dd id="${id}" data-row="${id}">`), id);
+  }
+});
+test('the slider table matches the page', () => {
+  for (const [id, [min, max, step]] of Object.entries(SLIDERS)) assert.match(html, new RegExp(`id="${id}" type="range" min="${min}" max="${max}" step="${step}"`), id);
+  assert.equal((html.match(/type="range"/g) ?? []).length, Object.keys(SLIDERS).length);
+});
+test('the readouts keep today\'s texts', () => {
+  for (const [name, p, rx, merDb, rows] of GOLDEN) {
+    assert.deepEqual(settle(p), rx, name);
+    assert.deepEqual([BLOCKS.map(([id, zone]) => blockHealth(id, zone, rx, p)), tracking(rx), iqLabel(rx), alertLine(p, rx, merDb, 16)], rows, name);
+  }
+  assert.equal(BLOCKS.length, 14);
+  assert.equal(blockNote('sat'), 'Satellite: A bent-pipe transponder amplifies everything in its band and shifts it to the downlink. It cannot tell one uplink from another.');
+});
+test('before a phase lock the Tracking row reads None and the IQ plot reads no phase lock', () => {
+  for (const state of ['searching', 'lost', 'frameSync']) assert.deepEqual([tracking({ state, source: 'carrier' }), iqLabel({ state, source: 'carrier' })], ['None', 'no phase lock'], state);
+});
+test('a blocked picture keeps Demux + auth and the Video decoder red', () => {
+  const p = { ...DEFAULTS, ratioDb: 10, authOn: true }, rx = settle(p);
+  assert.deepEqual(['demux', 'display'].map((id) => blockHealth(id, 'rx', rx, p)), ['bad', 'bad']);
+});
+test('the safety note stays word for word', () => {
+  assert.match(html, /<p class="note" id="safetyNote" data-row="safetyNote">A simulator with a fictional satellite, random symbols and locally drawn pictures\. It generates no real DVB-S2 signal and has no transmit path\. Unauthorized transmission to a satellite is illegal\.<\/p>/);
+});
+test('the history plot and the IQ plot draw nothing on a 0-size canvas', () => {
+  const log = []; drawHistory(fake(0, 0, log), [{ t: 0, carrier: 16, overlay: -25, mer: 15, need: 6.6 }], 1);
+  drawConstellation(fake(0, 220, log), { samples: [], ideal: [] }); assert.deepEqual(log.filter((c) => c !== 'setTransform' && c !== 'fillRect'), []);
+});
+test('the history plot draws on a sized canvas', () => {
+  const log = []; drawHistory(fake(600, 170, log), [{ t: 0, carrier: 16, overlay: -25, mer: 15, need: 6.6 }, { t: 1, carrier: 15, overlay: -20, mer: 14, need: 6.6 }], 1);
+  assert.ok(log.includes('lineTo') && log.includes('fillText'));
+});
+test('no code overwrites the class of a row element', () => assert.deepEqual(main.match(/\w+\.className = /g), ['arrow.className = ']));

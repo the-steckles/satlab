@@ -79,6 +79,7 @@ export function settle(p, peakDb = p.ratioDb) {
 }
 
 export const isDecoding = (rx) => DECODING.has(rx.state);
+export const isTracking = (rx) => TRACKING.has(rx.state);
 
 // What the screen shows for this receiver state.
 export function videoState(rx, p) {
