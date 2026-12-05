@@ -297,3 +297,16 @@ test('the clarity review pointers and wording stay', () => {
   assert.match(rendered('groundDown', 2), /At the Image filter chip, Worst unwanted, in the Measured at this point box, reads the image −70\.0 dBc\./);
   assert.match(rendered('groundDown', 2), /click the LNA chip, then the Image filter chip, in the Signal chain box, and read Worst unwanted at each chip\. How far/);
 });
+test('stray states: no image row without an image, and no weaker-tone sentence without a weaker F2', () => {
+  const k = (scene, title) => LESSONS[scene].findIndex((l) => l.title === title);
+  const img = k('satRx', 'Image on the satellite');
+  assert.doesNotMatch(renderAt('satRx', img, { imageOn: false }), /undefined|– dBc|— dBc/);
+  assert.match(renderAt('satRx', img, {}), /in the IMG \+ LO row of the Products at this point box/);
+  assert.match(renderAt('satRx', img, { imageOn: false }), /^With Signal at the image frequency cleared, no image signal converts onto the carrier\. With an LO this low/);
+  for (const [scene, title] of [['groundUp', 'A high-side upconverter'], ['satRx', 'Another translation plan']]) {
+    const i = k(scene, title);
+    assert.match(renderAt(scene, i, { twoTone: true, unevenTones: true }), /F2, the weaker tone, now sits/, title);
+    assert.doesNotMatch(renderAt(scene, i, { unevenTones: false }), /the weaker tone/, title);
+    assert.doesNotMatch(renderAt(scene, i, { twoTone: false }), /the weaker tone/, title);
+  }
+});

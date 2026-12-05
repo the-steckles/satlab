@@ -161,7 +161,8 @@ export const SITE_LESSONS = [
       return `The site is back to no pre-filter and no 5G cell. An ASR-9 airport radar on a ${fmt(r9.heightM, 0)} m tower ${fmt(r9.distanceM, 0)} m away sweeps the radar beam past the site once every ${r9.scanPeriodS} s. `
         + 'The Radar time state tabs above the spectrum split each sweep into three states: between pulses, a side-lobe pulse and a main-beam pulse. '
         + `The ASR-9 sends a ${r9.pulseUs} µs pulse ${r9.prfHz} times a second, so the radar sends for only ${pctText(dutyOf(r9))} of the time, the radar’s duty cycle. `
-        + `The ASR-9 sends near ${r9.fMHz} MHz, outside the receive band, so the radar lands on no carrier and adds nothing to the I column.`;
+        + `The ASR-9 sends near ${r9.fMHz} MHz, outside the receive band, so the radar lands on no carrier and adds nothing to the I column. `
+        + `Each main-beam pass covers the dish for ${Math.round(radarOutage(r9).dwellMs)} ms.`;
     },
     do: () => 'Click each Radar time state tab and watch the C-band site chain box and the Carriers table. Then scroll the Carriers table to the right to the Outage column.',
     after: ({ site, results }) => {
@@ -174,10 +175,10 @@ export const SITE_LESSONS = [
         cells.set(name, [...(cells.get(name) ?? []), c.id]);
       }
       const quoted = [...cells].map(([name, ids]) => `“${name}” for ${list(ids)}`);
-      return `In a main-beam pulse the LNA input reaches ${fmt(main.inDbm)} dBm, ${fmt(main.inDbm - main.p1dbInDbm)} dB past the LNA’s input P1dB, so the LNA’s gain collapses. `
+      return `In the main beam the LNA input reaches ${fmt(main.inDbm)} dBm, ${fmt(main.inDbm - main.p1dbInDbm)} dB past the LNA’s input P1dB, so the LNA’s gain collapses. `
         + `Carrier ${w.id}’s C falls from ${fmt(wc.cDbm)} to ${fmt(w.cDbm)} dBm, and the Feed box’s Tsys jumps from ${fmt(results.runs.clear.tsysK, 0)} K to ${fmt(results.runs[m].tsysK, 0)} K: desensitization. `
-        + `${quoted.length ? `The Outage cells read ${list(quoted)}, each for the whole ${dwell} ms pass as one steady state. ` : ''}`
-        + `Inside the pass the radar sends a ${r9.pulseUs} µs pulse once every ${fmt(1000 / r9.prfHz, 0)} ms, and error correction rides through most of those hits, so the steady model is pessimistic. `
+        + `A main-beam pulse is present ${pctText(stateShare(site, m))} of the time, yet the Outage cells report ${dwell} ms, because the model counts the whole pass as one steady state`
+        + `${quoted.length ? `: ${list(quoted)}` : ''}. Error correction rides through most ${r9.pulseUs} µs hits, so the steady model is pessimistic. `
         + 'The pass rule judges the steady states and lists the main beam as an outage.';
     },
   },

@@ -99,7 +99,7 @@ export const LESSONS = {
     {
       title: 'A high-side upconverter', show: ['loMHz', 'product', 'unevenTones', 'mSense'], set: { rfDbm: -30, unevenTones: true, loMHz: 15450, product: 'loMinusRf' }, span: 'near',
       introduces: [], uses: ['high-side-lo', 'spectral-inversion', 'buc'],
-      text: ({ r, s }) => `A BUC does not always use F1 + LO. With a ${mhz(r.params.loMHz)} LO, a high-side LO, LO − F1 also reaches ${mhz(r.wantedMHz)}, at ${db(s.carrier?.dbm)} dBm. This experiment turns on Make F2 6 dB weaker, in the Signal box. F2, the weaker tone, now sits ${r.inverted ? 'below' : 'above'} F1 at the output. The output then carries spectral inversion, so the modem or the receiver must be set to match. Both plans work, and the choice usually comes down to which LO is on hand and where the unwanted products fall.`,
+      text: ({ r, s }) => `A BUC does not always use F1 + LO. With a ${mhz(r.params.loMHz)} LO, a high-side LO, LO − F1 also reaches ${mhz(r.wantedMHz)}, at ${db(s.carrier?.dbm)} dBm. This experiment turns on Make F2 6 dB weaker, in the Signal box.${r.params.twoTone && r.params.unevenTones ? ` F2, the weaker tone, now sits ${r.inverted ? 'below' : 'above'} F1 at the output.` : ''} The output then carries spectral inversion, so the modem or the receiver must be set to match. Both plans work, and the choice usually comes down to which LO is on hand and where the unwanted products fall.`,
     },
   ],
   satRx: [
@@ -111,7 +111,7 @@ export const LESSONS = {
     {
       title: 'Image on the satellite', show: ['filtersOn', 'imageOn', 'imageDbm', 'planBox', 'mNf', 'productsBox', 'mWorst'], set: { filtersOn: false, imageOn: true, imageDbm: -80 }, span: 'near',
       introduces: [], uses: ['image', 'noise-figure', 'dbc'],
-      text: ({ r, s, node }) => `With Filters in circuit off, a ${db(r.params.imageDbm)} dBm signal at the image frequency, ${mhz(r.imageMHz)}, converts onto the carrier, in the ${s.image?.label} row of the Products at this point box, at ${db(s.imageDbc)} dBc.${s.worst?.kind === 'lo' && !r.params.filtersOn ? ' Worst unwanted, in the Measured at this point box, shows the LO leakage instead, because the Channel filter is bypassed too.' : ''} With an LO this low, the image is not a mirror across the LO. The image is the signal whose sum with the LO lands on the carrier, as the Frequency plan and image box shows. Amplified noise at the image frequency converts onto the carrier too, so Noise figure rises from 1.5 dB to ${node.nfDb.toFixed(1)} dB.`,
+      text: ({ r, s, node }) => `${s.image ? `With Filters in circuit off, a ${db(r.params.imageDbm)} dBm signal at the image frequency, ${mhz(r.imageMHz)}, converts onto the carrier, in the ${s.image.label} row of the Products at this point box, at ${db(s.imageDbc)} dBc.` : 'With Signal at the image frequency cleared, no image signal converts onto the carrier.'}${s.image && s.worst?.kind === 'lo' && !r.params.filtersOn ? ' Worst unwanted, in the Measured at this point box, shows the LO leakage instead, because the Channel filter is bypassed too.' : ''} With an LO this low, the image is not a mirror across the LO. The image is the signal whose sum with the LO lands on the carrier, as the Frequency plan and image box shows. Amplified noise at the image frequency converts onto the carrier too, so Noise figure rises from 1.5 dB to ${node.nfDb.toFixed(1)} dB.`,
     },
     {
       title: 'Filters restored', show: ['filtersOn', 'chain:inFilter', 'chain:imageFilter', 'mNf'], set: { filtersOn: true, imageOn: true, imageDbm: -80 }, span: 'near',
@@ -121,7 +121,7 @@ export const LESSONS = {
     {
       title: 'Another translation plan', show: ['loMHz', 'product', 'unevenTones', 'mSense'], set: { imageOn: false, unevenTones: true, loMHz: 26750, product: 'loMinusRf' }, span: 'near',
       introduces: [], uses: ['high-side-lo', 'spectral-inversion', 'transponder', 'lo'],
-      text: ({ r }) => `Not every satellite moves the uplink with F1 − LO. Here a ${mhz(r.params.loMHz)} LO, a high-side LO, gives LO − F1 = ${mhz(r.wantedMHz)}, the same downlink from another frequency plan. With the LO above the uplink, the transponder adds spectral inversion. F2, the weaker tone, now sits ${r.inverted ? 'below' : 'above'} F1 at the output. So the ground station sets the modem’s spectral inversion to match, and a carrier above the channel center on the uplink lands below the channel center on the downlink.`,
+      text: ({ r }) => `Not every satellite moves the uplink with F1 − LO. Here a ${mhz(r.params.loMHz)} LO, a high-side LO, gives LO − F1 = ${mhz(r.wantedMHz)}, the same downlink from another frequency plan. With the LO above the uplink, the transponder adds spectral inversion.${r.params.twoTone && r.params.unevenTones ? ` F2, the weaker tone, now sits ${r.inverted ? 'below' : 'above'} F1 at the output.` : ''} So the ground station sets the modem’s spectral inversion to match, and a carrier above the channel center on the uplink lands below the channel center on the downlink.`,
     },
   ],
   satTx: [

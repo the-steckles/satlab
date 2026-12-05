@@ -183,7 +183,11 @@ test('step 5: an ASR-9 with the three states, the shares, every outage cell and 
   assert.equal(events.length, 3, 'every carrier has a main-beam outage');
   // Each Outage cell starts with the state name the text quotes, and every cell counts the same pass.
   for (const e of events) assert.ok(e.text.endsWith(`for about ${Math.round(radarOutage(radar).dwellMs)} ms once every 4.8 s`), e.text);
-  assert.match(p.after, /The Outage cells read “Marginal” for c1 and c2 and “Demod locked, FEC failing” for c3, each for the whole 19 ms pass as one steady state\./);
+  // The cause: a tiny share of time still reads as a whole-pass outage, because the model counts the pass as one steady state.
+  const dwell = Math.round(radarOutage(radar).dwellMs);
+  assert.equal(dwell, 19);
+  assert.ok(p.what.endsWith(`Each main-beam pass covers the dish for ${dwell} ms.`), p.what);
+  assert.ok(p.after.includes(`A main-beam pulse is present ${pctText(stateShare(s, `main:${radar.id}`))} of the time, yet the Outage cells report ${dwell} ms, because the model counts the whole pass as one steady state: “Marginal” for c1 and c2 and “Demod locked, FEC failing” for c3.`), p.after);
   assert.equal(pctText(stateShare(s, `main:${radar.id}`)), '0.00039%');
   assert.ok(p.what.includes('0.10%'), p.what);
   // The radar sends outside the receive band, so the harm is the LNA's gain, not I.
@@ -192,10 +196,11 @@ test('step 5: an ASR-9 with the three states, the shares, every outage cell and 
   const main = r.runs[`main:${radar.id}`], L = main.stages[0], w = [...main.carriers].sort((a, b) => a.marginDb - b.marginDb)[0];
   for (const c of main.carriers) assert.equal(c.iDbm, -Infinity, c.id);
   assert.equal(fmt(L.inDbm - L.p1dbInDbm), '41.1');
-  assert.ok(p.after.includes(`reaches ${fmt(L.inDbm)} dBm, 41.1 dB past the LNA’s input P1dB, so the LNA’s gain collapses.`), p.after);
+  assert.ok(p.after.includes(`In the main beam the LNA input reaches ${fmt(L.inDbm)} dBm, 41.1 dB past the LNA’s input P1dB, so the LNA’s gain collapses.`), p.after);
   assert.ok(p.after.includes(`Carrier ${w.id}’s C falls from ${fmt(row(r, w.id).cDbm)} to ${fmt(w.cDbm)} dBm, and the Feed box’s Tsys jumps from ${fmt(r.runs.clear.tsysK, 0)} K to ${fmt(main.tsysK, 0)} K: desensitization.`), p.after);
   assert.equal(fmt(main.tsysK, 0), '233');
-  assert.ok(p.after.includes(`the radar sends a ${radar.pulseUs} µs pulse once every ${fmt(1000 / radar.prfHz, 0)} ms`), p.after);
+  assert.ok(p.after.includes(`Error correction rides through most ${radar.pulseUs} µs hits, so the steady model is pessimistic.`), p.after);
+  assert.ok(p.what.includes(`The ASR-9 sends a ${radar.pulseUs} µs pulse ${radar.prfHz} times a second`), p.what);
   assert.match(p.after, /so the steady model is pessimistic\. The pass rule judges the steady states and lists the main beam as an outage\.$/);
   assert.equal(all(p).match(/pessimistic/g).length, 1, 'pessimistic appears once, with its reason');
   assert.deepEqual(SITE_LESSONS[4].uses.filter((x) => ['desensitization', 'tsys'].includes(x)), ['desensitization', 'tsys']);
