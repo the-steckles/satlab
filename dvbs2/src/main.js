@@ -16,7 +16,7 @@ const FRAME_MS = 80, RAMP_DB_PER_S = 1.5, RAMP_TOP_DB = 12, RAMP_BOTTOM_DB = -25
 // Learn and the Simulator each keep their own parameters, receiver, history, time, pause and block, so nothing done in one reaches the other.
 const S = {
   tab: 'learn', last: 0, learn: fullSetup(),
-  sim: { p: { ...DEFAULTS }, rx: createReceiver(), history: [], merBase: NORMAL_MER_DB, t: 0, paused: false, ramping: false, rampDir: 1, rampView: false, block: 'demod', kept: null, lesson: 0, lastMer: null, shownState: '' },
+  sim: { p: { ...DEFAULTS }, rx: createReceiver(), history: [], merBase: NORMAL_MER_DB, t: 0, paused: false, ramping: false, rampDir: 1, rampView: false, block: 'demod', lesson: 0, lastMer: null, shownState: '' },
 };
 const st = () => (S.tab === 'learn' ? S.learn : S.sim);
 const seen = new Set(); // what the learner did in this Learn step
@@ -161,9 +161,7 @@ function applyLesson(index, write = true) {
   M.paused = false;
   M.rampView = false;
   for (let i = 0; i <= index; i++) Object.assign(M.p, LESSONS[i].set);
-  // A step that needs its own MODCOD borrows it, and the learner's choice comes back afterward.
-  if (M.kept && !LESSONS[index].only) { Object.assign(M.p, M.kept); M.kept = null; }
-  if (LESSONS[index].only) { M.kept ??= { modcod: M.p.modcod, cnDb: M.p.cnDb }; Object.assign(M.p, LESSONS[index].only); }
+  M.merBase = NORMAL_MER_DB; // experiment 1's set brings Link C/N back to 16 dB, so the normal MER comes back too
   M.rx = settle(M.p, LESSONS[index].peakDb);
   if (S.tab === 'simulator') render();
 }
@@ -228,10 +226,10 @@ function wire() {
   $('cnDb').addEventListener('input', (e) => {
     const L = st();
     L.p.cnDb = +e.target.value;
-    if (S.tab !== 'learn') { L.merBase = Math.max(L.merBase, L.p.cnDb); if (L.kept) L.kept.cnDb = L.p.cnDb; }
+    if (S.tab !== 'learn') L.merBase = Math.max(L.merBase, L.p.cnDb);
     settingChanged();
   });
-  $('modcod').addEventListener('change', (e) => { st().p.modcod = e.target.value; if (S.tab !== 'learn' && S.sim.kept) S.sim.kept.modcod = e.target.value; settingChanged(); });
+  $('modcod').addEventListener('change', (e) => { st().p.modcod = e.target.value; settingChanged(); });
   $('overlayOn').addEventListener('change', (e) => { st().p.overlayOn = e.target.checked; if (S.tab !== 'learn') S.sim.ramping = false; settingChanged(); });
   $('authOn').addEventListener('change', (e) => { st().p.authOn = e.target.checked; settingChanged(); });
   $('ramp').addEventListener('click', () => startRamp(1));
@@ -239,7 +237,7 @@ function wire() {
   $('pause').addEventListener('click', () => { st().paused = !st().paused; if (S.tab === 'learn') render(); else syncControls(); });
   $('restart').addEventListener('click', () => {
     if (S.tab === 'learn') return;
-    Object.assign(S.sim, { kept: null, merBase: NORMAL_MER_DB, history: [], p: { ...DEFAULTS } });
+    Object.assign(S.sim, { history: [], p: { ...DEFAULTS } });
     applyLesson(0);
   });
   // The guided box acts on the Simulator only.

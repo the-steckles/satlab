@@ -143,8 +143,8 @@ test('every Do and What happened that PASS and BRANCHES reach is at most 600 cha
   }
 });
 test('lessonParams and lessonRx are what applyLesson reaches with no learner input', () => {
-  assert.deepEqual(lessonParams(0), { ...DEFAULTS, overlayOn: false, ratioDb: -25, authOn: false });
-  assert.deepEqual(lessonParams(7), { ...DEFAULTS, overlayOn: true, ratioDb: 10, authOn: false });
+  assert.deepEqual(lessonParams(0), { ...DEFAULTS, overlayOn: false, ratioDb: -25, authOn: false, cnDb: 16, modcod: '8PSK 2/3' });
+  assert.deepEqual(lessonParams(7), { ...DEFAULTS, overlayOn: true, ratioDb: 10, authOn: false, cnDb: 16, modcod: '8PSK 2/3' });
   assert.deepEqual(lessonParams(8), { ...DEFAULTS, overlayOn: true, ratioDb: -2.5, authOn: false, modcod: '8PSK 2/3', cnDb: 16 });
   assert.deepEqual(lessonParams(10).authOn, true);
   assert.deepEqual(lessonRx(8), settle(lessonParams(8), LESSONS[8].peakDb));
@@ -189,8 +189,8 @@ test('step 2 asks for one step back when overshot to FEC failing', () => {
   assert.equal(over, STEP2_OVER); assert.ok(part(s.what, arrive(s)).length + over.length <= 700); // QA 2 fix 3
   assert.doesNotMatch(fine, /step 3|Raise/);
 });
-// QA 2 fix 3, shortened by clarity 1 so the 591-character What's happening still fits: 694 characters together.
-const STEP2_OVER = 'Too far. Raise Link C/N, in the Simulation box, 0.5 dB at a time until the Receiver row reads Marginal.';
+// QA 2 fix 3, shortened by clarity 1. Clarity sim 1 named the Receiver row's box, and trimmed What's happening to 570 characters to pay: 700 characters together.
+const STEP2_OVER = 'Too far. Raise Link C/N, in the Simulation box, 0.5 dB at a time until the Receiver row, in the Decoded video box, reads Marginal.';
 test('step 5 introduces the MER row, and step 6 points back to step 5 (clarity 1, Important 2 and 6)', () => {
   assert.ok(part(by('cliff').what, arrive(by('cliff'))).includes('The new MER row, in the Decoded video box, is the measured MER, as in Link Budget, and Measured MER, in grey, follows the MER row.'));
   assert.ok(part(by('cliff').what, arrive(by('cliff'))).includes('and the dotted line is a demodulator level that step 10 explains.'));
@@ -203,8 +203,8 @@ test('steps 1 to 4 and 7 to 12 carry the clarity 1 wording', () => {
   const what = (id) => part(by(id).what, arrive(by(id))), after = (id, cs) => part(by(id).after, moved(by(id), cs)), d = (id, cs = []) => part(by(id).do, moved(by(id), cs));
   assert.ok(what('channel').endsWith('Video encoder compresses the picture from Video source.\nTransport stream packs video, audio and the channel’s name into packets.\nBCH + LDPC is the FEC, which step 2 opens.\nSymbol mapper places bits on the constellation.\nPulse shaping is the transmit filter, with the 20% roll-off from the Spectrum Analyzer Lab.\nUpconvert + HPA sends the carrier up, and the Satellite relays the carrier down.'));
   assert.equal(what('channel').length, 596);
-  assert.match(what('receive'), /recovers phase, and draws the Received IQ plot: crosses where 8PSK symbols should land, dots where the symbols landed\. .*Link C\/N, in the Simulation box, reads 16 dB, the Es\/N0 while nothing else is on the link\./);
-  assert.equal(what('receive').length, 591);
+  assert.match(what('receive'), /^The Signal chain box’s bottom row, Receive site, undoes the top row\. .*recovers phase, and draws the Received IQ plot: crosses where 8PSK symbols should land, dots where symbols landed\. .*Demux \+ auth picks the channel, .*Each block’s bar shows the block’s health\. Link C\/N, in the Simulation box, reads 16 dB, the Es\/N0 while nothing else is on the link\./);
+  assert.equal(what('receive').length, 570);
   assert.ok(after('receive', PASS.receive).endsWith('LDPC, the inner code, sits nearest the channel and is nearly error-free above threshold. BCH, the outer code, then cleans up the few errors LDPC leaves. So the picture gives no warning, and only the margin does. Step 3 explains the label in the Received IQ box, and step 6 the Monitoring position box.'));
   assert.ok(what('fec').includes('and the picture is still clean. The label in the Received IQ box reads Expected service, because the receiver reads the channel’s identity from the decoded stream. Without FEC, the label can only read Unknown signal.'));
   assert.deepEqual([iqLabel(arrive(by('fec')).rx), iqLabel(moved(by('fec'), PASS.fec).rx)], ['Expected service', 'Unknown signal']);
@@ -301,14 +301,16 @@ test('the overlay slider is enabled wherever a step shows the slider', () => {
 // 1 px past 785, so step 5 also hides the unnamed block note and the pink-uplink key line (whose Satellite block is hidden). Re-measured on 88f9999: 747 px.
 // Step 7 hides Link C/N, the spec's rule, so the MODCOD is the one way out.
 // Step 10 names the history plot's dotted line, so step 10 takes step 5's list. Measured on 4e04ae0: the history row ends at 747 px.
-const HIDE = { cliff: ['chainTx', 'srcCarrier', 'srcOverlay', 'blockNote', 'key:overlayUp'], harden: ['cnDb'], hold: ['chainTx', 'srcCarrier', 'srcOverlay', 'blockNote', 'key:overlayUp'] };
+// Step 4 passed, What happened open, measured on 7e65d04: the Overlay video (sent), IQ and Decoded video rows ended at 786 px, so step 4 hides the unnamed block note above them.
+const HIDE = { overlay: ['blockNote'], cliff: ['chainTx', 'srcCarrier', 'srcOverlay', 'blockNote', 'key:overlayUp'], harden: ['cnDb'], hold: ['chainTx', 'srcCarrier', 'srcOverlay', 'blockNote', 'key:overlayUp'] };
 // What's happening plus Do at arrival, at most this many characters. The Learn panel has its own column at 1280 px, so text length moves no named row:
 // these are the lengths measured above (step 2's rows at 709 px, step 4's at 741). Measured on 4e04ae0 with each step passed and the note applied:
 // step 8's named rows fit (history 960 and Sources 795, both unnamed), step 9's end at 753, step 10's at 747, step 12's at 754.
 // Step 11 named the Sources box, which ends at 880 px, so step 11 no longer names the box. Its other named rows end at 753 or less.
 // Clarity 1 moved the MER row from step 2 to step 5, so steps 2 to 4 show one row fewer in the Decoded video box, and set these lengths:
-// step 2 591 + 104, step 4 592 + 99, step 8 450 + 247, step 11 392 + 114, step 12 304 + 210.
-const FIT = { receive: 695, overlay: 691, lost: 697, capture: 496, hold: 587, auth: 506, restore: 514 };
+// step 2 591 + 104, step 4 592 + 99, step 8 450 + 247, step 11 392 + 114, step 12 304 + 210. Clarity sim 1 trimmed step 2 to 570 + 104.
+// Step 4's rows ended at 786 px on 7e65d04, so step 4 now hides the block note (HIDE) and keeps its 691 characters.
+const FIT = { receive: 674, overlay: 691, lost: 697, capture: 496, hold: 587, auth: 506, restore: 514 };
 test('steps 2 to 7 show the rows and carry the tags from the plan table', () => {
   const TABLE = [
     ['receive', ['chainRx', 'key:ok', 'key:warn', 'key:bad', 'decoded', 'rxState', 'iq', 'cnDb', 'esNeed'], ['ldpc', 'bch'], ['lnb', 'iq', 'constellation', 'es-n0', 'cn', 'link-margin', 'lock-state', 'transport-stream', 'plheader'], HIDE.receive],

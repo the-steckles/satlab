@@ -203,6 +203,14 @@ test('each experiment and Reset lab unpause the Simulator (QA 2 fix 6)', () => {
   assert.match(fn('applyLesson'), /M\.ramping = false;\s*M\.paused = false;/);
   assert.match(main, /\$\('restart'\)\.addEventListener[\s\S]{0,200}applyLesson\(0\);/);
 });
+test('each experiment opens at the normal MER, and nothing borrows or keeps a MODCOD (clarity sim 1, Important 3)', () => {
+  assert.match(fn('applyLesson'), /M\.merBase = NORMAL_MER_DB;/);
+  assert.doesNotMatch(main, /kept|\.only\b/);
+});
+test('Ramp up restarts from the bottom only at +12 dB or above, as experiment 8 says (clarity sim 1, Important 1)', () => {
+  assert.match(main, /RAMP_TOP_DB = 12,/);
+  assert.match(fn('startRamp'), /if \(dir > 0 && M\.p\.ratioDb >= RAMP_TOP_DB\) \{ M\.p\.ratioDb = RAMP_BOTTOM_DB; M\.rx = createReceiver\(\); \}/);
+});
 test('Ramp down at the bottom changes nothing (QA 2 fix 7)', () => {
   const body = fn('startRamp');
   assert.match(body, /if \(S\.tab === 'learn'\) return;\s*const M = S\.sim;\s*if \(dir < 0 && M\.p\.ratioDb <= RAMP_BOTTOM_DB\) return;\s*M\.ramping = /);

@@ -60,7 +60,7 @@ const OVERLAY = 'Overlay relative to carrier, in the Simulation box,';
 
 // Step 2: Marginal is the goal, Demod locked, FEC failing an overshoot, Locked a step raised back.
 function receiveDo(v) {
-  if (v.rx.state === 'fecFail') return 'Too far. Raise Link C/N, in the Simulation box, 0.5 dB at a time until the Receiver row reads Marginal.';
+  if (v.rx.state === 'fecFail') return 'Too far. Raise Link C/N, in the Simulation box, 0.5 dB at a time until the Receiver row, in the Decoded video box, reads Marginal.';
   return 'Lower Link C/N, in the Simulation box, until the Receiver row, in the Decoded video box, reads Marginal.';
 }
 function receiveAfter(v) {
@@ -217,7 +217,7 @@ export const STEPS = [
   {
     id: 'receive',
     title: 'The receive chain',
-    what: 'The bottom row of the Signal chain box, Receive site, undoes the top row. Dish + LNB receives the downlink. The Demodulator finds frames by the PLHEADER, recovers phase, and draws the Received IQ plot: crosses where 8PSK symbols should land, dots where the symbols landed. The FEC decoder corrects errors, Demux + auth picks out the channel, and the Video decoder rebuilds the picture. The bar under each block shows the block’s health. Link C/N, in the Simulation box, reads 16 dB, the Es/N0 while nothing else is on the link. Needed to decode, in the Monitoring position box, reads 6.6 dB.',
+    what: 'The Signal chain box’s bottom row, Receive site, undoes the top row. Dish + LNB receives the downlink. The Demodulator finds frames by the PLHEADER, recovers phase, and draws the Received IQ plot: crosses where 8PSK symbols should land, dots where symbols landed. The FEC decoder corrects errors, Demux + auth picks the channel, and the Video decoder rebuilds the picture. Each block’s bar shows the block’s health. Link C/N, in the Simulation box, reads 16 dB, the Es/N0 while nothing else is on the link. Needed to decode, in the Monitoring position box, reads 6.6 dB.',
     do: receiveDo,
     after: receiveAfter,
     setup: {},
@@ -249,6 +249,7 @@ export const STEPS = [
     done: (v) => near(v.p.ratioDb, -10),
     setup: O(-15),
     show: ['ratioDb', 'srcOverlay', 'key:overlayUp', 'esCarrier'],
+    hide: ['blockNote'], // unnamed here, and above the rows step 4 names, which ended 1 px past the 785 px fold at 1280 by 800
     introduces: ['overlay', 'es-n-i'],
     uses: ['interference', 'c-n-i', 'es-n0', 'modulated-interference', 'iq'],
   },
