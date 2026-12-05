@@ -19,8 +19,9 @@ const start = (k, change = {}) => evaluate(mergeState({ p: lessonParams(k) }, { 
 
 // Experiment 17 reads the live view: still failing, on the other carrier, or Locked.
 function respondNow(r) {
-  const a = r.sites.A, hit = Number.isFinite(a.iDb);
+  const a = r.sites.A, on = r.params.interferer.on, hit = on && Number.isFinite(a.iDb); // an overlapping other carrier also gives a finite C/I
   if (!['Locked', 'Off'].includes(a.neighborState)) return `The Other carrier row reads ${a.neighborState}, so this change hurts another station. A fix must leave the other carrier Locked.`;
+  if (a.state !== 'Locked' && !on) return `The Receiver row reads ${a.state}, with the interference off, so another change took the margin. Undo that change, or pick a more robust MODCOD.`;
   if (a.state !== 'Locked') return `The Receiver row reads ${a.state}. Move Position in transponder, in the Your carrier box, off the interference, or pick a more robust MODCOD.`;
   return `Your carrier now reads Locked, ${marginText(a.margin)}, at about ${throughputMbps(r.params.modcod, r.params.rsMHz).toFixed(1)} Mbit/s${hit ? ', with the interference still on your carrier' : ''}.`;
 }

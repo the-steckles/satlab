@@ -162,6 +162,15 @@ test('experiment 17 reads the live view once the learner moves or hardens', () =
   assert.match(rendered(16, { carrierMHz: 8 }), /The Other carrier row reads Demod locked, FEC failing, so this change hurts another station\./);
   assert.match(rendered(16), / The Receiver row reads Demod locked, FEC failing\. Move Position in transponder, in the Your carrier box, off the interference,/);
 });
+// With the interference switched off, the live line claims no interference: not as the cause, and not as still on the carrier.
+test('experiment 17\'s live line holds with the interference off', () => {
+  const off = { interferer: { on: false } };
+  assert.match(rendered(16, { ...off, trimDb: -10 }), / The Receiver row reads Demod locked, FEC failing, with the interference off, so another change took the margin\. Undo that change, or pick a more robust MODCOD\./);
+  // The other carrier overlaps yours here, so C/I is finite, but nothing is switched on.
+  const overlap = rendered(16, { ...off, neighborMHz: -4, modcod: 'QPSK 1/2', neighborModcod: 'QPSK 1/2' });
+  assert.match(overlap, /Your carrier now reads Locked, 5\.5 dB, at about 5\.0 Mbit\/s\. /);
+  for (const t of [rendered(16, { ...off, trimDb: -10 }), overlap]) assert.doesNotMatch(t, /off the interference|interference still on/);
+});
 // The live lines read any Type of interference, so they never call a block or a wideband signal a tone.
 test('experiment 17\'s live line names the interference, whatever the Type', () => {
   assert.match(rendered(16, I({ kind: 'barrage' })), /Your carrier now reads Locked, 2\.8 dB, at about 15\.0 Mbit\/s, with the interference still on your carrier\./);
