@@ -19,6 +19,8 @@ let shown = new Set(); // the rows this Learn step shows
 const hoverOn = () => tab !== 'learn' || shown.has('hover');
 const NUMBERS = ['rfMHz', 'loMHz', 'spacingMHz'], RANGES = ['rfDbm', 'loDbm', 'imageDbm'], CHECKS = ['twoTone', 'unevenTones', 'imageOn', 'filtersOn', 'holdOutput'];
 const dbText = (v, unit = 'dB') => (v === null || v === undefined || !Number.isFinite(v) ? '–' : `${fmt(v)} ${unit}`);
+// A product above the carrier is the unusual case, so a dBc that reads above 0.0 carries its +, as the experiment texts write it.
+const plus = (v) => (Number.isFinite(v) && +v.toFixed(1) > 0 ? '+' : '');
 
 function syncControls() {
   const scene = SCENES[S.sceneId], p = S.params;
@@ -209,7 +211,7 @@ function renderTable(node, s) {
     swatch.title = KINDS[x.kind].name;
     name.append(swatch, x.label);
     tr.append(name);
-    for (const text of [(x.hz / 1e6).toFixed(3), fmt(x.dbm), ref === undefined ? '–' : fmt(x.dbm - ref)]) {
+    for (const text of [(x.hz / 1e6).toFixed(3), fmt(x.dbm), ref === undefined ? '–' : plus(x.dbm - ref) + fmt(x.dbm - ref)]) {
       const td = document.createElement('td');
       td.textContent = text;
       tr.append(td);
@@ -225,7 +227,7 @@ function renderMeasures(node, s) {
   $('mGainActual').textContent = dbText(s.carrier ? s.carrier.dbm - S.params.rfDbm : null);
   $('mNf').textContent = dbText(node.nfDb);
   $('mSense').textContent = S.result.scene.noLo ? '–' : node.pastMixer && S.result.inverted ? 'Inverted' : 'Normal';
-  $('mWorst').textContent = s.worst ? `${s.worst.label} ${dbText(s.worstDbc, 'dBc')}` : '–';
+  $('mWorst').textContent = s.worst ? `${s.worst.label} ${plus(s.worstDbc)}${dbText(s.worstDbc, 'dBc')}` : '–';
   $('mIm3').textContent = dbText(s.im3Dbc, 'dBc');
   $('mIip3').textContent = dbText(S.slope?.iip3, 'dBm');
   $('mOip3').textContent = dbText(S.slope?.oip3, 'dBm');

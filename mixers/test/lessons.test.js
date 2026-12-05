@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as lessons from '../src/lessons.js';
-import { amplifierBackoff, filterSettings, fixProduct, loForProduct, PRODUCTS, runScene, SCENES, summarize, sweep } from '../src/model.js';
+import { amplifierBackoff, filterSettings, fixProduct, loForProduct, noiseFloorDbm, PRODUCTS, runScene, SCENES, summarize, sweep } from '../src/model.js';
 import { fmt } from '../src/site/format.js';
 const { LESSONS, lessonParams } = lessons;
 import { carrierToImDb } from '../../lib/twta.js';
 import { learnerTextFaults } from '../../lib/learner-text.js';
 import { STEPS } from '../src/steps.js';
+import { readFileSync } from 'node:fs';
 
 // The text as the Scenes tab renders the experiment: its own settings, read at the chain's output.
 const cache = new Map(); // each experiment's sweep is slow, and every test reads the same render
@@ -34,7 +35,7 @@ test('the experiments name the Learn step at that position and ask a question', 
 });
 test('Bench 3 teaches the Filter response box', () => {
   const t = rendered('bench', 2);
-  for (const w of ['Filter response', 'Order', 'Insertion loss', 'Fewer poles mean gentler edges.']) assert.ok(t.includes(w), w);
+  for (const w of ['Filter response', 'Order', 'Insertion loss', 'the passband, the band the filter passes', 'Order (poles) sets the edge slope']) assert.ok(t.includes(w), w);
   assert.doesNotMatch(t, /Center follows the signal|This filter in circuit/); // only the controls the Try needs
   assert.ok(LESSONS.bench[2].show.includes('filterBox'));
 });
@@ -42,7 +43,7 @@ test('Bench 3 teaches the Filter response box', () => {
 const renderAt = (scene, k, change) => { const r = run(scene, k, change), out = r.nodes.at(-1); return LESSONS[scene][k].text({ r, s: summarize(out), node: out }); };
 test('the live branches read right once the learner strays', () => {
   const past = renderAt('satTx', 2, { rfDbm: -30 });
-  assert.match(past, /^Raising the drive, Level per tone in the Signal box, 22 dB above experiment 2 gives far less than 22 dB more output\. /);
+  assert.match(past, /^Raising Level per tone, in the Signal box, 22 dB above experiment 2 raises each tone only 10\.2 dB\. /);
   assert.match(past, /driven 4\.3 dB past saturation and at 0\.7 dB output backoff, so the tube is saturated\./);
   assert.match(rendered('satTx', 2), /and at 1\.3 dB output backoff, so the tube is close to saturation\./);
   const oneTone = renderAt('satTx', 3, { twoTone: false });
@@ -58,7 +59,7 @@ test('the live branches read right once the learner strays', () => {
 // The changes each Try asks for. The text stays within 600 characters there, and a question's starting value stays frozen at the setup.
 const TRIES = [['bench', 2, { filters: { ifFilter: { poles: 1 } } }], ['bench', 3, { loMHz: 2100, product: 'loMinusRf' }], ['bench', 4, { mixerType: 'balanced' }], ['bench', 4, { mixerType: 'double' }],
   ['bench', 6, { loDbm: 17 }], ['bench', 7, { spacingMHz: 5 }], ['bench', 8, { rfDbm: -15 }], ['bench', 9, { rfDbm: 20 }], ['bench', 11, { loMHz: 1700, product: 'rfMinusLo' }],
-  ['groundDown', 0, { loMHz: 9750 }], ['groundDown', 0, { loMHz: 10600 }], ['groundDown', 1, { imageDbm: -115 }], ['groundDown', 3, { loMHz: 4900 }]];
+  ['satRx', 2, { filters: { imageFilter: { on: false } } }], ['satTx', 2, { rfDbm: -40 }], ['groundDown', 0, { loMHz: 9750 }], ['groundDown', 0, { loMHz: 10600 }], ['groundDown', 1, { imageDbm: -115 }], ['groundDown', 3, { loMHz: 4900 }]];
 const renderTry = (scene, k, change) => { const params = { ...lessonParams(scene, k), ...change }, r = runScene(scene, params), out = r.nodes.at(-1);
   return LESSONS[scene][k].text({ r, s: summarize(out), node: out, slope: sweep(scene, params, r.nodes.length - 1, 21) }); };
 test('every Try reads clean within 600 characters once the learner makes the change', () => {
@@ -66,7 +67,7 @@ test('every Try reads clean within 600 characters once the learner makes the cha
     assert.ok(t.length <= 600, `${at}: ${t.length}`); assert.doesNotMatch(t, /NaN|undefined|Infinity/, at); assert.deepEqual(learnerTextFaults(t), [], at); }
 });
 test('Bench 3 and Bench 10 keep the starting value in the question after the change', () => {
-  assert.match(renderTry('bench', 2, TRIES[0][2]), /Try this yourself: at Order 5, Worst unwanted reads −80\.0 dBc\. Set Order, in the Filter response box, to 1, and read Worst unwanted again\. How much more of the sum F1 \+ LO gets through\?$/);
+  assert.match(renderTry('bench', 2, TRIES[0][2]), /Try this yourself: at Order 5, Worst unwanted, in the Measured at this point box, reads −80\.0 dBc\. Set Order, in the Filter response box, to 1, and read Worst unwanted again\. How much more of the spur F1 \+ LO gets through\?$/);
   assert.match(renderTry('bench', 9, { rfDbm: 20 }), /Try this yourself: at \+10\.0 dBm in, Wanted carrier reads \+1\.1 dBm\. Raise Level per tone, in the Signal box, to \+20 dBm\. How much does Wanted carrier rise for those 10 dB\?$/);
 });
 test('the experiment counts and outbound links stay', () => {
@@ -132,7 +133,9 @@ const PINS = {
     () => { const r = run('bench', 2), s = outOf(r), order1 = outOf(run('bench', 2, { filters: { ifFilter: { poles: 1 } } }));
       assert.equal(r.scene.stages[1].poles, 5); assert.ok(order1.worstDbc > s.worstDbc + 40, 'Order 1 lets the spur up');
       assert.equal(s.worst.label, 'F1 + LO'); assert.equal(order1.worst.label, 'F1 + LO'); // the question names the sum
-      return [`${filterSettings(r.scene.stages[1], r.scene, r.params).lossDb.toFixed(1)} dB`, '3 dB bandwidth', `${s.worst.label} at ${t(s.worstDbc)} dBc`, `Order ${r.scene.stages[1].poles}, Worst unwanted reads ${t(s.worstDbc)} dBc`, 'to 1,']; },
+      const poles = r.scene.stages[1].poles; // the Order label reads poles × 6 dB per doubling of offset, as main.js writes it
+      assert.match(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), /\$\{f\.poles \* 6\} dB per doubling of offset/);
+      return [`here ${filterSettings(r.scene.stages[1], r.scene, r.params).lossDb.toFixed(1)} dB`, '3 dB bandwidth', '3 dB more', '6 dB per doubling', `Order ${poles} gives the label’s ${6 * poles} dB`, `Order ${poles}, Worst unwanted, in the Measured at this point box, reads ${t(s.worstDbc)} dBc`, 'to 1,', `spur ${s.worst.label} gets`]; },
     () => { const r = run('bench', 3), p = r.params;
       assert.equal(outOf(r).worst, outOf(r).image); // Worst unwanted is where the text reads the image
       assert.equal(run('bench', 3, { loMHz: 2100, product: 'loMinusRf' }).imageMHz, 2200);
@@ -159,7 +162,10 @@ const PINS = {
       const m = r.nodes.find((n) => n.id === 'mixer'), squeeze = m.gainDb - (summarize(m).carrier.dbm - r.params.rfDbm);
       assert.equal(t(-m.gainDb), '10.6'); assert.equal(t(squeeze), '0.3'); assert.match(STEPS.find((x) => x.id === 'lodrive').after, /conversion loss rose from 6\.9 dB to 10\.6 dB/);
       const on = run('bench', 6, { filtersOn: true }).nodes.find((n) => n.id === 'mixer'); assert.equal(t(-on.gainDb), '10.6', 'the Output filter stays out of the number');
-      return ['step 12', '−3.0 dBm', `${t(s.carrier.dbm)} dBm`, `is ${t(-m.gainDb)} dB`, `${t(squeeze)} dB is compression`, `compresses at ${t(r.params.rfDbm)} dBm`, `${say(r.nodes.at(-1).iip3Dbm)} dBm`, '+7 dBm', '6.9 dB', '+15.0 dBm', '+17 dBm']; },
+      // With Filters in circuit off the readouts equal the mixer's own gains, and with the filters on the text keeps the mixer's wording.
+      assert.equal(r.params.filtersOn, false); assert.equal(t(r.nodes.at(-1).gainDb), t(m.gainDb)); assert.equal(t(r.nodes.at(-1).gainDb - (s.carrier.dbm - r.params.rfDbm)), t(squeeze));
+      assert.match(renderAt('bench', 6, { filtersOn: true }), /The conversion loss is 10\.6 dB, and a further 0\.3 dB is compression, because/);
+      return ['step 12', '−3.0 dBm', `${t(s.carrier.dbm)} dBm`, `reads ${t(m.gainDb)} dB, a conversion loss of ${t(-m.gainDb)} dB`, `${t(squeeze)} dB lower`, `compresses at ${t(r.params.rfDbm)} dBm`, `${say(r.nodes.at(-1).iip3Dbm)} dBm`, '+7 dBm', '6.9 dB', '+15.0 dBm', '+17 dBm']; },
     () => { const r = run('bench', 7), s = outOf(r), wide = outOf(run('bench', 7, { spacingMHz: 5 }));
       assert.equal(r.params.spacingMHz, 1); assert.equal(Math.abs(s.im3.hz - (r.wantedMHz + 0.5) * 1e6), 1e6);
       assert.equal(Math.abs(wide.im3.hz - (r.wantedMHz + 2.5) * 1e6), 5e6);
@@ -174,10 +180,14 @@ const PINS = {
       return ['step 11', `${say(r.params.rfDbm)} dBm`, `${say(r.params.rfDbm + r.nodes.at(-1).gainDb)} dBm`, `${say(s.carrier.dbm)} dBm`, `${say(p1)} dBm`, '1 dB', '+20 dBm', '10 dB']; },
     () => { const r = run('bench', 10), sw = sweep('bench', r.params, 2, 21), gap = sw.p1dB.pin - sw.p1dBTwoTone.pin;
       assert.ok(gap > 10 * Math.log10(2), 'the two tones together stay below the one-tone P1dB');
-      return [`${say(sw.p1dB.pin)} dBm`, `${say(sw.p1dBTwoTone.pin)} dBm`, `${t(gap)} dB`, `${say(sw.p1dBTwoTone.pin + 10 * Math.log10(2))} dBm for both tones`]; },
+      // The peak of two equal tones in step is four times one tone's power, and the average twice.
+      assert.equal((20 * Math.log10(2)).toFixed(0), '6'); assert.equal((10 * Math.log10(2)).toFixed(0), '3');
+      const plots = readFileSync(new URL('../src/plots.js', import.meta.url), 'utf8'); assert.match(plots, /fillText\('P1dB'/); assert.match(plots, /fillText\('2-tone'/);
+      return [`${say(sw.p1dB.pin)} dBm`, `${say(sw.p1dBTwoTone.pin)} dBm`, `${t(gap)} dB`, `${say(sw.p1dBTwoTone.pin + 10 * Math.log10(2))} dBm for both tones`, '6 dB above one tone', '3 dB above one tone', '2-tone dots']; },
     () => { const r = run('bench', 11);
       assert.equal(r.params.filtersOn, true); assert.equal(r.inverted, true); assert.equal(run('bench', 11, { loMHz: 1700, product: 'rfMinusLo' }).inverted, false);
-      return ['step 13', `${r.params.loMHz} MHz`, `${r.wantedMHz} MHz`, '1700 MHz']; },
+      const f2 = r.nodes[0].products.find((x) => x.label === 'F2').dbm, f1 = r.nodes[0].products.find((x) => x.label === 'F1').dbm; assert.equal(f1 - f2, 6, 'Make F2 6 dB weaker');
+      return ['step 13', `${r.params.loMHz} MHz`, `${r.wantedMHz} MHz`, '1700 MHz', 'F2 6 dB weaker']; },
   ],
   groundUp: [
     () => { const r = run('groundUp', 0); return [`${r.params.rfMHz} MHz`, `${r.wantedMHz} MHz`, `${say(outOf(r).carrier.dbm)} dBm`, `${say(r.nodes.at(-1).gainDb)} dB`]; },
@@ -198,10 +208,15 @@ const PINS = {
     () => { const r = run('satRx', 2), at = (id) => summarize(r.nodes.find((n) => n.id === id));
       // The Rx band filter already stops the image signal, and the Image filter, after the LNA, takes the image down further.
       for (const id of ['in', 'inFilter', 'lna', 'imageFilter']) assert.equal(at(id).worst.label, 'IMG', id);
-      assert.ok(at('in').worstDbc - at('inFilter').worstDbc > 60); assert.equal(t(at('inFilter').worstDbc), t(at('lna').worstDbc));
+      assert.equal(t(at('in').worstDbc - at('inFilter').worstDbc), '80.0', 'the drop the first question asks for'); assert.equal(t(at('inFilter').worstDbc), t(at('lna').worstDbc));
+      // The second question: unticking the Image filter alone raises Noise figure, while the Rx band filter keeps the image out of the table.
+      const open = run('satRx', 2, { filters: { imageFilter: { on: false } } }), floor = noiseFloorDbm(open.nodes.at(-1), 1e5) - 20;
+      assert.equal(t(r.nodes.at(-1).nfDb), '1.5'); assert.equal(t(open.nodes.at(-1).nfDb), '4.5'); assert.ok(outOf(open).image.dbm < floor, 'the image stays out of the table');
+      assert.ok(SCENES.satRx.stages.some((x) => x.id === 'imageFilter' && x.type === 'filter'), 'the Filter picker offers the Image filter');
+      for (const id of ['filterBox', 'filterPick', 'filterEnabled']) assert.ok(LESSONS.satRx[2].show.includes(id), id);
       assert.ok(at('imageFilter').worstDbc < at('lna').worstDbc - 60); assert.ok(!outOf(r).worst.label.includes('IMG'));
       return [`${t(r.nodes.at(-1).nfDb)} dB`]; },
-    () => { const r = run('satRx', 3); assert.equal(r.inverted, true); assert.equal(r.params.unevenTones, true); return [`${r.params.loMHz} MHz`, `${r.wantedMHz} MHz`]; },
+    () => { const r = run('satRx', 3); assert.equal(r.inverted, true); assert.equal(r.params.unevenTones, true); return [`${r.params.loMHz} MHz`, `${r.wantedMHz} MHz`, 'F2 6 dB weaker']; },
   ],
   satTx: [
     () => [],
@@ -209,11 +224,16 @@ const PINS = {
       const tw = summarize(r.nodes.find((n) => n.id === 'twta')), gap = Math.round(b.iboDb - b.oboDb);
       // OBO is taken at the TWTA chip, so the learner's check, saturated output less both tones there, gives the OBO shown.
       assert.equal(t(b.psatDbm - (tw.carrier.dbm + 10 * Math.log10(2))), t(b.oboDb)); assert.notEqual(t(s.carrier.dbm), t(tw.carrier.dbm));
-      return [`${say(b.psatDbm)} dBm for both tones`, `${t(b.iboDb)} dB and ${t(b.oboDb)} dB`, `dropped about ${gap} dB`, `about ${gap} dB smaller`, `${say(tw.carrier.dbm)} dBm`, `${t(tw.im3Dbc)} dBc`]; },
+      return [`${say(b.psatDbm)} dBm for both tones`, `${t(b.iboDb)} dB and ${t(b.oboDb)} dB`, `dropped about ${gap} dB`, `about ${gap} dB less`, `${say(tw.carrier.dbm)} dBm`,
+        `make ${say(tw.carrier.dbm + 10 * Math.log10(2))} dBm, ${t(b.oboDb)} dB below ${say(b.psatDbm)} dBm`, `${t(tw.im3Dbc)} dBc`]; },
     () => { const r = run('satTx', 2), b = amplifierBackoff(r, 'twta'), s = outOf(r), rise = r.params.rfDbm - SCENES.satTx.defaults.rfDbm;
       assert.equal(rise, 17); assert.equal(lessonParams('satTx', 1).rfDbm, SCENES.satTx.defaults.rfDbm, 'experiment 2 runs at the default level');
-      return [`${rise} dB`, 'experiment 2', `${t(b.iboDb)} dB input`, `${t(b.oboDb)} dB output`, `${say(s.carrier.dbm)} dBm`, `${t(s.im3Dbc)} dBc`, '5 dB', `${t(r.params.rfDbm - 5)} dBm`]; },
-    () => { const r = run('satTx', 3), b = amplifierBackoff(r, 'twta'), s = outOf(r); return [`${t(r.params.rfDbm)} dBm`, `${say(s.carrier.dbm)} dBm`, `${t(-s.im3Dbc)} dB`, `${t(b.iboDb)} dB input`, `${t(b.oboDb)} dB output`]; },
+      // Near saturation the Try's 5 dB cut moves each tone and the third-order products far less than the bench's 3:1 rule.
+      const lo = outOf(run('satTx', 2, { rfDbm: r.params.rfDbm - 5 })), toneFall = s.carrier.dbm - lo.carrier.dbm, imFall = s.im3.dbm - lo.im3.dbm;
+      assert.equal(t(toneFall), '1.1'); assert.equal(t(imFall), '6.1'); assert.equal(t(s.carrier.dbm - outOf(run('satTx', 1)).carrier.dbm), '9.8');
+      return [`${rise} dB`, 'experiment 2', `only ${t(s.carrier.dbm - outOf(run('satTx', 1)).carrier.dbm)} dB`, `${t(b.iboDb)} dB input`, `${t(b.oboDb)} dB output`, `${say(s.carrier.dbm)} dBm`, `${t(s.im3Dbc)} dBc`, '5 dB', `${t(r.params.rfDbm - 5)} dBm`,
+        '3:1', `about ${t(toneFall)} dB`, `about ${t(imFall)} dB, not ${3 * 5} dB`]; },
+    () => { const r = run('satTx', 3), b = amplifierBackoff(r, 'twta'), s = outOf(r); return [`${t(r.params.rfDbm)} dBm`, `${say(s.carrier.dbm)} dBm`, `${t(s.im3Dbc)} dBc`, `${t(b.iboDb)} dB input`, `${t(b.oboDb)} dB output`]; },
   ],
   groundDown: [
     () => { const r = run('groundDown', 0), p = r.params;
@@ -229,7 +249,7 @@ const PINS = {
       return ['step 15', `${say(at('imageFilter').imageDbc)} dBc`]; },
     () => { const r = run('groundDown', 3);
       assert.equal(r.inverted, true); assert.equal(runScene('groundDown', { ...r.params, loMHz: 4900, holdOutput: false }).wantedMHz, 950);
-      return ['step 14', `${r.params.loMHz} MHz`, '3.7 to 4.2 GHz', `${r.params.rfMHz} MHz`, `${r.wantedMHz} MHz`, `${t(outOf(r).carrier.dbm)} dBm`, `${r.imageMHz} MHz`, '950 MHz']; },
+      return ['step 14', 'F2 6 dB weaker', `${r.params.loMHz} MHz`, '3.7 to 4.2 GHz', `${r.params.rfMHz} MHz`, `${r.wantedMHz} MHz`, `${t(outOf(r).carrier.dbm)} dBm`, `${r.imageMHz} MHz`, '950 MHz']; },
   ],
 };
 test('the Sat downlink caveat matches the two tube models', () => {
@@ -240,7 +260,7 @@ test('the Sat downlink caveat matches the two tube models', () => {
     im = Math.max(im, Math.abs(-summarize(r.nodes[2]).im3Dbc - carrierToImDb(d)));
   }
   assert.ok(im > 1, `the two tubes differ by ${im} dB`); // across normal backoff (IBO 3 dB and more)
-  assert.doesNotMatch(rendered('satTx', 1), /Power robbing/); assert.match(rendered('satTx', 2), /The Power robbing experiment, linked below, uses a slightly different tube, so the numbers there differ\./);
+  assert.doesNotMatch(rendered('satTx', 1), /Power robbing/); assert.match(rendered('satTx', 2), /Power robbing, linked below, uses a slightly different tube\./);
   assert.match(LESSONS.satTx[2].see.text, /Power robbing$/); // the Scenes tab puts the see link in the line below the text
 });
 test('every number an experiment states is pinned to the model', () => {
@@ -276,9 +296,9 @@ test('the experiments use only words Learn teaches', () => {
   const b6 = rendered('bench', 5);
   assert.doesNotMatch(b6, /order|port|harmonic/); assert.match(b6, /balances both the LO input and the RF input, so the F1 row drops too, to −[0-9.]+ dBc\. The LO currents cancel, so the LO row of the Products at this point box reads/);
   assert.match(b6, /such as the 2·LO − F1 the Single-ended mixer showed.*a square wave, a signal that snaps between two levels, which carries only odd multiples of the LO\. Balance cannot cancel those, so 3·LO − F1 remains/);
-  assert.match(rendered('bench', 10), /^Two tones keep lining up and cancelling, so at moments the two tones add to twice the peak of either tone, and those peaks reach the mixer’s limit sooner than one steady tone does\./);
+  assert.match(rendered('bench', 10), /^The two tones drift in and out of step\. When the tones are in step, the tones’ voltages add, so the peak power is four times one tone, 6 dB above one tone, while the average power is only 3 dB above one tone\. Those peaks reach the mixer’s limit sooner than one steady tone does\. Find the P1dB and 2-tone dots in the Output against input box\./);
   assert.doesNotMatch(rendered('bench', 10), /4\.8|total/);
-  assert.match(rendered('bench', 10), /dB lower\. \+[0-9.]+ dBm per tone is \+[0-9.]+ dBm for both tones together, still below the \+[0-9.]+ dBm one-tone P1dB, so the peaks, not the average power, cause the compression\./);
+  assert.match(rendered('bench', 10), /dB lower, which makes \+[0-9.]+ dBm for both tones, still below the one-tone P1dB, so in a two-tone test the peaks, not the average power, cause the compression\./);
   assert.match(rendered('groundUp', 1), /and the other products, LO − F1 and LO − F2, near 11850 MHz/); assert.match(rendered('groundUp', 1), /radiate outside the uplink band/);
 });
 test('the clarity review pointers and wording stay', () => {
@@ -288,17 +308,26 @@ test('the clarity review pointers and wording stay', () => {
   assert.match(rendered('bench', 7), /Set Tone spacing to 5 MHz, then press Around carrier, in the Spectrum box, to see both products\./);
   assert.match(rendered('bench', 8), /what do you predict Third-order IM reads at −15 dBm per tone\? Set Level per tone, in the Signal box, to −15 dBm to check\.$/);
   assert.match(rendered('groundUp', 1), /the LO leakage at [0-9.]+ MHz, in the LO row of the Products at this point box, here /);
-  assert.match(rendered('groundUp', 2), /Actual gain, in the Measured at this point box, reads .* dB of Small-signal gain\..*so the intermodulation, not the HPA’s maximum output, limits how hard the uplink can be driven\. Try this yourself: lower Level per tone, in the Signal box, back to −30\.0 dBm\. Does Actual gain return to Small-signal gain\?$/);
+  assert.match(rendered('groundUp', 2), /Actual gain, in the Measured at this point box, reads .* dB of Small-signal gain\..*so the intermodulation, not the HPA’s maximum output, limits how hard the uplink can be driven\. Try this yourself: lower Level per tone, in the Signal box, back to −30\.0 dBm\. How close does Actual gain come to Small-signal gain\?$/);
   for (const [scene, k] of [['groundUp', 3], ['satRx', 3]]) assert.match(rendered(scene, k), /F2, the weaker tone, now sits below F1 at the output\./, `${scene} ${k + 1}`);
-  assert.match(rendered('groundUp', 3), /This experiment turns on Make F2 6 dB weaker, in the Signal box\./);
+  for (const [scene, k] of [['bench', 11], ['groundUp', 3], ['satRx', 3], ['groundDown', 3]]) assert.match(rendered(scene, k), /The setup turned on Make F2 6 dB weaker, in the Signal box, so F2 shows which way the spectrum faces\./, `${scene} ${k + 1}`);
+  for (const [scene, k] of [['groundUp', 3], ['satRx', 3], ['groundDown', 3]]) assert.match(renderAt(scene, k, { unevenTones: false }), /Turn Make F2 6 dB weaker back on, in the Signal box, to tell F2 from F1\./, `${scene} ${k + 1}`);
+  assert.match(rendered('groundDown', 3), /Spectrum, in the Measured at this point box, reads Inverted/); assert.doesNotMatch(rendered('groundDown', 3), /now with two tones/);
+  assert.match(rendered('bench', 4), /Which spur takes over as Worst unwanted once the LO line drops\? Balance does not remove the mixer’s other main product, which only the Output filter would\.$/);
+  for (const [scene, k, name] of [['bench', 2, 'Worst unwanted'], ['bench', 8, 'Output IP3'], ['bench', 9, 'Input P1dB, one tone'], ['groundUp', 1, 'Worst unwanted'], ['groundUp', 2, 'Third-order IM'], ['groundDown', 0, 'Noise figure'], ['satTx', 3, 'Third-order IM']])
+    assert.ok(rendered(scene, k).includes(`${name}, in the Measured at this point box, reads`), `${scene} ${k + 1} ${name}`);
   assert.match(rendered('satRx', 1), /in the IMG \+ LO row of the Products at this point box.*Worst unwanted, in the Measured at this point box, shows the LO leakage instead, because the Channel filter is bypassed too\./);
   assert.match(rendered('satTx', 0), /than Satellite receive ended/);
-  assert.match(rendered('satTx', 1), /^Input backoff, IBO.*the output at saturation, \+52\.0 dBm for both tones together\..*At this backoff intermodulation stays low\. IBO is measured against the drive that saturates the tube, where the tube’s gain has already dropped about 6 dB, so OBO comes out about 6 dB smaller than IBO\. At the TWTA chip each tone reads /);
+  assert.match(rendered('satTx', 1), /^Input backoff, IBO, and output backoff, OBO, .*where the output is \+52\.0 dBm for both tones together\..*At saturation the tube’s gain has already dropped about 6 dB\. So the same backoff counts about 6 dB less at the output than at the input\. At the TWTA chip each tone reads \+[0-9.]+ dBm, so both tones make /);
+  assert.match(renderAt('satTx', 1, { rfDbm: 20 }), /The tube is driven 14\.7 dB past saturation, so intermodulation is high\./); assert.ok(renderAt('satTx', 1, { rfDbm: -130 }).endsWith('so Third-order IM reads no value.'));
   assert.match(rendered('groundDown', 0), /Read the new output in the F1 − LO row of the Products at this point box\. Which LO/);
-  for (const [scene, k] of [['bench', 3], ['groundDown', 3]]) assert.match(rendered(scene, k), /then press Around carrier, in the Spectrum box, to find the new output\.$/, `${scene} ${k + 1}`);
-  assert.match(rendered('bench', 11), /Click RF in, then Output filter, in the Signal chain box, to compare\./); assert.match(rendered('bench', 11), /At the Output filter, Spectrum, in the Measured/);
+  assert.match(rendered('groundDown', 3), /then press Around carrier, in the Spectrum box, to find the new output\.$/);
+  assert.match(rendered('bench', 3), /then press Around carrier, in the Spectrum box, which centers a narrow view on the wanted product\.$/);
+  assert.match(rendered('bench', 11), /Click RF in, then Output filter, in the Signal chain box, to compare\./); assert.match(rendered('bench', 11), /below F1 at the Output filter\. There, Spectrum, in the Measured/);
   assert.match(rendered('satRx', 1), /With an LO this low, the image is not a mirror across the LO\. The image is the signal whose sum with the LO lands on the carrier, as the Frequency plan and image box shows\./);
-  assert.match(rendered('satRx', 2), /the image drops out of the table in the Products at this point box.*The Rx band filter, before the LNA, already stops the image signal itself\. Try this yourself: click Uplink, then Rx band filter, in the Signal chain box, and read Worst unwanted at each chip\. The Image filter sits after the LNA, so the Image filter’s job here is to stop the LNA’s own noise at the image frequency before that noise reaches the mixer\. Noise figure, at [0-9.]+ dB, shows the result\.$/);
+  assert.match(rendered('satRx', 2), /the image drops out of the table in the Products at this point box, and Noise figure, in the Measured at this point box, reads 1\.5 dB\..*Try this yourself: click Uplink, then Rx band filter, in the Signal chain box, and read Worst unwanted at each chip\. How many dB does the Rx band filter take off the image\? Then pick Image filter in the Filter response box, untick This filter in circuit, and watch Noise figure\. How much does Noise figure rise\?$/);
+  assert.equal(rendered('satRx', 2).split('Noise figure, in the Measured').length, 2, 'Noise figure is stated once');
+  assert.match(renderAt('satRx', 2, { filters: { imageFilter: { on: false } } }), /With Filters in circuit back on, the image drops out of the table .* reads 4\.5 dB\./);
   assert.match(rendered('satRx', 3), /So the ground station sets the modem’s spectral inversion to match, and a carrier above the channel center on the uplink lands below the channel center on the downlink\.$/);
   assert.match(rendered('satTx', 0), /The beam’s power caps/);
   assert.match(rendered('satTx', 1), /TWTA input backoff and TWTA output backoff, in the Measured at this point box, show /);
@@ -315,7 +344,7 @@ test('every experiment reads clean with each option flipped', () => {
       ? (loForProduct(product, p.rfMHz, out) === null ? [] : [{ product, loMHz: loForProduct(product, p.rfMHz, out) }])
       : ((product === 'sum' ? p.rfMHz + p.loMHz : product === 'rfMinusLo' ? p.rfMHz - p.loMHz : p.loMHz - p.rfMHz) > 0 ? [{ product }] : []));
     const changes = [{}, ...['twoTone', 'unevenTones', 'imageOn', 'filtersOn', 'holdOutput'].map((key) => ({ [key]: !p[key] })), { rfDbm: -120 },
-      ...['single', 'balanced', 'double'].map((mixerType) => ({ mixerType })), ...offered];
+      ...['single', 'balanced', 'double'].map((mixerType) => ({ mixerType })), ...offered, ...(scene === 'satTx' && k === 1 ? [{ rfDbm: -130 }, { rfDbm: 20 }] : [])];
     for (const change of changes) {
       const t = renderTry(scene, k, change), at = `${scene} ${k + 1} ${JSON.stringify(change)}`;
       assert.doesNotMatch(t, /undefined|NaN|[–—]/, at); assert.ok(t.length <= 600, `${at}: ${t.length}`); assert.deepEqual(learnerTextFaults(t), [], at);
