@@ -218,7 +218,7 @@ export const STEPS = [
     do: receiveDo,
     after: receiveAfter,
     setup: {},
-    done: (v) => v.rx.state === 'degraded',
+    done: (v) => v.rx.state === 'degraded' && v.m.lowMargin, // FEC failing reads Marginal for one frame on the way back up, even where the row then reads Locked
     show: ['chainRx', 'key:ok', 'key:warn', 'key:bad', 'decoded', 'rxState', 'iq', 'mer', 'cnDb', 'esNeed'],
     introduces: ['ldpc', 'bch'],
     uses: ['lnb', 'iq', 'constellation', 'es-n0', 'cn', 'link-margin', 'lock-state', 'mer', 'transport-stream', 'plheader'],

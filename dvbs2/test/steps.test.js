@@ -450,9 +450,9 @@ test('step 12 switches to the Normal line where the model\'s alert line stops wa
   const ov = (r) => ({ ...LEARN_BASE, overlayOn: true, authOn: true, ratioDb: r });
   // The Es/(N+I) carrier row, which the MER row follows, crosses the 13.0 dB alarm limit between −16 and −16.5 dB. The sampled readout scatters round that row.
   assert.deepEqual([t1(levels(ov(-16)).carrierEs), t1(levels(ov(-16.5)).carrierEs), t1(levels(ov(-17)).carrierEs), NORMAL_MER_DB - 3], ['13.0', '13.2', '13.4', 13]);
-  // The page's readout, sampled for 300 frames (24 s) at each level: the alert line warns at −16 and −16.5 dB, and never from −17 dB down.
+  // The page's readout, sampled for 300 frames (24 s) at each level: the alert line warns at −16 dB, and never from −17 dB down. −16.5 dB warns only about 1 frame in 3000, too rare to assert.
   const rand = seeded(1), warns = (r) => { const p = ov(r), rx = at(r).rx; let n = 0; for (let k = 0; k < 300; k++) if (alertLine(p, rx, iqSamples(p, rx, 1100, rand).merDb, 16).startsWith('Warning: MER')) n++; return n; };
-  assert.deepEqual([warns(-16) > 0, warns(-16.5) > 0], [true, true]); for (const r of [-17, -17.5, -20, -25, -30]) assert.equal(warns(r), 0, `${r}`);
+  assert.ok(warns(-16) > 0); for (const r of [-17, -17.5, -20, -25, -30]) assert.equal(warns(r), 0, `${r}`);
   for (const r of [-15, -15.5, -16, -16.5]) assert.equal(part(s.do, at(r)), CHANNEL_BACK, `${r}`);
   for (const [r, n] of [[-17, '17.0 dB'], [-20, '20.0 dB'], [-25, '25.0 dB'], [-30, '30.0 dB']]) {
     const v = at(r); assert.equal(s.done(v, new Set()), true, `${r}`); assert.equal(part(s.do, v), NORMAL_DO(n), `${r}`);
@@ -592,6 +592,15 @@ test('every step still passes on the page within one receiver frame of the Do', 
 test('step 5 does not pass on one frame when the overlay jumps straight to +5 dB (QA 1 fix 2)', () => {
   assert.equal(pagePasses(by('cliff'), [{ p: { ratioDb: 5 } }, { frames: 4 }]), false);
   assert.equal(pagePasses(by('cliff'), [{ p: { ratioDb: 5 } }, { frames: 4 }], false), false);
+});
+// QA 3 fix 1: from FEC failing, the receiver reads Marginal for one frame on the way back up, even at 8 dB where the row then reads Locked.
+test('step 2 does not pass on one move from the overshoot up past Marginal, and passes one notch at a time', () => {
+  const s = by('receive'), over = [{ p: { cnDb: 4 } }, { frames: 0.16 }], up = (cn) => moved(s, [...over, { p: { cnDb: cn } }, { frames: 0.08 }]);
+  assert.equal(up(8).rx.state, 'degraded'); assert.equal(s.done(up(8), new Set()), false);
+  assert.equal(up(7).rx.state, 'degraded'); assert.equal(s.done(up(7), new Set()), true);
+  assert.equal(pagePasses(s, [...over, { p: { cnDb: 8 } }, { frames: 0.4 }]), false);
+  assert.equal(pagePasses(s, [{ p: { cnDb: 7 } }, { frames: 0.08 }], false), true); // the honest path, one change, no guard needed
+  assert.equal(pagePasses(s, [16, 15.5, 15, 14.5, 14, 13.5, 13, 12.5, 12, 11.5, 11, 10.5, 10, 9.5, 9, 8.5, 8, 7.5].flatMap((cn) => [{ p: { cnDb: cn } }, { frames: 0.08 }])), true);
 });
 // QA 1 fix 1: the page's view carries stale (main.js `stale: !fresh`), so a paused receiver that has not answered a change asks for Resume.
 const PAUSED = 'The simulation is paused, so the receiver has not answered your change yet. Press Resume, in the Simulation box, to let the receiver respond.';
