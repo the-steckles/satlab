@@ -1,6 +1,7 @@
 // The Calculator's 12 experiments, rendered on their own setups. The 600-character and clean-text sweep lives in sweep.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { CONCEPTS } from '../../lib/concepts.js';
 import { MODCODS } from '../../lib/modcods.js';
 import { LESSONS } from '../src/lessons.js';
 import { backoffCurve, bestModcod, budget, DEFAULTS, pointingToleranceDeg, rainMarginDb } from '../src/model.js';
@@ -84,6 +85,14 @@ test('the live branches read right once the learner strays', () => {
   assert.match(rendered(10, { otherCarriers: 5, sfdDbWm2: -100 }), /no reachable point/);
   assert.match(rendered(11, { downRainDb: 15 }), /reads none/);
   assert.match(rendered(9, { txDishM: 0.6 }), /costs less per degree/); assert.match(rendered(9), /costs more per degree/);
+});
+
+// The setup and each stray the live-branch test reads, plus the backoff peak at the plot's edge.
+const BRANCHES = [{}, { otherCarriers: 0 }, { txPowerW: 400 }, { downRainDb: 0 }, { upRainDb: 4 }, { otherCarriers: 5, sfdDbWm2: -100 }, { rxPointDeg: 1.5, downRainDb: 15 }, { downRainDb: 15 }, { txDishM: 0.6 }];
+test('every concept an experiment uses appears in the experiment text, in every branch', () => {
+  assert.match(rendered(10, BRANCHES[6]), /at the edge of the Choosing a backoff box/);
+  const named = (name) => new RegExp(`(?<!\\w)${name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}s?(?!\\w)`, 'i'); // by CONCEPTS[id].name, case-insensitive
+  LESSONS.forEach((l, k) => { for (const change of BRANCHES) for (const id of l.uses) { assert.ok(CONCEPTS[id], `unknown concept ${id}`); assert.match(rendered(k, change), named(CONCEPTS[id].name), `experiment ${k + 1} ${JSON.stringify(change)} uses ${id}`); } });
 });
 
 // Every number an experiment states, each checked against the model under that experiment's own setup.
