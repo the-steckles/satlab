@@ -29,8 +29,7 @@ export function blockHealth(id, zone, rx, p) {
   if (id === 'demod') return ['searching', 'lost'].includes(state) ? 'bad' : state === 'frameSync' ? 'warn' : onOverlay && isDecoding(rx) ? 'taken' : 'ok'; // The source is unknown before FEC locks.
   if (id === 'decoder') return ['searching', 'lost', 'frameSync', 'carrierLock', 'fecFail'].includes(state) ? 'bad' : state === 'degraded' || state === 'fecLock' ? 'warn' : onOverlay ? 'taken' : 'ok';
   const video = videoState(rx, p);
-  if (video.mode === 'blocked') return 'bad';
-  if (video.mode === 'none' || video.mode === 'frozen') return 'bad';
+  if (video.mode === 'blocked' || video.mode === 'none' || video.mode === 'frozen') return 'bad';
   if (video.errors > 0) return 'warn';
   return onOverlay ? 'taken' : 'ok';
 }

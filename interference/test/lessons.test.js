@@ -21,7 +21,7 @@ test('variants name their Learn step', () => {
   for (const [k, n] of [[1, 2], [2, 3], [3, 5], [4, 8], [6, 6], [7, 7], [8, 10], [10, 14], [11, 16], [12, 15], [13, 11], [14, 13], [15, 12], [16, 18]]) assert.match(rendered(k), new RegExp(`Learn step ${n}\\b`), `experiment ${k + 1}`);
 });
 test('the experiment count, order and links stay', () => {
-  assert.equal(LESSONS.length, 18); assert.equal(LESSONS[0].see.href, '/linkbudget/'); assert.equal(LESSONS[5].see.href, '/dvbs2/?lesson=8');
+  assert.equal(LESSONS.length, 18); assert.equal(LESSONS[0].see.href, '/linkbudget/'); assert.equal(LESSONS[5].see.href, '/dvbs2/?tab=simulator&lesson=8');
   assert.equal(LESSONS[10].see.href, '/mixers/?scene=satTx&lesson=3'); assert.equal(LESSONS[13].see.href, '/peaker/'); assert.equal(LESSONS[17].see.href, '/troubleshoot/');
   assert.match(rendered(17), /illegal/); assert.match(rendered(12), /Learn step 16: ALC cannot tell/); assert.doesNotMatch(rendered(1), /combines with the noise/);
   assert.match(rendered(0), /With a 150 K receive system, the numbers differ from Link Budget’s\.$/);

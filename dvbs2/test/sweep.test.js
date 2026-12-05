@@ -1,7 +1,9 @@
 // The one shared sweep over the states the page can reach. Later tasks add the Learn steps and the experiments.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { part } from '../../lib/learn.js';
 import { learnerTextFaults } from '../../lib/learner-text.js';
+import { fullSetup, learnView, shownRows, STEPS } from '../src/steps.js';
 import { CHOICES, IDS, SLIDERS } from '../src/controls.js';
 import { createReceiver, DEFAULTS, settle } from '../src/model.js';
 import { alertLine, BLOCKS, blockNote, iqLabel, tracking } from '../src/readouts.js';
@@ -102,6 +104,22 @@ test('the sweep helpers cover what they promise', () => {
   cleanLearn('The MER row, in the Decoded video box, reads 15.5 dB.', 'sample');
   for (const t of ['It reads 6.5 dB.', 'The carrier and its margin.', 'The box on the left.', 'The box On the Right.']) assert.throws(() => cleanLearn(t, 'sample'), t);
   clean('It reads 6.5 dB.', 'sample');
+});
+
+// Each step's record states, beyond nothing seen. Step 10 joins in a later task.
+const SEENS = {};
+test('every Learn part reads clean in every state its shown controls reach', (t) => {
+  STEPS.forEach((s, i) => {
+    const shown = shownRows(STEPS, i), ids = IDS.filter((id) => shown.has(id)), L0 = fullSetup(s.setup), start = learnView(L0);
+    const seens = SEENS[s.id] ?? [[]]; let longest = ['', null];
+    for (const p of [...grid(L0.p, ids), ...randomStates(L0.p, ids, 60, i + 1)]) for (const rx of receivers(L0.rx, p)) for (const paused of shown.has('pause') ? [false, true] : [false]) for (const seen of seens) {
+      const v = learnView({ ...L0, p, rx, paused }, start, new Set(seen));
+      for (const key of ['what', 'do', 'after']) cleanLearn(part(s[key], v), `${s.id}.${key} ${JSON.stringify({ p, rx, seen })}`);
+      assert.ok(part(s.what, v).length + part(s.do, v).length <= 700, s.id);
+      if (part(s.after, v).length > longest[0].length) longest = [part(s.after, v), { p, rx, seen }];
+    }
+    t.diagnostic(`${s.id} longest What happened ${longest[0].length}: ${JSON.stringify(longest[1])}`); // the controller measures this state
+  });
 });
 
 // Block notes are page notes, but today's carry "it", so they take clean until a later task rewrites them.

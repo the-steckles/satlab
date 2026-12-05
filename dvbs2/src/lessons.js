@@ -1,5 +1,5 @@
 // Guided walkthrough. Each step sets the overlay level, then explains the live receiver.
-import { DEMOD_ACQUIRE_DB, DEMOD_HOLD_DB } from './model.js';
+import { DEFAULTS, DEMOD_ACQUIRE_DB, DEMOD_HOLD_DB, settle } from './model.js';
 
 const n = (v) => (Number.isFinite(v) ? v.toFixed(1).replace('-', '−') : '–');
 const versus = (es, need) => `${Math.abs(es - need).toFixed(1)} dB ${es >= need ? 'above' : 'below'} the ${n(need)} dB needed`;
@@ -83,3 +83,7 @@ export const LESSONS = [
     text: ({ rx }) => `With content authentication on, ${!decoding(rx) ? 'nothing unauthenticated reaches the screen, and this setting has no decoded stream to check' : rx.source === 'overlay' ? 'the receiver still decodes the stronger signal, but the content fails its signature check, so the injected picture is never displayed' : 'the real carrier’s content passes its signature check and is displayed'}. This protects viewers only if the receiver rejects unsigned or invalid content. Encryption alone does not prove origin. It does not protect availability, the RF link, receivers that fail open, or compromised keys. Restoring the link still takes monitoring, geolocation, the satellite operator and regulators. Unauthorized transmission to a satellite is illegal.`,
   },
 ];
+
+// What applyLesson reaches with no learner input: every set from the first experiment to k, then experiment k's own MODCOD and C/N.
+export const lessonParams = (k) => Object.assign({ ...DEFAULTS }, ...LESSONS.slice(0, k + 1).map((l) => l.set), LESSONS[k].only);
+export const lessonRx = (k) => settle(lessonParams(k), LESSONS[k].peakDb);

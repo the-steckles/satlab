@@ -16,6 +16,9 @@
   header span { color:var(--muted); font-size:12px; }
   .home { font-size:13px; text-decoration:none; }
   a { color:var(--accent); }
+  nav { display:flex; gap:6px; padding:8px 16px; overflow-x:auto; border-bottom:1px solid var(--line); }
+  nav button { width:auto; flex:none; margin:0; }
+  nav button.active { background:var(--accent); color:#06231d; border-color:var(--accent); font-weight:600; }
   main { display:grid; grid-template-columns:minmax(0,1fr) 370px; gap:10px; padding:10px; align-items:start; }
   .col { display:flex; flex-direction:column; gap:10px; min-width:0; }
   section { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px; }
@@ -66,6 +69,28 @@
   .buttons button { flex:1 1 30%; }
   #lessonPos { flex:1; text-align:center; color:var(--muted); font-size:12px; }
   .note { font-size:12px; color:var(--muted); margin:6px 0 0; }
+  body[data-tab=learn] [data-row]:not(.shown) { display:none !important; }
+  body[data-tab=learn] section:not(.shown):not(:has(.shown)) { display:none !important; }
+  body:not([data-tab=learn]) #colLearn { display:none; }
+  body[data-tab=learn] #rampDock { display:none; }
+  body[data-tab=learn] #iq { height:220px; }
+  body[data-tab=learn] #history { height:130px; }
+  #learnBox { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px; display:flex; flex-direction:column; gap:8px; font-size:13px; }
+  #lBody { display:flex; flex-direction:column; gap:4px; }
+  #lBody > p { margin:0; }
+  #lTitle { font-size:15px; }
+  #lAfterBox { color:var(--accent); }
+  #lWhat { white-space:pre-line; }
+  #lFoot { min-height:19px; display:flex; align-items:center; gap:8px; color:var(--accent); }
+  #lFoot > button { width:auto; padding:0 8px; font-size:12px; }
+  #lBtns { display:flex; gap:6px; }
+  #lBtns button { margin:0; }
+  #lNext.ready { background:#1d6b4f; border-color:#2c9a73; }
+  /* Learn at full width: the shown controls and readouts, then the chain and pictures, then the Learn panel. The Simulator keeps two columns. */
+  @media (min-width:1181px) {
+    body[data-tab=learn] main { grid-template-columns:270px minmax(0,1fr) 360px; }
+    body[data-tab=learn] #colSide { order:-1; }
+  }
   @media (max-width:1180px) {
     main { grid-template-columns:minmax(0,1fr); padding:10px 16px; }
     .col { display:contents; }
@@ -74,12 +99,24 @@
     input:not([type=checkbox]):not([type=range]), select { font-size:16px; }
     button { min-height:40px; }
     .chain button { flex:1 1 30%; }
+    /* Learn: the Learn panel, the chain, the decoded video and IQ plot, the shown controls and readouts, the history plot, then the sent videos. */
+    body[data-tab=learn] #videoRow, body[data-tab=learn] .stack { display:contents; }
+    body[data-tab=learn] .col > *, body[data-tab=learn] #videoRow > *, body[data-tab=learn] .stack > * { order:5; }
+    body[data-tab=learn] #learnBox { order:1; } body[data-tab=learn] #chainBox { order:2; } body[data-tab=learn] #controlBox { order:5; }
+    body[data-tab=learn] section[data-row=decoded] { order:3; } body[data-tab=learn] section[data-row=iq] { order:4; }
+    body[data-tab=learn] section[data-row=history] { order:6; }
+    body[data-tab=learn] section[data-row=srcCarrier], body[data-tab=learn] section[data-row=srcOverlay] { order:7; }
+    body[data-tab=learn] #safetyNote, body[data-tab=learn] #sourcesBox { order:8; }
   }
-  @media (max-width:720px) { .row { grid-template-columns:minmax(0,1fr); } }
+  @media (max-width:720px) { .row { grid-template-columns:minmax(0,1fr); } nav { flex-wrap:wrap; overflow-x:visible; } }
 </style>
 </head>
-<body>
+<body data-tab="learn">
 <header><a href="/" class="home">SatLab</a><h1>DVB-S2 Overlay Lab</h1><span>How a receiver loses a signal, captures another, and how operators defend it</span></header>
+<nav aria-label="Tabs">
+  <button id="tab-learn" class="active" aria-pressed="true">Learn</button>
+  <button id="tab-simulator" aria-pressed="false">Simulator</button>
+</nav>
 <main>
   <div class="col" id="colMain">
     <section id="chainBox" data-row="chainBox">
@@ -114,7 +151,7 @@
 
   <div class="col" id="colSide">
     <section id="lessonBox" data-row="lessonBox">
-      <h2>Guided walkthrough</h2>
+      <h2>Guided experiment</h2>
       <h3 id="lessonTitle"></h3>
       <p id="lessonText" aria-live="polite"></p>
       <div class="lessonNav">
@@ -183,6 +220,17 @@
         </dl>
       </details>
     </section>
+  </div>
+
+  <div class="col" id="colLearn">
+    <div id="learnBox">
+      <div id="lBody" aria-live="polite"><b id="lTitle"></b>
+        <p><b>What&rsquo;s happening:</b> <span id="lWhat"></span></p>
+        <p><b>Do:</b> <span id="lDo"></span></p>
+        <p id="lAfterBox" hidden><b>What happened:</b> <span id="lAfter"></span></p>
+        <div id="lFoot"></div></div>
+      <div id="lBtns"><button id="lRestart">Restart step</button><button id="lBack">Back</button><button id="lNext">Next</button></div>
+    </div>
   </div>
 </main>
 <script type="module" src="./src/main.js"></script>

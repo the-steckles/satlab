@@ -90,11 +90,22 @@ test('the slider table matches the page', () => {
   for (const [id, [min, max, step]] of Object.entries(SLIDERS)) assert.match(html, new RegExp(`id="${id}" type="range" min="${min}" max="${max}" step="${step}"`), id);
   assert.equal((html.match(/type="range"/g) ?? []).length, Object.keys(SLIDERS).length);
 });
+// settle() ends only in Locked or FEC failing, so these hand-made receivers pin the acquiring and Marginal states: [name, params, receiver, [health, Tracking, IQ label]].
+const ACQUIRING = [
+  ['frame sync', P({}), { state: 'frameSync', source: 'carrier', timer: 0 }, [H('warn', 'bad', 'bad', 'bad'), 'None', 'no phase lock']],
+  ['carrier lock', P({}), { state: 'carrierLock', source: 'carrier', timer: 0 }, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'tracking: unknown signal']],
+  ['FEC lock on the carrier', P({}), { state: 'fecLock', source: 'carrier', timer: 0 }, [H('ok', 'warn', 'bad', 'bad'), 'Expected service', 'tracking: expected service']],
+  ['FEC lock on the overlay', P({ ratioDb: 10 }), { state: 'fecLock', source: 'overlay', timer: 0 }, [H('taken', 'warn', 'bad', 'bad'), 'Unexpected service', 'tracking: unexpected service']],
+  ['Marginal on the carrier', P({ cnDb: 7 }), { state: 'degraded', source: 'carrier', timer: 0 }, [H('ok', 'warn', 'ok', 'ok'), 'Expected service', 'tracking: expected service']],
+  ['Marginal on the overlay', P({ ratioDb: 10, cnDb: 7 }), { state: 'degraded', source: 'overlay', timer: 0 }, [H('taken', 'warn', 'warn', 'warn'), 'Unexpected service', 'tracking: unexpected service']],
+];
 test('the readouts keep today\'s texts', () => {
   for (const [name, p, rx, merDb, rows] of GOLDEN) {
-    assert.deepEqual(settle(p), rx, name);
+    const s = settle(p);
+    assert.deepEqual([s.state, s.source], [rx.state, rx.source], name); // the state, not the settle timer
     assert.deepEqual([BLOCKS.map(([id, zone]) => blockHealth(id, zone, rx, p)), tracking(rx), iqLabel(rx), alertLine(p, rx, merDb, 16)], rows, name);
   }
+  for (const [name, p, rx, rows] of ACQUIRING) assert.deepEqual([BLOCKS.map(([id, zone]) => blockHealth(id, zone, rx, p)), tracking(rx), iqLabel(rx)], rows, name);
   assert.equal(BLOCKS.length, 14);
   assert.equal(blockNote('sat'), 'Satellite: A bent-pipe transponder amplifies everything in its band and shifts it to the downlink. It cannot tell one uplink from another.');
 });
@@ -117,3 +128,22 @@ test('the history plot draws on a sized canvas', () => {
   assert.ok(log.includes('lineTo') && log.includes('fillText'));
 });
 test('no code overwrites the class of a row element', () => assert.deepEqual(main.match(/\w+\.className = /g), ['arrow.className = ']));
+test('Learn shows only its rows, keeps its panel to itself and hides the dock Ramp button', () => {
+  for (const rule of ['body[data-tab=learn] [data-row]:not(.shown) { display:none !important; }', 'body[data-tab=learn] section:not(.shown):not(:has(.shown)) { display:none !important; }',
+    'body:not([data-tab=learn]) #colLearn { display:none; }', 'body[data-tab=learn] #rampDock { display:none; }']) assert.ok(html.includes(rule), rule);
+  assert.match(html, /<body data-tab="learn">/);
+  assert.match(html, /<button id="tab-learn" class="active" aria-pressed="true">Learn<\/button>/);
+  assert.match(html, /<button id="tab-simulator" aria-pressed="false">Simulator<\/button>/);
+  assert.match(html, /<div class="col" id="colLearn">\s*<div id="learnBox">/);
+  for (const id of ['lTitle', 'lWhat', 'lDo', 'lAfterBox', 'lAfter', 'lFoot', 'lBtns', 'lRestart', 'lBack', 'lNext']) assert.match(html, new RegExp(`id="${id}"`), id);
+  assert.match(html, /<h2>Guided experiment<\/h2>/);
+});
+test('Learn renders its rows before the draws, and checks the step last', () => {
+  const body = main.slice(main.indexOf('function render()'), main.indexOf('\n}', main.indexOf('function render()')));
+  assert.ok(body.indexOf('markRows()') >= 0 && body.indexOf('markRows()') < body.indexOf('renderChain('));
+  const check = body.lastIndexOf('lesson.check(seen)');
+  for (const call of ['syncControls(', 'renderChain(', 'renderStatus(', 'drawHistory(', 'renderVideo(', 'lesson.render()']) assert.ok(body.indexOf(call) >= 0 && body.indexOf(call) < check, call);
+  assert.match(main, /const st = \(\) => \(S\.tab === 'learn' \? S\.learn : S\.sim\);/);
+  for (const hook of ['apply:', 'snapshot:', 'restore:', 'begin:', 'view:', 'active:', 'openTab:']) assert.ok(main.includes(hook), hook);
+  assert.match(main, /begin: \(l\) => \{ seen\.clear\(\);/);
+});

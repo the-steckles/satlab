@@ -4,12 +4,23 @@ import { createReceiver, DEFAULTS, iqSamples, isDecoding, levels, MODCODS, monit
 import { drawHistory, HISTORY_S } from './plots.js';
 import { alertLine, BLOCKS, blockHealth, blockNote, iqLabel, num, tracking } from './readouts.js';
 import { createDecoder, drawSource } from './video.js';
-import { mountSuite, parseLesson, writeLesson } from '../../lib/suite.js';
+import { mountSuite, writeLesson } from '../../lib/suite.js';
+import { mountLearn } from '../../lib/learn.js';
+import { startFromSearch, TABS } from './address.js';
+import { fullSetup, learnView, shownRows, STEPS } from './steps.js';
 
-const suite = mountSuite('dvbs2', { jumps: [['lessonBox', 'Lesson'], ['videoRow', 'Video'], ['controlBox', 'Controls']], action: { id: 'ramp', label: 'Ramp' } });
+const start = startFromSearch(location.search); // read before anything rewrites the address
+const suite = mountSuite('dvbs2', { jumps: [[['learnBox', 'lessonBox'], 'Lesson'], ['videoRow', 'Video'], ['controlBox', 'Controls']], action: { id: 'ramp', label: 'Ramp' } });
 const $ = (id) => document.getElementById(id);
 const FRAME_MS = 80, RAMP_DB_PER_S = 1.5, RAMP_TOP_DB = 12, RAMP_BOTTOM_DB = -25;
-const S = { merBase: NORMAL_MER_DB, p: { ...DEFAULTS }, rx: createReceiver(), lesson: 0, block: 'demod', t: 0, last: 0, paused: false, ramping: false, rampDir: 1, rampView: false, lastMer: null, shownState: '', history: [] };
+// Learn and the Simulator each keep their own parameters, receiver, history, time, pause and block, so nothing done in one reaches the other.
+const S = {
+  tab: 'learn', last: 0, learn: fullSetup(),
+  sim: { p: { ...DEFAULTS }, rx: createReceiver(), history: [], merBase: NORMAL_MER_DB, t: 0, paused: false, ramping: false, rampDir: 1, rampView: false, block: 'demod', kept: null, lesson: 0, lastMer: null, shownState: '' },
+};
+const st = () => (S.tab === 'learn' ? S.learn : S.sim);
+const seen = new Set(); // what the learner did in this Learn step
+let shown = new Set(), learnStart = null;
 
 // Small pictures of what each block does to the signal, drawn in a 32 by 20 box.
 const dots = (r, count) => Array.from({ length: count }, (_, k) => { const a = (2 * Math.PI * k) / count + Math.PI / count; return `<circle cx="${16 + r * Math.cos(a)}" cy="${10 + r * Math.sin(a)}" r="1.4" class="fill"/>`; }).join('');
@@ -30,133 +41,162 @@ const ICONS = {
 function BARS_ICON() { return ['#c8c8c8', '#c8c800', '#00c8c8', '#00c800', '#c800c8', '#c80000', '#0000c8'].map((c, k) => `<rect x="${2 + k * 4}" y="3" width="4" height="14" style="fill:${c};stroke:none"/>`).join(''); }
 // The demodulator and decoder icons show live what they are doing.
 const liveIcon = (id) => {
-  if (id === 'demod') return ['searching', 'lost'].includes(S.rx.state) ? '<path d="M16 2v16M6 10h20" class="faint"/><circle cx="16" cy="10" r="7"/>' : `<path d="M16 2v16M6 10h20" class="faint"/>${dots(7, 8)}`;
-  if (id === 'decoder') return isDecoding(S.rx) ? '<rect x="2" y="3" width="28" height="14" class="faint"/><path d="M10 10l4 4 8-8"/>' : '<rect x="2" y="3" width="28" height="14" class="faint"/><path d="M11 5l10 10M21 5 11 15"/>';
+  const { rx } = st();
+  if (id === 'demod') return ['searching', 'lost'].includes(rx.state) ? '<path d="M16 2v16M6 10h20" class="faint"/><circle cx="16" cy="10" r="7"/>' : `<path d="M16 2v16M6 10h20" class="faint"/>${dots(7, 8)}`;
+  if (id === 'decoder') return isDecoding(rx) ? '<rect x="2" y="3" width="28" height="14" class="faint"/><path d="M10 10l4 4 8-8"/>' : '<rect x="2" y="3" width="28" height="14" class="faint"/><path d="M11 5l10 10M21 5 11 15"/>';
   return ICONS[id];
 };
 
 function renderChain() {
+  const L = st();
   let broken = false;
   for (const [id, zone] of BLOCKS) {
-    const b = $(`b-${id}`), health = blockHealth(id, zone, S.rx, S.p), icon = liveIcon(id);
+    const b = $(`b-${id}`), health = blockHealth(id, zone, L.rx, L.p), icon = liveIcon(id);
     b.dataset.health = health;
-    b.classList.toggle('active', id === S.block);
-    b.setAttribute('aria-pressed', id === S.block);
+    b.classList.toggle('active', id === L.block);
+    b.setAttribute('aria-pressed', id === L.block);
     if (b.dataset.icon !== icon) { b.firstChild.innerHTML = icon; b.dataset.icon = icon; }
     // Once a block fails, nothing usable flows on, so every arrow after it is drawn broken.
     broken ||= health === 'bad';
     b.nextElementSibling?.classList.toggle('broken', broken);
   }
-  $('b-sat').style.setProperty('--overlayWidth', S.p.overlayOn ? `${1 + Math.max(0, Math.min(3, (S.p.ratioDb + 25) / 12))}px` : '0px');
-  $('blockNote').textContent = blockNote(S.block);
+  $('b-sat').style.setProperty('--overlayWidth', L.p.overlayOn ? `${1 + Math.max(0, Math.min(3, (L.p.ratioDb + 25) / 12))}px` : '0px');
+  $('blockNote').textContent = blockNote(L.block);
 }
 
-const renderHistory = () => drawHistory($('history'), S.history, S.t);
+const renderHistory = () => drawHistory($('history'), st().history, st().t);
 
 function renderStatus() {
-  const l = levels(S.p), iq = iqSamples(S.p, S.rx), m = monitor(S.p, S.rx, iq.merDb, S.merBase), decoded = isDecoding(S.rx), onOverlay = S.rx.source === 'overlay';
-  drawConstellation($('iq'), { samples: iq.samples, ideal: iq.ideal, color: decoded && onOverlay ? '#e27ab5' : '#4fe0c0', label: iqLabel(S.rx) });
-  $('rxState').textContent = STATES[S.rx.state];
-  $('rxState').dataset.health = S.rx.state === 'locked' ? (S.rx.source === 'overlay' ? 'taken' : 'ok') : S.rx.state === 'degraded' || S.rx.state === 'fecLock' ? 'warn' : 'bad';
-  $('rxSource').textContent = tracking(S.rx);
-  $('trueSource').textContent = S.rx.source === null ? 'None' : onOverlay ? 'Overlay' : 'Carrier';
-  S.lastMer = iq.merDb;
+  const L = st(), { p, rx } = L;
+  const l = levels(p), iq = iqSamples(p, rx), m = monitor(p, rx, iq.merDb, L.merBase), decoded = isDecoding(rx), onOverlay = rx.source === 'overlay';
+  drawConstellation($('iq'), { samples: iq.samples, ideal: iq.ideal, color: decoded && onOverlay ? '#e27ab5' : '#4fe0c0', label: iqLabel(rx) });
+  $('rxState').textContent = STATES[rx.state];
+  $('rxState').dataset.health = rx.state === 'locked' ? (rx.source === 'overlay' ? 'taken' : 'ok') : rx.state === 'degraded' || rx.state === 'fecLock' ? 'warn' : 'bad';
+  $('rxSource').textContent = tracking(rx);
+  $('trueSource').textContent = rx.source === null ? 'None' : onOverlay ? 'Overlay' : 'Carrier';
+  L.lastMer = iq.merDb;
   $('mer').textContent = num(iq.merDb);
-  $('monMer').textContent = iq.merDb === null ? 'no lock' : `${num(iq.merDb)} (normal ${num(S.merBase)})`;
+  $('monMer').textContent = iq.merDb === null ? 'no lock' : `${num(iq.merDb)} (normal ${num(L.merBase)})`;
   $('monCarrier').textContent = `${m.carrierChangeDb > -0.05 ? '0.0' : num(m.carrierChangeDb, '').trim()} dB`;
   $('esCarrier').textContent = num(l.carrierEs);
-  $('esOverlay').textContent = S.p.overlayOn ? num(l.overlayEs) : '–';
+  $('esOverlay').textContent = p.overlayOn ? num(l.overlayEs) : '–';
   $('esNeed').textContent = num(l.need);
   $('monLevel').textContent = `+${l.totalDb.toFixed(1)} dB${m.levelAlarm ? ' ⚠' : ''}`;
   $('monId').textContent = `${m.serviceId}${m.idAlarm ? ' ⚠' : ''}`;
   $('monAuth').textContent = m.authResult;
-  $('monAlert').textContent = alertLine(S.p, S.rx, iq.merDb, S.merBase);
+  $('monAlert').textContent = alertLine(p, rx, iq.merDb, L.merBase);
 }
 
+// The Simulator's guided box. Learn has its own panel.
 function renderLesson() {
-  const lesson = LESSONS[S.lesson];
-  S.shownState = `${S.rx.state}/${S.rx.source}`;
-  $('lessonTitle').textContent = S.rampView ? 'Overlay ramp' : lesson.title;
-  suite.text($('lessonText'), S.rampView ? rampCaption(S.rx, S.p.authOn) : lesson.text({ p: S.p, l: levels(S.p), rx: S.rx }));
-  $('lessonPos').textContent = `${S.lesson + 1} of ${LESSONS.length}`;
-  $('lessonBack').disabled = S.lesson === 0;
-  $('lessonNext').disabled = S.lesson === LESSONS.length - 1;
-  suite.related(S.rampView ? null : lesson.see, !S.rampView && S.lesson === LESSONS.length - 1);
-  suite.spotlight(S.rampView ? ['iq', 'decoded', 'rxState'] : lesson.show); // Ramp captions describe the receiver.
+  const M = S.sim, lesson = LESSONS[M.lesson];
+  M.shownState = `${M.rx.state}/${M.rx.source}`;
+  $('lessonTitle').textContent = M.rampView ? 'Overlay ramp' : lesson.title;
+  suite.text($('lessonText'), M.rampView ? rampCaption(M.rx, M.p.authOn) : lesson.text({ p: M.p, l: levels(M.p), rx: M.rx }));
+  $('lessonPos').textContent = `${M.lesson + 1} of ${LESSONS.length}`;
+  $('lessonBack').disabled = M.lesson === 0;
+  $('lessonNext').disabled = M.lesson === LESSONS.length - 1;
+  suite.related(M.rampView ? null : lesson.see, !M.rampView && M.lesson === LESSONS.length - 1);
+  suite.spotlight(M.rampView ? ['iq', 'decoded', 'rxState'] : lesson.show); // Ramp captions describe the receiver.
 }
 
 function syncControls() {
-  $('ratioDb').value = S.p.ratioDb;
-  $('ratioDbOut').textContent = `${S.p.ratioDb > 0 ? '+' : ''}${num(S.p.ratioDb)}`;
-  $('cnDb').value = S.p.cnDb;
-  $('cnDbOut').textContent = num(S.p.cnDb);
-  $('modcod').value = S.p.modcod;
-  $('overlayOn').checked = S.p.overlayOn;
-  $('authOn').checked = S.p.authOn;
-  $('ratioDb').disabled = !S.p.overlayOn;
-  $('ramp').textContent = S.ramping && S.rampDir > 0 ? 'Stop ramp' : 'Ramp up';
-  $('ramp').setAttribute('aria-pressed', S.ramping && S.rampDir > 0);
-  $('rampDown').textContent = S.ramping && S.rampDir < 0 ? 'Stop ramp' : 'Ramp down';
-  $('rampDown').setAttribute('aria-pressed', S.ramping && S.rampDir < 0);
-  $('pause').textContent = S.paused ? 'Resume' : 'Pause';
-  $('pause').setAttribute('aria-pressed', S.paused);
+  const { p, paused } = st(), M = S.sim;
+  $('ratioDb').value = p.ratioDb;
+  $('ratioDbOut').textContent = `${p.ratioDb > 0 ? '+' : ''}${num(p.ratioDb)}`;
+  $('cnDb').value = p.cnDb;
+  $('cnDbOut').textContent = num(p.cnDb);
+  $('modcod').value = p.modcod;
+  $('overlayOn').checked = p.overlayOn;
+  $('authOn').checked = p.authOn;
+  $('ratioDb').disabled = !p.overlayOn;
+  $('ramp').textContent = M.ramping && M.rampDir > 0 ? 'Stop ramp' : 'Ramp up';
+  $('ramp').setAttribute('aria-pressed', M.ramping && M.rampDir > 0);
+  $('rampDown').textContent = M.ramping && M.rampDir < 0 ? 'Stop ramp' : 'Ramp down';
+  $('rampDown').setAttribute('aria-pressed', M.ramping && M.rampDir < 0);
+  $('pause').textContent = paused ? 'Resume' : 'Pause';
+  $('pause').setAttribute('aria-pressed', paused);
 }
 
 const sourceCarrier = $('srcCarrier').getContext('2d'), sourceOverlay = $('srcOverlay').getContext('2d');
 const decode = createDecoder($('decoded'));
 
 function renderVideo() {
-  drawSource(sourceCarrier, $('srcCarrier').width, $('srcCarrier').height, 'carrier', S.t);
-  if (S.p.overlayOn) drawSource(sourceOverlay, $('srcOverlay').width, $('srcOverlay').height, 'overlay', S.t);
+  const { p, rx, t } = st();
+  drawSource(sourceCarrier, $('srcCarrier').width, $('srcCarrier').height, 'carrier', t);
+  if (p.overlayOn) drawSource(sourceOverlay, $('srcOverlay').width, $('srcOverlay').height, 'overlay', t);
   else { sourceOverlay.fillStyle = '#0a0f14'; sourceOverlay.fillRect(0, 0, $('srcOverlay').width, $('srcOverlay').height); }
-  decode(videoState(S.rx, S.p), S.t);
+  decode(videoState(rx, p), t);
 }
 
-function renderAll() {
+// Learn shows the rows its steps have introduced.
+function markRows() {
+  for (const el of document.querySelectorAll('[data-row]')) el.classList.toggle('shown', shown.has(el.dataset.row));
+}
+
+function render() {
+  const learn = S.tab === 'learn';
+  if (learn) markRows(); // before the draws, so a canvas Learn just showed has a size
   syncControls();
   renderChain();
   renderStatus();
-  renderLesson();
-  renderHistory();
+  drawHistory($('history'), st().history, st().t);
   renderVideo();
+  if (learn) {
+    const v = learnView(S.learn, learnStart, seen);
+    for (const e of lesson.step.events?.(v) ?? []) seen.add(e);
+    lesson.render();
+    lesson.check(seen);
+  } else renderLesson();
 }
 
-function applyLesson(index) {
-  S.lesson = index;
-  writeLesson(index);
-  S.ramping = false;
-  S.rampView = false;
-  for (let i = 0; i <= index; i++) Object.assign(S.p, LESSONS[i].set);
+// The Simulator's guided experiments. write is false at startup, which keeps the address as opened.
+function applyLesson(index, write = true) {
+  const M = S.sim;
+  M.lesson = index;
+  if (write) writeLesson(index, { tab: 'simulator' });
+  M.ramping = false;
+  M.rampView = false;
+  for (let i = 0; i <= index; i++) Object.assign(M.p, LESSONS[i].set);
   // A step that needs its own MODCOD borrows it, and the learner's choice comes back afterward.
-  if (S.kept && !LESSONS[index].only) { Object.assign(S.p, S.kept); S.kept = null; }
-  if (LESSONS[index].only) { S.kept ??= { modcod: S.p.modcod, cnDb: S.p.cnDb }; Object.assign(S.p, LESSONS[index].only); }
-  S.rx = settle(S.p, LESSONS[index].peakDb);
-  renderAll();
+  if (M.kept && !LESSONS[index].only) { Object.assign(M.p, M.kept); M.kept = null; }
+  if (LESSONS[index].only) { M.kept ??= { modcod: M.p.modcod, cnDb: M.p.cnDb }; Object.assign(M.p, LESSONS[index].only); }
+  M.rx = settle(M.p, LESSONS[index].peakDb);
+  if (S.tab === 'simulator') render();
 }
 
-// While paused the loop is idle, so a changed setting has to redraw the display itself.
+// In Learn every change renders, so the step's check runs. In the Simulator the loop redraws, so a change redraws itself only while paused.
 function settingChanged() {
+  if (S.tab === 'learn' || S.sim.paused) { render(); return; }
   syncControls();
   renderLesson();
-  if (!S.paused) return;
-  renderChain();
-  renderStatus();
-  renderHistory();
-  renderVideo();
 }
 
+// Ramp up and Ramp down act on the Simulator only. In Learn the overlay moves only by the slider.
 function startRamp(dir) {
-  S.ramping = !(S.ramping && S.rampDir === dir);
-  S.rampDir = dir;
-  if (S.ramping) {
-    S.rampView = true;
-    S.p.overlayOn = true;
-    S.paused = false;
-    if (dir > 0 && S.p.ratioDb >= RAMP_TOP_DB) { S.p.ratioDb = RAMP_BOTTOM_DB; S.rx = createReceiver(); }
-    if (dir < 0 && S.p.ratioDb <= RAMP_BOTTOM_DB) S.ramping = false;
+  if (S.tab === 'learn') return;
+  const M = S.sim;
+  M.ramping = !(M.ramping && M.rampDir === dir);
+  M.rampDir = dir;
+  if (M.ramping) {
+    M.rampView = true;
+    M.p.overlayOn = true;
+    M.paused = false;
+    if (dir > 0 && M.p.ratioDb >= RAMP_TOP_DB) { M.p.ratioDb = RAMP_BOTTOM_DB; M.rx = createReceiver(); }
+    if (dir < 0 && M.p.ratioDb <= RAMP_BOTTOM_DB) M.ramping = false;
   }
   syncControls();
   renderLesson();
+}
+
+// Each tab comes back as the learner left it, with its receiver resumed where it froze.
+function show(t) {
+  if (t === S.tab) return;
+  S.tab = t;
+  document.body.dataset.tab = t;
+  for (const x of TABS) { $(`tab-${x}`).setAttribute('aria-pressed', String(x === t)); $(`tab-${x}`).classList.toggle('active', x === t); }
+  if (t === 'learn') { suite.spotlight(); suite.related(null, false); writeLesson(lesson.i); } else writeLesson(S.sim.lesson, { tab: 'simulator' });
+  render();
 }
 
 function wire() {
@@ -169,7 +209,7 @@ function wire() {
     label.textContent = name;
     b.append(icon, label);
     b.dataset.zone = zone;
-    b.addEventListener('click', () => { S.block = id; renderChain(); });
+    b.addEventListener('click', () => { st().block = id; if (S.tab === 'learn') render(); else renderChain(); });
     const arrow = document.createElement('span');
     arrow.className = 'arrow';
     arrow.setAttribute('aria-hidden', 'true');
@@ -178,46 +218,77 @@ function wire() {
     if (id !== 'display') zones[zone].append(arrow);
   }
   $('modcod').append(...Object.entries(MODCODS).map(([name, v]) => new Option(`${name} (${v.toFixed(1)} dB)`, name)));
-  $('ratioDb').addEventListener('input', (e) => { S.ramping = false; S.rampView = false; S.p.ratioDb = +e.target.value; settingChanged(); });
-  // Normal MER is the best this link has shown, so a later fade cannot lower its own reference.
-  $('cnDb').addEventListener('input', (e) => { S.p.cnDb = +e.target.value; S.merBase = Math.max(S.merBase, S.p.cnDb); if (S.kept) S.kept.cnDb = S.p.cnDb; settingChanged(); });
-  $('modcod').addEventListener('change', (e) => { S.p.modcod = e.target.value; if (S.kept) S.kept.modcod = S.p.modcod; settingChanged(); });
-  $('overlayOn').addEventListener('change', (e) => { S.p.overlayOn = e.target.checked; S.ramping = false; settingChanged(); });
-  $('authOn').addEventListener('change', (e) => { S.p.authOn = e.target.checked; settingChanged(); });
+  $('ratioDb').addEventListener('input', (e) => { if (S.tab !== 'learn') { S.sim.ramping = false; S.sim.rampView = false; } st().p.ratioDb = +e.target.value; settingChanged(); });
+  // Normal MER is the best this link has shown, so a later fade cannot lower its own reference. Learn keeps 16 dB, so the text matches the screen.
+  $('cnDb').addEventListener('input', (e) => {
+    const L = st();
+    L.p.cnDb = +e.target.value;
+    if (S.tab !== 'learn') { L.merBase = Math.max(L.merBase, L.p.cnDb); if (L.kept) L.kept.cnDb = L.p.cnDb; }
+    settingChanged();
+  });
+  $('modcod').addEventListener('change', (e) => { st().p.modcod = e.target.value; if (S.tab !== 'learn' && S.sim.kept) S.sim.kept.modcod = e.target.value; settingChanged(); });
+  $('overlayOn').addEventListener('change', (e) => { st().p.overlayOn = e.target.checked; if (S.tab !== 'learn') S.sim.ramping = false; settingChanged(); });
+  $('authOn').addEventListener('change', (e) => { st().p.authOn = e.target.checked; settingChanged(); });
   $('ramp').addEventListener('click', () => startRamp(1));
   $('rampDown').addEventListener('click', () => startRamp(-1));
-  $('pause').addEventListener('click', () => { S.paused = !S.paused; syncControls(); });
-  $('restart').addEventListener('click', () => { S.kept = null; S.merBase = NORMAL_MER_DB; S.history = []; S.p = { ...DEFAULTS }; applyLesson(0); });
-  $('lessonBack').addEventListener('click', () => applyLesson(S.lesson - 1));
-  $('lessonNext').addEventListener('click', () => applyLesson(S.lesson + 1));
+  $('pause').addEventListener('click', () => { st().paused = !st().paused; if (S.tab === 'learn') render(); else syncControls(); });
+  $('restart').addEventListener('click', () => {
+    if (S.tab === 'learn') return;
+    Object.assign(S.sim, { kept: null, merBase: NORMAL_MER_DB, history: [], p: { ...DEFAULTS } });
+    applyLesson(0);
+  });
+  // The guided box acts on the Simulator only.
+  $('lessonBack').addEventListener('click', () => { if (S.tab !== 'learn') applyLesson(S.sim.lesson - 1); });
+  $('lessonNext').addEventListener('click', () => { if (S.tab !== 'learn') applyLesson(S.sim.lesson + 1); });
+  for (const t of TABS) $(`tab-${t}`).addEventListener('click', () => show(t));
   window.addEventListener('resize', () => { renderHistory(); renderStatus(); });
 }
 
+// Only the open tab's receiver runs, so leaving a tab freezes that tab's receiver.
 function loop(now) {
   if (now - S.last >= FRAME_MS) {
-    const dt = Math.min(0.25, (now - S.last) / 1000);
+    const dt = Math.min(0.25, (now - S.last) / 1000), L = st(), learn = S.tab === 'learn';
     S.last = now;
-    if (!S.paused) {
-      S.t += dt;
-      if (S.ramping) {
-        S.p.ratioDb = Math.max(RAMP_BOTTOM_DB, Math.min(RAMP_TOP_DB, Math.round((S.p.ratioDb + S.rampDir * RAMP_DB_PER_S * dt) * 100) / 100));
-        if (S.p.ratioDb >= RAMP_TOP_DB || S.p.ratioDb <= RAMP_BOTTOM_DB) S.ramping = false;
+    if (!L.paused) {
+      L.t += dt;
+      if (L.ramping) {
+        L.p.ratioDb = Math.max(RAMP_BOTTOM_DB, Math.min(RAMP_TOP_DB, Math.round((L.p.ratioDb + L.rampDir * RAMP_DB_PER_S * dt) * 100) / 100));
+        if (L.p.ratioDb >= RAMP_TOP_DB || L.p.ratioDb <= RAMP_BOTTOM_DB) L.ramping = false;
       }
-      S.rx = stepReceiver(S.rx, S.p, dt);
-      if (`${S.rx.state}/${S.rx.source}` !== S.shownState) renderLesson();
-      const l = levels(S.p);
-      S.history.push({ t: S.t, carrier: l.carrierEs, overlay: l.overlayEs, mer: S.lastMer, need: l.need });
-      while (S.history.length && S.history[0].t < S.t - HISTORY_S) S.history.shift();
-      syncControls();
-      renderChain();
-      renderStatus();
-      renderHistory();
-      renderVideo();
+      L.rx = stepReceiver(L.rx, L.p, dt);
+      const l = levels(L.p);
+      L.history.push({ t: L.t, carrier: l.carrierEs, overlay: l.overlayEs, mer: L.lastMer ?? null, need: l.need });
+      while (L.history.length && L.history[0].t < L.t - HISTORY_S) L.history.shift();
+      if (learn) render(); // every frame, so the step's check sees every receiver state
+      else {
+        // The guided text changes only with the receiver, so a screen reader is not flooded every frame.
+        if (`${L.rx.state}/${L.rx.source}` !== L.shownState) renderLesson();
+        syncControls();
+        renderChain();
+        renderStatus();
+        renderHistory();
+        renderVideo();
+      }
     }
   }
   requestAnimationFrame(loop);
 }
 
+const lesson = mountLearn({
+  steps: STEPS, text: suite.text,
+  active: () => S.tab === 'learn',
+  apply: (setup) => { S.learn = fullSetup(setup); },
+  snapshot: () => structuredClone(S.learn),
+  restore: (snap) => { S.learn = structuredClone(snap); },
+  begin: (l) => { seen.clear(); shown = shownRows(STEPS, STEPS.indexOf(l)); learnStart = learnView(S.learn); render(); },
+  view: () => learnView(S.learn, learnStart, seen),
+  openTab: show,
+});
+
 wire();
-applyLesson(parseLesson(location.search, LESSONS.length));
+S.sim.lesson = start.tab === 'simulator' ? start.lesson : 0;
+applyLesson(S.sim.lesson, false);
+document.body.dataset.tab = 'learn';
+lesson.open(start.tab === 'learn' ? start.lesson : 0);
+if (start.tab !== 'learn') show(start.tab);
 requestAnimationFrame(loop);
