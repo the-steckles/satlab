@@ -119,3 +119,22 @@ The Link Budget Lab is now lab 4 in the part 3 shape: a Learn tab first, and the
 **Bugs found and fixed on the way:** Learn's view held a live reference, so "where the step started" moved with the sliders. A class-name overwrite hid result rows. Step 7 could pass on a leftover from step 6. The header wrapped to two lines, and budget rows sat below the fold at 800 px.
 
 **Calls the stand-in made that you may want to check:** all 12 lessons kept as experiments rather than cut, the "Satellite G/T" label change on the expert page, and the phone slider precision on steps 1 and 4. Both clarity loops ran to the 5-round cap, and the last round of fixes in each had no fresh review. See "For the owner" in `progress.md`.
+
+## Interference Lab
+
+Branch `auto/interference`, merged into `overnight/simulators-auto`. Preview: https://auto-interference-qa-satlab.restless-rice-0a8b.workers.dev/interference/
+
+The Interference Lab is now lab 5 in the part 3 shape: a Learn tab first, then today's three modes as Experiments, Diagnose and Sandbox (Learn | Experiments | Diagnose | Sandbox).
+
+**Learn** (`?lesson=1` to `?lesson=19`), on two sites sharing one satellite:
+- The steps: two sites, one satellite (1), interference adds to noise (2), the cliff (3), a tone on the analyzer (4), frequency decides who is hit (5), the IQ plot: a tone makes rings (6), a signal with width makes a cloud (7), spreading the same power (8), swept interference (9), uplink or downlink? (10), rain or mispointing? (11), a neighbouring satellite (12), the other polarization (13), power robbing (14), ALC holds the drive (15), ALC cannot tell a fade from a strong signal (16), overdrive: no new signal (17), respond: move or harden (18) and report it (19).
+- Each step shows only the controls, rows and boxes it has explained, and every row a step's text names stays on screen at 1280×800 with What happened open. Steps 10, 11 and 14 accept either order. Step 9 passes when the learner pauses while Site A is not Locked, with a retry line otherwise.
+- Every number a step quotes is pinned to the model, and texts that read live values are checked in every reachable state. Swept and wideband effects are taught as how to recognise and answer them, inside the existing safety limits.
+
+**Experiments** (`?tab=experiments&lesson=N`): the 18 guided lessons were rewritten for a learner who has done Learn. Each names its Learn step, rings the controls it talks about, and ends with one "Try this yourself" question whose answer shows on screen. Seeded sweeps keep every text at 600 characters or less in every reachable state.
+
+**Diagnose and Sandbox** keep their behaviour. The 11 tickets gained concept tags, and the Other carrier row now shows its margin (hidden in Diagnose until the ticket is answered).
+
+**Model fixes found on the way:** another station's cross-polarised uplink no longer crosses your own carriers, and a downlink cross-pol leak shows at Site A only. Negative margins keep their sign ("−0.0 dB" beside FEC failing). The Other carrier row now reads Reacquiring during a sweep.
+
+**Calls the stand-in made that you may want to check:** the model fixes and the "no leak" label, which experts see; the hide lists that keep Learn on one screen; step 14 as a two-part step without the 83% input share; the Pause and Polarization reset on entering a tool tab; and what was left at each clarity cap. See "For the owner" in `progress.md`.

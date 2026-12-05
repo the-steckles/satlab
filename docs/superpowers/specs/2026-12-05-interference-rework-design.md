@@ -262,7 +262,7 @@ The Do column summarizes all three parts. The builder writes each part to the wr
 | 12 | Physics or protection? | Variant of Learn 16. |
 | 13 | When ALC helps | Variant of Learn 15. "The tradeoff is the previous lesson" becomes "experiment 12", the round-2 review's finding. |
 | 14 | Rain is not interference | Variant of Learn 11, with mispointing too. Keeps the Peaker link. |
-| 15 | Cross-pol or a co-pol signal? | Variant of Learn 13, with the receive-feed case: set the path to Downlink, and the leak shows at Site A only (On opposite pol +15.0 at Site A, "not seen" at Site B, which stays Locked at 6.5). |
+| 15 | Cross-pol or a co-pol signal? | Variant of Learn 13, with the receive-feed case: set the path to Downlink, and the leak shows at Site A only (On opposite pol +15.0 at Site A, "no leak" at Site B, which stays Locked at 6.5). |
 | 16 | Adjacent satellite or local? | Variant of Learn 12, with rain: rain fades the neighbour's signal with yours, so C/I stays at 9.0 while margin falls (Correction 12). |
 | 17 | Responding: move or harden | Variant of Learn 18, with Carrier power shown. The Try: with Transponder ALC off, find that power alone does not close the link (Correction 13). |
 | 18 | Responding: report it | In place. Keeps the Troubleshooter link `/troubleshoot/` and the "illegal" sentence. |
