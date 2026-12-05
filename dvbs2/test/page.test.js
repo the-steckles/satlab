@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { drawConstellation } from '../../lib/constellation.js';
 import { SLIDERS } from '../src/controls.js';
-import { DEFAULTS, settle } from '../src/model.js';
+import { DEFAULTS, settle, STATES } from '../src/model.js';
 import { drawHistory } from '../src/plots.js';
 import { alertLine, BLOCKS, blockHealth, blockNote, IQ_RESERVE, iqLabel, tracking } from '../src/readouts.js';
 
@@ -111,6 +111,16 @@ test('the readouts keep today\'s texts', () => {
 });
 test('before a phase lock the Tracking row reads None and the IQ plot reads No phase lock', () => {
   for (const state of ['searching', 'lost', 'frameSync']) assert.deepEqual([tracking({ state, source: 'carrier' }), iqLabel({ state, source: 'carrier' })], ['None', 'No phase lock'], state);
+});
+test('IQ_RESERVE is the longest IQ label, so a longer Tracking word added later is caught', () => {
+  assert.equal(IQ_RESERVE, Object.keys(STATES).flatMap((state) => ['carrier', 'overlay'].map((source) => iqLabel({ state, source }))).reduce((a, b) => (b.length > a.length ? b : a)));
+});
+test('the header subtitle names the overlay, how operators spot it and how they defend the service', () => {
+  assert.match(html, /<span>What a DVB-S2 receiver does when a second signal lands on the receiver’s channel, how operators spot the overlay, and how operators defend the service<\/span>/);
+});
+test('the dock Video jump falls back to the Decoded video box, because Learn on a phone flattens the video row', () => {
+  assert.match(main, /\[\['videoRow', 'decodedBox'\], 'Video'\]/);
+  assert.match(html, /<section id="decodedBox" data-row="decoded">/);
 });
 test('a blocked picture keeps Demux + auth and the Video decoder red', () => {
   const p = { ...DEFAULTS, ratioDb: 10, authOn: true }, rx = settle(p);

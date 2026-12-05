@@ -10,7 +10,7 @@ import { startFromSearch, TABS } from './address.js';
 import { fullSetup, learnView, shownRows, STEPS } from './steps.js';
 
 const start = startFromSearch(location.search); // read before anything rewrites the address
-const suite = mountSuite('dvbs2', { jumps: [[['learnBox', 'lessonBox'], 'Lesson'], ['videoRow', 'Video'], ['controlBox', 'Controls']], action: { id: 'ramp', label: 'Ramp' } });
+const suite = mountSuite('dvbs2', { jumps: [[['learnBox', 'lessonBox'], 'Lesson'], [['videoRow', 'decodedBox'], 'Video'], ['controlBox', 'Controls']], action: { id: 'ramp', label: 'Ramp' } });
 const $ = (id) => document.getElementById(id);
 const FRAME_MS = 80, RAMP_DB_PER_S = 1.5, RAMP_TOP_DB = 12, RAMP_BOTTOM_DB = -25;
 // Learn and the Simulator each keep their own parameters, receiver, history, time, pause and block, so nothing done in one reaches the other.
