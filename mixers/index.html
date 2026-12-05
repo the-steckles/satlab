@@ -49,7 +49,7 @@
   .specButtons button { width:auto; flex:1 1 auto; margin:0; }
   @media (max-width:600px) { .specControls { grid-template-columns:1fr 1fr; } }
   #slope { height:280px; }
-  #plan { height:130px; }
+  #plan { height:144px; }
   #filterPlot { height:210px; }
   .legend { display:flex; flex-wrap:wrap; gap:3px 12px; margin-top:6px; font-size:11px; color:var(--muted); }
   .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
@@ -58,6 +58,9 @@
   #lessonTitle, #siteLessonTitle { font-size:15px; margin:0 0 4px; }
   #lessonText { margin:0 0 8px; font-size:13px; min-height:112px; }
   #siteLessonText { margin:0 0 8px; font-size:13px; }
+  #siteLessonText > p { margin:0 0 4px; }
+  #siteAfterBox { color:var(--accent); }
+  #siteCarriers .note { white-space:normal; min-width:16em; }
   .lessonNav { display:flex; align-items:center; gap:6px; }
   .lessonNav button { width:auto; margin:0; }
   #lessonRestore, #siteLessonRestore { width:auto; margin:4px 0 8px; }
@@ -69,7 +72,26 @@
   td { text-align:right; padding:3px 6px; border-bottom:1px solid #1c2730; white-space:nowrap; font-variant-numeric:tabular-nums; }
   th:first-child, td:first-child { text-align:left; }
   td i { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:5px; }
-  body[data-scene=site] main { display:none; }
+  body[data-tab=site] main { display:none; }
+  body:not([data-tab=scenes]) #scenes { display:none; }
+  #tabs { display:flex; gap:4px; align-self:center; margin-left:auto; }
+  #tabs button { width:auto; margin:0; padding:3px 12px; }
+  #tabs button[aria-pressed=true] { background:var(--accent); color:#06231d; border-color:var(--accent); font-weight:600; }
+  /* Learn shows only the rows its steps have introduced. A box with nothing shown goes too. */
+  body[data-tab=learn] [data-row]:not(.shown) { display:none !important; }
+  body[data-tab=learn] section:not(.shown):not(:has(.shown)) { display:none !important; }
+  #lessonRow { margin:10px 10px 0; height:216px; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:7px 14px; }
+  body:not([data-tab=learn]) #lessonRow { display:none; }
+  #learnBox { height:100%; display:flex; align-items:flex-start; gap:14px; font-size:13px; line-height:1.3; }
+  #lBody { flex:1; min-width:0; max-height:100%; overflow-y:auto; display:flex; flex-direction:column; gap:1px; }
+  #lBody > p { margin:0; }
+  #lAfterBox { color:var(--accent); }
+  #lFoot { min-height:19px; display:flex; align-items:center; gap:8px; color:var(--accent); }
+  #lFoot > button { width:auto; padding:0 8px; font-size:12px; }
+  #lBtns { flex:none; display:flex; gap:6px; }
+  #lBtns button { width:auto; margin:0; }
+  #lNext.ready { background:#1d6b4f; border-color:#2c9a73; }
+  @media (max-width:1180px) { #lessonRow { height:auto; margin:10px 16px 0; } #learnBox { flex-wrap:wrap; } #lBody { flex:1 1 100%; } }
   #siteBox { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:10px; padding:10px; align-items:start; background:none; border:0; border-radius:0; }
   .siteCol { display:flex; flex-direction:column; gap:10px; min-width:0; }
   #siteChain { display:flex; flex-wrap:wrap; align-items:stretch; gap:4px; }
@@ -123,69 +145,85 @@
   }
 </style>
 </head>
-<body>
-<header><a href="/" class="home">SatLab</a><h1>Mixer Lab</h1><span>Mixers, spurs and intermodulation through a satellite link</span></header>
+<body data-tab="learn">
+<header><a href="/" class="home">SatLab</a><h1>Mixer Lab</h1><span>What a mixer does, and how a satellite link uses mixers</span>
+  <div id="tabs" role="group" aria-label="Mode">
+    <button id="tab-learn" aria-pressed="true">Learn</button>
+    <button id="tab-scenes" aria-pressed="false">Scenes</button>
+    <button id="tab-site" aria-pressed="false">C-band site</button>
+  </div>
+</header>
 <nav id="scenes" aria-label="Scenes"></nav>
+<div id="lessonRow">
+  <div id="learnBox">
+    <div id="lBody" aria-live="polite"><b id="lTitle"></b>
+      <p><b>What&rsquo;s happening:</b> <span id="lWhat"></span></p>
+      <p><b>Do:</b> <span id="lDo"></span></p>
+      <p id="lAfterBox" hidden><b>What happened:</b> <span id="lAfter"></span></p>
+      <div id="lFoot"></div></div>
+    <div id="lBtns"><button id="lRestart">Restart step</button><button id="lBack">Back</button><button id="lNext">Next</button></div>
+  </div>
+</div>
 <main>
   <div class="col">
-    <section id="signalBox">
+    <section id="signalBox" data-row="signalBox">
       <h2>Signal</h2>
-      <label><span id="rfName">RF</span> frequency (MHz)<input id="rfMHz" type="number" min="1" max="40000" step="1" /></label>
-      <label>Level per tone <output id="rfDbmOut"></output><input id="rfDbm" type="range" min="-130" max="20" step="0.5" /></label>
-      <label><input id="twoTone" type="checkbox" />Two tones</label>
+      <label data-row="rfMHz"><span id="rfName">RF</span> frequency (MHz)<input id="rfMHz" type="number" min="1" max="40000" step="1" /></label>
+      <label data-row="rfDbm">Level per tone <output id="rfDbmOut"></output><input id="rfDbm" type="range" min="-130" max="20" step="0.5" /></label>
+      <label data-row="twoTone"><input id="twoTone" type="checkbox" />Two tones</label>
       <div id="spacingWrap">
-        <label>Tone spacing (MHz)<input id="spacingMHz" type="number" min="0.01" max="100" step="0.01" /></label>
-        <label><input id="unevenTones" type="checkbox" />Make F2 6 dB weaker, to see spectral inversion</label>
+        <label data-row="spacingMHz">Tone spacing (MHz)<input id="spacingMHz" type="number" min="0.01" max="100" step="0.01" /></label>
+        <label data-row="unevenTones"><input id="unevenTones" type="checkbox" />Make F2 6 dB weaker, to see spectral inversion</label>
       </div>
     </section>
-    <section id="loSection">
+    <section id="loSection" data-row="loSection">
       <h2>Mixer</h2>
-      <label>LO frequency (MHz)<input id="loMHz" type="number" min="1" max="40000" step="1" /></label>
-      <label>LO drive <output id="loDbmOut"></output><input id="loDbm" type="range" min="-10" max="17" step="0.5" /></label>
-      <label>Wanted product<select id="product"></select></label>
-      <label><input id="holdOutput" type="checkbox" />Keep output frequency (retunes LO)</label>
-      <label>Mixer type<select id="mixerType"><option value="single">Single-ended</option><option value="balanced">Single-balanced</option><option value="double">Double-balanced</option></select></label>
+      <label data-row="loMHz">LO frequency (MHz)<input id="loMHz" type="number" min="1" max="40000" step="1" /></label>
+      <label data-row="loDbm">LO drive <output id="loDbmOut"></output><input id="loDbm" type="range" min="-10" max="17" step="0.5" /></label>
+      <label data-row="product">Wanted product<select id="product"></select></label>
+      <label data-row="holdOutput"><input id="holdOutput" type="checkbox" />Keep output frequency (retunes LO)</label>
+      <label data-row="mixerType">Mixer type<select id="mixerType"><option value="single">Single-ended</option><option value="balanced">Single-balanced</option><option value="double">Double-balanced</option></select></label>
     </section>
-    <section>
+    <section id="optionsBox" data-row="optionsBox">
       <h2>Options</h2>
-      <label><input id="filtersOn" type="checkbox" />Filters in circuit</label>
+      <label data-row="filtersOn"><input id="filtersOn" type="checkbox" />Filters in circuit</label>
       <div id="imageWrap">
-        <label><input id="imageOn" type="checkbox" />Signal at the image frequency</label>
-        <label id="imageLevelWrap">Image level <output id="imageDbmOut"></output><input id="imageDbm" type="range" min="-130" max="20" step="0.5" /></label>
+        <label data-row="imageOn"><input id="imageOn" type="checkbox" />Signal at the image frequency</label>
+        <label id="imageLevelWrap" data-row="imageDbm">Image level <output id="imageDbmOut"></output><input id="imageDbm" type="range" min="-130" max="20" step="0.5" /></label>
       </div>
-      <button id="reset">Reset scene</button>
+      <button id="reset" data-row="reset">Reset scene</button>
     </section>
-    <p class="note">Stage values are typical for each role, not a specific product’s datasheet. Noise is calculated from the cascade.</p>
+    <p class="note" id="stageValues">Stage values are typical for each role, not a specific product’s datasheet. Noise is calculated from the cascade.</p>
   </div>
 
   <div class="col">
-    <section id="chainBox">
+    <section id="chainBox" data-row="chainBox">
       <h2>Signal chain: choose a test point</h2>
       <div id="chain" role="group" aria-label="Test points"></div>
-      <p class="note" id="stageNote"></p>
+      <p class="note" id="stageNote" data-row="stageNote"></p>
     </section>
-    <section id="planBox">
+    <section id="planBox" data-row="planBox">
       <h2>Frequency plan and image</h2>
       <canvas id="plan" role="img" aria-label="Number line showing the input, LO, image and output frequencies"></canvas>
       <p class="note" id="planText"></p>
     </section>
-    <section id="specBox">
+    <section id="specBox" data-row="specBox">
       <div class="plotHead">
         <h2 id="specTitle">Spectrum</h2>
-        <label>RBW <select id="rbw"><option value="10000">10 kHz</option><option value="100000" selected>100 kHz</option><option value="1000000">1 MHz</option></select></label>
+        <label data-row="rbw">RBW <select id="rbw"><option value="10000">10 kHz</option><option value="100000" selected>100 kHz</option><option value="1000000">1 MHz</option></select></label>
       </div>
       <div class="specControls">
-        <label>Center (MHz)<input id="specCenter" type="number" min="0" max="100000" step="any" /></label>
-        <label>Span (MHz)<input id="specSpan" type="number" min="0.1" max="100000" step="any" /></label>
-        <label>Ref level (dBm)<input id="specRef" type="number" min="-200" max="100" step="10" /></label>
-        <label>Range (dB)<input id="specRange" type="number" min="20" max="250" step="10" /></label>
+        <label data-row="specCenter">Center (MHz)<input id="specCenter" type="number" min="0" max="100000" step="any" /></label>
+        <label data-row="specSpan">Span (MHz)<input id="specSpan" type="number" min="0.1" max="100000" step="any" /></label>
+        <label data-row="specRef">Ref level (dBm)<input id="specRef" type="number" min="-200" max="100" step="10" /></label>
+        <label data-row="specRange">Range (dB)<input id="specRange" type="number" min="20" max="250" step="10" /></label>
       </div>
-      <div class="specButtons"><button id="viewAll">Fit all products</button><button id="viewNear">Around carrier</button><button id="viewLevel">Auto level</button></div>
+      <div class="specButtons"><button id="viewAll" data-row="viewAll">Fit all products</button><button id="viewNear" data-row="viewNear">Around carrier</button><button id="viewLevel" data-row="viewLevel">Auto level</button></div>
       <canvas id="spectrum" role="img" aria-label="Spectrum of the signal at the chosen test point, with each mixing product labeled"></canvas>
       <div class="legend" id="legend"></div>
-      <p class="note">Drag the spectrum to move it, and scroll over it or change Span to zoom. Like a real analyzer, the settings hold as you click through test points, and every test point shares one level scale. If crossing the mixer takes the carrier off screen, the view follows it to its new frequency.</p>
+      <p class="note" id="specNote" data-row="specNote">Drag the spectrum to move it, and scroll over it or change Span to zoom. Like a real analyzer, the settings hold as you click through test points, and every test point shares one level scale. If crossing the mixer takes the carrier off screen, the view follows it to its new frequency.</p>
     </section>
-    <section id="filterBox">
+    <section id="filterBox" data-row="filterBox">
       <h2>Filter response</h2>
       <label>Filter<select id="filterPick"></select></label>
       <canvas id="filterPlot" role="img" aria-label="Loss of the selected filter against frequency, with the products arriving at its input marked"></canvas>
@@ -200,7 +238,7 @@
       <label><input id="filterEnabled" type="checkbox" />This filter in circuit</label>
       <button id="filterReset">Reset this filter</button>
     </section>
-    <section>
+    <section id="productsBox" data-row="productsBox">
       <h2>Products at this point</h2>
       <div class="tableWrap" tabindex="0" role="region" aria-label="Products at this test point">
         <table><thead><tr><th>Product</th><th>MHz</th><th>dBm</th><th>dBc</th></tr></thead><tbody id="table"></tbody></table>
@@ -209,39 +247,39 @@
   </div>
 
   <div class="col lessons">
-    <section id="lessonBox">
+    <section id="lessonBox" data-row="lessonBox">
       <h2 id="lessonHead">Guided experiment</h2>
       <h3 id="lessonTitle"></h3>
       <p id="lessonText" aria-live="polite"></p>
-      <p class="note" id="lessonChanged" hidden>You changed this setup, so the text may not match. <button id="lessonRestore">Restore lesson settings</button></p>
+      <p class="note" id="lessonChanged" hidden>You changed this experiment’s setup. Restore lesson settings brings the experiment’s setup back. <button id="lessonRestore">Restore lesson settings</button></p>
       <div class="lessonNav">
         <button id="lessonBack">Back</button>
         <span id="lessonPos"></span>
         <button id="lessonNext">Next</button>
       </div>
     </section>
-    <section>
+    <section id="measuredBox" data-row="measuredBox">
       <h2>Measured at this point</h2>
       <dl>
-        <dt>Wanted carrier</dt><dd id="mCarrier">–</dd>
-        <dt>Small-signal gain</dt><dd id="mGain">–</dd>
-        <dt>Actual gain</dt><dd id="mGainActual">–</dd>
-        <dt>Noise figure</dt><dd id="mNf">–</dd>
-        <dt>Spectrum</dt><dd id="mSense">–</dd>
-        <dt>Worst unwanted</dt><dd id="mWorst">–</dd>
-        <dt>Third-order IM</dt><dd id="mIm3">–</dd>
-        <dt>Input IP3</dt><dd id="mIip3">–</dd>
-        <dt>Output IP3</dt><dd id="mOip3">–</dd>
-        <dt>Input P1dB, one tone</dt><dd id="mP1">–</dd>
-        <dt>Input P1dB, two tones</dt><dd id="mP1Two">–</dd>
-        <dt>TWTA input backoff</dt><dd id="mIbo">–</dd>
-        <dt>TWTA output backoff</dt><dd id="mObo">–</dd>
+        <dt data-row="mCarrier">Wanted carrier</dt><dd id="mCarrier" data-row="mCarrier">–</dd>
+        <dt data-row="mGain">Small-signal gain</dt><dd id="mGain" data-row="mGain">–</dd>
+        <dt data-row="mGainActual">Actual gain</dt><dd id="mGainActual" data-row="mGainActual">–</dd>
+        <dt data-row="mNf">Noise figure</dt><dd id="mNf" data-row="mNf">–</dd>
+        <dt data-row="mSense">Spectrum</dt><dd id="mSense" data-row="mSense">–</dd>
+        <dt data-row="mWorst">Worst unwanted</dt><dd id="mWorst" data-row="mWorst">–</dd>
+        <dt data-row="mIm3">Third-order IM</dt><dd id="mIm3" data-row="mIm3">–</dd>
+        <dt data-row="mIip3">Input IP3</dt><dd id="mIip3" data-row="mIip3">–</dd>
+        <dt data-row="mOip3">Output IP3</dt><dd id="mOip3" data-row="mOip3">–</dd>
+        <dt data-row="mP1">Input P1dB, one tone</dt><dd id="mP1" data-row="mP1">–</dd>
+        <dt data-row="mP1Two">Input P1dB, two tones</dt><dd id="mP1Two" data-row="mP1Two">–</dd>
+        <dt data-row="mIbo">TWTA input backoff</dt><dd id="mIbo" data-row="mIbo">–</dd>
+        <dt data-row="mObo">TWTA output backoff</dt><dd id="mObo" data-row="mObo">–</dd>
       </dl>
     </section>
-    <section>
+    <section id="slopeBox" data-row="slopeBox">
       <h2>Output against input</h2>
       <canvas id="slope" role="img" aria-label="Output level of the carrier and third-order products against input level, with P1dB and IP3 marked"></canvas>
-      <div class="legend"><span><i style="background:#0f9c7e"></i>One tone</span><span><i style="background:#c9780f"></i>Each of two tones</span><span><i style="background:#5f7df0"></i>Third-order</span><span>Dashed: ideal slopes</span><span>White line: your level</span></div>
+      <div class="legend"><span data-row="slopeLegend"><i style="background:#0f9c7e"></i>One tone</span><span data-row="slopeLegend"><i style="background:#c9780f"></i>Each of two tones</span><span data-row="slopeLegend"><i style="background:#5f7df0"></i>Third-order</span><span data-row="slopeLegend">Dashed: ideal slopes</span><span data-row="slopeLegend">White line: your level</span></div>
     </section>
   </div>
 </main>
@@ -250,7 +288,11 @@
     <section id="siteLessonBox">
       <h2>Guided experiment: C-band site</h2>
       <h3 id="siteLessonTitle"></h3>
-      <p id="siteLessonText" aria-live="polite"></p>
+      <div id="siteLessonText" aria-live="polite">
+        <p><b>What&rsquo;s happening:</b> <span id="siteWhat"></span></p>
+        <p><b>Do:</b> <span id="siteDo"></span></p>
+        <p id="siteAfterBox"><b>What you&rsquo;ll see:</b> <span id="siteAfter"></span></p>
+      </div>
       <p class="note" id="siteLessonChanged" hidden>You changed this setup, so the text may not match. <button id="siteLessonRestore">Restore lesson settings</button></p>
       <div class="lessonNav">
         <button id="siteLessonBack">Back</button>

@@ -1,16 +1,24 @@
-import { LESSONS } from './lessons.js';
-import { amplifierBackoff, filterEdges, filterLossAtDb, filterSettings, loForProduct, noiseFloorDbm, noiseProfile, PRODUCTS, runScene, SCENES, summarize, sweep, wantedMHz } from './model.js';
+import { LESSONS, lessonParams } from './lessons.js';
+import { fmt, plus } from './site/format.js';
+import { amplifierBackoff, filterEdges, filterLossAtDb, filterSettings, fixProduct, loForProduct, noiseFloorDbm, noiseProfile, PRODUCTS, runScene, SCENES, summarize, sweep, wantedMHz } from './model.js';
 import { drawFilter, drawPlan, drawSlope, drawSpectrum, KINDS, M } from './plots.js';
-import { mountSuite, parseLesson, writeLesson } from '../../lib/suite.js';
+import { mountSuite, writeLesson } from '../../lib/suite.js';
+import { mountLearn } from '../../lib/learn.js';
 import { mountSite } from './site/ui.js';
-import { SITE_LESSONS } from './site/lessons.js';
+import { startFromSearch, TABS } from './address.js';
+import { crossCenterHz, fullSetup, learnView, shownRows, STEPS } from './steps.js';
 
 const $ = (id) => document.getElementById(id);
-// Each jump names the tone scene's section and the C-band site's, and goes to whichever is showing.
-const suite = mountSuite('mixers', { jumps: [[['lessonBox', 'siteLessonBox'], 'Lesson'], [['chainBox', 'siteChainBox'], 'Chain'], [['specBox', 'siteSpecBox'], 'Spectrum'], [['signalBox', 'siteCarrierBox'], 'Controls']] });
-const S = { sceneId: 'bench', params: {}, saved: {}, filterId: null, nodeIndex: 1, span: 'all', view: null, refDbm: 0, rangeDb: 100, drag: null, rbw: 100000, lesson: 0, result: null, hoverX: null, slope: null, slopeKey: '', slopeTimer: 0 };
+const start = startFromSearch(location.search); // read before anything rewrites the address
+// Each jump names Learn's, the tone scene's and the C-band site's section, and goes to whichever is showing.
+const suite = mountSuite('mixers', { jumps: [[['learnBox', 'lessonBox', 'siteLessonBox'], 'Lesson'], [['chainBox', 'siteChainBox'], 'Chain'], [['specBox', 'siteSpecBox'], 'Spectrum'], [['signalBox', 'siteCarrierBox'], 'Controls']] });
+const S = { sceneId: 'bench', params: {}, saved: {}, filterId: null, nodeIndex: 1, span: 'all', view: null, refDbm: 0, rangeDb: 100, drag: null, rbw: 100000, lesson: 0, result: null, hoverX: null, slope: null, slopeKey: '', slopeTimer: 0, slopeMarks: { p1dB: true, p1dBTwoTone: true } };
+let tab = null, scenesSaved = null, siteLesson = start.tab === 'site' ? start.lesson : 0, learnSetup = null, learnStart = null;
+const seen = new Set(); // what the learner did in this Learn step
+let shown = new Set(); // the rows this Learn step shows
+const hoverOn = () => tab !== 'learn' || shown.has('hover');
 const NUMBERS = ['rfMHz', 'loMHz', 'spacingMHz'], RANGES = ['rfDbm', 'loDbm', 'imageDbm'], CHECKS = ['twoTone', 'unevenTones', 'imageOn', 'filtersOn', 'holdOutput'];
-const dbText = (v, unit = 'dB') => (v === null || v === undefined || !Number.isFinite(v) ? '–' : `${v.toFixed(1).replace('-', '−')} ${unit}`);
+const dbText = (v, unit = 'dB') => (v === null || v === undefined || !Number.isFinite(v) ? '–' : `${fmt(v)} ${unit}`);
 
 function syncControls() {
   const scene = SCENES[S.sceneId], p = S.params;
@@ -18,6 +26,7 @@ function syncControls() {
   for (const id of RANGES) { $(id).value = p[id]; $(`${id}Out`).textContent = dbText(p[id], 'dBm'); }
   for (const id of CHECKS) $(id).checked = !!p[id];
   $('mixerType').value = p.mixerType;
+  $('rbw').value = S.rbw;
   syncProducts(scene, p);
   $('rfName').textContent = scene.inputName;
   $('loSection').hidden = !!scene.noLo;
@@ -29,8 +38,6 @@ function syncControls() {
 // Each option shows its result, and is disabled when no positive frequency or LO exists.
 function syncProducts(scene, p) {
   if (scene.noLo) return;
-  const valid = p.product === 'sum' || (p.product === 'rfMinusLo' ? p.rfMHz > p.loMHz : p.loMHz > p.rfMHz);
-  if (!valid && p.rfMHz !== p.loMHz) p.product = p.product === 'rfMinusLo' ? 'loMinusRf' : 'rfMinusLo';
   const out = wantedMHz(scene, p);
   for (const [id, name] of Object.entries(PRODUCTS)) {
     const option = $('product').querySelector(`[value=${id}]`);
@@ -55,7 +62,7 @@ function renderPlan() {
   if (r.scene.noImage) {
     const other = p.product === 'sum' ? Math.abs(p.loMHz - p.rfMHz) : p.loMHz + p.rfMHz;
     drawPlan($('plan'), { rf: p.rfMHz, lo: p.loMHz, out, image: other, product: p.product, mode: 'upconvert' });
-    $('planText').textContent = `The mixer makes two sidebands: the wanted one at ${f(out)} MHz and another at ${f(other)} MHz. An upconverter's input carries only the modem IF, so the concern here is the other sideband. The band filter after the mixer removes it and the LO before the HPA.${flip}`;
+    $('planText').textContent = `The mixer makes two main products, the wanted one at ${f(out)} MHz and another at ${f(other)} MHz. An upconverter's input carries only the modem IF, so the concern here is the other product. The band filter after the mixer removes the other product and the LO before the HPA.${flip}`;
     return;
   }
   if (p.rfMHz === p.loMHz || (p.product === 'rfMinusLo' && p.rfMHz === 2 * p.loMHz)) {
@@ -80,8 +87,10 @@ function renderChain() {
     box.dataset.scene = S.sceneId;
     box.replaceChildren(...nodes.map((n, i) => {
       const b = document.createElement('button');
+      b.dataset.row = i === 0 ? 'chain:input' : `chain:${S.result.scene.stages[i - 1].id}`;
       b.append(n.name, document.createElement('small'));
       b.addEventListener('click', () => {
+        if (tab === 'learn') seen.add(b.dataset.row);
         S.nodeIndex = i;
         const stage = S.result.scene.stages[i - 1];
         if (stage?.type === 'filter') S.filterId = stage.id;
@@ -122,13 +131,10 @@ function presetView(kind) {
   }
 }
 
-// Crossing the mixer moves the carrier. Retune only if it left the screen, keeping its offset from center
-// (mirrored when the mixer inverts the spectrum), as an operator would.
+// Crossing the mixer moves the carrier. An LO change does not come through here, so the view stays put then.
 function crossMixer(side) {
-  const v = S.view, from = carrierHz(v.side), to = carrierHz(side);
-  S.view = { ...v, side };
-  if (Math.abs(to - v.centerHz) < v.spanHz / 2) return;
-  S.view = { ...clampView(to + (S.result.inverted ? -1 : 1) * (v.centerHz - from), v.spanHz), side };
+  const v = S.view;
+  S.view = { ...clampView(crossCenterHz(v, carrierHz(v.side), carrierHz(side), S.result.inverted), v.spanHz), side };
 }
 
 // One level scale for the whole chain, so a stage's gain shows as the trace rising, not the axis moving.
@@ -183,11 +189,13 @@ function renderSpectrum() {
   const floorDbm = noiseFloorDbm(node, S.rbw), noise = noiseProfile(S.result, S.nodeIndex, S.rbw);
   const view = currentView(), loHz = view.centerHz - view.spanHz / 2, hiHz = view.centerHz + view.spanHz / 2;
   const noiseAt = (hz) => noise.at(Math.max(1e-3, hz / 1e6));
-  drawSpectrum($('spectrum'), { list: node.products, loHz, hiHz, topDbm: S.refDbm, bottomDbm: S.refDbm - S.rangeDb, floorDbm, noiseAt, hoverX: S.hoverX });
+  drawSpectrum($('spectrum'), { list: node.products, loHz, hiHz, topDbm: S.refDbm, bottomDbm: S.refDbm - S.rangeDb, floorDbm, noiseAt, hoverX: S.hoverX,
+    kindOn: (kind) => tab !== 'learn' || shown.has(`legend:${kind}`) }); // Learn names a kind once the legend has taught it
   $('specTitle').textContent = `Spectrum at ${node.name}`;
   for (const [id, v] of [['specCenter', view.centerHz / 1e6], ['specSpan', view.spanHz / 1e6], ['specRef', S.refDbm], ['specRange', S.rangeDb]]) {
     if (document.activeElement !== $(id)) $(id).value = mhzLabel(v);
   }
+  lesson.check(seen); // the view changes without a full render, so the step checks once the spectrum is drawn
 }
 
 function renderTable(node, s) {
@@ -201,7 +209,7 @@ function renderTable(node, s) {
     swatch.title = KINDS[x.kind].name;
     name.append(swatch, x.label);
     tr.append(name);
-    for (const text of [(x.hz / 1e6).toFixed(3), x.dbm.toFixed(1).replace('-', '−'), ref === undefined ? '–' : (x.dbm - ref).toFixed(1).replace('-', '−')]) {
+    for (const text of [(x.hz / 1e6).toFixed(3), fmt(x.dbm), ref === undefined ? '–' : plus(x.dbm - ref) + fmt(x.dbm - ref)]) {
       const td = document.createElement('td');
       td.textContent = text;
       tr.append(td);
@@ -217,7 +225,7 @@ function renderMeasures(node, s) {
   $('mGainActual').textContent = dbText(s.carrier ? s.carrier.dbm - S.params.rfDbm : null);
   $('mNf').textContent = dbText(node.nfDb);
   $('mSense').textContent = S.result.scene.noLo ? '–' : node.pastMixer && S.result.inverted ? 'Inverted' : 'Normal';
-  $('mWorst').textContent = s.worst ? `${s.worst.label} ${dbText(s.worstDbc, 'dBc')}` : '–';
+  $('mWorst').textContent = s.worst ? `${s.worst.label} ${plus(s.worstDbc)}${dbText(s.worstDbc, 'dBc')}` : '–';
   $('mIm3').textContent = dbText(s.im3Dbc, 'dBc');
   $('mIip3').textContent = dbText(S.slope?.iip3, 'dBm');
   $('mOip3').textContent = dbText(S.slope?.oip3, 'dBm');
@@ -251,14 +259,17 @@ function renderLesson(node, s) {
   }));
 }
 
+// Every slope redraw goes through here, so the marker setting cannot differ between paths.
+const paintSlope = () => drawSlope($('slope'), S.slope, S.params.rfDbm, S.slopeMarks);
+
 // shortcut: the sweep runs on the main thread after input settles, move it to a Web Worker if it ever causes visible lag.
 function scheduleSlope() {
   const { rfDbm, imageOn, imageDbm, twoTone, ...rest } = S.params;
   const key = JSON.stringify([S.sceneId, S.nodeIndex, rest]);
-  if (key === S.slopeKey) { drawSlope($('slope'), S.slope, rfDbm); return; }
+  if (key === S.slopeKey) { paintSlope(); return; }
   S.slopeKey = key;
   S.slope = null;
-  drawSlope($('slope'), null);
+  paintSlope();
   clearTimeout(S.slopeTimer);
   S.slopeTimer = setTimeout(() => {
     S.slope = sweep(S.sceneId, S.params, S.nodeIndex, 21);
@@ -267,6 +278,7 @@ function scheduleSlope() {
 }
 
 function render() {
+  S.params.product = fixProduct(SCENES[S.sceneId], S.params);
   S.result = runScene(S.sceneId, S.params);
   S.nodeIndex = Math.min(S.nodeIndex, S.result.nodes.length - 1);
   if (!S.view) { presetView(S.span); autoLevel(); } // A new lesson or scene sets up the analyzer once.
@@ -275,19 +287,19 @@ function render() {
   syncControls();
   renderChain();
   renderPlan();
+  scheduleSlope(); // before renderSpectrum's check, so a changed setup cannot pass on the previous sweep
   renderSpectrum();
   renderFilter();
   renderTable(node, s);
-  renderLesson(node, s);
-  scheduleSlope();
+  if (tab === 'learn') markRows(); else renderLesson(node, s);
   renderMeasures(node, s);
 }
 
-// Lessons build on one another, so a step's settings are the defaults plus every step up to it.
-function lessonParams(sceneId, index) {
-  const params = { ...SCENES[sceneId].defaults, filters: {} };
-  for (let i = 0; i <= index; i++) Object.assign(params, LESSONS[sceneId][i].set);
-  return params;
+// Learn shows the rows its steps have introduced. A chip is named by its stage, and chain:last names the chain's output.
+function markRows() {
+  const chips = $('chain').children;
+  for (const el of document.querySelectorAll('[data-row]')) el.classList.toggle('shown', shown.has(el.dataset.row) || (el === chips[chips.length - 1] && shown.has('chain:last')));
+  S.slopeMarks = { p1dB: shown.has('mP1'), p1dBTwoTone: false };
 }
 
 function applyLesson(index) {
@@ -304,23 +316,92 @@ function applyLesson(index) {
   render();
 }
 
-const site = mountSite({ suite, onLessonChange: (index) => { S.saved.site = index; } });
+const site = mountSite({ suite, onLessonChange: (index) => { siteLesson = index; } });
 
-function setScene(id, lesson = S.saved[id] ?? 0) {
+// The scene picker and the filter list follow the scene. Learn and Scenes both use this.
+function useScene(id) {
   document.body.dataset.scene = id;
   for (const b of $('scenes').children) {
     const on = b.dataset.scene === id;
     b.classList.toggle('active', on);
     b.setAttribute('aria-pressed', on);
   }
-  if (id === 'site') { site.enter(lesson); return; }
-  site.leave();
   S.sceneId = id;
   const filters = SCENES[id].stages.filter((x) => x.type === 'filter');
   S.filterId = filters[0].id;
   $('filterPick').replaceChildren(...filters.map((x) => new Option(x.name, x.id)));
+}
+
+function setScene(id, lesson = S.saved[id] ?? 0) {
+  useScene(id);
   applyLesson(lesson);
 }
+
+// ---- Tabs ---------------------------------------------------------------------
+// Scenes keeps its own state while the learner is away, so nothing done in Learn reaches Scenes, and the reverse.
+function leaveScenes() {
+  const { sceneId, params, filterId, nodeIndex, span, view, refDbm, rangeDb, rbw, lesson: at, saved } = S;
+  scenesSaved = structuredClone({ sceneId, params, filterId, nodeIndex, span, view, refDbm, rangeDb, rbw, lesson: at, saved });
+  suite.related(null, false);
+}
+
+function enterScenes() {
+  S.slopeMarks = { p1dB: true, p1dBTwoTone: true };
+  if (!scenesSaved) { setScene(start.scene, start.tab === 'scenes' ? start.lesson : 0); return; }
+  useScene(scenesSaved.sceneId);
+  Object.assign(S, structuredClone(scenesSaved), { hoverX: null });
+  writeLesson(S.lesson, { scene: S.sceneId });
+  render();
+}
+
+function show(t, at) {
+  if (t === tab) return;
+  if (tab === 'scenes') leaveScenes();
+  if (tab === 'site') site.leave();
+  clearTimeout(S.slopeTimer); S.slopeKey = ''; // a sweep left pending would render the tone page under the new tab
+  suite.spotlight(); // the tab being entered marks its own
+  tab = t;
+  document.body.dataset.tab = t;
+  for (const x of TABS) $(`tab-${x}`).setAttribute('aria-pressed', String(x === t));
+  if (t === 'learn') lesson.open(at ?? lesson.i);
+  else if (t === 'site') site.enter(siteLesson);
+  else enterScenes();
+}
+
+// ---- Learn --------------------------------------------------------------------
+const nodeOf = (scene, node) => (node === 'input' ? 0 : SCENES[scene].stages.findIndex((x) => x.id === node) + 1);
+const viewNow = (begin = null) => learnView({ result: S.result, nodeIndex: S.nodeIndex, view: S.view, slope: S.slope }, begin);
+
+function applySetup(setup) {
+  const full = fullSetup(setup);
+  learnSetup = setup;
+  useScene(full.scene);
+  S.params = structuredClone(full.params);
+  S.nodeIndex = nodeOf(full.scene, full.node);
+  S.rbw = 100000; S.hoverX = null; S.view = null; S.span = 'all';
+  render();
+  if (typeof full.span === 'object') S.view = { centerHz: full.span.centerMHz * 1e6, spanHz: full.span.spanMHz * 1e6, side: sideOf(S.nodeIndex) };
+  else presetView(full.span);
+  autoLevel();
+  renderSpectrum();
+}
+
+const lesson = mountLearn({
+  steps: STEPS, text: suite.text,
+  active: () => tab === 'learn',
+  apply: applySetup,
+  snapshot: () => learnSetup,
+  restore: applySetup,
+  begin: (l) => {
+    seen.clear();
+    shown = shownRows(STEPS, STEPS.indexOf(l));
+    markRows();
+    paintSlope(); // the setup drew the slope before this step's markers were known
+    learnStart = viewNow();
+  },
+  view: () => viewNow(learnStart),
+  openTab: show,
+});
 
 function wire() {
   $('scenes').append(...Object.entries(SCENES).map(([id, scene]) => {
@@ -330,13 +411,12 @@ function wire() {
     b.addEventListener('click', () => setScene(id));
     return b;
   }));
-  const siteButton = document.createElement('button');
-  siteButton.dataset.scene = 'site';
-  siteButton.textContent = 'C-band site';
-  siteButton.addEventListener('click', () => setScene('site'));
-  $('scenes').append(siteButton);
-  $('legend').append(...Object.values(KINDS).map((k) => {
+  for (const t of TABS) $(`tab-${t}`).addEventListener('click', () => show(t));
+  // Step 16's site link switches tab in place, so Learn keeps its step. A modified click still opens a new tab.
+  $('lFoot').addEventListener('click', (e) => { if (!e.target.closest('a[href="?tab=site"]') || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); show('site'); });
+  $('legend').append(...Object.entries(KINDS).map(([kind, k]) => {
     const span = document.createElement('span'), i = document.createElement('i');
+    span.dataset.row = `legend:${kind}`;
     i.style.background = k.color;
     span.append(i, k.name);
     return span;
@@ -361,6 +441,7 @@ function wire() {
   for (const id of RANGES) $(id).addEventListener('input', (e) => { S.params[id] = +e.target.value; render(); });
   for (const id of CHECKS) $(id).addEventListener('change', (e) => {
     S.params[id] = e.target.checked;
+    if (id === 'filtersOn' && tab === 'learn') seen.add(`filters:${e.target.checked ? 'on' : 'off'}`);
     if (id === 'twoTone' && e.target.checked && S.params.spacingMHz / 2 >= S.params.rfMHz) S.params.spacingMHz = S.params.rfMHz;
     render();
   });
@@ -409,13 +490,15 @@ function wire() {
   $('lessonNext').addEventListener('click', () => applyLesson(S.lesson + 1));
   const canvas = $('spectrum');
   const plotWidth = () => canvas.getBoundingClientRect().width - M.l - M.r;
+  // Learn shows no product labels under the pointer until a step introduces them.
+  const hoverAt = (e) => (hoverOn() ? e.clientX - canvas.getBoundingClientRect().left : null);
   canvas.addEventListener('pointerdown', (e) => {
     S.drag = { x: e.clientX, centerHz: currentView().centerHz, moved: false };
-    S.hoverX = e.clientX - canvas.getBoundingClientRect().left;
+    S.hoverX = hoverAt(e);
     renderSpectrum();
   });
   canvas.addEventListener('pointermove', (e) => {
-    S.hoverX = e.clientX - canvas.getBoundingClientRect().left;
+    S.hoverX = hoverAt(e);
     const dx = S.drag && e.buttons ? e.clientX - S.drag.x : 0;
     if (S.drag && Math.abs(dx) > 4) S.drag.moved = true; // A small wobble is still a tap for the marker.
     if (S.drag?.moved) {
@@ -434,14 +517,10 @@ function wire() {
     setView(at + (view.centerHz - at) * (span / view.spanHz), span);
   }, { passive: false });
   window.addEventListener('resize', () => {
-    if (document.body.dataset.scene === 'site') return; // the tone plots are hidden and may never have run
-    renderPlan(); renderSpectrum(); renderFilter(); drawSlope($('slope'), S.slope, S.params.rfDbm); });
+    if (document.body.dataset.tab === 'site') return; // the tone plots are hidden and may never have run
+    renderPlan(); renderSpectrum(); renderFilter(); paintSlope(); });
 }
 
 wire();
-const query = new URLSearchParams(location.search).get('scene');
-if (query === 'site') setScene('site', parseLesson(location.search, SITE_LESSONS.length));
-else {
-  const startScene = Object.hasOwn(SCENES, query ?? '') ? query : 'bench';
-  setScene(startScene, parseLesson(location.search, LESSONS[startScene].length));
-}
+// Learn opens only when the address asks for Learn, so a shared site link keeps its &site= until the site reads it.
+show(start.tab, start.lesson);

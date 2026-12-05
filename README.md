@@ -8,7 +8,7 @@ The labs build on each other, so work through them in order:
 
 1. [Spectrum Analyzer Lab](https://satlab.steckley.xyz/analyzer/) (`analyzer/`): learn what every setting on a spectrum analyzer does by using one. 23 guided steps, a bench with signal generators, a satellite station to troubleshoot, and a transponder to watch for changes. The front panel has ▲/▼ step keys for big moves and a knob for fine ones, as on a bench analyzer.
 2. [Peaker](https://satlab.steckley.xyz/peaker/) (`peaker/`): point and peak a ground antenna on a real satellite. Find its beacon on a spectrum analyzer and waterfall, check for side lobes, and step through how auto-peak and step-track work. See [peaker/README.md](peaker/README.md).
-3. [Mixer Lab](https://satlab.steckley.xyz/mixers/) (`mixers/`): follow signals through a bench mixer and a full satellite link. See images, spurs, spectral inversion, compression and third-order products on a movable spectrum analyzer. The C-band site scene puts a receive site next to 5G cells and airport or weather radars, and shows which carriers stay locked and how much filtering would help.
+3. [Mixer Lab](https://satlab.steckley.xyz/mixers/) (`mixers/`): follow signals through a bench mixer and a full satellite link. It opens on a 16-step Learn tab, then a Scenes tab with the five tone scenes and 28 experiments, and a C-band site tab. See images, spurs, spectral inversion, compression and third-order products on a movable spectrum analyzer. The C-band site tab puts a receive site next to 5G cells and airport or weather radars, and shows which carriers stay locked and how much filtering would help.
 4. [Link Budget Lab](https://satlab.steckley.xyz/linkbudget/) (`linkbudget/`): follow one carrier from the HPA to the demodulator. See where Es/N0 comes from, how the noise terms add, and how to choose backoff, margin and MODCOD.
 5. [Interference Lab](https://satlab.steckley.xyz/interference/) (`interference/`): see how CW, modulated, swept, partial-band and wideband interference affect a fictional satellite link, and how rain, mispointing, cross-pol, adjacent satellites and power robbing differ. Guided experiments, diagnose-it trouble tickets and a sandbox.
 6. [DVB-S2 Overlay Lab](https://satlab.steckley.xyz/dvbs2/) (`dvbs2/`): follow video through a full broadcast chain, then watch a second signal degrade the receiver, break lock and capture it, and see how operators detect and defend against it. Simulated signals only.
@@ -16,7 +16,7 @@ The labs build on each other, so work through them in order:
 
 Each lab has guided steps that highlight what they talk about, a glossary of terms, and links to related steps in other labs. The Interference and DVB-S2 labs list their sources.
 
-Links can open every lab except Peaker at a given step with `?lesson=N`, for example `/mixers/?lesson=3`. The Spectrum Analyzer Lab also opens a tab with `?tab=bench`, `?tab=station` or `?tab=watch`, and keeps that address when you refresh.
+Links can open every lab except Peaker at a given step with `?lesson=N`, for example `/mixers/?lesson=3`. The Spectrum Analyzer Lab also opens a tab with `?tab=bench`, `?tab=station` or `?tab=watch`, and keeps that address when you refresh. The Mixer Lab opens a tab with `?tab=learn`, `?tab=scenes` or `?tab=site`, and an experiment with `?scene=<id>&lesson=N`.
 
 ## Spectrum Analyzer Lab limits
 

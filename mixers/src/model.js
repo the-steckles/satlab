@@ -10,7 +10,7 @@ export const SCENES = {
     defaults: { rfMHz: 2000, loMHz: 1700, rfDbm: -10, loDbm: 7, spacingMHz: 1, twoTone: false, imageOn: false, imageDbm: -10, mixerType: 'double', filtersOn: false, product: 'rfMinusLo', holdOutput: false },
     inputName: 'RF in',
     stages: [
-      { id: 'mixer', type: 'mixer', name: 'Mixer', excessLossDb: 2.5, iip3Dbm: 15, about: 'Multiplies the input by the LO, creating sum and difference frequencies plus weaker harmonics.' },
+      { id: 'mixer', type: 'mixer', name: 'Mixer', excessLossDb: 2.5, iip3Dbm: 15, about: 'Multiplies the input by the LO, creating new signals, called products.' },
       { id: 'ifFilter', type: 'filter', name: 'Output filter', kind: 'if', poles: 5, lossDb: 0.5, about: 'Follows the product you selected and rejects the other products the mixer created.' },
     ],
   },
@@ -22,7 +22,7 @@ export const SCENES = {
     stages: [
       { id: 'ifAmp', type: 'amp', name: 'IF amp', gainDb: 20, oip3Dbm: 25, nfDb: 4, about: 'Raises the modem signal to the level the mixer needs.' },
       { id: 'mixer', type: 'mixer', name: 'BUC mixer', excessLossDb: 3, iip3Dbm: 15, about: 'The block upconverter (BUC) mixer moves the L-band IF to the Ku-band uplink frequency.' },
-      { id: 'rfFilter', type: 'filter', name: 'Tx band filter', kind: 'bp', center: 'wanted', bwMHz: 500, poles: 5, lossDb: 1, about: 'Keeps the wanted sideband and blocks the LO and other sideband before the high-power amplifier.' },
+      { id: 'rfFilter', type: 'filter', name: 'Tx band filter', kind: 'bp', center: 'wanted', bwMHz: 500, poles: 5, lossDb: 1, about: 'Keeps the wanted product and blocks the LO and the other product before the high-power amplifier.' },
       { id: 'hpa', type: 'amp', name: 'HPA', gainDb: 55, oip3Dbm: 60, nfDb: 8, about: 'The high-power amplifier drives the antenna. Near its maximum output it compresses and creates intermodulation.' },
     ],
   },
@@ -58,7 +58,7 @@ export const SCENES = {
     stages: [
       { id: 'lna', type: 'amp', name: 'LNA', gainDb: 55, oip3Dbm: 20, nfDb: 0.8, about: 'The first amplifier sets most of the receive noise figure.' },
       { id: 'imageFilter', type: 'filter', name: 'Image filter', kind: 'bp', center: 'rf', bwMHz: 1000, poles: 5, lossDb: 1, about: 'Removes the image band while it is still at a different frequency from the wanted signal.' },
-      { id: 'mixer', type: 'mixer', name: 'LNB mixer', excessLossDb: 3, iip3Dbm: 15, about: 'Converts Ku-band to L-band so it can travel over coax to the modem.' },
+      { id: 'mixer', type: 'mixer', name: 'LNB mixer', excessLossDb: 3, iip3Dbm: 15, about: 'Converts the downlink to L-band so it can travel over coax to the modem.' },
       // Before the IF amp, so the strong sum product cannot add its own intermodulation there.
       { id: 'ifFilter', type: 'filter', name: 'Output filter', kind: 'if', poles: 5, lossDb: 0.5, about: 'Follows the product you selected and rejects the other products the mixer created.' },
       { id: 'ifAmp', type: 'amp', name: 'IF amp', gainDb: 25, oip3Dbm: 25, nfDb: 6, about: 'Makes up for cable loss on the way to the modem.' },
@@ -74,6 +74,8 @@ export const wantedMHz = (scene, p) => (scene.noLo ? p.rfMHz : p.product === 'su
 const signOf = (scene, p) => (scene.noLo ? 0 : p.product === 'sum' ? 1 : -1);
 // A difference product with the LO above the input reverses the order of frequencies.
 export const isInverted = (scene, p) => !scene.noLo && p.product !== 'sum' && p.loMHz > p.rfMHz;
+// The difference product that exists at this LO: F1 − LO needs the LO below F1, LO − F1 needs the LO above F1.
+export const fixProduct = (scene, p) => (scene.noLo || p.product === 'sum' || p.rfMHz === p.loMHz ? p.product : p.loMHz > p.rfMHz ? 'loMinusRf' : 'rfMinusLo');
 
 // The LO that puts a chosen product on an output frequency, or null if none exists.
 export function loForProduct(product, rfMHz, outMHz) {

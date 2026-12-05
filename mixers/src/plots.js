@@ -17,9 +17,10 @@ const randomAt = (i) => {
   return x - Math.floor(x);
 };
 
-export function drawSpectrum(canvas, { list, loHz, hiHz, topDbm, bottomDbm, floorDbm, noiseAt = () => floorDbm, hoverX }) {
+export function drawSpectrum(canvas, { list, loHz, hiHz, topDbm, bottomDbm, floorDbm, noiseAt = () => floorDbm, hoverX, kindOn = () => true }) {
   const { ctx, w, h } = prepare(canvas);
   const pw = w - M.l - M.r, ph = h - M.t - M.b;
+  if (pw <= 0 || ph <= 0) return; // a hidden canvas: nothing to draw, and a width of 0 or less would never end the trace loop
   const X = (hz) => M.l + ((hz - loHz) / (hiHz - loHz)) * pw;
   const Y = (db) => M.t + ((topDbm - db) / (topDbm - bottomDbm)) * ph;
 
@@ -135,7 +136,7 @@ export function drawSpectrum(canvas, { list, loHz, hiHz, topDbm, bottomDbm, floo
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.lineWidth = 1;
-    const rows = [hit.label, `${(hit.hz / 1e6).toFixed(3)} MHz`, `${hit.dbm.toFixed(1)} dBm`, KINDS[hit.kind].name];
+    const rows = [hit.label, `${(hit.hz / 1e6).toFixed(3)} MHz`, `${hit.dbm.toFixed(1)} dBm`, ...(kindOn(hit.kind) ? [KINDS[hit.kind].name] : [])];
     if (hit.parts.length > 1) rows.push(`${hit.parts.length} products overlap`);
     const others = sameLine(hit).sort((a, b) => b.dbm - a.dbm);
     if (others.length) rows.push('Also on this line, zoom in to separate:', ...others.slice(0, 5).map((q) => `${q.label}  ${(q.hz / 1e6).toFixed(3)} MHz  ${q.dbm.toFixed(1)} dBm`));
@@ -153,7 +154,7 @@ export function drawSpectrum(canvas, { list, loHz, hiHz, topDbm, bottomDbm, floo
   return hit;
 }
 
-export function drawSlope(canvas, data, operatingPin) {
+export function drawSlope(canvas, data, operatingPin, marks = { p1dB: true, p1dBTwoTone: true }) {
   const { ctx, w, h } = prepare(canvas);
   if (!data || !data.points.every((p) => Number.isFinite(p.single))) {
     ctx.fillStyle = C.axis;
@@ -232,14 +233,14 @@ export function drawSlope(canvas, data, operatingPin) {
   };
   ctx.font = '10px ui-monospace, Consolas, monospace';
   ctx.fillStyle = C.text;
-  if (data.p1dBTwoTone) {
+  if (data.p1dBTwoTone && marks.p1dBTwoTone) {
     dot(data.p1dBTwoTone.pin, data.p1dBTwoTone.pout, '#5f7df0');
     ctx.fillStyle = C.text;
     ctx.textAlign = 'left';
     ctx.fillText('2-tone', X(data.p1dBTwoTone.pin) + 7, Y(data.p1dBTwoTone.pout) + 13);
   }
-  if (data.p1dB) {
-    dot(data.p1dB.pin, data.p1dB.pout, '#c9780f');
+  if (data.p1dB && marks.p1dB) {
+    dot(data.p1dB.pin, data.p1dB.pout, '#0f9c7e'); // on the One tone line, so in its green
     ctx.fillStyle = C.text;
     ctx.textAlign = 'right';
     ctx.fillText('P1dB', X(data.p1dB.pin) - 7, Y(data.p1dB.pout) - 6);
@@ -309,9 +310,9 @@ export function drawPlan(canvas, { rf, lo, out, image, product, mode }) {
     { name: 'Output', mhz: out, color: KINDS.wanted.color },
     { name: 'F1', mhz: rf, color: C.text },
     { name: 'LO', mhz: lo, color: KINDS.lo.color },
-    { name: mode === 'upconvert' ? 'Other sideband' : 'Image', mhz: image, color: KINDS.image.color },
+    { name: mode === 'upconvert' ? 'Other product' : 'Image', mhz: image, color: KINDS.image.color },
   ];
-  const top = Math.max(...items.map((x) => x.mhz)) * 1.08, m = 16, base = h - 34;
+  const top = Math.max(...items.map((x) => x.mhz)) * 1.08, m = 16, base = h - 48; // room for three text rows under the line
   const X = (mhz) => m + (mhz / top) * (w - 2 * m);
   ctx.strokeStyle = C.axis;
   ctx.beginPath(); ctx.moveTo(m, base + 0.5); ctx.lineTo(w - m, base + 0.5); ctx.stroke();
@@ -339,7 +340,9 @@ export function drawPlan(canvas, { rf, lo, out, image, product, mode }) {
     ctx.beginPath(); ctx.moveTo(x, base - 22); ctx.lineTo(x, base); ctx.stroke();
     const text = `${item.name} ${+item.mhz.toFixed(1)}`, width = ctx.measureText(text).width + 8;
     const cx = Math.max(m + width / 2, Math.min(w - m - width / 2, x));
-    const row = placed.some((p) => p.row === 0 && Math.abs(p.x - cx) < (p.width + width) / 2) ? 1 : 0;
+    // The first text row free of every label already placed there. shortcut: three rows at most, which covers the scenes' plans.
+    let row = 0;
+    while (row < 2 && placed.some((p) => p.row === row && Math.abs(p.x - cx) < (p.width + width) / 2)) row++;
     placed.push({ x: cx, width, row });
     ctx.fillStyle = C.text;
     ctx.fillText(text, cx, base + 14 + row * 14);
