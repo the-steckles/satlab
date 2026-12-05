@@ -118,6 +118,7 @@ test('IQ_RESERVE is the longest IQ label, so a longer Tracking word added later 
 test('every dock jump target exists, so the Video jump can fall back to the Decoded video box when Learn on a phone flattens the video row', () => {
   const ids = main.match(/jumps: (\[.*?\]), action:/)[1].match(/'(\w+)'/g).map((q) => q.slice(1, -1)).filter((x) => !['Lesson', 'Video', 'Controls'].includes(x));
   assert.ok(ids.includes('decodedBox'));
+  assert.match(main, /\[\['videoRow', 'decodedBox', 'srcCarrier'\], 'Video'\]/); // step 1 hides Decoded video, so the jump ends at the Carrier video (sent) box
   for (const id of ids) assert.match(html, new RegExp(`id="${id}"`), id);
 });
 // [ids, classes and attributes, elements] of a selector, enough for the selectors in this page.
@@ -135,6 +136,9 @@ test('Learn on a phone orders the Decoded video box, then the IQ box, ahead of t
 test('a blocked picture keeps Demux + auth and the Video decoder red', () => {
   const p = { ...DEFAULTS, ratioDb: 10, authOn: true }, rx = settle(p);
   assert.deepEqual(['demux', 'display'].map((id) => blockHealth(id, 'rx', rx, p)), ['bad', 'bad']);
+});
+test('the header subtitle names capture (QA 1 fix 6)', () => {
+  assert.match(html, /<span>What a DVB-S2 receiver does when a second signal lands on the receiver’s channel and captures the receiver, how operators spot the overlay, and how operators defend the service<\/span><\/header>/);
 });
 test('the safety note stays word for word', () => {
   assert.match(html, /<p class="note" id="safetyNote" data-row="safetyNote">A simulator with a fictional satellite, random symbols and locally drawn pictures\. It generates no real DVB-S2 signal and has no transmit path\. Unauthorized transmission to a satellite is illegal\.<\/p>/);
@@ -182,8 +186,13 @@ test('Learn renders its rows before the draws, and checks the step last', () => 
   assert.match(changed, /^function settingChanged\(\) \{\s*if \(S\.tab === 'learn'\) fresh = false;/);
   for (const handler of ["$('ratioDb')", "$('cnDb')", "$('modcod')", "$('overlayOn')", "$('authOn')"]) assert.match(main.slice(main.indexOf(`${handler}.addEventListener`)).split('\n').slice(0, 6).join('\n'), /settingChanged\(\)/, handler);
   assert.match(main, /L\.rx = stepReceiver\(L\.rx, L\.p, dt\);\s*if \(learn\) fresh = true;/);
-  assert.match(main, /apply: \(setup\) => \{ S\.learn = fullSetup\(setup\); fresh = true; \}/);
-  assert.match(main, /restore: \(snap\) => \{ S\.learn = structuredClone\(snap\); fresh = true; \}/);
+  // QA 1 fix 4: each tab has its own video decoder, and every Learn setup starts a new one, so no frozen picture carries into the next step.
+  assert.match(main, /apply: \(setup\) => \{ S\.learn = fullSetup\(setup\); fresh = true; decoders\.learn = createDecoder\(\$\('decoded'\)\); \}/);
+  assert.match(main, /restore: \(snap\) => \{ S\.learn = structuredClone\(snap\); fresh = true; decoders\.learn = createDecoder\(\$\('decoded'\)\); \}/);
+  assert.match(main, /const decoders = \{ learn: createDecoder\(\$\('decoded'\)\), sim: createDecoder\(\$\('decoded'\)\) \};/);
+  assert.match(main, /decoders\[S\.tab === 'learn' \? 'learn' : 'sim'\]\(videoState\(rx, p\), t\);/);
+  // QA 1 fix 1: the view tells the steps when the receiver has not answered a change yet.
+  assert.match(main, /view: \(\) => \(\{ \.\.\.learnView\(S\.learn, learnStart, seen\), stale: !fresh \}\),/);
   for (const call of ['syncControls(', 'renderChain(', 'renderStatus(', 'drawHistory(', 'renderVideo(', 'lesson.render()']) assert.ok(body.indexOf(call) >= 0 && body.indexOf(call) < check, call);
   assert.match(main, /const st = \(\) => \(S\.tab === 'learn' \? S\.learn : S\.sim\);/);
   for (const hook of ['apply:', 'snapshot:', 'restore:', 'begin:', 'view:', 'active:', 'openTab:']) assert.ok(main.includes(hook), hook);

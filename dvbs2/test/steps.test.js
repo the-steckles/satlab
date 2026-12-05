@@ -5,7 +5,7 @@ import { part } from '../../lib/learn.js';
 import { throughputMbps } from '../../lib/modcods.js';
 import { DEFAULTS, DEMOD_ACQUIRE_DB, DEMOD_HOLD_DB, levels, MODCODS, monitor, NORMAL_MER_DB, settle, videoState } from '../src/model.js';
 import { lessonParams, lessonRx, LESSONS } from '../src/lessons.js';
-import { BLOCKS, tracking } from '../src/readouts.js';
+import { alertLine, BLOCKS, tracking } from '../src/readouts.js';
 import { diff1, run, stripNames, t1 } from '../pins.js';
 import { ALWAYS, cnLine, fixed, fullSetup, LEARN_BASE, learnView, mergeState, NEVER_IN_LEARN, O, shownRows, STEPS } from '../src/steps.js';
 
@@ -97,7 +97,7 @@ const BRANCHES = {
   hold: [holdAt(-2.5), holdAt(-1.5), [{ p: { ratioDb: -2 } }, { frames: 0.16 }], [{ p: { ratioDb: -3 } }, { frames: 3 }], [{ p: { ratioDb: -1 } }, { frames: 0.16 }]],
   // Lowered first, then ticked: verified on the carrier, FEC failing on the overlay at +5 dB, FEC failing on the carrier at −5 dB (review Important 1).
   auth: [[{ p: { ratioDb: -15 } }, { frames: 3.2 }, { p: { authOn: true } }], [{ p: { ratioDb: 5 } }, { frames: 3 }, { p: { authOn: true } }], [{ p: { ratioDb: -5 } }, { frames: 4 }, { p: { authOn: true } }]],
-  restore: [[{ p: { ratioDb: -8 } }, { frames: 4 }], [{ p: { authOn: false, ratioDb: -15 } }, { frames: 3.2 }]],
+  restore: [[{ p: { ratioDb: -8 } }, { frames: 4 }], [{ p: { authOn: false, ratioDb: -15 } }, { frames: 3.2 }], PASS.restore],
   receive: [[{ p: { cnDb: 7.5 } }, { frames: 0.08 }, { p: { cnDb: 16 } }, { frames: 0.08 }], [{ p: { cnDb: 7.5 } }, { frames: 0.08 }, { p: { cnDb: 6.5 } }, { frames: 0.08 }]],
   fec: [[{ p: { cnDb: 6.5 } }, { frames: 0.08 }, { p: { cnDb: 7 } }, { frames: 0.08 }]],
   // Back at −10 dB after the overlay took the receiver: still re-acquiring, so the note shows (review Important 1).
@@ -118,7 +118,7 @@ const PINNED = {
   capture: ['+3 dB', '+10 dB', '9.3 dB', '6.6 dB', '7.1 dB'],
   hold: ['+10 dB', '−3.0 dB', '−1.5 dB', '−2 dB', '−3 dB', '−2.1 dB', '1.8 dB', '−3.1 dB', '−2.5 dB', '−2.6 dB', '2.3 dB', '−1.6 dB', '1.3 dB'],
   auth: ['+10 dB'],
-  restore: ['−15 dB', 'about 3 s'],
+  restore: ['−15 dB', 'about 3 s', '15 dB', '−25 dB'],
 };
 test('every number a step states is pinned to the model', () => {
   for (const s of STEPS) {
@@ -291,7 +291,7 @@ const LIVE_DO = {
   capture: [[{ p: { cnDb: 6 } }], [{ p: { modcod: 'QPSK 1/2' } }]],
   hold: [[{ p: { ratioDb: -2 } }], [{ p: { ratioDb: -3 } }, { frames: 3 }], [{ p: { ratioDb: -1 } }], [{ p: { cnDb: 6 } }]],
   auth: [BRANCHES.auth[0], BRANCHES.auth[1], PASS.auth, [{ p: { cnDb: 6 } }]],
-  restore: [BRANCHES.restore[0], [{ p: { cnDb: 6 } }], [{ p: { modcod: '32APSK 3/4', ratioDb: -15 } }, { frames: 4 }]],
+  restore: [BRANCHES.restore[0], [{ p: { cnDb: 6 } }], [{ p: { modcod: '32APSK 3/4', ratioDb: -15 } }, { frames: 4 }], PASS.restore],
 };
 const liveDos = (s) => [part(s.do, arrive(s)), ...(LIVE_DO[s.id] ?? []).map((cs) => part(s.do, moved(s, cs)))];
 test('every step fits What\'s happening and Do in 700 characters, in every live Do', () => {
@@ -424,6 +424,18 @@ test('step 12 passes at −15 and −30 dB from FEC lock, not before, and not at
   assert.equal(at(-15, 2.64), false); assert.equal(at(-15, 2.72), true); assert.equal(at(-30, 2.72), true); assert.equal(at(-8, 4), false);
   assert.match(part(s.do, moved(s, BRANCHES.restore[0])), /carrier decodes again, but .*−15 dB or lower/);
 });
+const CHANNEL_BACK = 'The channel is back. While the overlay is on air, even 15 dB below the carrier, the overlay still lowers the MER row, so the alert line, in the Monitoring position box, can still warn. Lower Overlay relative to carrier, in the Simulation box, to −25 dB to see the alert line read Normal.';
+test('step 12 explains the alert line after the pass, and asks for −25 dB (QA 1 fix 3)', () => {
+  const s = by('restore'), back = moved(s, PASS.restore), low = moved(s, [...PASS.restore, { p: { ratioDb: -25 } }, { frames: 0.08 }]);
+  assert.equal(s.done(back, new Set()), true); assert.equal(part(s.do, back), CHANNEL_BACK);
+  assert.equal(s.done(low, new Set()), true); assert.equal(part(s.do, low), part(s.do, arrive(s)));
+  assert.ok(part(s.what, arrive(s)).length + CHANNEL_BACK.length <= 700);
+  // The MER row follows the Es/(N+I) carrier row: 12.4 dB at −15 dB warns against the 16.0 dB normal, 15.5 dB at −25 dB does not.
+  const ov = (r) => ({ ...LEARN_BASE, overlayOn: true, authOn: true, ratioDb: r }), es = (r) => levels(ov(r)).carrierEs;
+  assert.deepEqual([t1(es(-15)), t1(es(-25))], ['12.4', '15.5']);
+  assert.match(alertLine(ov(-15), back.rx, es(-15), 16), /^Warning: MER is more than 3 dB below the normal MER\./);
+  assert.equal(alertLine(ov(-25), low.rx, es(-25), 16), 'Normal: no alarm.');
+});
 test('steps 8 to 12 fail with Link C/N moved off 16 dB, and say so at both ends of the slider', () => {
   for (const id of ['lost', 'capture', 'hold', 'auth', 'restore']) {
     const v = moved(by(id), [...PASS[id], { p: { cnDb: 15.5 } }]); assert.equal(by(id).done(v, v.seen), false, id);
@@ -546,6 +558,20 @@ test('a step checks only a receiver stepped at the current settings, so a contro
 });
 test('every step still passes on the page within one receiver frame of the Do', () => {
   for (const s of STEPS) assert.equal(pagePasses(s, [...PASS[s.id], { frames: 0.08 }]), true, s.id);
+});
+test('step 5 does not pass on one frame when the overlay jumps straight to +5 dB (QA 1 fix 2)', () => {
+  assert.equal(pagePasses(by('cliff'), [{ p: { ratioDb: 5 } }, { frames: 4 }]), false);
+  assert.equal(pagePasses(by('cliff'), [{ p: { ratioDb: 5 } }, { frames: 4 }], false), false);
+});
+// QA 1 fix 1: the page's view carries stale (main.js `stale: !fresh`), so a paused receiver that has not answered a change asks for Resume.
+const PAUSED = 'The simulation is paused, so the receiver has not answered your change yet. Press Resume, in the Simulation box, to let the receiver respond.';
+test('a paused step with a changed control asks for Resume, and keeps the Do when nothing changed', () => {
+  const s = by('auth'), L = mergeState(fullSetup(s.setup), { paused: true, p: { authOn: true } }), v = learnView(L, arrive(s));
+  assert.equal(part(s.do, { ...v, stale: true }), PAUSED);
+  assert.match(part(s.do, { ...v, stale: false }), /^Content authentication is ticked\./);
+  assert.match(part(s.do, { ...learnView({ ...L, paused: false }, arrive(s)), stale: true }), /^Content authentication is ticked\./);
+  assert.match(part(by('lost').do, { ...learnView({ ...fullSetup(by('lost').setup), paused: true }, arrive(by('lost'))), stale: false }), /Press Pause, in the Simulation box, to hold a moment/);
+  for (const x of STEPS.slice(7)) { const n = part(x.what, arrive(x)).length + PAUSED.length; assert.ok(n <= 700, `${x.id}: ${n}`); }
 });
 test('step 8 does not pass with the overlay at +2 dB, taken through Link C/N and the demodulator hold', () => {
   const s = by('lost'), path = [{ p: { cnDb: 6 } }, { frames: 1 }, { p: { ratioDb: 2 } }, { frames: 4 }, { p: { cnDb: 16 } }, { frames: 2 }], v = moved(s, path);

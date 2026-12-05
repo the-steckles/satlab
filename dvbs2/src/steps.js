@@ -2,6 +2,7 @@
 import { IDS } from './controls.js';
 import { DEFAULTS, DEMOD_HOLD_DB, isDecoding, isTracking, levels, monitor, NORMAL_MER_DB, settle, STATES, videoState } from './model.js';
 import { num } from './readouts.js';
+import { part } from '../../lib/learn.js';
 
 // Today's defaults (Link C/N 16 dB, 8PSK 2/3, authentication off), with the overlay off until a step turns the overlay on.
 export const LEARN_BASE = { ...DEFAULTS, overlayOn: false };
@@ -81,7 +82,8 @@ const TAKEN = 'The overlay is now stronger than the carrier, and the receiver ha
 const LET_GO = 'The receiver let go of the carrier while the overlay was stronger, which step 8 explains. Press Restart step to bring back the setup’s overlay at −10 dB.';
 const takenLine = (v) => (v.l.overlayEs > v.l.carrierEs ? TAKEN : LET_GO);
 
-const cliffDone = (v) => v.rx.source === 'carrier' && v.rx.state === 'fecFail' && cn16(v);
+// The spec's range ends at +2.5 dB: a jump past it fails the carrier for one frame before the overlay takes the receiver.
+const cliffDone = (v) => v.rx.source === 'carrier' && v.rx.state === 'fecFail' && cn16(v) && v.p.ratioDb < 2.75;
 const cliffFixed = fixed(['ratioDb'], 'The Receiver row read Marginal from −8 dB, with 0.7 dB of margin, and Demod locked, FEC failing from −7 dB, at −0.2 dB, as the Carrier line crossed the dashed line. One dB of overlay past Marginal at −8 dB took the channel off air. The demodulator still holds the carrier, as in step 3, because the PLHEADER still marks every frame. So watch the Carrier line close on the dashed line: the plot warns before the picture fails.', cliffDone, { cn: true });
 
 // Step 6's first sentence reads the alarm sign and where the overlay sits against the carrier.
@@ -180,7 +182,10 @@ const RESTORE_DO = 'Lower Overlay relative to carrier, in the Simulation box, to
 function restoreDo(v) {
   if (!cn16(v)) return cnLine(v);
   if (!carrierBack(v) && v.p.modcod !== SETUP_MODCOD) return modcodLine(v);
-  return carrierBack(v) && v.p.ratioDb > -14.75 ? `The carrier decodes again, but the other uplink is still on air. ${RESTORE_DO}` : RESTORE_DO;
+  if (carrierBack(v) && v.p.ratioDb > -14.75) return `The carrier decodes again, but the other uplink is still on air. ${RESTORE_DO}`;
+  // Passed, but the overlay still lowers MER, so the alert line can still warn until the slider's −25 dB.
+  if (carrierBack(v) && v.p.ratioDb > -24.75) return 'The channel is back. While the overlay is on air, even 15 dB below the carrier, the overlay still lowers the MER row, so the alert line, in the Monitoring position box, can still warn. Lower Overlay relative to carrier, in the Simulation box, to −25 dB to see the alert line read Normal.';
+  return RESTORE_DO;
 }
 function restoreAfter(v) {
   if (!cn16(v)) return cnLine(v);
@@ -343,3 +348,7 @@ export const STEPS = [
     uses: ['service-identity', 'service-monitoring', 'reacquisition', 'geolocation', 'content-authentication'],
   },
 ];
+
+// The page checks a step only once the receiver has stepped at the new settings (main.js `fresh`), so a paused learner who changed a control is told to resume.
+const PAUSED = 'The simulation is paused, so the receiver has not answered your change yet. Press Resume, in the Simulation box, to let the receiver respond.';
+for (const s of STEPS) { const own = s.do; s.do = (v) => (v.paused && v.stale ? PAUSED : part(own, v)); }

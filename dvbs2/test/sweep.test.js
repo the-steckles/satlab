@@ -114,8 +114,8 @@ test('every Learn part reads clean in every state its shown controls reach', (t)
   STEPS.forEach((s, i) => {
     const shown = shownRows(STEPS, i), ids = IDS.filter((id) => shown.has(id)), L0 = fullSetup(s.setup), start = learnView(L0);
     const seens = SEENS[s.id] ?? [[]]; let longest = ['', null];
-    for (const p of [...grid(L0.p, ids), ...randomStates(L0.p, ids, 60, i + 1)]) for (const rx of receivers(L0.rx, p)) for (const paused of shown.has('pause') ? [false, true] : [false]) for (const seen of seens) {
-      const v = learnView({ ...L0, p, rx, paused }, start, new Set(seen));
+    for (const p of [...grid(L0.p, ids), ...randomStates(L0.p, ids, 60, i + 1)]) for (const rx of receivers(L0.rx, p)) for (const paused of shown.has('pause') ? [false, true] : [false]) for (const stale of paused ? [false, true] : [false]) for (const seen of seens) {
+      const v = { ...learnView({ ...L0, p, rx, paused }, start, new Set(seen)), stale }; // stale as main.js passes it, for the paused Resume line
       for (const key of ['what', 'do', 'after']) cleanLearn(part(s[key], v), `${s.id}.${key} ${JSON.stringify({ p, rx, seen })}`);
       assert.ok(part(s.what, v).length + part(s.do, v).length <= 700, s.id);
       if (part(s.after, v).length > longest[0].length) longest = [part(s.after, v), { p, rx, seen }];

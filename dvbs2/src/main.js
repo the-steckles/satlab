@@ -10,7 +10,7 @@ import { startFromSearch, TABS } from './address.js';
 import { fullSetup, learnView, shownRows, STEPS } from './steps.js';
 
 const start = startFromSearch(location.search); // read before anything rewrites the address
-const suite = mountSuite('dvbs2', { jumps: [[['learnBox', 'lessonBox'], 'Lesson'], [['videoRow', 'decodedBox'], 'Video'], ['controlBox', 'Controls']], action: { id: 'ramp', label: 'Ramp' } });
+const suite = mountSuite('dvbs2', { jumps: [[['learnBox', 'lessonBox'], 'Lesson'], [['videoRow', 'decodedBox', 'srcCarrier'], 'Video'], ['controlBox', 'Controls']], action: { id: 'ramp', label: 'Ramp' } });
 const $ = (id) => document.getElementById(id);
 const FRAME_MS = 80, RAMP_DB_PER_S = 1.5, RAMP_TOP_DB = 12, RAMP_BOTTOM_DB = -25;
 // Learn and the Simulator each keep their own parameters, receiver, history, time, pause and block, so nothing done in one reaches the other.
@@ -120,14 +120,15 @@ function syncControls() {
 }
 
 const sourceCarrier = $('srcCarrier').getContext('2d'), sourceOverlay = $('srcOverlay').getContext('2d');
-const decode = createDecoder($('decoded'));
+// Each tab draws through its own decoder, and every Learn setup starts a new one, so a frozen picture never carries over.
+const decoders = { learn: createDecoder($('decoded')), sim: createDecoder($('decoded')) };
 
 function renderVideo() {
   const { p, rx, t } = st();
   drawSource(sourceCarrier, $('srcCarrier').width, $('srcCarrier').height, 'carrier', t);
   if (p.overlayOn) drawSource(sourceOverlay, $('srcOverlay').width, $('srcOverlay').height, 'overlay', t);
   else { sourceOverlay.fillStyle = '#0a0f14'; sourceOverlay.fillRect(0, 0, $('srcOverlay').width, $('srcOverlay').height); }
-  decode(videoState(rx, p), t);
+  decoders[S.tab === 'learn' ? 'learn' : 'sim'](videoState(rx, p), t);
 }
 
 // Learn shows the rows its steps have introduced.
@@ -280,11 +281,11 @@ function loop(now) {
 const lesson = mountLearn({
   steps: STEPS, text: suite.text,
   active: () => S.tab === 'learn',
-  apply: (setup) => { S.learn = fullSetup(setup); fresh = true; },
+  apply: (setup) => { S.learn = fullSetup(setup); fresh = true; decoders.learn = createDecoder($('decoded')); },
   snapshot: () => structuredClone(S.learn),
-  restore: (snap) => { S.learn = structuredClone(snap); fresh = true; }, // the snapshot is taken right after apply, so it is a settled setup
+  restore: (snap) => { S.learn = structuredClone(snap); fresh = true; decoders.learn = createDecoder($('decoded')); }, // the snapshot is taken right after apply, so it is a settled setup
   begin: (l) => { seen.clear(); shown = shownRows(STEPS, STEPS.indexOf(l)); learnStart = learnView(S.learn); render(); },
-  view: () => learnView(S.learn, learnStart, seen),
+  view: () => ({ ...learnView(S.learn, learnStart, seen), stale: !fresh }),
   openTab: show,
 });
 
