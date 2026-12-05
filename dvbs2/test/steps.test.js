@@ -89,6 +89,8 @@ const PASS = {
 const BRANCHES = {
   receive: [[{ p: { cnDb: 7.5 } }, { frames: 0.08 }, { p: { cnDb: 16 } }, { frames: 0.08 }], [{ p: { cnDb: 7.5 } }, { frames: 0.08 }, { p: { cnDb: 6.5 } }, { frames: 0.08 }]],
   fec: [[{ p: { cnDb: 6.5 } }, { frames: 0.08 }, { p: { cnDb: 7 } }, { frames: 0.08 }]],
+  // Back at −10 dB after the overlay took the receiver: still re-acquiring, so the note shows (review Important 1).
+  overlay: [[{ p: { ratioDb: -10 } }, { p: { ratioDb: 15 } }, { frames: 3.2 }, { p: { ratioDb: -10 } }, { frames: 0.24 }]],
   cliff: [[{ p: { ratioDb: 4 } }, { frames: 3 }], [{ p: { ratioDb: 4 } }, { frames: 3 }, { p: { ratioDb: -10 } }, { frames: 0.4 }]],
   level: [[{ p: { ratioDb: -2.5 } }, { p: { ratioDb: -3 } }]],
   harden: [[{ p: { modcod: 'QPSK 1/2' } }, { frames: 0.16 }, { p: { modcod: '8PSK 2/3' } }, { frames: 0.08 }]],
@@ -210,11 +212,26 @@ test('steps 2 to 7 quote the model', () => {
   assert.deepEqual([-8.5, -8, -7.5, -7].map(cliff), [['locked', '7.8', 1.2], ['degraded', '7.3', 0.7], ['degraded', '6.9', 0.3], ['fecFail', '6.4', -0.2]]);
   const lvl = (r) => { const p = ov(r), l = levels(p); return [t1(l.totalDb), t1(l.carrierDb), monitor(p, settle(p)).levelAlarm]; };
   assert.deepEqual([lvl(-6.5), lvl(-3), lvl(-2.5)], [['0.5', '−0.4', false], ['0.9', '−0.8', false], ['1.0', '−0.9', true]]);
-  assert.equal(-2.5 - -7, 4.5); assert.equal(settle(ov(-6.5)).state, 'fecFail');
+  // The 4.5 dB gap: the first slider level with the level alarm less the first with the carrier failing, from the model.
+  const grid = Array.from({ length: 91 }, (_, k) => -30 + k / 2), first = (f) => grid.find((r) => f(ov(r)));
+  const alarmAt = first((p) => monitor(p, settle(p)).levelAlarm), failAt = first((p) => settle(p).state === 'fecFail');
+  assert.deepEqual([alarmAt, failAt, alarmAt - failAt, t1(levels(ov(alarmAt)).totalDb)], [-2.5, -7, 4.5, '1.0']);
+  assert.equal(settle(ov(-6.5)).state, 'fecFail');
   const hard = (m) => diff1(levels(ov(-3, { modcod: m })).carrierEs, levels(ov(-3, { modcod: m })).need);
   assert.deepEqual([t1(levels(ov(-3)).carrierEs), hard('QPSK 1/2'), hard('QPSK 3/4')], ['2.7', 1.7, -1.3]);
   for (const m of Object.keys(MODCODS).filter((x) => x !== 'QPSK 1/2')) assert.ok(hard(m) < 0, m);
   assert.deepEqual([throughputMbps('QPSK 1/2', 1), throughputMbps('8PSK 2/3', 1)], [1, 2]); // data bits per symbol
+});
+test('step 4\'s What happened takes the Restart note while the receiver re-acquires at −10 dB, and the step still passes', () => {
+  const s = by('overlay'), v = moved(s, BRANCHES.overlay[0]), note = /Restart step and do the step again to see them\.$/;
+  assert.notEqual(v.rx.state, 'locked'); assert.equal(s.done(v, new Set()), true);
+  assert.match(part(s.after, v), note);
+  assert.doesNotMatch(part(s.after, moved(s, PASS.overlay)), note);
+  // Once the carrier is Locked again, the note goes.
+  assert.doesNotMatch(part(s.after, moved(s, [...BRANCHES.overlay[0], { frames: 4 }])), note);
+});
+test('step 2 names the Demodulator\'s frequency and phase recovery', () => {
+  assert.match(part(by('receive').what, arrive(by('receive'))), /The Demodulator finds frames by the PLHEADER, recovers frequency and phase, and draws the Received IQ plot/);
 });
 test('step 7 shows MODCOD and hides Link C/N', () => {
   const i = STEPS.indexOf(by('harden'));
@@ -227,7 +244,7 @@ test('the overlay slider is enabled wherever a step shows the slider', () => {
 // The 1280×800 fit, measured by the controller on 6b2f0cd with each step passed and the note trigger applied: named rows end at 709 px (steps 2, 3),
 // 741 (step 4), 735 or less (steps 6, 7). Step 6's history box reaches 960 px, but step 6 never names the box.
 // Step 5 hides the transmit row and both sent videos, which its text never names. With those three the Es/(N+I) over time box ended at 786 px,
-// 1 px past 785, so step 5 also hides the unnamed block note and the pink-uplink key line (whose Satellite block is hidden). Re-measure step 5.
+// 1 px past 785, so step 5 also hides the unnamed block note and the pink-uplink key line (whose Satellite block is hidden). Re-measured on 88f9999: 747 px.
 // Step 7 hides Link C/N, the spec's rule, so the MODCOD is the one way out.
 const HIDE = { cliff: ['chainTx', 'srcCarrier', 'srcOverlay', 'blockNote', 'key:overlayUp'], harden: ['cnDb'] };
 // What's happening plus Do at arrival, at most this many characters. The Learn panel has its own column at 1280 px, so text length moves no named row:

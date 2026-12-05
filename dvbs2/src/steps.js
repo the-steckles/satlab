@@ -121,7 +121,7 @@ export const STEPS = [
   {
     id: 'receive',
     title: 'The receive chain',
-    what: 'The bottom row of the Signal chain box, Receive site, undoes the top row. Dish + LNB receives the downlink. The Demodulator finds frames by the PLHEADER, locks the phase and draws the Received IQ plot, eight crosses for 8PSK. The FEC decoder corrects errors, Demux + auth picks the channel out of the transport stream, with auth for step 11, and the Video decoder rebuilds the picture. The bar under each block shows the block’s health. Link C/N, in the Simulation box, reads 16 dB, the Es/N0 from Link Budget. Needed to decode, in the Monitoring position box, reads 6.6 dB.',
+    what: 'The bottom row of the Signal chain box, Receive site, undoes the top row. Dish + LNB receives the downlink. The Demodulator finds frames by the PLHEADER, recovers frequency and phase, and draws the Received IQ plot, eight crosses for 8PSK. The FEC decoder corrects errors, Demux + auth picks the channel out of the transport stream, and the Video decoder rebuilds the picture. The bar under each block shows the block’s health. Link C/N, in the Simulation box, reads 16 dB, the Es/N0 from Link Budget. Needed to decode, in the Monitoring position box, reads 6.6 dB.',
     do: receiveDo,
     after: receiveAfter,
     setup: {},
@@ -147,7 +147,10 @@ export const STEPS = [
     title: 'A second signal on your frequency',
     what: 'Another uplink now sends a second DVB-S2 signal, the overlay, on your frequency, 15 dB below the carrier. The overlay’s own picture is in the Overlay video (sent) box, and the pink line into the Satellite block, in the Signal chain box, is the overlay’s uplink. The satellite relays both, because a transponder cannot tell one uplink from another. The new Simulator truth box shows what real equipment cannot, because the two signals sit on top of each other. There, the Es/(N+I) carrier row is Es/N0 with the overlay counted as noise, the C/(N+I) idea in Es terms, and reads 12.4 dB.',
     do: 'Raise Overlay relative to carrier, in the Simulation box, to −10 dB, and watch the dots in the Received IQ box.',
-    ...fixed(['ratioDb'], 'The Es/(N+I) carrier row reads 9.0 dB, 2.4 dB above the 6.6 dB needed, and the Receiver row reads Locked, with a clean picture. In the Received IQ box the dots spread into round clouds, as Interference’s modulated signal did: the overlay runs on the overlay’s own symbol clock, so the overlay lands between your symbols at a new size each time. A spectrum analyzer would show one carrier shape about 0.2 dB taller, so an overlay hides on an analyzer and shows on the IQ plot and in MER.', (v) => near(v.p.ratioDb, -10)),
+    ...fixed(['ratioDb'], 'The Es/(N+I) carrier row reads 9.0 dB, 2.4 dB above the 6.6 dB needed, and the Receiver row reads Locked, with a clean picture. In the Received IQ box the dots spread into round clouds, as Interference’s modulated signal did: the overlay runs on the overlay’s own symbol clock, so the overlay lands between your symbols at a new size each time. A spectrum analyzer would show one carrier shape about 0.2 dB taller, so an overlay hides on an analyzer and shows on the IQ plot and in MER.',
+      // The text says Locked, so the note shows until the carrier is Locked again, such as while re-acquiring after the overlay took the receiver.
+      (v) => near(v.p.ratioDb, -10) && v.rx.state === 'locked' && v.rx.source === 'carrier'),
+    done: (v) => near(v.p.ratioDb, -10),
     setup: O(-15),
     show: ['ratioDb', 'srcOverlay', 'key:overlayUp', 'esCarrier'],
     introduces: ['overlay', 'es-n-i'],
