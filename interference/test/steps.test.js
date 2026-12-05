@@ -30,15 +30,17 @@ function textOf(s, change) {
 // The 1280×800 fit (answer 3), measured in the browser with the step passed and each step's longest What happened shown (QA round 1, F1).
 // Each list hides site rows the step never names, so every named row ends above the fold. The lists are QA round 1's, per step,
 // plus site:es at steps 8 and 11 and site:margin at step 11 after the controller's re-measure (step 11 no longer quotes a margin).
+// The controller's 1280×800 re-measure of clarity round 1 adds the unnamed rows at steps 4, 12, 14, 16 and 17 (Receiver at 17).
 // Steps 11, 15 and 17 also hide the Simulated interference box, which no text there uses while the interference is off (clarity round 1, item 14).
 const HIDE = {
+  tone: ['site:receiver', 'site:es', 'site:margin', 'site:cnUp', 'site:cnDown', 'site:cim'],
   spread: ['site:cnUp', 'site:cnDown', 'site:cim', 'site:es'],
   beacon: ['site:cnUp', 'site:cnDown', 'site:cim', 'site:ci', 'site:es', 'site:margin', 'interfererBox'],
-  neighbour: ['site:cnUp', 'site:cnDown', 'site:cim', 'site:inCarrier'],
-  robbing: ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:floor'],
+  neighbour: ['site:cnUp', 'site:cnDown', 'site:cim', 'site:inCarrier', 'site:es'],
+  robbing: ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:floor', 'site:receiver', 'site:es', 'site:margin', 'site:cim', 'site:ci'],
   alc: ['interfererBox'],
-  alcrob: ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:floor'],
-  overdrive: ['site:beacon', 'site:opp', 'site:inCarrier', 'site:cnUp', 'site:cnDown', 'site:ci', 'site:es', 'interfererBox'],
+  alcrob: ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:floor', 'site:ci'],
+  overdrive: ['site:beacon', 'site:opp', 'site:inCarrier', 'site:cnUp', 'site:cnDown', 'site:ci', 'site:es', 'interfererBox', 'site:receiver'],
   respond: ['icDb', 'offsetMHz', 'iKind', 'iPath', 'rainDb', 'mispointDb', 'trimDb', 'alc', 'iboDb', 'cwNote', 'narrowMHz', 'wideMHz', 'interfererBox', 'conditionsBox', 'txBox',
     'site:beacon', 'site:opp', 'site:floor', 'site:inCarrier', 'site:cnUp', 'site:cnDown', 'site:cim'],
 };
@@ -265,7 +267,7 @@ test('steps 2 to 9 show the rows and carry the tags from the plan table', () => 
   const TABLE = [
     ['adds', ['interfererBox', 'icDb', 'site:ci'], ['interference', 'c-i'], ['c-n-i', 'test-tone', 'es-n0', 'link-margin']],
     ['cliff', [], [], ['lock-state', 'fec', 'link-margin']],
-    ['tone', ['offsetMHz', 'cwNote', 'waterfall', 'pause'], ['cw', 'waterfall'], ['test-tone', 'rbw', 'channel-power', 'spectrum']],
+    ['tone', ['offsetMHz', 'cwNote', 'waterfall', 'pause'], ['cw', 'waterfall'], ['test-tone', 'rbw', 'channel-power', 'spectrum'], HIDE.tone],
     ['frequency', ['site:other'], [], ['carrier', 'c-i']],
     ['rings', ['iqBox', 'iqNote'], ['iq', 'constellation'], ['symbol-rate', 'modcod', 'mer', 'es-n0']],
     ['cloud', ['iKind', 'narrowMHz'], ['modulated-interference'], ['cw', 'iq', 'occupied-bandwidth', 'noise']],
@@ -433,7 +435,7 @@ test('steps 10 to 19 quote the model', () => {
 // What's happening plus Do at arrival, at most this many characters: the lengths measured in the browser.
 // Step 15's grew by the QA round 1 rewording (F4), so the browser check re-measures step 15 at this length.
 // Steps 14 and 17 grew by clarity round 1 (items 7, 8 and 16), so the browser check re-measures them at these lengths.
-const FIT = { robbing: 636, alc: 362, alcrob: 237, overdrive: 301 };
+const FIT = { robbing: 565, alc: 362, alcrob: 237, overdrive: 301 };
 // Clarity round 1's wording, one phrase per pick.
 const WORDING = {
   sites: ['Positions count from the transponder’s centre, 12500 MHz on the axis.', 'and Beacon is the satellite’s steady line, outside the transponder.'],
@@ -448,8 +450,8 @@ const WORDING = {
   neighbour: ['The Noise floor beside carrier row reads +6.9 dB because the 10 MHz block reaches past both edges of your carrier, not because of rain.'],
   pol: ['The new On opposite pol row says how much stronger the block is on the opposite polarization than on yours. The row reads +15.0 dB now, and the Do shows why.'],
   robbing: ['The new note under the Site comparison table says how far the tube’s output sits below saturation, now 1.0 dB, and how much output the interference takes from each carrier, now 1.6 dB.',
-    'Part 1: raise Level relative to nominal carrier, in the Simulated interference box, to +10 dB, and watch the power bar. Part 2: press Satellite input, in the Spectrum box, to compare the input with Transponder output. Either order works.',
-    'so the tone takes 94% of the output, as the power bar shows.', 'so your carrier arrives at full level and loses power inside the tube.'],
+    'Part 1: raise Level relative to nominal carrier, in the Simulated interference box, to +10 dB. Part 2: press Satellite input, in the Spectrum box. Either order works.',
+    'so the tone takes 94% of the output, as the power bar shows.', 'so your carrier loses power inside the tube.'],
   alc: ['The C/N uplink row fell from 22.0 to 17.0 dB with the fade and stays at 17.0 dB, because ALC amplifies the uplink noise along with the carrier, so the ratio cannot recover.'],
   alcrob: ['because ALC holds the total input, tone included, so the tone still takes most of the output.'],
   overdrive: ['Lower Tube input backoff, in the Your carrier box, to −3 dB. 0 dB is saturation, so −3 dB drives the tube 3 dB past saturation.'],
