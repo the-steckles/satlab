@@ -28,10 +28,11 @@ function textOf(s, change) {
 }
 
 // The 1280×800 fit (answer 3), measured in the browser with the step passed and each step's longest What happened shown (QA round 1, F1).
-// Each list hides site rows the step never names, so every named row ends above the fold. The lists are QA round 1's, per step.
+// Each list hides site rows the step never names, so every named row ends above the fold. The lists are QA round 1's, per step,
+// plus site:es at steps 8 and 11 and site:margin at step 11 after the controller's re-measure (step 11 no longer quotes a margin).
 const HIDE = {
-  spread: ['site:cnUp', 'site:cnDown', 'site:cim'],
-  beacon: ['site:cnUp', 'site:cnDown', 'site:cim', 'site:ci'],
+  spread: ['site:cnUp', 'site:cnDown', 'site:cim', 'site:es'],
+  beacon: ['site:cnUp', 'site:cnDown', 'site:cim', 'site:ci', 'site:es', 'site:margin'],
   neighbour: ['site:cnUp', 'site:cnDown', 'site:cim', 'site:inCarrier'],
   robbing: ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:floor'],
   alcrob: ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:floor'],
@@ -135,7 +136,7 @@ const PINNED = {
   swept: ['8 s', '81%', '72%'],
   path: ['6.5 dB', '−3.7 dB'],
   // 6 dB and 0 dB are the slider values the Do asks for.
-  beacon: ['6 dB', '0 dB', '6.0 dB', '1.2 dB', '−0.4 dB', '2.0 dB', '2.7 dB'],
+  beacon: ['6 dB', '0 dB', '6.0 dB', '1.2 dB', '2.0 dB'],
   neighbour: ['9.0 dB', '−2.1 dB', '−2.0 dB', '9.0 to 17.0 dB', '2 dB', '0 dB', '6 dB', '3.6 dB'],
   pol: ['−6 MHz', '+8 MHz', '−5.1 dB', 'about 1', 'about 10 dB', 'about 0', 'about −14 dB', '+15.0 dB', '15 dB', '30 dB'],
   robbing: ['31%', '37%', '1%', '+10 dB', '−10.8 dB', '−4.2 dB', '83%', '94%', 'about 0 dB'],
@@ -448,6 +449,8 @@ test('steps with a hide list hide only rows their texts never name', () => {
     assert.deepEqual(s.hide, HIDE[id], id);
     for (const r of s.hide.filter((x) => x.startsWith('site:'))) {
       assert.ok(!names(t, r), `${id} names ${ROW_NAME[r]}`);
+      // A quoted margin is read on the Margin row, even when the row's name is not written.
+      if (r === 'site:margin') assert.doesNotMatch(t, /margin of|of margin/i, `${id} quotes a margin`);
       assert.ok(STEPS.slice(0, i).some((x) => x.show.includes(r)), `${id} hides ${r}, which no earlier step shows`);
     }
   }
