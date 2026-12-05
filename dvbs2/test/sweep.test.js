@@ -1,11 +1,13 @@
-// The one shared sweep over the states the page can reach. Later tasks add the Learn steps and the experiments.
+// The one shared sweep over the states the page can reach: the Learn steps, the experiments and the text experts see.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { part } from '../../lib/learn.js';
 import { learnerTextFaults } from '../../lib/learner-text.js';
 import { fullSetup, learnView, shownRows, STEPS } from '../src/steps.js';
 import { CHOICES, IDS, SLIDERS } from '../src/controls.js';
-import { createReceiver, DEFAULTS, settle } from '../src/model.js';
+import { createReceiver, DEFAULTS, levels, settle } from '../src/model.js';
+import { LESSONS, lessonParams, lessonRx, rampCaption } from '../src/lessons.js';
 import { alertLine, BLOCKS, blockNote, iqLabel, tracking } from '../src/readouts.js';
 import { diff1, run, stripNames, t1 } from '../pins.js';
 
@@ -122,13 +124,32 @@ test('every Learn part reads clean in every state its shown controls reach', (t)
   });
 });
 
-// Block notes are page notes, but today's carry "it", so they take clean until a later task rewrites them.
-test('the block notes, Tracking, IQ label and alert line read clean in every state the page reaches', () => {
-  for (const [id] of BLOCKS) clean(blockNote(id), id);
+// Every experiment, each control at each value and at random, over every receiver state met from the experiment's start.
+test('every experiment reads clean with each control at each value, in every receiver state reached', (t) => {
+  LESSONS.forEach((l, k) => {
+    const base = lessonParams(k), from = lessonRx(k); let longest = ['', null];
+    for (const p of [...grid(base, IDS, false), ...randomStates(base, IDS, 40, 100 + k)]) for (const rx of receivers(from, p)) {
+      const text = l.text({ p, l: levels(p), rx });
+      cleanLearn(text, `experiment ${k + 1} ${JSON.stringify({ p, rx })}`);
+      if (text.length > longest[0].length) longest = [text, { p, rx }];
+    }
+    t.diagnostic(`experiment ${k + 1} longest ${longest[0].length}: ${JSON.stringify(longest[1])}`); // the controller measures this state
+  });
+});
+
+// The block notes, ramp captions, alert lines, chain key and IQ labels follow the Learn rules too. The Tracking row is a one-word readout.
+test('the ramp captions, block notes, alert lines, chain key and IQ labels read clean in every state the page reaches', () => {
+  for (const [id] of BLOCKS) cleanLearn(blockNote(id), id);
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const key = [...html.match(/<div class="chainKey">(.*?)<\/div>/)[1].matchAll(/>([^<>]+)<\/span>/g)].map((x) => x[1]);
+  assert.equal(key.length, 5); for (const k of key) cleanLearn(k, k);
   for (const p of [...grid(DEFAULTS, IDS), ...randomStates(DEFAULTS, IDS, 200, 1)]) {
-    for (const rx of receivers(settle({ ...p, ratioDb: -25 }), p)) for (const merDb of [null, 10, 15.5]) {
-      const at = JSON.stringify({ p, rx, merDb });
-      clean(tracking(rx), at); clean(iqLabel(rx), at); clean(alertLine(p, rx, merDb, 16), at);
+    for (const rx of receivers(settle({ ...p, ratioDb: -25 }), p)) {
+      for (const source of ['carrier', 'overlay', null]) for (const authOn of [false, true]) cleanLearn(rampCaption({ ...rx, source }, authOn), JSON.stringify({ rx, source, authOn }));
+      for (const merDb of [null, 10, 15.5]) {
+        const at = JSON.stringify({ p, rx, merDb });
+        clean(tracking(rx), at); cleanLearn(iqLabel(rx), at); cleanLearn(alertLine(p, rx, merDb, 16), at);
+      }
     }
   }
 });

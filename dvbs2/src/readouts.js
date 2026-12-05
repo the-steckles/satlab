@@ -3,25 +3,25 @@ import { isDecoding, isTracking, levels, monitor, videoState } from './model.js'
 
 export const num = (v, unit = 'dB') => (Number.isFinite(v) ? `${v.toFixed(1).replace('-', '−')} ${unit}` : '–');
 
-// [id, zone, name, note] for each block of the signal chain.
+// [id, zone, name, note] for each block of the signal chain. Each note is a whole sentence that names the block.
 export const BLOCKS = [
-  ['source', 'tx', 'Video source', 'The program picture. Here it is a locally drawn test pattern.'],
-  ['encoder', 'tx', 'Video encoder', 'Compresses the video, for example with H.264 or HEVC. Compression is why small errors can damage large areas of the picture.'],
-  ['mux', 'tx', 'Transport stream', 'Combines video, audio and service information into a stream of packets, including the IDs a receiver uses to find a service.'],
-  ['fec', 'tx', 'BCH + LDPC', 'Adds structured redundancy. The code rate, such as 2/3, is the fraction of bits that are real data.'],
-  ['mapper', 'tx', 'Symbol mapper', 'Groups bits into symbols and places each one on the constellation. More points carry more data but need a cleaner signal.'],
-  ['framing', 'tx', 'PL framing', 'Adds a physical-layer header (PLHEADER) that helps receivers find each frame and learn its MODCOD.'],
-  ['shaping', 'tx', 'Pulse shaping', 'A root-raised-cosine filter limits the occupied bandwidth without making symbols interfere with one another.'],
-  ['hpa', 'tx', 'Upconvert + HPA', 'Moves the signal to the uplink frequency and amplifies it for the antenna.'],
-  ['sat', 'space', 'Satellite', 'A bent-pipe transponder amplifies everything in its band and shifts it to the downlink. It cannot tell one uplink from another.'],
-  ['lnb', 'rx', 'Dish + LNB', 'Collects the downlink, amplifies it and converts it to L-band.'],
-  ['demod', 'rx', 'Demodulator', 'Finds frames, recovers the carrier’s frequency and phase, and turns the waveform back into symbols. This is the IQ plot.'],
-  ['decoder', 'rx', 'FEC decoder', 'Corrects symbol errors. It works almost perfectly above threshold and fails abruptly below it.'],
-  ['demux', 'rx', 'Demux + auth', 'Selects the service from the transport stream. If enabled, it also checks that content is authentic.'],
-  ['display', 'rx', 'Video decoder', 'Rebuilds the picture. Lost data shows up as blocks, freezes or a blank screen.'],
+  ['source', 'tx', 'Video source', 'The Video source is the programme picture, here a test pattern drawn locally in the page.'],
+  ['encoder', 'tx', 'Video encoder', 'The Video encoder compresses the video, for example with H.264 or HEVC. Compression is why a small error can damage a large area of the picture.'],
+  ['mux', 'tx', 'Transport stream', 'The Transport stream combines video, audio and service information into a stream of packets, including the IDs a receiver uses to find a service.'],
+  ['fec', 'tx', 'BCH + LDPC', 'BCH + LDPC adds structured redundancy, so the receiver can correct errors. The code rate, such as 2/3, is the fraction of bits that are real data.'],
+  ['mapper', 'tx', 'Symbol mapper', 'The Symbol mapper groups bits into symbols and places each symbol on the constellation. More points carry more data but need a cleaner signal.'],
+  ['framing', 'tx', 'PL framing', 'PL framing adds a physical-layer header, the PLHEADER, which helps a receiver find each frame and learn the frame’s MODCOD.'],
+  ['shaping', 'tx', 'Pulse shaping', 'Pulse shaping is a root-raised-cosine filter, which limits the occupied bandwidth without making symbols interfere with one another.'],
+  ['hpa', 'tx', 'Upconvert + HPA', 'Upconvert + HPA moves the signal to the uplink frequency and amplifies the signal for the antenna.'],
+  ['sat', 'space', 'Satellite', 'The Satellite is a bent-pipe transponder, which amplifies everything in the transponder’s band and shifts the band to the downlink. A transponder cannot tell one uplink from another.'],
+  ['lnb', 'rx', 'Dish + LNB', 'Dish + LNB collects the downlink, amplifies the downlink signal and converts the signal to L-band.'],
+  ['demod', 'rx', 'Demodulator', 'The Demodulator finds frames, recovers the carrier’s frequency and phase, and turns the waveform back into symbols, which the Received IQ plot shows.'],
+  ['decoder', 'rx', 'FEC decoder', 'The FEC decoder corrects symbol errors. FEC works almost perfectly above threshold and fails abruptly below threshold.'],
+  ['demux', 'rx', 'Demux + auth', 'Demux + auth selects the service from the transport stream. With Content authentication ticked, Demux + auth also checks that the content is authentic.'],
+  ['display', 'rx', 'Video decoder', 'The Video decoder rebuilds the picture. Lost data shows up as blocks, freezes or a blank screen.'],
 ];
 
-export const blockNote = (id) => { const [, , name, note] = BLOCKS.find((b) => b[0] === id); return `${name}: ${note}`; };
+export const blockNote = (id) => BLOCKS.find((b) => b[0] === id)[3];
 
 export function blockHealth(id, zone, rx, p) {
   const { state, source } = rx, onOverlay = source === 'overlay';
@@ -37,14 +37,15 @@ export function blockHealth(id, zone, rx, p) {
 // Before FEC locks, a real receiver cannot tell whose signal it is tracking.
 export const tracking = (rx) => (!isTracking(rx) ? 'None' : !isDecoding(rx) ? 'Unknown signal' : rx.source === 'overlay' ? 'Unexpected service' : 'Expected service');
 
-export const iqLabel = (rx) => (isTracking(rx) ? `tracking: ${tracking(rx).toLowerCase()}` : 'no phase lock');
+const IQ_LABELS = { 'Expected service': 'Tracking the expected service', 'Unexpected service': 'Tracking an unexpected service', 'Unknown signal': 'Tracking an unknown signal' };
+export const iqLabel = (rx) => (isTracking(rx) ? IQ_LABELS[tracking(rx)] : 'No phase lock');
 
 export function alertLine(p, rx, merDb, merBase) {
   const l = levels(p), m = monitor(p, rx, merDb, merBase);
-  const quietOutage = l.totalDb < 1 ? ` Total level moved only +${l.totalDb.toFixed(1)} dB, so a level alarm alone would miss this.` : '';
-  return m.idAlarm ? 'Alarm: the received service does not match. Escalate to the satellite operator.'
-    : m.serviceAlarm ? `Alarm: service is down, with no decoded stream.${quietOutage}`
-    : m.merAlarm ? `Warning: MER is more than 3 dB below normal.${quietOutage}`
-    : m.levelAlarm ? 'Warning: total level in the channel is above its normal value.'
-    : m.lowMargin ? 'Warning: under 1 dB of margin.' : 'Normal.';
+  const quietOutage = l.totalDb < 1 ? ` The total level moved only +${l.totalDb.toFixed(1)} dB, so a level alarm alone would miss this.` : '';
+  return m.idAlarm ? 'Alarm: the decoded service identity does not match the expected channel. Escalate to the satellite operator.'
+    : m.serviceAlarm ? `Alarm: the service is down, with no decoded stream.${quietOutage}`
+    : m.merAlarm ? `Warning: MER is more than 3 dB below the normal MER.${quietOutage}`
+    : m.levelAlarm ? 'Warning: the total level in the channel is above the normal level.'
+    : m.lowMargin ? 'Warning: the margin is under 1 dB.' : 'Normal: no alarm.';
 }

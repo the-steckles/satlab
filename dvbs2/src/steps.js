@@ -52,7 +52,7 @@ export function fixed(own, text, done, { cn = false } = {}) {
 }
 
 // The margin as the screen shows it: Es/(N+I) carrier less Needed to decode, each to one decimal.
-const diff1 = (a, b) => Number((Number(a.toFixed(1)) - Number(b.toFixed(1))).toFixed(1));
+export const diff1 = (a, b) => Number((Number(a.toFixed(1)) - Number(b.toFixed(1))).toFixed(1));
 const margin = (v) => num(diff1(v.l.carrierEs, v.l.need));
 const STATE = (v) => STATES[v.rx.state];
 const OVERLAY = 'Overlay relative to carrier, in the Simulation box,';
@@ -108,7 +108,7 @@ function hardenAfter(v) {
 const onOverlay = (v) => v.rx.source === 'overlay' && isTracking(v.rx);
 // Another MODCOD moves the levels at which the overlay decodes or takes the receiver, so steps 8 and 9 pin the setup's MODCOD.
 const SETUP_MODCOD = '8PSK 2/3';
-const modcodLine = (v) => `MODCOD now reads ${v.p.modcod}. Set MODCOD, in the Simulation box, back to 8PSK 2/3, the setup’s MODCOD.`;
+const modcodLine = (v) => `MODCOD now reads ${v.p.modcod}. Set MODCOD, in the Simulation box, back to ${SETUP_MODCOD}, the setup’s MODCOD.`;
 const leftLine = (v, what, r, again) => `The receiver no longer ${what}, and the Receiver row, in the Decoded video box, now reads ${STATE(v)}. ${r} ${OVERLAY} to ${again}, or press Restart step.`;
 
 // Step 8: the search is told as what the model always does, because a learner can reach the overlay by other paths.
@@ -120,7 +120,7 @@ function lostAfter(v) {
   const fell = v.l.carrierEs < DEMOD_HOLD_DB ? `The Es/(N+I) carrier row now reads ${num(v.l.carrierEs)}, under the −3.0 dB the PLHEADER needs, so the demodulator lost the carrier’s frame headers and phase.`
     : 'Under the −3.0 dB the PLHEADER needs, as at +3 dB, where the Es/(N+I) carrier row reads −3.1 dB, a demodulator loses the carrier’s frame headers and phase.';
   const end = isDecoding(v.rx) ? 'Until FEC decoded, the Tracking row read Unknown signal. FEC now decodes the overlay, which step 9 explains.' : 'The Tracking row reads Unknown signal: nothing tells whose signal the receiver follows until FEC decodes.';
-  return `${fell} The Receiver row then reads Lost, and the dots in the Received IQ box smear into one large ring, with no phase lock, unlike the small ring a tone draws round each point. Then come Searching, Frame sync on the strongest headers, the overlay’s, Carrier lock at about 2.2 s, and the FEC decoder’s verdict at about 2.6 s. ${end}`;
+  return `${fell} The Receiver row then reads Lost, and the dots in the Received IQ box smear into one large ring, without a phase lock, unlike the small ring a tone draws round each point. Then come Searching, Frame sync on the strongest headers, the overlay’s, Carrier lock at about 2.2 s, and the FEC decoder’s verdict at about 2.6 s. ${end}`;
 }
 
 // Step 9 reads the overlay live, because the step passes anywhere from +7.5 dB. Marginal and FEC lock turn only the Demodulator's bar pink.
@@ -162,10 +162,11 @@ function holdAfter(v) {
   return `At ${dbAt(r)} the Es/(N+I) overlay row read ${num(l.overlayEs)} and the Es/(N+I) carrier row read ${num(l.carrierEs)}, so the carrier was stronger, yet the demodulator kept the overlay. In this model, keeping lock takes −3.0 dB and acquiring a signal takes −1.5 dB, the dotted line on the Es/(N+I) over time plot. That gap is hysteresis. ${release} A receiver switched on at −2 dB would have taken the carrier at once. FEC has no such memory, because FEC decodes each frame separately.`;
 }
 
-const authDone = (v) => v.p.authOn && v.video.mode === 'blocked' && cn16(v);
+const authDone = (v) => v.p.authOn && v.video.mode === 'blocked' && v.p.modcod === SETUP_MODCOD && cn16(v);
 const authFixed = fixed(['authOn'], 'The Content signature row, in the Monitoring position box, reads FAILED, and the Decoded video box shows BLOCKED: NOT AUTHENTIC, so viewers never see the injected picture. The Signal being tracked row, in the Simulator truth box, still reads Overlay: the receiver still decodes the overlay, and viewers still have no programme. Content authentication protects the content, not the link. DVB-S2 does not authenticate content by itself. Restoring the service needs the other uplink to stop.', authDone, { cn: true });
 function authDo(v) {
   if (!cn16(v)) return cnLine(v);
+  if (v.p.modcod !== SETUP_MODCOD) return modcodLine(v);
   if (v.m.authResult === 'verified') return `Content signature reads verified, because the overlay was lowered and the receiver decodes the carrier again. Raise ${OVERLAY} back to +10 dB, or press Restart step.`;
   // A ticked box shows nothing to block until the receiver decodes the overlay again.
   if (v.rx.source !== 'overlay' || !isDecoding(v.rx)) return `The Receiver row, in the Decoded video box, reads ${STATE(v)}, and the receiver no longer decodes the overlay. Raise ${OVERLAY} back to +10 dB, or press Restart step.`;

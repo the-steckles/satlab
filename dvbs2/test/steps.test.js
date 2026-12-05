@@ -484,6 +484,13 @@ test('steps 8 and 12 ask for the setup\'s MODCOD back, and step 8 does not pass 
   const r = by('restore'), w = moved(r, LIVE_DO.restore[2]);
   assert.equal(r.done(w, new Set()), false); assert.match(part(r.do, w), /^MODCOD now reads 32APSK 3\/4\./);
 });
+test('step 11 asks for the setup\'s MODCOD back, and does not pass on another MODCOD', () => {
+  const s = by('auth'), w = moved(s, [{ p: { modcod: '32APSK 3/4' } }, { frames: 1 }, { p: { authOn: true } }]);
+  assert.equal(w.p.ratioDb, 10); assert.notEqual(w.video.mode, 'blocked'); // 32APSK 3/4 does not decode the overlay at +10 dB, so nothing is blocked
+  assert.equal(s.done(w, new Set()), false); assert.match(part(s.do, w), /^MODCOD now reads 32APSK 3\/4\. Set MODCOD, .* back to 8PSK 2\/3/);
+  const q = moved(s, [{ p: { modcod: 'QPSK 1/2', authOn: true } }]); // QPSK 1/2 still blocks the overlay, but the step's readings are for 8PSK 2/3
+  assert.equal(q.video.mode, 'blocked'); assert.equal(s.done(q, new Set()), false);
+});
 test('step 8 quotes Carrier lock and the FEC verdict at the model\'s times', () => {
   assert.match(part(by('lost').after, moved(by('lost'), PASS.lost)), /Carrier lock at about 2\.2 s, and the FEC decoder’s verdict at about 2\.6 s/);
 });
