@@ -59,6 +59,11 @@ function clean(t, at, zeroMargin = true) {
   assert.doesNotMatch(t, /NaN|undefined|Infinity|–/, at);
   if (zeroMargin) assert.doesNotMatch(t, /margin[^.]{0,40}(?<![\d.])[−-]?0\.0 dB|(?<![\d.])[−-]?0\.0 dB of margin/i, `${at}: ${t}`);
 }
+// Learn steps and experiments also repeat the noun instead of "it" or "its", and locate by box, never "on the left" or "on the right". Tickets keep clean.
+function cleanLearn(t, at) {
+  clean(t, at);
+  assert.doesNotMatch(t, /\b(it|its)\b|on the (left|right)/i, `${at}: ${t}`);
+}
 
 test('the sweep helpers cover what they promise', () => {
   assert.deepEqual(values('iboDb'), [-12, 15, 6, -3, -2.5, 0, 3]);
@@ -79,6 +84,9 @@ test('the sweep helpers cover what they promise', () => {
   assert.throws(() => clean('So the margin is −0.0 dB.', 'sample'));
   assert.throws(() => clean('It has 0.0 dB of margin.', 'sample'));
   clean('So the margin is −0.0 dB.', 'sample', false);
+  cleanLearn('The Margin row, in the Site comparison box, reads 6.5 dB.', 'sample');
+  for (const t of ['It reads 6.5 dB.', 'The carrier and its margin.', 'The box on the left.', 'The box On the Right.']) assert.throws(() => cleanLearn(t, 'sample'), t);
+  clean('It reads 6.5 dB.', 'sample');
 });
 
 test('the Sandbox text and the site table read clean in every state the Sandbox reaches', () => {
@@ -103,7 +111,7 @@ test('every Learn part reads clean in every state its shown controls reach', () 
     const seens = s.id === 'beacon' ? [[], ['rain'], ['point'], ['rain', 'point']] : [[]];
     for (const p of ps) for (const x of extras) for (const seen of seens) {
       const v = learnView({ ...fullSetup(s.setup), ...x, p }, start, new Set(seen));
-      for (const key of ['what', 'do', 'after']) clean(part(s[key], v), `${s.id}.${key} ${JSON.stringify({ ...x, p, seen })}`);
+      for (const key of ['what', 'do', 'after']) cleanLearn(part(s[key], v), `${s.id}.${key} ${JSON.stringify({ ...x, p, seen })}`);
     }
   });
 });

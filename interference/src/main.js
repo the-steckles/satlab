@@ -339,6 +339,7 @@ function loop(now) {
     if (L.p.interferer.on && L.p.interferer.kind === 'swept') {
       renderSites(r);
       if (S.tab === 'sandbox') renderLesson(r);
+      if (S.tab === 'learn') { lesson.render(); lesson.check(seen); }
     }
     renderIq(r);
     drawFrame(true);

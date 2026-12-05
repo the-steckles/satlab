@@ -253,6 +253,10 @@ test('render marks rows before drawing and checks last, and the setup hook never
   for (const call of ['renderSites(', 'renderPower(', 'renderIq(', 'drawFrame(', 'lesson.render()']) assert.ok(body.lastIndexOf(call) < check, call);
   assert.doesNotMatch(main.match(/\bapply: (.*)/)[1], /render|draw/); assert.match(main.match(/\bbegin: (.*)/)[1], /seen\.clear\(\)/);
 });
+test('while Learn shows a swept interferer, each frame renders the step and checks the step', () => {
+  const body = main.match(/\nfunction loop\(now\) \{([\s\S]*?)\n\}/)[1], swept = body.match(/if \([^)]*kind === 'swept'\) \{([\s\S]*?)\n {4}\}/)[1];
+  assert.match(swept, /if \(S\.tab === 'learn'\) \{ lesson\.render\(\); lesson\.check\(seen\); \}/);
+});
 test('Learn and the tool tabs keep separate state', () => {
   assert.match(main, /const st = \(\) => \(S\.tab === 'learn' \? S\.learn : S\.tool\)/);
   assert.doesNotMatch(main, /S\.(params|view|pol|paused|t|mode|iqSite)\b/); // all through st()
