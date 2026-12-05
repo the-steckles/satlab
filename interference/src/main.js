@@ -232,6 +232,7 @@ const toolState = (set, view) => {
 function applyLesson(i) {
   S.lesson = i;
   writeLesson(i, { tab: 'experiments' });
+  S.tool.iqSite = 'A'; // Experiment 7 asks the learner to switch to Site B.
   toolState(lessonParams(i), LESSONS[i].view);
 }
 

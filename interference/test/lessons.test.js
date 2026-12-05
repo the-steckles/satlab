@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LESSONS, lessonParams as setOf } from '../src/lessons.js';
-import { CASES, DEFAULTS, evaluate, lockShare, spectrum, usableShare } from '../src/model.js';
+import { ALC_RANGE_DB, CASES, DEFAULTS, evaluate, lockShare, spectrum, SYSTEM_TEMP_K, usableShare } from '../src/model.js';
 import { I, mergeState } from '../src/steps.js';
 import { stripNames, t1 } from '../pins.js';
 
@@ -52,7 +52,7 @@ test('every experiment carries at least the plan table\'s tags', () => {
 
 // Every number string each experiment states at the start. Model values are checked below.
 const PINS = [
-  ['36 MHz', '16.7 dB', '10.2 dB', '6.5 dB', '150 K'],
+  ['36 MHz', '16.7 dB', '10.2 dB', '6.5 dB', `${SYSTEM_TEMP_K} K`],
   ['−20 dB', '20.0 dB', '15.0 dB', '4.8 dB'],
   ['−11 dB', '−0.3 dB'],
   ['+8 MHz', '6.1 dB', '−3.8 dB'],
@@ -64,7 +64,7 @@ const PINS = [
   ['49%', '2%', '+3 dB'],
   ['83%', '94%', '−10.8 dB', '−4.2 dB'],
   ['+5 dB', '−4.2 dB', '5.0 dB', '14.7 to 23.0 dB', '3.5 dB', '1.3 dB', '+20 dB'],
-  ['8 dB', '+7.4 dB', '−0.5 dB', '12.5 dB', '14.0 dB', '±15 dB'],
+  ['8 dB', '+7.4 dB', '−0.5 dB', '12.5 dB', '14.0 dB', `±${ALC_RANGE_DB} dB`],
   ['10 dB', '−10.0 dB', '+1.4 dB', '−4.6 dB', '0 dB'],
   ['−5.1 dB', '+15.0 dB'],
   ['2 dB', '9.0 dB', '−2.1 dB', '−2.0 dB', '6 dB'],
@@ -158,9 +158,37 @@ test('every Try answer holds in the model', () => {
 
 test('experiment 17 reads the live view once the learner moves or hardens', () => {
   assert.match(rendered(16, { carrierMHz: 0 }), /Your carrier now reads Locked, 6\.1 dB, at about 15\.0 Mbit\/s\./);
-  assert.match(rendered(16, { modcod: 'QPSK 3/4' }), /Your carrier now reads Locked, 2\.4 dB, at about 7\.5 Mbit\/s, with the tone still on your carrier\./);
+  assert.match(rendered(16, { modcod: 'QPSK 3/4' }), /Your carrier now reads Locked, 2\.4 dB, at about 7\.5 Mbit\/s, with the interference still on your carrier\./);
   assert.match(rendered(16, { carrierMHz: 8 }), /The Other carrier row reads Demod locked, FEC failing, so this change hurts another station\./);
-  assert.match(rendered(16), / Site A reads Demod locked, FEC failing\. Move Position in transponder/);
+  assert.match(rendered(16), / The Receiver row reads Demod locked, FEC failing\. Move Position in transponder, in the Your carrier box, off the interference,/);
+});
+// The live lines read any Type of interference, so they never call a block or a wideband signal a tone.
+test('experiment 17\'s live line names the interference, whatever the Type', () => {
+  assert.match(rendered(16, I({ kind: 'barrage' })), /Your carrier now reads Locked, 2\.8 dB, at about 15\.0 Mbit\/s, with the interference still on your carrier\./);
+  assert.match(rendered(16, I({ kind: 'narrow' })), /The Receiver row reads [^.]*\. Move Position in transponder, in the Your carrier box, off the interference,/);
+  for (const kind of ['barrage', 'narrow', 'partial', 'swept']) assert.doesNotMatch(rendered(16, I({ kind })), /off the tone|tone still/, kind);
+});
+// Experiment 6 describes the start, so the description holds with any Type, any Level or the interference off.
+test('experiment 6 describes the swept tone at the start, and the live shares follow the screen', () => {
+  for (const change of [{}, I({ kind: 'cw' }), I({ icDb: -30 }), { interferer: { on: false } }]) {
+    const t = rendered(5, change);
+    assert.match(t, /^At the start, a swept tone as strong as your carrier /, JSON.stringify(change));
+    for (const s of t.split('. ').filter((x) => /as strong as your carrier|diagonal track/.test(x))) assert.match(s, /^At the start/, s);
+  }
+  assert.match(rendered(5, { interferer: { on: false } }), /above threshold 100% of the time[^]*usable about 100% of the time/);
+});
+test('experiments 11 to 13 frame each quoted reading as the start', () => {
+  assert.match(rendered(10), /At the start the Carrier change row, in the Site comparison box, read −10\.8 dB at both sites, and the Margin row −4\.2 dB\./);
+  assert.match(rendered(11), /At the start, pulling the tube out of overdrive raised C\/IM from 14\.7 to 23\.0 dB, so the Margin row read 3\.5 dB instead of 1\.3 dB in fixed gain\./);
+  assert.match(rendered(12), /So at the start the Carrier change row, in the Site comparison box, read only −0\.5 dB/);
+});
+// Rain and mispointing both lift or lower two rows, but only the Noise floor beside carrier row is read outside the carrier.
+test('experiment 14\'s Try has exactly one answer, and experiment 15 does not give away its answer', () => {
+  const rows = (c) => evaluate(at(13, c)).sites.A, rain = rows({}), point = rows({ rainDb: 0, mispointDb: 10 });
+  const flips = [['floor', 'floorDeltaDb'], ['inCarrier', 'inCarrierDeltaDb'], ['carrier', 'carrierDeltaDb'], ['beacon', 'beaconDeltaDb']].filter(([, k]) => rain[k] > 0.05 && point[k] < -0.05).map(([r]) => r);
+  assert.deepEqual(flips, ['floor', 'inCarrier']);
+  assert.match(rendered(13), /Antenna mispointing loss, also in the Site A conditions box, to 10 dB\. Which row, read outside your carrier, rises with rain but falls with mispointing\?$/);
+  assert.doesNotMatch(rendered(14), /one site|that site|Site A only/);
 });
 
 test('every ticket is tagged and keeps the text', () => {

@@ -17,7 +17,7 @@ const BEACON_DB = 10; // Illustrative display height of the beacon line.
 const ASI_DB_PER_POINTING_DB = 3, ASI_MAX_RISE_DB = 20;
 const ALC_RANGE_DB = 15, UPLINK_CN_DB = 22, DOWNLINK_CN_AT_SAT_DB = 25, SYSTEM_TEMP_K = 150, RAIN_TEMP_K = 275;
 
-export { carrierToImDb, MODCODS, twtaOutput };
+export { ALC_RANGE_DB, carrierToImDb, MODCODS, SYSTEM_TEMP_K, twtaOutput };
 
 export const DEFAULTS = {
   carrierMHz: -8, rsMHz: RS_MHZ, neighborOn: true, neighborMHz: 8, neighborRsMHz: RS_MHZ, neighborTrimDb: 0, neighborModcod: '16APSK 3/4',

@@ -257,6 +257,11 @@ test('while Learn shows a swept interferer, each frame renders the step and chec
   const body = main.match(/\nfunction loop\(now\) \{([\s\S]*?)\n\}/)[1], swept = body.match(/if \([^)]*kind === 'swept'\) \{([\s\S]*?)\n {4}\}/)[1];
   assert.match(swept, /if \(S\.tab === 'learn'\) \{ lesson\.render\(\); lesson\.check\(seen\); \}/);
 });
+test('each experiment opens the IQ plot on Site A, while Diagnose and Sandbox keep the learner\'s Site', () => {
+  const body = (name) => main.match(new RegExp(`\\n(?:function ${name}\\(|const ${name} = )[\\s\\S]*?\\n\\}`))[0];
+  assert.match(body('applyLesson'), /S\.tool\.iqSite = 'A';[\s\S]*toolState\(/);
+  assert.match(body('toolState'), /iqSite: S\.tool\.iqSite/); assert.doesNotMatch(body('applyCase'), /iqSite/); assert.doesNotMatch(main.match(/const applySandbox = .*/)[0], /iqSite/);
+});
 test('Learn and the tool tabs keep separate state', () => {
   assert.match(main, /const st = \(\) => \(S\.tab === 'learn' \? S\.learn : S\.tool\)/);
   assert.doesNotMatch(main, /S\.(params|view|pol|paused|t|mode|iqSite)\b/); // all through st()
