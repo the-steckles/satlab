@@ -135,7 +135,7 @@ test('steps 2 and 3 quote the model', () => {
   assert.equal(marginText(icAt('cliff', -11).margin), '−0.3 dB');
 });
 test('step 4 quotes the trace and the density sum from the model', () => {
-  const bin = (s, mhz) => Math.round(s.db[Math.round(((mhz - s.lowMHz) / (s.highMHz - s.lowMHz)) * (s.db.length - 1))]) + 0; // + 0 turns −0 into 0
+  const bin = (s, mhz) => Math.round(+s.db[Math.round(((mhz - s.lowMHz) / (s.highMHz - s.lowMHz)) * (s.db.length - 1))].toFixed(1)) + 0; // + 0 turns −0 into 0
   const at = (l) => spectrum(mergeState(fullSetup(by('tone').setup), { p: I({ icDb: l }) }).p, 'A', 0);
   assert.equal(bin(at(-10), 0), 7); assert.equal(bin(at(-17), 0), 0); assert.equal(bin(at(-17), -8), 0);
   assert.equal(by('tone').setup.p.interferer.icDb, -10); // a tenth of the carrier's power
@@ -185,6 +185,17 @@ test('step 5 reads the live view in each of the four places the tone can be', ()
   assert.match(after({ offsetMHz: 8 }), /Your carrier reads Locked, 6\.1 dB, and the Other carrier row reads Demod locked, FEC failing, −3\.8 dB\./);
   assert.match(after({ offsetMHz: 0 }), /^No interference lands on either carrier/);
   assert.match(after({ offsetMHz: 0, icDb: 10 }), /^Every carrier fell, though no interference lands on either carrier.*step 14 explains/);
+  // On the other carrier, a tone strong enough to rob: your carrier falls below the 6.1 dB the tone leaves at the setup's Level.
+  const robbed = /The tone lands only on the other carrier, yet your carrier fell below 6\.1 dB too, because a tone this strong takes the satellite’s power from every carrier, which step 14 explains\./;
+  assert.match(after({ offsetMHz: 8, icDb: 10 }), /^Your carrier reads Demod locked, FEC failing, −4\.2 dB, and the Other carrier row reads Lost, −25\.2 dB\./);
+  assert.match(after({ offsetMHz: 8, icDb: 0 }), /^Your carrier reads Locked, 4\.7 dB, and the Other carrier row reads Demod locked, FEC failing, −11\.1 dB\./);
+  assert.match(after({ offsetMHz: 8, icDb: 6 }), /^Your carrier reads Marginal, 0\.2 dB,/);
+  for (const l of [-6, 0, 6, 10]) { assert.match(after({ offsetMHz: 8, icDb: l }), robbed, l); assert.doesNotMatch(after({ offsetMHz: 8, icDb: l }), /either carrier|hurts only/, l); }
+  for (const l of [-7, -6.5]) assert.match(after({ offsetMHz: 8, icDb: l }), /A tone hurts only the carrier the tone lands on\./, l);
+  assert.match(after({ offsetMHz: 8, icDb: -15 }), /^The tone lands on the other carrier, but the Other carrier row still reads Locked, 2\.5 dB\./);
+  const at = (l) => siteA('frequency', { p: I({ offsetMHz: 8, icDb: l }) });
+  assert.deepEqual([[10, 'margin'], [10, 'neighborMargin'], [0, 'margin'], [0, 'neighborMargin'], [6, 'margin'], [-15, 'neighborMargin']].map(([l, k]) => marginText(at(l)[k])), ['−4.2 dB', '−25.2 dB', '4.7 dB', '−11.1 dB', '0.2 dB', '2.5 dB']);
+  assert.deepEqual([at(-7).margin.toFixed(1), at(-6.5).margin.toFixed(1), at(-6).margin.toFixed(1)], ['6.1', '6.1', '6.0']);
 });
 test('step 7 and later guard a Type the setup did not choose', () => {
   for (const k of ['swept', 'partial', 'barrage']) assert.equal(part(by('cloud').after, moved(by('cloud'), { p: I({ kind: k }) })), `Type now reads ${KIND_NAMES[k]}. Set Type back to Narrowband (modulated) to compare the cloud with the rings.`);

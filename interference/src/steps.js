@@ -60,12 +60,19 @@ function cliffAfter(v) {
   return `The Receiver row for Site A now reads ${v.A.state}, with a margin of ${marginText(v.A.margin)}. Only 4 dB more interference took the margin from 2.5 dB to below zero, and Marginal held only from −12.5 to −11.5 dB. Error correction works almost perfectly until the margin is gone, then fails abruptly. So trend Es/N0: a falling Es/N0 warns before service drops. From +2 dB the Receiver row reads Lost, the C-band site’s word for a receiver that no longer finds the carrier.`;
 }
 
-// Where the tone lands: on your carrier, on the other carrier, on neither, or so strong that the tone robs both.
+// Where the tone lands: on your carrier, on the other carrier (within 2.5 MHz, where a tone still lands in part), or on neither.
+// A strong tone also robs power from every carrier, wherever the tone lands.
 function frequencyAfter(v) {
-  const A = v.A, onYours = Number.isFinite(A.iDb);
+  const A = v.A, onYours = Number.isFinite(A.iDb), onOther = Math.abs(v.p.interferer.offsetMHz - v.p.neighborMHz) <= 2.5;
   if (onYours) return `The C/I row reads ${num(A.iDb)}, so the tone still lands on your carrier. Drag Center onto the other carrier, at +8 MHz.`;
+  if (onOther) {
+    if (A.neighborMargin >= 0) return `The tone lands on the other carrier, but the Other carrier row still reads ${A.neighborState}, ${marginText(A.neighborMargin)}. Raise the Level to see the other carrier fail.`;
+    const reads = `Your carrier reads ${A.state}, ${marginText(A.margin)}, and the Other carrier row reads ${A.neighborState}, ${marginText(A.neighborMargin)}.`;
+    // 6.1 dB is your margin with the setup's tone on the other carrier. Below that reading, the tone is also robbing power.
+    if (A.margin >= 6.05) return `${reads} A tone hurts only the carrier the tone lands on. When one carrier fails and the neighbour is fine, suspect something narrow on that frequency.`;
+    return `${reads} The tone lands only on the other carrier, yet your carrier fell below 6.1 dB too, because a tone this strong takes the satellite’s power from every carrier, which step 14 explains. Lower the Level to see the tone hurt the other carrier alone.`;
+  }
   if (A.margin < 0 && A.neighborMargin < 0) return 'Every carrier fell, though no interference lands on either carrier, and the C/I row shows a dash. A tone this strong takes the satellite’s power from every carrier, which step 14 explains. Lower the Level to see the tone hit one carrier only.';
-  if (A.neighborMargin < 0) return `Your carrier reads ${A.state}, ${marginText(A.margin)}, and the Other carrier row reads ${A.neighborState}, ${marginText(A.neighborMargin)}. A tone hurts only the carrier the tone lands on. When one carrier fails and the neighbour is fine, suspect something narrow on that frequency.`;
   return 'No interference lands on either carrier now, so the C/I row shows a dash. Drag Center onto the other carrier, at +8 MHz.';
 }
 
