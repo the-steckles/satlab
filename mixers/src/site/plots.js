@@ -7,7 +7,7 @@ export const SITE_KINDS = {
   carrier: { name: 'Carrier', color: KINDS.wanted.color },
   interferer: { name: 'Interferer', color: '#e05a4f' },
   oobe: { name: '5G out-of-band emission', color: '#e8a33d' },
-  self: { name: 'Spectral regrowth', color: '#4fa8e0' },
+  self: { name: 'Spectral regrowth', color: '#62c25a' },
   im3: { name: 'Third-order product', color: KINDS.im3.color },
   im2: { name: 'Second-order product', color: '#9b6fe0' },
   spur: { name: 'Mixer spur', color: KINDS.spur.color },
@@ -71,9 +71,11 @@ export function drawSiteSpectrum(canvas, { blocks, loHz, hiHz, floorDbmPerMHz, b
   ctx.textAlign = 'left';
   ctx.fillText('noise floor', M.l + 4, Y(floorDbmPerMHz) - 4);
   // Name the carriers and interferers, the blocks a reader placed.
+  // Each label stays whole inside the plot, so a long name such as "ASR-11 airport radar 1, 80 µs pulse" is never cut.
   ctx.textAlign = 'center';
   for (const b of shown.filter((x) => x.kind === 'carrier' || x.kind === 'interferer')) {
-    ctx.fillText(b.label.replace(' carrier', ''), Math.max(M.l + 30, Math.min(M.l + pw - 30, X(b.fHz))), Math.max(M.t + 11, Y(densityDbm(b)) - 5));
+    const text = b.label.replace(' carrier', ''), half = Math.min(pw / 2, ctx.measureText(text).width / 2 + 2);
+    ctx.fillText(text, Math.max(M.l + half, Math.min(M.l + pw - half, X(b.fHz))), Math.max(M.t + 11, Y(densityDbm(b)) - 5));
   }
   ctx.restore();
 }
@@ -103,7 +105,7 @@ export function drawRadarTimeline(canvas, { radars, lines }) {
     items.push({ text: `${x.name}: one ${x.scanPeriodS} s rotation`, strong: true }, { bar: x });
     items.push({ text: `Side-lobe pulses ${x.pulseUs} µs every ${+(1000 / x.prfHz).toFixed(3)} ms, ${pctText(x.share.side)} of the time` });
     items.push({ text: x.hits > 0
-      ? `Main beam on the dish for ${Math.round(x.dwellMs)} ms, once every ${+x.everyS.toPrecision(3)} s${x.hits < 1 ? ` (${+(x.hits * 100).toPrecision(2)}% of rotations)` : ''}, ${pctText(x.share.main)} of the time`
+      ? `Main beam on the dish for ${Math.round(x.dwellMs)} ms, once every ${+x.everyS.toPrecision(3)} s (${x.hits < 1 ? `${+(x.hits * 100).toPrecision(2)}% of rotations, ` : ''}${pctText(x.dwellMs / 1000 / x.everyS)} of the time). Pulses ${pctText(x.share.main)} of the time.`
       : 'The main beam never sweeps the dish' });
   }
   items.push(...lines);

@@ -63,13 +63,13 @@ export const SITE_LESSONS = [
     stage: 'lna',
     show: ['siteChainBox', 'siteCarrierBox'],
     set: (site) => site,
-    what: ({ site, results }) => `This receive site has a ${fmt(site.dish.diameterM)} m dish, a feed, an empty Pre-filter box, an LNA, a cable and a downconverter, shown left to right in the C-band site chain box. `
+    what: ({ site, results }) => `This receive site has a ${fmt(site.dish.diameterM)} m dish, a feed, a Pre-filter box set to None, an LNA, a cable and a downconverter, shown left to right in the C-band site chain box. `
       + `The downconverter mixes with a ${LO_MHZ} MHz LO, so 3400 to 4200 MHz comes out at ${3400 - LO_MHZ} to ${4200 - LO_MHZ} MHz. `
       + 'Three satellite carriers arrive with no interferer. The Carriers table gives each carrier’s C/(N+I), lab 1’s C/N with the interference power added to the noise power, '
-      + `and the Need column, the C/(N+I) the carrier’s MODCOD (modulation and coding setting) needs. The LNA input is ${vsP1(results.runs.clear.stages[0])}.`,
+      + `and the Need column, the C/(N+I) the carrier’s MODCOD (modulation and coding setting) needs to decode cleanly. The LNA input is ${vsP1(results.runs.clear.stages[0])}.`,
     do: ({ results }) => {
-      const id = results.runs.clear.carriers[0].id;
-      return `In the Carriers table, read ${id}’s C/(N+I), Need, Margin and State. The I column shows only tiny products the carriers make with each other. Scroll the Carriers table right if the State column is off screen.`;
+      const c = results.runs.clear.carriers[0], below = Math.round((c.nDbm - c.iDbm) / 5) * 5;
+      return `In the Carriers table, read ${c.id}’s C/(N+I), Need, Margin and State. The I column shows only tiny products the carriers make with each other, about ${below} dB below N. Scroll the Carriers table right if the State column is off screen.`;
     },
     after: ({ results }) => `The Margin column is C/(N+I) minus Need: ${list(results.runs.clear.carriers.map((c) => `${mdb(c.marginDb)} dB for ${c.id}`))}. `
       + `The State column, at the right end of the Carriers table, turns the margin into what the receiver does: Locked at ${MARGINAL_DB} dB or more, Marginal from 0 to ${MARGINAL_DB} dB. `
@@ -79,7 +79,7 @@ export const SITE_LESSONS = [
   },
   {
     title: 'A 5G macro cell next door',
-    introduces: ['desensitization', 'spectral-regrowth'],
+    introduces: ['spectral-regrowth'],
     uses: ['spur', 'noise-figure', 'lna', 'p1db', 'gain', 'compression', 'cn', 'c-n-i', 'intermodulation', 'link-margin', 'lock-state'],
     stage: 'lna',
     show: ['siteChainBox', 'siteStage', 'siteCarrierBox', 'siteProductBox', 'siteSpecBox', 'siteInterfererBox'],
@@ -94,18 +94,17 @@ export const SITE_LESSONS = [
     },
     do: ({ site, results }) => {
       const c2 = row(siteResults(decodeSite('')), 'c2'), D = results.runs.clear.stages[1];
-      return `Compare c2’s C, N and C/(N+I) in the Carriers table with step 1’s ${fmt(c2.cDbm)} dBm, ${fmt(c2.nDbm)} dBm and ${fmt(c2.esN0Db)} dB. `
-        + `Set Point to LNA output, above the spectrum, to see the LNA widen the 5G block near P1dB, which is called spectral regrowth, “${SITE_KINDS.self.name}” in the spectrum legend. `
-        + `Click the Downconverter box in the C-band site chain box, read the Downconverter panel under the chain, and note that the downconverter’s own input is ${D.pastP1dB ? 'past' : 'below'} P1dB. `
+      return `Part 1, gain: compare c2’s C, N and C/(N+I) in the Carriers table with step 1’s ${fmt(c2.cDbm)} dBm, ${fmt(c2.nDbm)} dBm and ${fmt(c2.esN0Db)} dB. `
+        + `Click the Downconverter box in the C-band site chain box: the Downconverter panel under the chain shows the downconverter’s own input ${D.pastP1dB ? 'past' : 'below'} P1dB. `
+        + `Part 2, harm: set Point to LNA output, above the spectrum, and find “${SITE_KINDS.self.name}” in the spectrum legend, the 5G block widened by the LNA. `
         + `Find “${named(site, row(results, 'c1').iBreakdown[0].label)} … Lands on c1” in the Products and spurs table.`;
     },
     after: ({ site, results }) => {
       const clean = siteResults(decodeSite('')), [L, D] = results.runs.clear.stages, c1 = row(results, 'c1'), c2 = row(results, 'c2'), top = c1.iBreakdown[0];
       return `The LNA loses ${fmt(L.smallGainDropDb, 2)} dB of gain and the compressed downconverter ${fmt(D.smallGainDropDb, 2)} dB, so C and N both fall ${fmt(L.smallGainDropDb + D.smallGainDropDb)} dB, `
-        + `and c2’s C/(N+I) stays at ${fmt(c2.esN0Db)} dB. The downconverter’s noise counts for little here, `
-        + 'but when a strong signal takes enough LNA gain for that noise to count, the noise floor rises against the carrier, and C/(N+I) falls. '
-        + 'That loss of sensitivity is called desensitization, which step 5’s radar shows. '
-        + `The cost is the downconverter mixer’s spur on c1. Of the spur’s ${fmt(top.blockDbm)} dBm in the Products and spurs table, only the ${fmt(c1.iDbm)} dBm in c1’s bandwidth counts, `
+        + `and c2’s C/(N+I) stays at ${fmt(c2.esN0Db)} dB. The gain drop alone costs nothing, and the downconverter’s noise still counts for little. `
+        + 'What does hurt c1 is the downconverter mixer’s spur. '
+        + `Of the spur’s ${fmt(top.blockDbm)} dBm in the Products and spurs table, only the ${fmt(c1.iDbm)} dBm inside c1’s bandwidth, c1’s I column, counts, `
         + `so c1’s margin falls from ${mdb(row(clean, 'c1').marginDb)} dB to ${mdb(c1.marginDb)} dB.`;
     },
   },
@@ -114,14 +113,14 @@ export const SITE_LESSONS = [
     introduces: ['tsys'],
     uses: ['filter', 'insertion-loss', 'noise-floor', 'lna', 'p1db', 'link-margin'],
     stage: 'pre',
-    show: ['sitePreFilter', 'siteStage', 'siteCarrierBox', 'siteSpecBox'],
+    show: ['sitePreFilter', 'siteChainBox', 'siteStage', 'siteCarrierBox', 'siteSpecBox'],
     set: filtered,
     what: ({ site, results }) => {
       const L = results.runs.clear.stages[0], before = siteResults(nextDoor(decodeSite(''))), c1 = row(results, 'c1');
       const g = site.interferers.find((i) => i.type === '5g'), loss = preFilterOf(site.preFilter, site.preFilterEdit[site.preFilter]).lossAtDb(g.fMHz * 1e6);
       return `The Pre-filter box in the chain now holds a 4000 to 4200 MHz filter in front of the LNA. The Pre-filter panel under the chain shows a filter loss of ${fmt(loss)} dB at ${g.fMHz} MHz, the 5G frequency. `
         + `The LNA input falls from ${fmt(before.runs.clear.stages[0].inDbm)} dBm to ${fmt(L.inDbm)} dBm, ${vsP1(L)}. `
-        + `Interference on c1 falls from ${fmt(row(before, 'c1').iDbm)} dBm to ${fmt(c1.iDbm)} dBm, and c1’s margin is now ${mdb(c1.marginDb)} dB.`;
+        + `Interference on c1 falls from ${fmt(row(before, 'c1').iDbm)} dBm to ${fmt(c1.iDbm)} dBm. The ${fmt(c1.iDbm)} dBm left is the 5G cell’s emission inside the band, which step 4 covers. Carrier c1’s margin is now ${mdb(c1.marginDb)} dB.`;
     },
     do: ({ site, results }) => `Set Point to LNA output, above the spectrum, and find the 5G block, now ${fiveGOverFloor(site, results) >= 0 ? 'above' : 'below'} the noise floor. Then read Tsys, the system noise temperature, in the Feed box in the C-band site chain box.`,
     after: ({ site, results }) => {
@@ -130,7 +129,7 @@ export const SITE_LESSONS = [
       return `At the LNA output the 5G block now sits ${side(now)}. In step 2 the 5G block stood ${side(was)}. `
         + `The filter is not free. The filter’s ${fmt(site.preFilterEdit.band40.lossDb)} dB insertion loss sits in front of the LNA, where every tenth of a dB adds noise. `
         + `Tsys is ${TERMS.Tsys[0].toLowerCase()}${TERMS.Tsys.slice(1)} `
-        + `The Feed box’s Tsys rises from ${fmt(clean.runs.clear.tsysK, 0)} K to ${fmt(results.runs.clear.tsysK, 0)} K, so the noise floor rises. `
+        + `The Feed box’s Tsys rises from ${fmt(clean.runs.clear.tsysK, 0)} K to ${fmt(results.runs.clear.tsysK, 0)} K, so the noise floor rises ${fmt(10 * Math.log10(results.runs.clear.tsysK / clean.runs.clear.tsysK))} dB. `
         + `Carrier c2’s margin falls from ${mdb(row(clean, 'c2').marginDb)} dB on the clean site to ${mdb(row(results, 'c2').marginDb)} dB.`;
     },
   },
@@ -158,37 +157,40 @@ export const SITE_LESSONS = [
     after: ({ site, results, doneResults }) => {
       const g = site.interferers.find((i) => i.type === '5g'), near = oobeBlock(g, site).avgDbm, far = oobeBlock({ ...g, distanceM: DO_DISTANCE_M }, site).avgDbm, w = worst(doneResults);
       return `Out-of-band emission at the feed falls from ${fmt(near)} dBm to ${fmt(far)} dBm, and ${allLocked(doneResults) ? 'every carrier is Locked again' : 'not every carrier is Locked'}, `
-        + `${w.id} with ${mdb(w.marginDb)} dB of margin. The ${named(site, g.id)} card gives the emission at the feed, and the Carriers table reads C, N and I at the IF output. Distance helped, and no filter can: the emission sits on the same frequencies as the carriers, so any filter that passes the carriers passes the emission. `
+        + `${w.id} with ${mdb(w.marginDb)} dB of margin. Carrier ${w.id}’s I of ${fmt(w.iDbm)} dBm is larger because the Carriers table reads after the LNA and downconverter gain. Distance helped, and no filter can: the emission sits on the same frequencies as the carriers, so any filter that passes the carriers passes the emission. `
         + `The Rejection needed section said so at ${fmt(g.distanceM, 0)} m. The emission must be reduced at the 5G transmitter, or the site needs more distance or a barrier such as a building between the 5G antenna and the dish.`;
     },
   },
   {
     title: 'An airport radar sweeping past',
-    introduces: ['radar-time-states', 'duty-cycle'],
-    uses: ['main-lobe', 'side-lobe', 'lna', 'p1db', 'gain', 'lock-state', 'link-margin', 'desensitization', 'tsys'],
+    introduces: ['radar-time-states', 'duty-cycle', 'desensitization'],
+    uses: ['main-lobe', 'side-lobe', 'lna', 'p1db', 'gain', 'lock-state', 'link-margin', 'tsys'],
     stage: 'lna',
     show: ['siteTabsBox', 'siteChainBox', 'siteCarrierBox'],
     set: radarAt('asr9'),
     what: ({ site }) => {
-      const r9 = site.interferers.find((i) => i.type === 'radar');
-      return `The site is back to no pre-filter and no 5G cell. An ASR-9 airport radar on a ${fmt(r9.heightM, 0)} m tower ${fmt(r9.distanceM, 0)} m away sweeps the radar beam past the site once every ${r9.scanPeriodS} s. `
+      const r9 = site.interferers.find((i) => i.type === 'radar'), dwell = radarOutage(r9).dwellMs;
+      return `No pre-filter or 5G cell now. An ASR-9 airport radar on a ${fmt(r9.heightM, 0)} m tower ${fmt(r9.distanceM, 0)} m away sweeps the radar beam past the site. `
         + 'The Radar time state tabs above the spectrum split each sweep into three states: between pulses, a side-lobe pulse and a main-beam pulse. '
-        + `The ASR-9 sends a ${r9.pulseUs} µs pulse ${r9.prfHz} times a second, so the radar sends for only ${pctText(dutyOf(r9))} of the time, the radar’s duty cycle. `
-        + `The ASR-9 sends near ${r9.fMHz} MHz, outside the receive band, so the radar lands on no carrier and adds nothing to the I column. `
-        + `Each main-beam pass covers the dish for ${Math.round(radarOutage(r9).dwellMs)} ms.`;
+        + `The ASR-9 sends a ${r9.pulseUs} µs pulse ${r9.prfHz} times a second, so the radar sends ${pctText(dutyOf(r9))} of the time, the radar’s duty cycle. `
+        + `The ASR-9 sends near ${r9.fMHz} MHz, outside the receive band, so the radar adds nothing to the I column. `
+        + `The main beam faces the dish for ${Math.round(dwell)} ms of each ${r9.scanPeriodS} s sweep, ${pctText(dwell / 1000 / r9.scanPeriodS)} of the time, `
+        + `and the ${pctText(dutyOf(r9))} duty cycle cuts that to ${pctText(stateShare(site, `main:${r9.id}`))}.`;
     },
     do: ({ results }) => {
       const quoted = outageCells(results);
-      return `Click each Radar time state tab and watch the C-band site chain box and the Carriers table. Then scroll the Carriers table to the right to the Outage column${quoted.length ? `, which reads ${list(quoted)}` : ''}.`;
+      return 'The radar’s antenna has a main beam and side lobes, like the Peaker dish. '
+        + 'Click each Radar time state tab and watch the LNA box’s input and badge, the Feed box’s Tsys, and C and N in the Carriers table. '
+        + `Then scroll the Carriers table to the right to the Outage column${quoted.length ? `, which reads ${list(quoted)}` : ''}.`;
     },
     after: ({ site, results }) => {
       const r9 = site.interferers.find((i) => i.type === 'radar'), m = `main:${r9.id}`, main = results.runs[m].stages[0];
       const w = worst(results, m), wc = row(results, w.id), dwell = Math.round(radarOutage(r9).dwellMs);
-      return `In the main beam the LNA input reaches ${fmt(main.inDbm)} dBm, ${fmt(main.inDbm - main.p1dbInDbm)} dB past the LNA’s input P1dB, so the LNA’s gain collapses. `
-        + `Carrier ${w.id}’s C falls from ${fmt(wc.cDbm)} to ${fmt(w.cDbm)} dBm, and the Feed box’s Tsys jumps from ${fmt(results.runs.clear.tsysK, 0)} K to ${fmt(results.runs[m].tsysK, 0)} K: desensitization. `
-        + `A main-beam pulse is present ${pctText(stateShare(site, m))} of the time, yet the Outage cells report ${dwell} ms, because the model counts the pass as one steady state. `
+      return `In the main beam the LNA input reaches ${fmt(main.inDbm)} dBm, ${fmt(main.inDbm - main.p1dbInDbm)} dB past input P1dB, so the LNA’s gain collapses. `
+        + `Carrier ${w.id}’s C falls from ${fmt(wc.cDbm)} to ${fmt(w.cDbm)} dBm. Noise from later stages now counts, so the Feed box’s Tsys jumps from ${fmt(results.runs.clear.tsysK, 0)} K to ${fmt(results.runs[m].tsysK, 0)} K, and the noise floor rises against the carrier: desensitization. `
+        + `The Outage cells report the whole ${dwell} ms pass, because the model treats the pass as if the radar sent without stopping. `
         + `Error correction rides through most ${r9.pulseUs} µs hits, so the steady model is pessimistic. `
-        + 'The pass rule judges only the between-pulses and side-lobe states, so the site still passes. The main-beam pass shows up only in the Outage column.';
+        + 'The pass rule judges only the between-pulses and side-lobe states, so the site still passes.';
     },
   },
   {
@@ -205,10 +207,10 @@ export const SITE_LESSONS = [
       const lvl = (pre) => productList(results.runs.clear.nodes.ifOut).find((x) => x.origin === origin && x.id.startsWith(pre))?.avgDbm ?? -Infinity;
       const dc = lvl('dc:') > lvl('lna:') && results.runs.clear.stages[1].pastP1dB ? 'and again, more strongly, in the overdriven downconverter' : 'and again in the downconverter';
       const alone = site.interferers.every((i) => siteVerdict({ ...site, interferers: [i] }).pass), fec = idsIn(results, 'fecFail');
-      return `The site is back to no pre-filter. Two 5G macro cells ${fmt(a.distanceM / 1000)} km away transmit at ${a.fMHz} and ${b.fMHz} MHz. `
-        + `${alone ? 'Either cell alone leaves every carrier Locked.' : 'Even alone, one of the cells costs a carrier the lock.'} Together the two cells mix in the LNA ${dc}, so the product appears twice in the Products and spurs table. `
+      return `No pre-filter. Two 5G macro cells ${fmt(a.distanceM / 1000)} km away transmit at ${a.fMHz} and ${b.fMHz} MHz. `
+        + `${alone ? 'Either cell alone leaves every carrier Locked (remove either card to check).' : 'Even alone, one of the cells costs a carrier the lock.'} Together the two cells mix in the LNA ${dc}, so the product appears twice in the Products and spurs table. `
         + `The third-order product 2 × ${b.fMHz} − ${a.fMHz} (${named(site, origin)} in the table) lands at ${fp} MHz (${fp - LO_MHZ} MHz in the IF column), right on the carriers. `
-        + idsIn(results, 'lost').map((id) => `Carrier ${id}’s C/(N+I) is below ${fmt(DEMOD_HOLD_DB, 0)} dB, so the receiver loses ${id} completely: Lost. `).join('')
+        + idsIn(results, 'lost').map((id) => `Carrier ${id}’s C/(N+I) is below ${fmt(DEMOD_HOLD_DB, 0)} dB, so ${id} is Lost. `).join('')
         + `${fec.length ? `${fec.length > 1 ? 'Carriers' : 'Carrier'} ${list(fec)} ${fec.length > 1 ? 'are' : 'is'} Demod locked, FEC failing.` : ''}`;
     },
     do: () => `In the Pre-filter box, choose ${PRE_FILTERS.band40.name}.`,
@@ -234,21 +236,21 @@ export const SITE_LESSONS = [
     },
     do: ({ site }) => {
       const r9 = radarAt('asr9')(decodeSite('')).interferers[0], long = channelsOf(site.interferers[0])[1];
-      return `Click the Main-beam pulse tab and read c3’s state in the Carriers table. Then click the Side-lobe pulse tab, choose the ${long.pulseUs} µs pulse in the Radar shown list, `
+      return `Click the Main-beam pulse tab and read c3’s State column in the Carriers table. Then click the Side-lobe pulse tab, check the Radar shown list is on the ${long.pulseUs} µs pulse, `
         + `and compare the percentage under the tab name with the ASR-9’s ${pctText(stateShare(radarAt('asr9')(decodeSite('')), `side:${r9.id}`))} from step 5.`;
     },
     after: ({ site, results }) => {
       const r11 = site.interferers[0], ch = channelsOf(r11), long = ch[1], r9site = radarAt('asr9')(decodeSite('')), r9 = r9site.interferers[0];
       // Carriers whose margin the long side-lobe pulse moves, against between pulses.
-      const hit = results.runs[`side:${long.id}`].carriers.filter((c) => mdb(c.marginDb) !== mdb(row(results, c.id).marginDb));
+      const side = results.runs[`side:${long.id}`].carriers, hit = side.filter((c) => mdb(c.marginDb) !== mdb(row(results, c.id).marginDb));
       // The Main-beam pulse tab opens on the pulse with the lowest margin, so quote that one.
       const main = ch.map((c) => `main:${c.id}`).reduce((p, q) => (worst(results, p).marginDb <= worst(results, q).marginDb ? p : q)), c3 = row(results, 'c3', main);
       return `In the main beam the LNA input reaches ${fmt(results.runs[main].stages[0].inDbm)} dBm, and c3 is ${RECEIVER_NAMES[c3.state]} with ${mdb(c3.marginDb)} dB of margin, because the ASR-11 is weaker. `
         + `The Side-lobe pulse tab reads ${pctText(stateShare(site, `side:${long.id}`))} for the ${long.pulseUs} µs pulse, against ${pctText(stateShare(r9site, `side:${r9site.interferers[0].id}`))} for the ASR-9. `
-        + `${hit.length ? hit.map((c) => `Carrier ${c.id}’s margin falls from ${mdb(row(results, c.id).marginDb)} dB to ${mdb(c.marginDb)} dB in the side-lobe pulse. `).join('') : ''}`
         + `${Object.values(results.runs).every((run) => run.carriers.every((c) => c.state === 'locked')) ? 'This ASR-11 leaves every carrier Locked in every state, so the site passes. ' : `This ASR-11 costs a carrier the lock in some state, and the site ${results.verdict.pass ? 'passes' : 'fails'}. `}`
-        + `A steady model is pessimistic when each pulse is short enough for error correction to ride through, as with step 5’s ${r9.pulseUs} µs pulses. `
-        + `A steady model is optimistic when one pulse wipes out more symbols in a row than error correction can fix. Long pulses such as the ${long.pulseUs} µs pulse are the ones to watch.`;
+        + (hit.length ? hit.map((c) => `Carrier ${c.id}’s margin falls from ${mdb(row(results, c.id).marginDb)} dB to ${mdb(c.marginDb)} dB in the ${long.pulseUs} µs side-lobe pulse. `).join('')
+          : `Here the ${long.pulseUs} µs side-lobe pulse leaves ${list(side.map((c) => c.id))} at ${list(side.map((c) => mdb(c.marginDb)))} dB, the same as between pulses. `)
+        + `A stronger long pulse would matter more than the steady model says, because one ${long.pulseUs} µs pulse wipes out more symbols in a row than error correction can fix.`;
     },
   },
 ];

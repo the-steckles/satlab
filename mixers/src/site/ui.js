@@ -169,9 +169,15 @@ export function mountSite({ suite, onLessonChange }) {
     const { site } = S, box = $('siteStage'), def = STAGES[S.stage];
     const parts = [el('h3', def.name)];
     const grid = el('div', undefined, 'siteFields');
+    const stage = r.stages.find((x) => x.id === S.stage);
     grid.append(...def.fields.map(([path, label]) => {
       const keys = path.split('.'), key = keys.pop(), obj = keys.length ? getPath(site, keys.join('.')) : site;
-      return field(label, numInput(obj, key, path, `stage.${path}`));
+      const f = field(label, numInput(obj, key, path, `stage.${path}`));
+      if (key !== 'p1dbDbm' || !stage) return f;
+      // One cell holds the field and the read-only input P1dB, so the line sits under the Output P1dB field.
+      const box = el('div');
+      box.append(f, el('p', `Input P1dB ${fmt(stage.p1dbInDbm)} dBm (output P1dB − ${S.stage === 'dc' ? 'conversion gain' : 'gain'} + 1 dB)`, 'note'));
+      return box;
     }));
     if (S.stage === 'pre') {
       const edit = site.preFilterEdit[site.preFilter];
@@ -192,7 +198,6 @@ export function mountSite({ suite, onLessonChange }) {
       grid.append(l);
     }
     parts.push(grid);
-    const stage = r.stages.find((x) => x.id === S.stage);
     if (stage) {
       const below = stage.p1dbInDbm - stage.inDbm;
       parts.push(el('p', `Input drive ${fmt(stage.inDbm)} dBm, which is ${fmt(Math.abs(below))} dB ${below >= 0 ? 'below' : 'above'} the input P1dB of ${fmt(stage.p1dbInDbm)} dBm. A weak carrier's gain drops ${fmt(stage.smallGainDropDb, 2)} dB.`, 'note'));

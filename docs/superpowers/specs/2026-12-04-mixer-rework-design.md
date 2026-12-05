@@ -120,10 +120,10 @@ What can be hidden today, and what the build adds:
 
 **C-band site tags (stand-in: tags only):**
 1. A clean site: introduces `c-n-i`, `link-margin` and `lock-state` (Locked, Marginal, unlocked). Uses `lna`, `p1db`, `compression`, `carrier`, `cn`.
-2. A 5G macro cell next door: introduces `desensitization` and `spectral-regrowth` (both fromTerm). Uses `spur`, `noise-figure`.
+2. A 5G macro cell next door: introduces `spectral-regrowth` (fromTerm). Uses `spur`, `noise-figure`.
 3. Add the 4000 to 4200 MHz filter: uses `filter`, `insertion-loss`, `noise-floor`.
 4. Emission no site filter can remove: introduces `out-of-band-emission` (fromTerm).
-5. An airport radar sweeping past: introduces `radar-time-states` and `duty-cycle` (fromTerm). Uses Peaker's `main-lobe` and `side-lobe`.
+5. An airport radar sweeping past: introduces `radar-time-states`, plus `duty-cycle` and `desensitization` (both fromTerm), since step 5 shows Tsys rise as the LNA gain collapses. Uses Peaker's `main-lobe` and `side-lobe`.
 6. Two cells make an in-band product: uses `intermodulation`, `two-tone-test`, `ip3`.
 
 **Link terms on the site (stand-in, design review).** Site step 1 used "C/(N+I)", "Es/N0", "MODCOD" and "FEC" with no earlier step teaching the last three. Es/N0, MODCOD and FEC belong to DVB-S2, so they are not made concepts here, and no field or column is hidden.
