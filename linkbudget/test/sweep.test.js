@@ -7,6 +7,7 @@ import { CONTROLS } from '../src/controls.js';
 import { backoffCurve, budget, DEFAULTS } from '../src/model.js';
 import { backoffNote } from '../src/plots.js';
 import { budgetRows, resultValues } from '../src/readouts.js';
+import { fullSetup, learnView, part, shownRows, STEPS } from '../src/steps.js';
 
 // Values the steps and experiments name, beyond each control's ends and default.
 const NAMED = { txPowerW: [10, 25, 31, 40, 68, 120], txDishM: [7.6], txElDeg: [10], rxDishM: [0.6, 0.7, 1.5, 1.7, 1.8, 2.4], rxTempK: [55, 220], rsMsps: [2.5, 3, 10, 15], satGtDb: [-3], downRainDb: [6, 6.5, 7, 7.5, 8], rxPointDeg: [0.38, 0.4], otherCarriers: [0, 1, 2, 3, 4, 5] };
@@ -55,4 +56,12 @@ test('the sweep helpers cover what they promise', () => {
   clean('A clean sentence.', 'sample');
   assert.throws(() => clean('A semicolon; here.', 'sample'));
   assert.throws(() => clean('Margin –', 'sample'));
+});
+
+test('every Learn part reads clean in every state its shown controls reach', () => {
+  STEPS.forEach((s, i) => {
+    const ids = [...shownRows(STEPS, i)].filter((r) => r === 'modcod' || CONTROLS.some((c) => c[0] === r));
+    const start = learnView(fullSetup(s.setup));
+    for (const p of grid(fullSetup(s.setup), ids)) for (const key of ['what', 'do', 'after']) clean(part(s, key, learnView(p, start)), `${s.id}.${key} ${JSON.stringify(p)}`);
+  });
 });

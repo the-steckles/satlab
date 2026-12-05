@@ -47,18 +47,43 @@
   .lessonNav button { width:auto; margin:0; }
   #lessonPos { flex:1; text-align:center; color:var(--muted); font-size:12px; }
   .note { font-size:12px; color:var(--muted); margin:6px 0 0; }
+  #tabs { display:flex; gap:4px; align-self:center; margin-left:auto; }
+  #tabs button { width:auto; margin:0; padding:3px 12px; }
+  #tabs button[aria-pressed=true] { background:var(--accent); color:#06231d; border-color:var(--accent); font-weight:600; }
+  /* Learn shows only what its steps have introduced. */
+  body[data-tab=learn] [data-row]:not(.shown) { display:none !important; }
+  body[data-tab=learn] section:not(.shown):not(:has(.shown)) { display:none !important; }
+  body:not([data-tab=learn]) #learnBox { display:none; }
+  body[data-tab=learn] #backoffBox { order:-1; }
+  #learnBox { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px; display:flex; flex-direction:column; gap:8px; font-size:13px; }
+  #lBody { display:flex; flex-direction:column; gap:4px; }
+  #lBody > p { margin:0; }
+  #lTitle { font-size:15px; }
+  #lAfterBox { color:var(--accent); }
+  #lFoot { min-height:19px; display:flex; align-items:center; gap:8px; color:var(--accent); }
+  #lFoot > button { width:auto; padding:0 8px; font-size:12px; }
+  #lBtns { display:flex; gap:6px; }
+  #lBtns button { margin:0; }
+  #lNext.ready { background:#1d6b4f; border-color:#2c9a73; }
   @media (max-width:1180px) {
     main { grid-template-columns:minmax(0,1fr); padding:10px 16px; }
     .col { display:contents; }
     .col > * { order:4; min-width:0; }
     #lessonBox { order:1; } #resultBox { order:2; } #ladderBox { order:3; } #backoffBox { order:3; }
+    body[data-tab=learn] #learnBox { order:1; } body[data-tab=learn] #backoffBox { order:2; } body[data-tab=learn] #ladderBox { order:3; }
+    body[data-tab=learn] #resultBox { order:5; } body[data-tab=learn] #budgetBox { order:6; }
     select { font-size:16px; }
     button { min-height:40px; }
   }
 </style>
 </head>
-<body>
-<header><a href="/" class="home">SatLab</a><h1>Link Budget Lab</h1><span>Where your Es/N0 comes from, from HPA to demodulator</span></header>
+<body data-tab="learn">
+<header><a href="/" class="home">SatLab</a><h1>Link Budget Lab</h1><span>Where your Es/N0 comes from, from HPA to demodulator</span>
+  <div id="tabs" role="group" aria-label="Mode">
+    <button id="tab-learn" aria-pressed="true">Learn</button>
+    <button id="tab-calculator" aria-pressed="false">Calculator</button>
+  </div>
+</header>
 <main>
   <div class="col">
     <div id="controls"></div>
@@ -83,8 +108,16 @@
     </section>
   </div>
   <div class="col">
+    <div id="learnBox">
+      <div id="lBody" aria-live="polite"><b id="lTitle"></b>
+        <p><b>What&rsquo;s happening:</b> <span id="lWhat"></span></p>
+        <p><b>Do:</b> <span id="lDo"></span></p>
+        <p id="lAfterBox" hidden><b>What happened:</b> <span id="lAfter"></span></p>
+        <div id="lFoot"></div></div>
+      <div id="lBtns"><button id="lRestart">Restart step</button><button id="lBack">Back</button><button id="lNext">Next</button></div>
+    </div>
     <section id="lessonBox" data-row="lessonBox">
-      <h2>Guided walkthrough</h2>
+      <h2>Guided experiment</h2>
       <h3 id="lessonTitle"></h3>
       <p id="lessonText" aria-live="polite"></p>
       <div class="lessonNav">

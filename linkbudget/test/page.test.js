@@ -92,3 +92,22 @@ test('the state line keeps today\'s rule', () => {
   assert.equal(linkState(budget(DEFAULTS)), 'Link closes'); assert.equal(linkState(budget({ ...DEFAULTS, downRainDb: 6.5, otherCarriers: 0 })), 'Marginal');
   assert.equal(linkState(budget({ ...DEFAULTS, downRainDb: 8 })), 'Link does not close'); assert.equal(linkState(budget({ ...DEFAULTS, txPowerW: 400 })), 'Overdriven');
 });
+
+test('render marks rows before drawing and checks last, and the setup hook never renders', () => {
+  const body = main.match(/\nfunction render\(\) \{([\s\S]*?)\n\}/)[1];
+  assert.ok(body.indexOf('markRows()') < body.indexOf('drawLadder('));
+  // C3: renderTable rebuilds the table rows, so Learn marks them again or the budget table stays hidden.
+  assert.ok(body.lastIndexOf('markRows()') > body.indexOf('renderTable('));
+  const check = body.lastIndexOf('lesson.check(seen)');
+  for (const call of ['drawLadder(', 'drawBackoff(', 'renderResult(', 'lesson.render()']) assert.ok(body.lastIndexOf(call) < check, call);
+  assert.match(main, /apply: \(setup\) => \{ S\.learn = fullSetup\(setup\); \}/);
+});
+test('a control writes only the active tab\'s parameters', () => {
+  assert.match(main, /params\(\)\[id\] = \+input\.value/); assert.match(main, /params\(\)\.modcod = select\.value/);
+  assert.equal((main.match(/S\.calc = /g) ?? []).length, 2); // applyLesson and startup
+});
+test('Learn hides a section with nothing shown, and the Learn panel only in the Calculator', () => {
+  assert.match(html, /body\[data-tab=learn\] \[data-row\]:not\(\.shown\) \{ display:none !important; \}/);
+  assert.match(html, /body\[data-tab=learn\] section:not\(\.shown\):not\(:has\(\.shown\)\) \{ display:none !important; \}/);
+  assert.match(html, /body:not\(\[data-tab=learn\]\) #learnBox \{ display:none; \}/); assert.match(html, /<h2>Guided experiment<\/h2>/);
+});

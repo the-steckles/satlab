@@ -1,14 +1,22 @@
+import { mountLearn } from '../../lib/learn.js';
 import { MODCODS } from '../../lib/modcods.js';
-import { mountSuite, parseLesson, writeLesson } from '../../lib/suite.js';
+import { mountSuite, writeLesson } from '../../lib/suite.js';
+import { startFromSearch, TABS } from './address.js';
 import { CONTROLS, GROUPS } from './controls.js';
 import { LESSONS } from './lessons.js';
 import { backoffCurve, budget, DEFAULTS } from './model.js';
 import { backoffNote, drawBackoff, drawLadder } from './plots.js';
 import { budgetRows, linkState, marginClass, resultValues, stateClass } from './readouts.js';
+import { fullSetup, LEARN_BASE, learnView, shownRows, STEPS } from './steps.js';
 
-const suite = mountSuite('linkbudget', { jumps: [['lessonBox', 'Lesson'], ['ladderBox', 'Levels'], ['resultBox', 'Result'], ['controlsStart', 'Controls']] });
+const start = startFromSearch(location.search); // read before anything rewrites the address
+const suite = mountSuite('linkbudget', { jumps: [[['learnBox', 'lessonBox'], 'Lesson'], ['ladderBox', 'Levels'], ['resultBox', 'Result'], ['controlsStart', 'Controls']] });
 const $ = (id) => document.getElementById(id);
-const S = { p: { ...DEFAULTS }, lesson: 0 };
+// Learn and the Calculator each keep their own parameters, so nothing done in one tab reaches the other.
+const S = { tab: 'learn', learn: { ...LEARN_BASE }, calc: { ...DEFAULTS }, lesson: 0 };
+const params = () => (S.tab === 'learn' ? S.learn : S.calc);
+const seen = new Set(); // what the learner did in this Learn step
+let shown = new Set(), learnStart = null;
 
 function buildControls() {
   GROUPS.forEach(([title, list], index) => {
@@ -20,7 +28,7 @@ function buildControls() {
       const label = document.createElement('label'), out = document.createElement('output'), input = document.createElement('input');
       out.id = `${id}Out`;
       Object.assign(input, { id, type: 'range', min, max, step });
-      input.addEventListener('input', () => { S.p[id] = +input.value; render(); });
+      input.addEventListener('input', () => { params()[id] = +input.value; render(); });
       label.dataset.row = id;
       label.append(name, ' ', out, input);
       section.append(label);
@@ -29,7 +37,7 @@ function buildControls() {
       const label = document.createElement('label'), select = document.createElement('select');
       select.id = 'modcod';
       select.append(...Object.entries(MODCODS).map(([name, v]) => new Option(`${name} (${v.toFixed(1)} dB)`, name)));
-      select.addEventListener('change', () => { S.p.modcod = select.value; render(); });
+      select.addEventListener('change', () => { params().modcod = select.value; if (S.tab === 'learn') seen.add('modcod'); render(); });
       label.dataset.row = 'modcod';
       label.append('MODCOD', select);
       section.append(label);
@@ -57,9 +65,9 @@ function renderResult(b) {
   $('rState').className = stateClass(b);
 }
 
-function syncControls() {
-  for (const [id, , , , , unit, d] of CONTROLS) { $(id).value = S.p[id]; $(`${id}Out`).textContent = `${(+S.p[id]).toFixed(d).replace('-', '−')}${unit ? ` ${unit}` : ''}`; }
-  $('modcod').value = S.p.modcod;
+function syncControls(p) {
+  for (const [id, , , , , unit, d] of CONTROLS) { $(id).value = p[id]; $(`${id}Out`).textContent = `${(+p[id]).toFixed(d).replace('-', '−')}${unit ? ` ${unit}` : ''}`; }
+  $('modcod').value = p.modcod;
 }
 
 function renderLesson(b) {
@@ -75,29 +83,72 @@ function renderLesson(b) {
 // Table rows are named by key, and chart points ("stage:") are ringed in drawLadder instead.
 const spotTargets = (keys = []) => keys.filter((k) => !k.startsWith('stage:'))
   .map((k) => (k.startsWith('row:') ? $('table').querySelector(`[data-row="${k}"]`) : k));
+const stages = (names) => names.filter((k) => k.startsWith('stage:')).map((k) => k.slice(6));
+
+// Learn shows the rows its steps have introduced.
+function markRows() {
+  for (const el of document.querySelectorAll('[data-row]')) el.classList.toggle('shown', shown.has(el.dataset.row));
+}
 
 function render() {
-  const b = budget(S.p), curve = backoffCurve(S.p), show = LESSONS[S.lesson].show ?? [];
-  syncControls();
-  drawLadder($('ladder'), b, { ring: show.filter((k) => k.startsWith('stage:')).map((k) => k.slice(6)) });
+  const p = params(), b = budget(p), curve = backoffCurve(p), learn = S.tab === 'learn', show = LESSONS[S.lesson].show ?? [];
+  if (learn) markRows(); // before the draws, so a canvas Learn just showed has a size
+  syncControls(p);
+  drawLadder($('ladder'), b, learn ? { stages: new Set(stages([...shown])), noise: shown.has('ladder:noise'), ring: stages(lesson.step.show) } : { ring: stages(show) });
   renderTable(b);
+  if (learn) markRows(); // renderTable built new rows
   drawBackoff($('backoff'), b, curve);
   $('backoffNote').textContent = backoffNote(b, curve);
   renderResult(b);
-  renderLesson(b);
-  suite.spotlight(spotTargets(show));
+  if (learn) {
+    const v = learnView(p, learnStart);
+    for (const e of lesson.step.events?.(v) ?? []) seen.add(e);
+    lesson.render();
+    lesson.check(seen);
+  } else {
+    renderLesson(b);
+    suite.spotlight(spotTargets(show));
+  }
 }
 
 function applyLesson(index) {
   S.lesson = index;
-  writeLesson(index);
-  S.p = { ...DEFAULTS, ...LESSONS[index].set };
+  writeLesson(index, { tab: 'calculator' });
+  S.calc = { ...DEFAULTS, ...LESSONS[index].set };
   render();
 }
 
+// Each tab comes back as the learner left it: no setup is applied again.
+function show(t) {
+  if (t === S.tab) return;
+  S.tab = t;
+  document.body.dataset.tab = t;
+  for (const x of TABS) $(`tab-${x}`).setAttribute('aria-pressed', String(x === t));
+  suite.spotlight();
+  suite.related(null, false);
+  if (t === 'learn') writeLesson(lesson.i); else writeLesson(S.lesson, { tab: 'calculator' });
+  render();
+}
+
+const lesson = mountLearn({
+  steps: STEPS, text: suite.text,
+  active: () => S.tab === 'learn',
+  apply: (setup) => { S.learn = fullSetup(setup); },
+  snapshot: () => structuredClone(S.learn),
+  restore: (snap) => { S.learn = structuredClone(snap); },
+  begin: (l) => { seen.clear(); shown = shownRows(STEPS, STEPS.indexOf(l)); learnStart = learnView(S.learn); render(); },
+  view: () => learnView(S.learn, learnStart),
+  openTab: show,
+});
+
 buildControls();
+for (const t of TABS) $(`tab-${t}`).addEventListener('click', () => show(t));
 $('lessonBack').addEventListener('click', () => applyLesson(S.lesson - 1));
 $('lessonNext').addEventListener('click', () => applyLesson(S.lesson + 1));
 $('reset').addEventListener('click', () => applyLesson(S.lesson));
 window.addEventListener('resize', render);
-applyLesson(parseLesson(location.search, LESSONS.length));
+S.lesson = start.tab === 'calculator' ? start.lesson : 0;
+S.calc = { ...DEFAULTS, ...LESSONS[S.lesson].set };
+document.body.dataset.tab = 'learn';
+lesson.open(start.tab === 'learn' ? start.lesson : 0);
+if (start.tab === 'calculator') show('calculator');
