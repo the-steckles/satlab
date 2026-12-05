@@ -99,3 +99,23 @@ The Mixer Lab is now lab 3 in the part 3 shape: a Learn tab first, the five tone
 **Bugs found and fixed on the way:** any address that opened Learn froze the page, because the spectrum drew on a hidden 0 px canvas. Step 12 could pass on the previous step's measurement. Steps 2 and 13 could pass with the signal off screen. Some readings showed "−0.0".
 
 **Calls the stand-in made that you may want to check:** the C-band site changed more than "tags and small text fixes" (three parts, a Do per step and a new step 7). Each tab's clarity loop ran to the 5-round cap, and the last round of fixes in each had no fresh review. See "For the owner" in `progress.md` for what was left.
+
+## Link Budget Lab
+
+Branch `auto/linkbudget`, merged into `overnight/simulators-auto`. Preview: https://auto-linkbudget-qa-satlab.restless-rice-0a8b.workers.dev/linkbudget/
+
+The Link Budget Lab is now lab 4 in the part 3 shape: a Learn tab first, and the old page kept as a Calculator tab (Learn | Calculator).
+
+**Learn** (`?lesson=1` to `?lesson=17`), on the fixed SatLab-1 carrier:
+- The steps: will the carrier arrive? (1), uplink EIRP (2), free-space path loss (3), through the transponder (4), the downlink (5), noise at the receiver (6), G/T (7), C/N0 (8), the uplink has noise too (9), Es/N0 from every noise at once (10), choosing a MODCOD (11), C/N, Eb/N0 and MER (12), rain fade (13), how close to peak is good enough (14), sharing the transponder (15), what backoff to run (16) and close the link (17).
+- Each step shows only the sliders, budget rows and results it has explained. A "Restart step" note appears when the learner changes a value the step relies on.
+- Pass checks wait for what the text asks. Step 16 passes on the rounded values its note prints (25 to 31 W), and step 17 asks the learner to keep 16APSK 3/4 and 8 dB of rain while closing the link with the receive dish.
+- Every number a step quotes is pinned to the model by a test, and texts that read live values have branches checked across every reachable setting.
+
+**Calculator** (`?tab=calculator`, experiment N at `?tab=calculator&lesson=N`): the 12 old walkthrough lessons became experiments for a learner who has done Learn. Each names its Learn step, rings the budget rows it talks about, and ends with a "Try this yourself" question whose answer is on screen. A seeded random sweep checks every experiment stays under 600 characters and prints no "undefined" or "NaN".
+
+**Shared code:** the Es/N0 glossary entry was reworded, and the Satellite box slider is now "Satellite G/T" so "Receive G/T" means only the ground receiver. The concept walk now covers both Link Budget tabs.
+
+**Bugs found and fixed on the way:** Learn's view held a live reference, so "where the step started" moved with the sliders. A class-name overwrite hid result rows. Step 7 could pass on a leftover from step 6. The header wrapped to two lines, and budget rows sat below the fold at 800 px.
+
+**Calls the stand-in made that you may want to check:** all 12 lessons kept as experiments rather than cut, the "Satellite G/T" label change on the expert page, and the phone slider precision on steps 1 and 4. Both clarity loops ran to the 5-round cap, and the last round of fixes in each had no fresh review. See "For the owner" in `progress.md`.
