@@ -83,3 +83,23 @@ test('every experiment reads clean with any two controls at their ends or defaul
     ids.forEach((a, i) => { for (const c of ids.slice(i + 1)) for (const va of ends(a)) for (const vc of ends(c)) clean(l.text({ b: budget({ ...base, [a]: va, [c]: vc }) }), `experiment ${k + 1} ${a}=${va} ${c}=${vc}`); });
   });
 });
+
+// Seeded, so a failure repeats: from 1 control to all of them, on slider steps, and a random MODCOD half the time.
+function randomStates(base, count, seed = 1) {
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32), names = Object.keys(MODCODS), out = [];
+  for (let i = 0; i < count; i++) {
+    const p = { ...base }, pool = [...CONTROLS];
+    for (let m = 1 + Math.floor(rnd() * pool.length); m > 0; m--) { const [id, , min, max, step] = pool.splice(Math.floor(rnd() * pool.length), 1)[0]; p[id] = +(min + Math.round((rnd() * (max - min)) / step) * step).toFixed(2); }
+    if (rnd() < 0.5) p.modcod = names[Math.floor(rnd() * names.length)];
+    out.push(p);
+  }
+  return out;
+}
+
+test('every experiment reads clean in random states with any number of controls moved', () => {
+  const ps = randomStates(DEFAULTS, 40), moved = (p) => CONTROLS.filter(([id]) => p[id] !== DEFAULTS[id]).length;
+  assert.ok(ps.every((p) => moved(p) > 0), 'each state moves a control');
+  assert.ok(ps.some((p) => moved(p) === 3) && ps.some((p) => moved(p) > 10), 'three controls at once, and most of them'); // the two-control sweep missed a 601 on three
+  assert.deepEqual(randomStates(DEFAULTS, 40), ps, 'the same seed gives the same states');
+  LESSONS.forEach((l, k) => { for (const p of randomStates({ ...DEFAULTS, ...l.set }, 1500, k + 1)) clean(l.text({ b: budget(p) }), `experiment ${k + 1} ${JSON.stringify(p)}`); });
+});

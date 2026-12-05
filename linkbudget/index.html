@@ -11,11 +11,10 @@
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
   body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 system-ui, "Segoe UI", sans-serif; }
-  header { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; padding:10px 16px; border-bottom:1px solid var(--line); }
+  header { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:10px 16px; border-bottom:1px solid var(--line); }
   h1 { font-size:18px; margin:0; }
   header span { color:var(--muted); font-size:12px; }
   /* The long subtitle wraps inside its own column, so the tabs and the suite bar stay on the first row. */
-  header { align-items:center; }
   header > span { flex:1 1 0; min-width:12em; line-height:1.25; }
   .home { font-size:13px; text-decoration:none; }
   a { color:var(--accent); }
@@ -102,7 +101,7 @@
     <section id="ladderBox" data-row="ladderBox">
       <h2>Level through the link</h2>
       <canvas id="ladder" role="img" aria-label="Carrier level at each stage from the HPA to the receiver, compared with the noise"></canvas>
-      <div class="legend"><span data-row="legend:carrier"><i style="background:#0f9c7e"></i>Carrier</span><span data-row="legend:noise"><i style="background:#d0559a"></i>Noise at the receiver</span><span data-row="legend:ringed">Ringed: points this step talks about</span></div>
+      <div class="legend"><span data-row="legend:carrier"><i style="background:#0f9c7e"></i>Carrier</span><span data-row="legend:noise"><i style="background:#d0559a"></i>Noise at the receiver</span><span id="legendRinged" data-row="legend:ringed">Ringed: points the text talks about</span></div>
     </section>
     <section id="backoffBox" data-row="backoffBox">
       <h2>Choosing a backoff</h2>

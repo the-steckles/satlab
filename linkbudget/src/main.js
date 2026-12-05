@@ -93,6 +93,7 @@ function markRows() {
 function render() {
   const p = params(), b = budget(p), curve = backoffCurve(p), learn = S.tab === 'learn', show = LESSONS[S.lesson].show ?? [];
   if (learn) markRows(); // before the draws, so a canvas Learn just showed has a size
+  $('legendRinged').hidden = !learn && !show.some((k) => k.startsWith('stage:')); // Learn's own step rule covers the Learn tab
   syncControls(p);
   drawLadder($('ladder'), b, learn ? { stages: new Set(stages([...shown])), noise: shown.has('ladder:noise'), ring: stages(lesson.step.show) } : { ring: stages(show) });
   renderTable(b);
