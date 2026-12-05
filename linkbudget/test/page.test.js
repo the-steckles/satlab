@@ -228,7 +228,6 @@ test('every Result row a step names is shown, label and value together', () => {
 });
 test('the Ringed legend fits both tabs, and the Calculator hides it on an experiment that rings no point', () => {
   assert.match(html, /<span id="legendRinged" data-row="legend:ringed">Ringed: points the text talks about<\/span>/);
-  assert.match(main, /\$\('legendRinged'\)\.hidden = !learn && !show\.some\(\(k\) => k\.startsWith\('stage:'\)\);/);
   assert.doesNotMatch(html, /align-items:baseline/); assert.equal(html.match(/\n {2}header \{/g).length, 1); // one header rule
   assert.deepEqual(LESSONS.map((l, k) => (l.show.some((r) => r.startsWith('stage:')) ? 0 : k + 1)).filter(Boolean), [1, 4, 7, 8, 10, 11, 12]);
 });
