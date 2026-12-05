@@ -370,15 +370,13 @@ test('steps 10 to 19 quote the model', () => {
   assert.equal(marginText(siteA('respond').margin), '−3.8 dB');
   assert.equal(t1(siteA('report').esn0), '−2.6'); assert.equal(siteA('report').state, 'Demod locked, FEC failing');
 });
-// The 1280×800 fit (answer 3). Candidate lists from the fixed order of site rows, by an estimate of the panel height: not yet measured in a browser.
+// The 1280×800 fit (answer 3), measured in the browser with each step's longest What happened. Only step 14 needs a list: its Other carrier row ends at 743 px with site:es back.
+// Steps 15 to 17 show every row: their last named rows end by about 712 px with nothing hidden.
 const HIDE_ORDER = ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:floor', 'site:ci', 'site:es'];
 const HIDE = {
-  robbing: ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:floor', 'site:es'],
-  alc: ['site:opp', 'site:beacon'],
-  alcrob: ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:floor', 'site:ci'],
-  overdrive: ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:ci', 'site:es'],
+  robbing: ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:floor'],
 };
-// What's happening plus Do at arrival, at most this many characters: the lengths the lists above were chosen for.
+// What's happening plus Do at arrival, at most this many characters: the lengths measured in the browser.
 const FIT = { robbing: 375, alc: 346, alcrob: 237, overdrive: 251 };
 test('steps 10 to 19 show the rows and carry the tags from the plan table', () => {
   const TABLE = [
