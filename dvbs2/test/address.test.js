@@ -7,9 +7,10 @@ import { LESSONS as INTF_LESSONS } from '../../interference/src/lessons.js';
 
 const read = (f) => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
 
-// Only the cases that hold with one Learn step. ?lesson=8 and ?tab=bogus&lesson=3 join when steps 3 and 8 exist (ruling F1).
+// ?lesson=capture and ?lesson=restore open steps other than the default, so the step-id lookup is tested (ruling F1).
 const cases = [['', 'learn', 0], ['?lesson=99', 'learn', 0], ['?lesson=nope', 'learn', 0], ['?tab=learn', 'learn', 0], ['?lesson=channel', 'learn', 0],
-  ['?tab=simulator', 'simulator', 0], ['?tab=simulator&lesson=8', 'simulator', 7], ['?tab=simulator&lesson=12', 'simulator', 0], ['?tab=bogus', 'learn', 0]];
+  ['?tab=simulator', 'simulator', 0], ['?tab=simulator&lesson=8', 'simulator', 7], ['?tab=simulator&lesson=12', 'simulator', 0], ['?tab=bogus', 'learn', 0],
+  ['?lesson=8', 'learn', 7], ['?tab=bogus&lesson=3', 'learn', 2], ['?lesson=capture', 'learn', 8], ['?lesson=restore', 'learn', 11], ['?lesson=12', 'learn', 11], ['?tab=learn&lesson=12', 'learn', 11]];
 test('every address opens the tab and step the plan names', () => {
   assert.deepEqual(TABS, ['learn', 'simulator']);
   for (const [q, tab, lesson] of cases) assert.deepEqual(startFromSearch(q), { tab, lesson }, q);

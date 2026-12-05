@@ -1,6 +1,6 @@
 // The Learn tab's steps. Pure: no DOM, so the tests can arrive at every step.
 import { IDS } from './controls.js';
-import { DEFAULTS, isDecoding, levels, monitor, NORMAL_MER_DB, settle, STATES, videoState } from './model.js';
+import { DEFAULTS, DEMOD_HOLD_DB, isDecoding, isTracking, levels, monitor, NORMAL_MER_DB, settle, STATES, videoState } from './model.js';
 import { num } from './readouts.js';
 
 // Today's defaults (Link C/N 16 dB, 8PSK 2/3, authentication off), with the overlay off until a step turns the overlay on.
@@ -104,6 +104,83 @@ function hardenAfter(v) {
   return `The Receiver row, in the Decoded video box, reads ${STATE(v)}${then}. QPSK 1/2 decodes your channel with ${margin(v)} of margin. QPSK 1/2 carries one data bit per symbol where 8PSK 2/3 carried two, so your channel now carries half the data. QPSK 3/4 still fails, at −1.3 dB. Hardening helps only while your carrier is the stronger signal: once the overlay is stronger, no MODCOD decodes your carrier.`;
 }
 
+// Steps 8 to 12 show MODCOD, so a need is read live. After a pass, each What happened has a line for a receiver that has left the step's signal.
+const onOverlay = (v) => v.rx.source === 'overlay' && isTracking(v.rx);
+const leftLine = (v, what, r, again) => `The receiver no longer ${what}, and the Receiver row, in the Decoded video box, now reads ${STATE(v)}. ${r} ${OVERLAY} to ${again}, or press Restart step.`;
+
+// Step 8: the search is told as what the model always does, because a learner can reach the overlay by other paths.
+const LOST_DO = 'Raise Overlay relative to carrier, in the Simulation box, to +3 dB. Then watch the Receiver and Tracking rows, in the Decoded video box, and the Signal being tracked row, in the Simulator truth box. Press Pause, in the Simulation box, to hold a moment while you read the rows.';
+const SEARCHING = 'The receiver is searching for frames. Keep watching the Receiver and Tracking rows, in the Decoded video box, and the Signal being tracked row, in the Simulator truth box. Press Pause, in the Simulation box, to hold a moment.';
+function lostAfter(v) {
+  if (!cn16(v)) return cnLine(v);
+  if (!onOverlay(v)) return leftLine(v, 'tracks the overlay', 'Raise', '+3 dB to watch the search again');
+  const fell = v.l.carrierEs < DEMOD_HOLD_DB ? `The Es/(N+I) carrier row now reads ${num(v.l.carrierEs)}, under the −3.0 dB the PLHEADER needs, so the demodulator lost the carrier’s frame headers and phase.`
+    : 'Under the −3.0 dB the PLHEADER needs, as at +3 dB, where the Es/(N+I) carrier row reads −3.1 dB, a demodulator loses the carrier’s frame headers and phase.';
+  const end = isDecoding(v.rx) ? 'Until FEC decoded, the Tracking row read Unknown signal. FEC now decodes the overlay, which step 9 explains.' : 'The Tracking row reads Unknown signal: nothing tells whose signal the receiver follows until FEC decodes.';
+  return `${fell} The Receiver row then reads Lost, and the dots in the Received IQ box smear into one large ring, with no phase lock, unlike the small ring a tone draws round each point. Then come Searching, Frame sync on the strongest headers, the overlay’s, and Carrier lock, about 2.6 s in all in this model. ${end}`;
+}
+
+// Step 9 reads the overlay live, because the step passes anywhere from +7.5 dB. Marginal and FEC lock turn only the Demodulator's bar pink.
+function captureAfter(v) {
+  if (!cn16(v)) return cnLine(v);
+  if (v.rx.source !== 'overlay' || !isDecoding(v.rx)) return leftLine(v, 'decodes the overlay', 'Raise', '+10 dB to see the capture again');
+  const pic = v.video.mode === 'overlay' ? 'the Decoded video box shows the overlay’s picture' : 'the overlay’s picture follows in the Decoded video box a moment later';
+  const chain = v.rx.state === 'locked' ? `The Receiver row reads Locked, every bar under the bottom row of the Signal chain box turned pink, and ${pic}.`
+    : `The Receiver row reads ${STATE(v)}. In the Signal chain box the Demodulator’s bar is pink and the FEC decoder’s bar amber, and ${pic}.`;
+  return `The Es/(N+I) overlay row reads ${num(v.l.overlayEs)}, above the ${num(v.l.need)} needed, so FEC decodes the overlay. ${chain} The Tracking row reads Unexpected service, and the Service identity row reads UNEXPECTED, with the alarm line telling the operator to escalate. DVB-S2 alone does not prove who sent a valid signal. A receiver follows only a signal that matches the receiver’s settings, so most strong co-channel interference just denies service.`;
+}
+
+// Step 10 records the hold, at the level it was seen, then the release by the overlay's own weakness, never by a lowered Link C/N.
+// The release also needs the overlay under the hold level: a quick Link C/N dip can leave the receiver Lost with Link C/N back at 16 dB.
+// The hold needs the receiver tracking the overlay, so a Lost receiver dragged back into the window records nothing.
+function holdEvents(v) {
+  const out = [];
+  if (onOverlay(v) && v.p.ratioDb > -2.75 && v.p.ratioDb < -1.25 && cn16(v)) out.push('hold', `hold:${v.p.ratioDb}`);
+  if (v.seen.has('hold') && v.rx.state === 'lost' && v.rx.source === 'overlay' && cn16(v) && v.l.overlayEs < DEMOD_HOLD_DB) out.push('letGo');
+  return out;
+}
+const HOLD_DO = 'Part 1: lower Overlay relative to carrier, in the Simulation box, to −2 dB, and compare the two Es/(N+I) rows. Read which signal the Signal being tracked row names. Part 2: then lower Overlay relative to carrier to −3 dB, and watch the Receiver row.';
+const PART_2 = 'Part 1 is done. Part 2: lower Overlay relative to carrier, in the Simulation box, to −3 dB, and watch the Receiver row, in the Decoded video box, and the Signal being tracked row, in the Simulator truth box.';
+const HOLD_RESTART = 'The receiver let go of the overlay before the hold and the release were both recorded, and the receiver cannot return to the overlay unless the overlay is raised again. Press Restart step, then lower the overlay to −2 dB first and to −3 dB after.';
+const FURTHER = 'The receiver still tracks the overlay, above the levels where the hold shows. Lower Overlay relative to carrier, in the Simulation box, further, to −2 dB, and compare the two Es/(N+I) rows.';
+function holdDo(v) {
+  if (!cn16(v)) return cnLine(v);
+  if (!v.seen.has('letGo') && !onOverlay(v)) return HOLD_RESTART;
+  if (v.seen.has('hold')) return PART_2;
+  return v.p.ratioDb > -1.25 && v.p.ratioDb < 9.75 ? FURTHER : HOLD_DO;
+}
+const dbAt = (r) => `${String(r).replace('-', '−')} dB`;
+function holdAfter(v) {
+  if (!cn16(v)) return cnLine(v);
+  // The first level recorded: a Set keeps the order of insertion. Before a hold the part is never shown.
+  const at = [...v.seen].find((e) => e.startsWith('hold:')), r = at ? Number(at.slice(5)) : -2, l = levels({ ...v.p, ratioDb: r });
+  const release = v.rx.source === 'carrier' && v.l.overlayEs < DEMOD_HOLD_DB ? `The Es/(N+I) overlay row now reads ${num(v.l.overlayEs)}, under −3.0 dB, so the demodulator lost the overlay, searched, and found the carrier.`
+    : 'When the Es/(N+I) overlay row fell under −3.0 dB, the demodulator lost the overlay, searched, and found the carrier.';
+  return `At ${dbAt(r)} the Es/(N+I) overlay row read ${num(l.overlayEs)} and the Es/(N+I) carrier row read ${num(l.carrierEs)}, so the carrier was stronger, yet the demodulator kept the overlay. In this model, keeping lock takes −3.0 dB and acquiring a signal takes −1.5 dB, the dotted line on the Es/(N+I) over time plot. That gap is hysteresis. ${release} A receiver switched on at −2 dB would have taken the carrier at once. FEC has no such memory, because FEC decodes each frame separately.`;
+}
+
+const authDone = (v) => v.p.authOn && v.video.mode === 'blocked' && cn16(v);
+const authFixed = fixed(['authOn'], 'The Content signature row, in the Monitoring position box, reads FAILED, and the Decoded video box shows BLOCKED: NOT AUTHENTIC, so viewers never see the injected picture. The Signal being tracked row, in the Simulator truth box, still reads Overlay: the receiver still decodes the overlay, and viewers still have no programme. Content authentication protects the content, not the link. DVB-S2 does not authenticate content by itself. Restoring the service needs the other uplink to stop.', authDone, { cn: true });
+function authDo(v) {
+  if (!cn16(v)) return cnLine(v);
+  if (v.m.authResult === 'verified') return `Content signature reads verified, because the overlay was lowered and the receiver decodes the carrier again. Raise ${OVERLAY} back to +10 dB, or press Restart step.`;
+  return 'Tick Content authentication, in the Simulation box, and watch the Decoded video box and the Content signature row.';
+}
+
+// Step 12 tells the search by the states every path from the overlay to the carrier passes, because a source changes only in Searching.
+const carrierBack = (v) => v.rx.source === 'carrier' && isDecoding(v.rx);
+const RESTORE_DO = 'Lower Overlay relative to carrier, in the Simulation box, to −15 dB or lower, as when the operator has the other uplink switched off. Watch the Service identity and Content signature rows, in the Monitoring position box.';
+function restoreDo(v) {
+  if (!cn16(v)) return cnLine(v);
+  return carrierBack(v) && v.p.ratioDb > -14.75 ? `The carrier decodes again, but the other uplink is still on air. ${RESTORE_DO}` : RESTORE_DO;
+}
+function restoreAfter(v) {
+  if (!cn16(v)) return cnLine(v);
+  if (!carrierBack(v)) return leftLine(v, 'decodes the carrier', 'Lower', '−15 dB or lower to see the restore again');
+  const sig = v.p.authOn ? 'Content signature reads verified' : 'Content signature reads off';
+  return `Service identity read waiting for FEC through Searching, Frame sync and Carrier lock, then SATLAB-1 / CH 1 once FEC decoded, and ${sig}. Straight from capture this takes about 3 s, the reacquisition time from Interference. The identity sits inside the decoded stream, so the identity is evidence, not proof. A Carrier ID (CID) names a cooperating transmitter, and a hostile signal will not usefully name itself. Report the time, frequency, identity and levels to the satellite operator, who can geolocate the uplink. Unauthorized transmission to a satellite is illegal.`;
+}
+
 export const STEPS = [
   {
     id: 'channel',
@@ -194,5 +271,67 @@ export const STEPS = [
     hide: ['cnDb'],
     introduces: [],
     uses: ['modcod', 'throughput', 'link-margin', 'es-n-i'],
+  },
+  {
+    id: 'lost',
+    title: 'Lost, and found again',
+    what: 'The overlay and the carrier now arrive at equal power. The two Es/(N+I) rows, in the Simulator truth box, both read −0.2 dB, far under the 6.6 dB needed, so FEC decodes neither signal. Yet the Receiver row reads Demod locked, FEC failing, because in this model the PLHEADER holds the demodulator down to −3.0 dB. The new Tracking row shows what a real receiver knows, and the Signal being tracked row shows the truth.',
+    do: (v) => (!cn16(v) ? cnLine(v) : ['lost', 'searching', 'frameSync'].includes(v.rx.state) ? SEARCHING : LOST_DO),
+    after: lostAfter,
+    setup: O(0),
+    done: (v) => v.rx.source === 'overlay' && isTracking(v.rx) && cn16(v),
+    show: ['esOverlay', 'rxSource', 'trueSource', 'pause'],
+    introduces: ['acquisition'],
+    uses: ['plheader', 'reacquisition', 'lock-state', 'iq', 'cw'],
+  },
+  {
+    id: 'capture',
+    title: 'Capture',
+    what: 'The receiver tracks the overlay, as step 8 ended, with Overlay relative to carrier at +3 dB. The Receiver row, in the Decoded video box, reads Demod locked, FEC failing, and the Tracking row reads Unknown signal. The new Service identity row, in the Monitoring position box, reads waiting for FEC, because the channel’s name and IDs travel inside the decoded stream.',
+    do: (v) => (cn16(v) ? 'Raise Overlay relative to carrier, in the Simulation box, to +10 dB, and watch the Decoded video box and the Service identity row.' : cnLine(v)),
+    after: captureAfter,
+    setup: O(3),
+    done: (v) => v.rx.source === 'overlay' && isDecoding(v.rx) && cn16(v),
+    show: ['monId', 'key:taken'],
+    introduces: ['capture', 'service-identity'],
+    uses: ['acquisition', 'overlay', 'modcod', 'transport-stream'],
+  },
+  {
+    id: 'hold',
+    title: 'Why the demodulator stays on the overlay',
+    what: 'The overlay is at +10 dB, and the receiver decodes the overlay, as at the end of step 9. This step lowers the overlay in two parts. Watch the two Es/(N+I) rows, in the Simulator truth box, and the Receiver row, in the Decoded video box. The dotted line in the Es/(N+I) over time box is the level the demodulator needs to acquire a signal.',
+    do: holdDo,
+    after: holdAfter,
+    events: holdEvents,
+    setup: O(10),
+    done: (v, seen) => seen.has('hold') && seen.has('letGo') && v.rx.source === 'carrier' && cn16(v),
+    show: [],
+    hide: ['chainTx', 'srcCarrier', 'srcOverlay', 'blockNote', 'key:overlayUp'],
+    introduces: ['hysteresis'],
+    uses: ['acquisition', 'reacquisition', 'lock-state', 'es-n-i'],
+  },
+  {
+    id: 'auth',
+    title: 'Defend the content',
+    what: 'The overlay’s picture is on air, in the Decoded video box. Content authentication is a signature check: the channel’s owner signs the content, and the receiver shows only content whose signature passes. DVB-S2 does not do this by itself. Real broadcast standards such as ATSC 3.0 sign their signalling, as the Sources box lists. The new Content signature row, in the Monitoring position box, reads off.',
+    do: authDo,
+    ...authFixed,
+    setup: O(10),
+    show: ['authOn', 'monAuth'],
+    introduces: ['content-authentication'],
+    uses: ['capture', 'service-identity'],
+  },
+  {
+    id: 'restore',
+    title: 'Restore and report',
+    what: 'The receiver still decodes the overlay, with Content authentication ticked. In the Monitoring position box, Service identity reads UNEXPECTED and Content signature reads FAILED, and the Decoded video box stays blocked, so viewers have no programme. Restoring the channel means the other uplink must stop.',
+    do: restoreDo,
+    after: restoreAfter,
+    setup: O(10, { authOn: true }),
+    done: (v) => v.rx.source === 'carrier' && isDecoding(v.rx) && v.p.ratioDb < -14.75 && cn16(v),
+    show: [],
+    tab: 'simulator',
+    introduces: ['cid'],
+    uses: ['service-identity', 'service-monitoring', 'reacquisition', 'geolocation', 'content-authentication'],
   },
 ];

@@ -106,8 +106,8 @@ test('the sweep helpers cover what they promise', () => {
   clean('It reads 6.5 dB.', 'sample');
 });
 
-// Each step's record states, beyond nothing seen. Step 10 joins in a later task.
-const SEENS = {};
+// Each step's record states, beyond nothing seen: step 10 at every hold level the text can quote, before and after the release.
+const SEENS = { hold: [[], ...[-2.5, -2, -1.5].flatMap((r) => [['hold', `hold:${r}`], ['hold', `hold:${r}`, 'letGo']])] };
 test('every Learn part reads clean in every state its shown controls reach', (t) => {
   STEPS.forEach((s, i) => {
     const shown = shownRows(STEPS, i), ids = IDS.filter((id) => shown.has(id)), L0 = fullSetup(s.setup), start = learnView(L0);
