@@ -252,24 +252,50 @@ test('the On opposite pol row reads no leak at Site B in experiment 15 with Down
 // At 1280×900 the right column is 370 px wide, leaving 348 px inside the Site comparison box. A 12 px monospace glyph is at most 7.2 px wide, and each cell pads 8 px.
 // Cells that cannot wrap held the table at about 413 px, so the page scrolled sideways and clipped Site B ("Locke").
 // Learn shows only a few rows, which fit on one line, so the wrap stays out of Learn and Learn rows keep their height.
-test('at 1280×900 the Site comparison table fits the right column in every experiment, ticket and Learn step', () => {
-  const desktop = html.slice(0, html.indexOf('@media (max-width')), inside = +html.match(/grid-template-columns:280px minmax\(0,1fr\) (\d+)px/)[1] - 22;
-  const toolWraps = /body:not\(\[data-tab=learn\]\) #siteBox th, body:not\(\[data-tab=learn\]\) #siteBox td \{ white-space:normal; \}/.test(desktop);
-  assert.doesNotMatch(desktop, /(^|\}\s*)#siteBox th, #siteBox td \{ white-space:normal; \}/, 'Learn rows stay one line');
-  // In Learn only the Other carrier cells may wrap: the Other carrier row is the last row, so its wrap moves no other row.
-  const otherWraps = /#siteBox \[data-row="site:other"\] td \{ white-space:normal; \}/.test(desktop);
-  assert.equal(SITE_ROWS.at(-1).key, 'other');
-  // td.Demod wraps on every tab.
-  const width = (text, wraps) => Math.max(...(wraps || text.startsWith('Demod') ? text.split(' ') : [text]).map((w) => w.length)) * 7.2 + 8;
-  const fits = (p, keys, wraps, masked, at) => { for (const t of [0, 1, 2, 3, 4, 5, 6, 7]) {
-    const r = evaluate(p, t), rows = SITE_ROWS.filter((row) => keys.includes(row.key)).map((row) => [row.name, siteCell(row, r, 'A', t, masked), siteCell(row, r, 'B', t, masked)]);
-    const scroll = [0, 1, 2].reduce((sum, c) => sum + Math.max(...rows.map((row) => width(row[c], wraps || (otherWraps && c > 0 && row[0] === 'Other carrier')))), 0);
-    assert.ok(scroll <= inside, `${at} at ${t} s: ${scroll} px > ${inside} px`);
-  } };
-  const all = SITE_ROWS.map((row) => row.key);
-  [...Array(18).keys()].forEach((k) => fits(lessonParams(k), all, toolWraps, false, `experiment ${k + 1}`));
-  CASES.forEach((c) => { fits(c.set, all, toolWraps, true, c.id); fits(c.set, all, toolWraps, false, c.id); });
-  STEPS.forEach((s, i) => fits(fullSetup(s.setup).p, [...shownRows(STEPS, i)].filter((x) => x.startsWith('site:')).map((x) => x.slice(5)), false, false, `Learn step ${i + 1}`));
+// The desktop right column is a fixed 370 px from 1181 px up, so the 1280 check covers every width above 1180.
+// From 721 to 1180 px the page is one column, checked at its narrowest, 721 px. At 720 px and below the phone test above applies.
+// The selectors that set white-space:normal in a stylesheet, one per comma-separated part, comments stripped.
+const wrapSelectors = (css) => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+  .filter((m) => /white-space\s*:\s*normal/.test(m[2])).flatMap((m) => m[1].split(',').map((x) => x.trim()));
+const cellSelector = (sel) => /^t[hd]\b/.test(sel.split(/[\s>+~]+/).at(-1)) && (sel.match(/#[\w-]+/g) ?? []).every((id) => id === '#siteBox');
+// Does the selector reach a Learn cell in a plain row: a td.Locked in the shown row data-row="site:margin"?
+const reachesLearnCell = (sel) => cellSelector(sel) && !sel.includes(':not([data-tab=learn])')
+  && [...sel.matchAll(/\[data-row="([^"]*)"\]/g)].every((m) => m[1] === 'site:margin') && [...sel.matchAll(/\[data-tab=(\w+)\]/g)].every((m) => m[1] === 'learn')
+  && (sel.match(/\.[\w-]+/g) ?? []).every((c) => c === '.Locked' || c === '.shown');
+test('the wrap rules stay out of Learn\'s plain rows, whatever the CSS spacing', () => {
+  const desktop = html.slice(html.indexOf('<style>') + 7, html.indexOf('@media (max-width'));
+  assert.ok(wrapSelectors(desktop).some((s) => s.includes(':not([data-tab=learn])')));
+  for (const css of [desktop, desktop + '#siteBox td { white-space: normal }', desktop.replaceAll('white-space:normal', 'white-space :  normal').replaceAll(', ', ' ,\n  ')]) {
+    const bad = wrapSelectors(css).filter(reachesLearnCell);
+    assert.deepEqual(bad, css.endsWith('normal }') ? ['#siteBox td'] : [], 'Learn rows stay one line');
+  }
+});
+test('at 1280×900 and at 721 px the Site comparison table fits in every experiment, ticket and Learn step', () => {
+  const desktop = html.slice(html.indexOf('<style>') + 7, html.indexOf('@media (max-width'));
+  const single = html.slice(html.indexOf('@media (max-width:1180px)'), html.indexOf('</style>'));
+  for (const [css, inside, layout] of [[desktop, +html.match(/grid-template-columns:280px minmax\(0,1fr\) (\d+)px/)[1] - 22, '1280'],
+    [desktop + single, 721 - 2 * +single.match(/main \{[^}]*padding:\d+px (\d+)px/)[1] - 22 - 17, '721']]) { // 17 px is a scrollbar
+    const sels = wrapSelectors(css).filter(cellSelector);
+    assert.deepEqual(sels.filter(reachesLearnCell), [], 'Learn rows stay one line');
+    const toolWraps = sels.some((s) => s.includes(':not([data-tab=learn])') && s.includes('#siteBox') && s.endsWith('td'));
+    // In Learn only the Other carrier cells may wrap: the Other carrier row is the last row, so its wrap moves no other row.
+    const otherWraps = sels.some((s) => s.includes('[data-row="site:other"]') && s.endsWith('td'));
+    assert.ok(toolWraps && otherWraps, layout); assert.equal(SITE_ROWS.at(-1).key, 'other');
+    // td.Demod wraps on every tab.
+    const width = (text, wraps) => Math.max(...(wraps || text.startsWith('Demod') ? text.split(' ') : [text]).map((w) => w.length)) * 7.2 + 8;
+    const fits = (p, keys, wraps, masked, at) => { for (const t of [0, 1, 2, 3, 4, 5, 6, 7]) {
+      const r = evaluate(p, t), rows = SITE_ROWS.filter((row) => keys.includes(row.key)).map((row) => [row.name, siteCell(row, r, 'A', t, masked), siteCell(row, r, 'B', t, masked)]);
+      const scroll = [0, 1, 2].reduce((sum, c) => sum + Math.max(...rows.map((row) => width(row[c], wraps || (otherWraps && c > 0 && row[0] === 'Other carrier')))), 0);
+      assert.ok(scroll <= inside, `${layout}: ${at} at ${t} s: ${scroll} px > ${inside} px`);
+    } };
+    const all = SITE_ROWS.map((row) => row.key);
+    [...Array(18).keys()].forEach((k) => fits(lessonParams(k), all, toolWraps, false, `experiment ${k + 1}`));
+    CASES.forEach((c) => { fits(c.set, all, toolWraps, true, c.id); fits(c.set, all, toolWraps, false, c.id); });
+    STEPS.forEach((s, i) => fits(fullSetup(s.setup).p, [...shownRows(STEPS, i)].filter((x) => x.startsWith('site:')).map((x) => x.slice(5)), false, false, `Learn step ${i + 1}`));
+  }
+});
+test('the Experiments tab hides the Symbol rate sliders', () => {
+  assert.ok(main.includes("for (const id of ['rsMHz', 'neighborRsMHz']) $(id).closest('label').hidden = S.tab === 'experiments'; // no experiment uses Symbol rate, and moving one changes the quoted readings"));
 });
 test('Diagnose keeps the other carrier\'s margin hidden until answered', () => {
   assert.equal(siteCell(SITE_ROWS.find((x) => x.key === 'other'), evaluate(CASES[0].set), 'A', 0, true), 'Demod locked, FEC failing');

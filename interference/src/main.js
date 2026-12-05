@@ -89,6 +89,7 @@ function syncControls() {
   $('pol').value = L.pol;
   $('iqSite').value = iqSite();
   $('iboDb').closest('label').hidden = diagnosing; // Its value would give away the overdrive case.
+  for (const id of ['rsMHz', 'neighborRsMHz']) $(id).closest('label').hidden = S.tab === 'experiments'; // no experiment uses Symbol rate, and moving one changes the quoted readings
   $('pause').textContent = L.paused ? 'Resume' : 'Pause';
   $('pause').setAttribute('aria-pressed', L.paused);
   for (const b of $('views').children) {
