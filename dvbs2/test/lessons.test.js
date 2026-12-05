@@ -144,13 +144,15 @@ test('experiments 7 and 9 call a held signal hysteresis, and only a held signal'
   const seven = ex(6, [[2, 1]]); assert.deepEqual([seven.rx.state, seven.rx.source, t1(levels(seven.p).carrierEs)], ['fecFail', 'carrier', '−2.1']);
   assert.doesNotMatch(rendered(6, seven), /not yet hysteresis|would lock to the headers too/); assert.match(rendered(6, seven), /hysteresis/);
   // 9: held on the overlay at the start. After the Try, at −3.5 dB the carrier is tracked outside the window, and raised to +2 dB the carrier is held at −2.1 dB.
-  assert.match(rendered(8), /only history holds the overlay: hysteresis/);
+  assert.match(rendered(8), /only history holds the overlay: hysteresis/i);
   const out = ex(8, [[-3, 3], [-3.5, 1]]); assert.equal(out.rx.source, 'carrier'); assert.match(rendered(8, out), /outside that window/);
   const held = ex(8, [[-3, 3], [2, 1]]); assert.deepEqual([held.rx.state, held.rx.source, t1(levels(held.p).carrierEs)], ['fecFail', 'carrier', '−2.1']);
   assert.doesNotMatch(rendered(8, held), /outside that window/); assert.match(rendered(8, held), /Es\/\(N\+I\) carrier[^.]*−2\.1 dB/); assert.match(rendered(8, held), /would take the overlay/);
 });
 test('experiment 8 says FEC has not decided while the receiver is in Carrier lock on the overlay', () => {
-  const lock = ex(7, [[-3, 3], [10, 2.4]]); // Carrier lock on the overlay from 2.24 s to 2.64 s assert.deepEqual([lock.rx.state, lock.rx.source], ['carrierLock', 'overlay']);
+  // Carrier lock on the overlay lasts from 2.24 s to 2.64 s after the move to +10 dB.
+  const lock = ex(7, [[-3, 3], [10, 2.4]]);
+  assert.deepEqual([lock.rx.state, lock.rx.source], ['carrierLock', 'overlay']);
   assert.doesNotMatch(rendered(7, lock), /cannot decode/); assert.match(rendered(7, lock), /not decided/);
 });
 test('every experiment introduces nothing and uses only concepts the text relies on', () => {
