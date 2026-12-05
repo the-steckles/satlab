@@ -16,6 +16,12 @@ test('the header subtitle names the lab\'s three parts', () => {
   assert.match(html, /<span>What interference does to a satellite link, how to tell the causes apart, and how operators respond<\/span>/);
 });
 
+// At 375 px the state cells, such as "Reacquiring, −3.8 dB", and the long row names held the table at 407 px, so on a phone every Site comparison cell wraps.
+test('on a phone the Site comparison cells wrap, so the table fits the screen', () => {
+  const phone = html.match(/@media \(max-width:720px\) \{([^\n]*)\}/)[1];
+  assert.match(phone, /#siteBox th, #siteBox td \{ white-space:normal; padding:3px 2px; \}/);
+});
+
 // A canvas whose context logs the name of every call.
 const fake = (w, h, log) => {
   const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : (...a) => { log.push(k); }) });
