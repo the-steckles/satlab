@@ -368,25 +368,26 @@ const ROW_NAMES = [[/Transmit power/, 'txPower'], [/Waveguide loss/, 'txLoss'], 
 // QA round 1 measured at 1280×800 on cfa32b4, page at the top: with a 320 px ladder and 3 px cell padding, the budget table's rows
 // started at 518 px and each row was 21 px tall (14 px of text, the padding and a 1 px border). A row's bottom is then 518 + 21 × its place.
 const FIT_WINDOW = 800;
-const tableBottom = (place, ladder, pad) => 518 - (320 - ladder) + place * (15 + 2 * pad);
+// From step 16 the backoff box sits above the ladder. The controller measured step 16's Input backoff (10th row) at 998 px on 929462a,
+// 370 px below the model's 628 without the box: the 270 px canvas plus 100 px of heading, legend, note, padding and gap.
+const BACKOFF_CANVAS = +html.match(/#backoff \{ height:(\d+)px; \}/)[1];
+const tableBottom = (place, ladder, pad, backoff = false) => 518 - (320 - ladder) + place * (15 + 2 * pad) + (backoff ? 100 + BACKOFF_CANVAS : 0);
 // Learn's own ladder height and cell padding, or the shared ones when Learn sets none.
 const LEARN_LADDER = +(html.match(/body\[data-tab=learn\] #ladder \{ height:(\d+)px; \}/)?.[1] ?? 320);
 const LEARN_PAD = +(html.match(/body\[data-tab=learn\] td \{ padding:(\d+)px 4px; \}/)?.[1] ?? 3);
-test('at 1280×800, every budget row a step names in The budget box is shown and above the window\'s bottom', () => {
+test('at 1280×800, every budget row a step names is shown and above the window\'s bottom', () => {
   // The model gives back QA's three measurements: step 10's C/D0 (16th row), step 14's Receive pointing loss (15th), step 15's C/IM0 (18th).
   assert.deepEqual([16, 15, 18].map((k) => tableBottom(k, 320, 3)), [854, 833, 896]);
+  assert.equal(tableBottom(10, 260, 1, true), 998); // step 16's Input backoff on 929462a
   STEPS.forEach((s, i) => {
     const shown = shownRows(STEPS, i);
     for (const v of [arrive(s), moved(s, PASS[s.id])]) {
       const t = ['what', 'do', 'after'].map((k) => part(s[k], v)).join(' ');
-      if (!t.includes('The budget box')) continue;
-      // The model leaves out the backoff plot, which Learn puts above the table from step 16 on.
-      assert.ok(!shown.has('backoffBox'), `${s.id} names The budget box under the backoff plot`);
       const rows = budgetRows(v.b).map((r) => r.key).filter((k) => shown.has(`row:${k}`));
       for (const [name, key] of ROW_NAMES) {
         if (!name.test(t)) continue;
         assert.ok(rows.includes(key), `${s.id} names ${key}`);
-        const bottom = tableBottom(rows.indexOf(key) + 1, LEARN_LADDER, LEARN_PAD);
+        const bottom = tableBottom(rows.indexOf(key) + 1, LEARN_LADDER, LEARN_PAD, shown.has('backoffBox'));
         assert.ok(bottom <= FIT_WINDOW, `${s.id}: row:${key} ends at ${bottom} px`);
       }
     }

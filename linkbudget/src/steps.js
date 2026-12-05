@@ -247,8 +247,8 @@ export const STEPS = [
   {
     id: 'backoff',
     title: 'What backoff should I run?',
-    what: 'The setup added one other carrier and set Power at the HPA to 120 W. Input backoff is 1.3 dB, and Es/N0 only 12.6 dB. In the Choosing a backoff plot, moving right along Input backoff means less uplink power. The Uplink and Downlink lines fall that way. The Intermodulation and Nonlinear distortion lines rise, as the tube runs further from saturation. The Total Es/N0 line adds all four as noise, and the dot marks the Total Es/N0 peak.',
-    do: 'The dashed line is this link. The shaded area is out of reach, because the other carrier alone already drives the tube that hard. In the Transmit site box, lower Power at the HPA until the dashed line in the Choosing a backoff plot sits on the dot.',
+    what: 'The setup added one other carrier and set Power at the HPA to 120 W. In the Choosing a backoff plot, the note puts this link at 1.3 dB input backoff, and Es/N0 reads only 12.6 dB. Moving right along the backoff axis means less uplink power. The Uplink and Downlink lines fall that way. The Intermodulation and Nonlinear distortion lines rise, as the tube runs further from saturation. The Total Es/N0 line adds all four as noise, and the dot marks the Total Es/N0 peak.',
+    do: 'The dashed line is this link. The shaded area is out of reach, because the other carrier alone already drives the tube that hard. In the Transmit site box, lower Power at the HPA until the dashed line sits on the dot.',
     after: (v) => {
       const c = v.curve;
       if (!c.best) return 'The other carriers alone overdrive this transponder, so no backoff on the Choosing a backoff plot is reachable.';
