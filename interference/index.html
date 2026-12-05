@@ -69,12 +69,27 @@
   .signatures { margin:8px 0 0; padding-left:16px; font-size:12px; color:var(--muted); }
   .signatures li { margin-bottom:4px; }
   .signatures b { color:var(--text); font-weight:600; }
+  body[data-tab=learn] [data-row]:not(.shown) { display:none !important; }
+  body[data-tab=learn] section:not(.shown):not(:has(.shown)) { display:none !important; }
+  body:not([data-tab=learn]) #learnBox { display:none; }
+  #learnBox { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px; display:flex; flex-direction:column; gap:8px; font-size:13px; }
+  #lBody { display:flex; flex-direction:column; gap:4px; }
+  #lBody > p { margin:0; }
+  #lTitle { font-size:15px; }
+  #lAfterBox { color:var(--accent); }
+  #lFoot { min-height:19px; display:flex; align-items:center; gap:8px; color:var(--accent); }
+  #lFoot > button { width:auto; padding:0 8px; font-size:12px; }
+  #lBtns { display:flex; gap:6px; }
+  #lBtns button { margin:0; }
+  #lNext.ready { background:#1d6b4f; border-color:#2c9a73; }
   @media (max-width:720px) { nav { flex-wrap:wrap; overflow-x:visible; } }
   @media (max-width:1180px) {
     main { grid-template-columns:minmax(0,1fr); padding:10px 16px; }
     .col { display:contents; }
     .col > * { order:4; min-width:0; }
     #lessonBox { order:1; } #siteBox { order:2; } #specBox { order:3; } #iqBox { order:3; } #powerBox { order:3; }
+    body[data-tab=learn] #learnBox { order:1; } body[data-tab=learn] #specBox { order:2; } body[data-tab=learn] #siteBox { order:3; }
+    body[data-tab=learn] #iqBox { order:5; } body[data-tab=learn] #powerBox { order:6; }
     #spectrum { height:300px; }
     input:not([type=checkbox]):not([type=range]), select { font-size:16px; }
     button { min-height:40px; }
@@ -82,12 +97,13 @@
   }
 </style>
 </head>
-<body>
+<body data-tab="learn">
 <header><a href="/" class="home">SatLab</a><h1>Interference Lab</h1><span>How interference affects a satellite link, and how operators respond</span></header>
-<nav aria-label="Mode">
-  <button id="modeLearn">Experiments</button>
-  <button id="modeDiagnose">Diagnose</button>
-  <button id="modeSandbox">Sandbox</button>
+<nav aria-label="Tabs">
+  <button id="tab-learn" class="active" aria-pressed="true">Learn</button>
+  <button id="tab-experiments" aria-pressed="false">Experiments</button>
+  <button id="tab-diagnose" aria-pressed="false">Diagnose</button>
+  <button id="tab-sandbox" aria-pressed="false">Sandbox</button>
 </nav>
 <main>
   <div class="col" id="colLeft">
@@ -154,6 +170,14 @@
   </div>
 
   <div class="col" id="colRight">
+    <div id="learnBox">
+      <div id="lBody" aria-live="polite"><b id="lTitle"></b>
+        <p><b>What&rsquo;s happening:</b> <span id="lWhat"></span></p>
+        <p><b>Do:</b> <span id="lDo"></span></p>
+        <p id="lAfterBox" hidden><b>What happened:</b> <span id="lAfter"></span></p>
+        <div id="lFoot"></div></div>
+      <div id="lBtns"><button id="lRestart">Restart step</button><button id="lBack">Back</button><button id="lNext">Next</button></div>
+    </div>
     <section id="lessonBox" data-row="lessonBox">
       <h2 id="lessonHead">Guided experiment</h2>
       <h3 id="lessonTitle"></h3>

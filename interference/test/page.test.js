@@ -6,6 +6,7 @@ import { CHOICES, KIND_NAMES, SLIDERS } from '../src/controls.js';
 import { CASES, evaluate } from '../src/model.js';
 import { drawTrace } from '../src/plots.js';
 import { marginText, num, sandboxText, sign, siteCell, SITE_ROWS } from '../src/readouts.js';
+import { TABS } from '../src/address.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const html = read('../index.html'), main = read('../src/main.js');
@@ -236,6 +237,7 @@ test('Diagnose keeps the other carrier\'s margin hidden until answered', () => {
 });
 test('the tool tabs keep their names, with the two renames', () => {
   assert.match(html, />Experiments</); assert.match(html, />Diagnose</); assert.doesNotMatch(html, /Guided experiments|Diagnose it</);
+  assert.doesNotMatch(main, /Diagnose it/); // the Diagnose box heading matches the tab
   assert.match(html, /<p class="note" id="safetyNote" data-row="safetyNote">SatLab-1 is fictional, and levels are relative to the carrier\. Interfering with satellite communications is illegal\. This simulator is for learning to recognize and resolve it\.<\/p>/);
 });
 test('the canvases draw nothing on a 0-size canvas', () => {
@@ -244,4 +246,24 @@ test('the canvases draw nothing on a 0-size canvas', () => {
 });
 test('no code overwrites the class of a row element', () => {
   assert.deepEqual(main.match(/\w+\.className = /g), ['td.className = ']);
+});
+test('render marks rows before drawing and checks last, and the setup hook never renders', () => {
+  const body = main.match(/\nfunction render\(\) \{([\s\S]*?)\n\}/)[1], check = body.lastIndexOf('lesson.check(seen)');
+  assert.ok(body.indexOf('markRows()') < body.indexOf('renderIq(')); assert.ok(body.indexOf('markRows()') < body.indexOf('drawFrame('));
+  for (const call of ['renderSites(', 'renderPower(', 'renderIq(', 'drawFrame(', 'lesson.render()']) assert.ok(body.lastIndexOf(call) < check, call);
+  assert.doesNotMatch(main.match(/\bapply: (.*)/)[1], /render|draw/); assert.match(main.match(/\bbegin: (.*)/)[1], /seen\.clear\(\)/);
+});
+test('Learn and the tool tabs keep separate state', () => {
+  assert.match(main, /const st = \(\) => \(S\.tab === 'learn' \? S\.learn : S\.tool\)/);
+  assert.doesNotMatch(main, /S\.(params|view|pol|paused|t|mode|iqSite)\b/); // all through st()
+  assert.equal((main.match(/S\.learn = /g) ?? []).length, 2); // apply and restore
+});
+test('Learn hides rows and empty sections, and each panel shows only in its own tabs', () => {
+  assert.match(html, /body\[data-tab=learn\] \[data-row\]:not\(\.shown\) \{ display:none !important; \}/);
+  assert.match(html, /body\[data-tab=learn\] section:not\(\.shown\):not\(:has\(\.shown\)\) \{ display:none !important; \}/);
+  assert.match(html, /body:not\(\[data-tab=learn\]\) #learnBox \{ display:none; \}/);
+  assert.match(html, /<body data-tab="learn">/);
+  for (const t of TABS) assert.match(html, new RegExp(`id="tab-${t}"`));
+  for (const id of ['lTitle', 'lWhat', 'lDo', 'lAfterBox', 'lAfter', 'lFoot', 'lBtns', 'lRestart', 'lBack', 'lNext']) assert.match(html, new RegExp(`id="${id}"`), id);
+  assert.doesNotMatch(html + main, /modeLearn|modeDiagnose|modeSandbox/);
 });

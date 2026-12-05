@@ -5,6 +5,8 @@ import { learnerTextFaults } from '../../lib/learner-text.js';
 import { CHOICES, SLIDERS, val, withVal } from '../src/controls.js';
 import { DEFAULTS, evaluate } from '../src/model.js';
 import { marginText, sandboxText, siteCell, SITE_ROWS } from '../src/readouts.js';
+import { part } from '../../lib/learn.js';
+import { fullSetup, learnView, shownRows, STEPS } from '../src/steps.js';
 
 // Values the experiments and tickets name, beyond each slider's ends and default.
 const NAMED = { icDb: [-30, -20, -17, -15, -13, -12.5, -12, -11.5, -11, -9, -7, -3, 0, 2, 3, 5, 10, 20], offsetMHz: [-8, -6, 0, 5, 5.5, 8, 10.5, 11], carrierMHz: [-11, -10.5, -5.5, -5, 0, 3, 3.5, 8, 12.5, 13], iboDb: [-3, -2.5, 0, 3], trimDb: [-5, 5.5, 6, 6.5, 8], neighborTrimDb: [-5, 3], rainDb: [3, 6, 10], mispointDb: [0.5, 2, 6, 10], wideMHz: [36, 60], narrowMHz: [3], sweepS: [8, 16] };
@@ -87,4 +89,21 @@ test('the Sandbox text and the site table read clean in every state the Sandbox 
     assert.ok(t.endsWith(`so its margin is ${marginText(r.sites.A.margin)}.`), `${at}: ${t}`);
     for (const row of SITE_ROWS) for (const site of ['A', 'B']) assert.doesNotMatch(siteCell(row, r, site, 0, false), /NaN|undefined/, at);
   }
+});
+
+// Controls a step shows: the shown rows that are sliders or choices. Test point, polarization and pause join when shown.
+test('every Learn part reads clean in every state its shown controls reach', () => {
+  STEPS.forEach((s, i) => {
+    const shown = shownRows(STEPS, i), ids = [...shown].filter((r) => r in SLIDERS || r in CHOICES), start = learnView(fullSetup(s.setup));
+    const swept = s.setup.p?.interferer?.kind === 'swept', base = fullSetup(s.setup).p;
+    const ps = [...grid(base, ids, !swept), ...randomStates(base, ids, swept ? 40 : 200, i + 1)];
+    const extras = [{}, ...['A', 'B', 'input', 'output'].filter((x) => shown.has(`view:${x}`)).map((view) => ({ view })), ...(shown.has('pol') ? [{ pol: 'x' }] : []),
+      ...(shown.has('pause') ? [{ paused: true }, { paused: true, t: 1 }, { paused: true, t: 1.5 }] : [])];
+    // Step 11 reads its seen events, so its texts run with each record state.
+    const seens = s.id === 'beacon' ? [[], ['rain'], ['point'], ['rain', 'point']] : [[]];
+    for (const p of ps) for (const x of extras) for (const seen of seens) {
+      const v = learnView({ ...fullSetup(s.setup), ...x, p }, start, new Set(seen));
+      for (const key of ['what', 'do', 'after']) clean(part(s[key], v), `${s.id}.${key} ${JSON.stringify({ ...x, p, seen })}`);
+    }
+  });
 });
