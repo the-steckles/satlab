@@ -38,23 +38,23 @@ export const LESSONS = [
     text: ({ b }) => `A link budget adds up every gain and loss between the transmitter and the receiver, in dB. It answers one question: does enough signal arrive above the noise? This carrier ends with ${n(b.esN0Db)} dB Es/N0. ${b.p.modcod} needs ${n(b.needDb)} dB, so it has ${n(b.marginDb)} dB of margin. Follow the level diagram from left to right. Other labs use simplified versions of SatLab-1, so their numbers differ from this worked carrier.`,
   },
   {
-    title: 'Uplink EIRP', show: ['txPowerW', 'txLossDb', 'txDishM', 'stage:HPA', 'stage:Uplink EIRP', 'row:Transmit power', 'row:Waveguide loss', 'row:Transmit antenna gain', 'row:Uplink EIRP'], set: {},
+    title: 'Uplink EIRP', show: ['txPowerW', 'txLossDb', 'txDishM', 'stage:HPA', 'stage:Uplink EIRP', 'row:txPower', 'row:txLoss', 'row:txGain', 'row:eirpUp'], set: {},
     text: ({ b }) => `EIRP is the power an ideal antenna would need to produce the same signal strength in the beam’s direction. Here ${n(b.p.txPowerW, 0)} W is ${n(b.txPowerDbw)} dBW. Subtract ${n(b.p.txLossDb)} dB of waveguide loss and add ${n(b.txGainDbi)} dBi of antenna gain to get ${n(b.eirpUpDbw)} dBW. Doubling the dish diameter adds 6 dB, the same as four times the power.`,
   },
   {
-    title: 'Free-space path loss', show: ['stage:At satellite', 'row:Uplink path loss'], set: {},
+    title: 'Free-space path loss', show: ['stage:At satellite', 'row:upPath'], set: {},
     text: ({ b }) => `Over ${Math.round(b.upRangeKm).toLocaleString('en-US')} km the uplink loses ${n(b.upPathDb)} dB. Nothing absorbs this power. It simply spreads over a huge sphere, and the loss formula also accounts for how small a receiving aperture is at this wavelength. It is the largest number in the budget, and you cannot change it.`,
   },
   {
-    title: 'G/T: how good a receiver is', show: ['rxDishM', 'rxTempK', 'satGtDb', 'row:Satellite G/T', 'row:Receive G/T'], set: {},
+    title: 'G/T: how good a receiver is', show: ['rxDishM', 'rxTempK', 'satGtDb', 'row:satGt', 'row:rxGt'], set: {},
     text: ({ b }) => `G/T is antenna gain divided by system noise temperature, in dB/K. It combines how much signal a receiver collects with how much noise it adds. This ${n(b.p.rxDishM)} m dish has ${n(b.rxGainDbi)} dBi of gain and a ${Math.round(b.tsysK)} K system, so its G/T is ${n(b.gtDbK)} dB/K. The satellite’s receive G/T is ${n(b.p.satGtDb)} dB/K, much lower because its antenna covers a wide area.`,
   },
   {
-    title: 'Through the transponder', show: ['sfdDbWm2', 'satEirpDbw', 'otherCarriers', 'txPowerW', 'stage:Downlink EIRP', 'row:Input backoff', 'row:Output backoff', 'row:Downlink EIRP for this carrier', 'row:Downlink EIRP, each other carrier'], set: {},
+    title: 'Through the transponder', show: ['sfdDbWm2', 'satEirpDbw', 'otherCarriers', 'txPowerW', 'stage:Downlink EIRP', 'row:ibo', 'row:obo', 'row:eirpDown', 'row:eirpOther'], set: {},
     text: ({ b }) => `Saturated flux density (SFD) is the signal strength at the satellite that drives its TWTA to full output, here ${n(b.p.sfdDbWm2)} dBW/m². All carriers together arrive ${n(b.iboDb)} dB below that, which is the input backoff. The tube then runs ${n(b.oboDb)} dB below full output. This carrier gets its share of the ${n(b.p.satEirpDbw)} dBW maximum, or ${n(b.eirpDownDbw)} dBW.${b.neighborEirpDbw === null ? '' : ` Each other carrier gets ${n(b.neighborEirpDbw)} dBW. Raise your HPA power and watch that number fall: near saturation, your gain comes out of their share.`}`,
   },
   {
-    title: 'The downlink', show: ['stage:Downlink EIRP', 'stage:At dish', 'stage:After antenna', 'row:Downlink path loss', 'row:Receive G/T'], set: {},
+    title: 'The downlink', show: ['stage:Downlink EIRP', 'stage:At dish', 'stage:After antenna', 'row:downPath', 'row:rxGt'], set: {},
     text: ({ b }) => `The satellite’s ${n(b.eirpDownDbw)} dBW loses ${n(b.downPathDb)} dB on the way down, and the dish adds ${n(b.rxGainDbi)} dBi. The carrier reaches the receiver at ${n(b.rxCarrierDbw)} dBW, which is about ${n(b.rxCarrierDbw + 30)} dBm. That is tiny, but the noise in the same bandwidth is only ${n(b.noiseInRsDbw + 30)} dBm.`,
   },
   {
@@ -70,12 +70,12 @@ export const LESSONS = [
     text: ({ b }) => { const clear = { ...b.p, downRainDb: 0 }; return `Rain on the downlink is costing ${n(b.p.downRainDb)} dB of signal, and the wet air also raises the system temperature to ${Math.round(b.tsysK)} K. Margin is now ${n(b.marginDb)} dB. This setup can survive about ${n(rainMarginDb(clear))} dB of downlink rain. Link margin is mostly bought to survive rain, especially at Ku-band and above.`; },
   },
   {
-    title: 'How close to peak is good enough?', show: ['rxPointDeg', 'rxDishM', 'row:Receive pointing loss', 'rPoint'], set: { rxPointDeg: 0.4 },
+    title: 'How close to peak is good enough?', show: ['rxPointDeg', 'rxDishM', 'row:rxPoint', 'rPoint'], set: { rxPointDeg: 0.4 },
     text: ({ b }) => { const t = pointingToleranceDeg(b.p); return `This dish has a ${n(b.rxBeamDeg, 2)}° beamwidth. Being ${n(b.p.rxPointDeg, 2)}° off costs ${n(b.rxPointLossDb)} dB, because loss grows with the square of the error. A common target is under 1 dB, which here means within ${n(t.oneDbDeg, 2)}°. ${t.closesPastBeam ? 'The link still closes at a full beamwidth off, though other satellites would then matter.' : `The link stops closing at ${n(t.closesDeg, 2)}°.`} A bigger dish has a narrower beam, so it needs tighter pointing.`; },
     see: { href: '/peaker/', text: 'Practice peaking: Peaker' },
   },
   {
-    title: 'What backoff should I run?', show: ['backoffBox', 'txPowerW', 'row:Input backoff', 'row:Downlink EIRP, each other carrier'], set: { txPowerW: 120 },
+    title: 'What backoff should I run?', show: ['backoffBox', 'txPowerW', 'row:ibo', 'row:eirpOther'], set: { txPowerW: 120 },
     text: ({ b }) => { const c = backoffCurve(b.p), capped = c.rows.length && c.rows.at(-1).iboDb < BACKOFF_MAX_DB - 0.5; return `More uplink power helps until the satellite’s tube compresses. The Choosing a backoff plot shows the tradeoff. Its horizontal axis is input backoff, how far below saturation all carriers together drive the tube, so moving right means less uplink power. The colored lines are the four carrier-to-noise ratios from the Noise adds up step, and the white line is their total, the Es/N0. Moving right, the uplink and downlink ratios fall because less power goes up and comes back down. Moving left, the tube nears saturation, so the downlink stops improving while intermodulation and distortion get worse. ${c.bestAtEdge ? 'The best point is outside this plot, so check the settings.' : `The white total peaks where these balance, marked with a dot near ${n(c.best.iboDb)} dB backoff.`} The dashed line is this link, at ${n(b.iboDb)} dB.${capped ? ' The shaded area on the right is out of reach, because the other carriers alone already drive the tube that hard.' : ''} ${b.neighborEirpDbw === null ? '' : sharing(b)} Signs of overdrive are that more power stops raising the output, MER falls, and shoulders grow beside the carrier.`; },
     see: { href: '/mixers/?scene=satTx&lesson=3', text: 'See the tube saturate: Mixer Lab' },
   },

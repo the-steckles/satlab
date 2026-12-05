@@ -62,28 +62,28 @@
 <main>
   <div class="col">
     <div id="controls"></div>
-    <button id="reset">Reset this step</button>
+    <button id="reset" data-row="reset">Reset this step</button>
     <p class="note">SatLab-1 is fictional. Antenna, atmosphere and transponder values are typical, not from a specific product or satellite.</p>
   </div>
   <div class="col">
-    <section id="ladderBox">
+    <section id="ladderBox" data-row="ladderBox">
       <h2>Level through the link</h2>
       <canvas id="ladder" role="img" aria-label="Carrier level at each stage from the HPA to the receiver, compared with the noise"></canvas>
-      <div class="legend"><span><i style="background:#0f9c7e"></i>Carrier</span><span><i style="background:#d0559a"></i>Noise at the receiver</span><span>Ringed: points this step talks about</span></div>
+      <div class="legend"><span data-row="legend:carrier"><i style="background:#0f9c7e"></i>Carrier</span><span data-row="legend:noise"><i style="background:#d0559a"></i>Noise at the receiver</span><span data-row="legend:ringed">Ringed: points this step talks about</span></div>
     </section>
-    <section id="backoffBox">
+    <section id="backoffBox" data-row="backoffBox">
       <h2>Choosing a backoff</h2>
       <canvas id="backoff" role="img" aria-label="Uplink, downlink, intermodulation and total Es/N0 against input backoff"></canvas>
-      <div class="legend"><span><i style="background:#5f7df0"></i>Uplink</span><span><i style="background:#c9780f"></i>Downlink</span><span><i style="background:#d0559a"></i>Intermodulation</span><span><i style="background:#8a8f2a"></i>Nonlinear distortion</span><span><i style="background:#dbe5ea"></i>Total Es/N0</span><span>Dashed: this link</span></div>
-      <p class="note" id="backoffNote"></p>
+      <div class="legend"><span data-row="legend:bo-up"><i style="background:#5f7df0"></i>Uplink</span><span data-row="legend:bo-down"><i style="background:#c9780f"></i>Downlink</span><span data-row="legend:bo-im"><i style="background:#d0559a"></i>Intermodulation</span><span data-row="legend:bo-dist"><i style="background:#8a8f2a"></i>Nonlinear distortion</span><span data-row="legend:bo-total"><i style="background:#dbe5ea"></i>Total Es/N0</span><span data-row="legend:bo-dashed">Dashed: this link</span></div>
+      <p class="note" id="backoffNote" data-row="backoffNote"></p>
     </section>
-    <section>
+    <section id="budgetBox">
       <h2>The budget</h2>
       <table><tbody id="table"></tbody></table>
     </section>
   </div>
   <div class="col">
-    <section id="lessonBox">
+    <section id="lessonBox" data-row="lessonBox">
       <h2>Guided walkthrough</h2>
       <h3 id="lessonTitle"></h3>
       <p id="lessonText" aria-live="polite"></p>
@@ -95,20 +95,20 @@
     </section>
     <section id="resultBox">
       <h2>Result</h2>
-      <p id="rState"></p>
+      <p id="rState" data-row="rState"></p>
       <dl>
-        <dt>Es/N0</dt><dd id="rEs">–</dd>
-        <dt>Needed</dt><dd id="rNeed">–</dd>
-        <dt>Margin</dt><dd id="rMargin">–</dd>
-        <dt>C/N0</dt><dd id="rCn0">–</dd>
-        <dt>C/N, occupied bandwidth</dt><dd id="rCn">–</dd>
-        <dt>Eb/N0</dt><dd id="rEb">–</dd>
-        <dt>Expected MER</dt><dd id="rMer">–</dd>
-        <dt>Throughput</dt><dd id="rRate">–</dd>
-        <dt>Largest noise source</dt><dd id="rLimit">–</dd>
-        <dt>Fastest MODCOD with 1 dB spare</dt><dd id="rBest">–</dd>
-        <dt>Downlink rain it survives</dt><dd id="rRain">–</dd>
-        <dt>Pointing error for 1 dB loss</dt><dd id="rPoint">–</dd>
+        <dt data-row="rEs">Es/N0</dt><dd id="rEs" data-row="rEs">–</dd>
+        <dt data-row="rNeed">Needed</dt><dd id="rNeed" data-row="rNeed">–</dd>
+        <dt data-row="rMargin">Margin</dt><dd id="rMargin" data-row="rMargin">–</dd>
+        <dt data-row="rCn0">C/N0</dt><dd id="rCn0" data-row="rCn0">–</dd>
+        <dt data-row="rCn">C/N, occupied bandwidth</dt><dd id="rCn" data-row="rCn">–</dd>
+        <dt data-row="rEb">Eb/N0</dt><dd id="rEb" data-row="rEb">–</dd>
+        <dt data-row="rMer">Expected MER</dt><dd id="rMer" data-row="rMer">–</dd>
+        <dt data-row="rRate">Throughput</dt><dd id="rRate" data-row="rRate">–</dd>
+        <dt data-row="rLimit">Largest noise source</dt><dd id="rLimit" data-row="rLimit">–</dd>
+        <dt data-row="rBest">Fastest MODCOD with 1 dB spare</dt><dd id="rBest" data-row="rBest">–</dd>
+        <dt data-row="rRain">Downlink rain it survives</dt><dd id="rRain" data-row="rRain">–</dd>
+        <dt data-row="rPoint">Pointing error for 1 dB loss</dt><dd id="rPoint" data-row="rPoint">–</dd>
       </dl>
     </section>
   </div>

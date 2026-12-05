@@ -1,0 +1,58 @@
+// The one shared sweep over the states the page can reach. Later tasks add the Learn sweep here.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { MODCODS } from '../../lib/modcods.js';
+import { learnerTextFaults } from '../../lib/learner-text.js';
+import { CONTROLS } from '../src/controls.js';
+import { backoffCurve, budget, DEFAULTS } from '../src/model.js';
+import { backoffNote } from '../src/plots.js';
+import { budgetRows, resultValues } from '../src/readouts.js';
+
+// Values the steps and experiments name, beyond each control's ends and default.
+const NAMED = { txPowerW: [10, 25, 31, 40, 68, 120], txDishM: [7.6], txElDeg: [10], rxDishM: [0.6, 0.7, 1.5, 1.7, 1.8, 2.4], rxTempK: [55, 220], rsMsps: [2.5, 3, 10, 15], satGtDb: [-3], downRainDb: [6, 6.5, 7, 7.5, 8], rxPointDeg: [0.38, 0.4], otherCarriers: [0, 1, 2, 3, 4, 5] };
+
+function values(id) {
+  if (id === 'modcod') return Object.keys(MODCODS);
+  const [, , min, max] = CONTROLS.find((c) => c[0] === id);
+  return [...new Set([min, max, DEFAULTS[id], ...(NAMED[id] ?? [])])];
+}
+
+// base, each id at each of its values, and, when pairs, every pair of two different ids at their values.
+function grid(base, ids, pairs = true) {
+  const out = [base];
+  ids.forEach((a, i) => {
+    for (const va of values(a)) {
+      out.push({ ...base, [a]: va });
+      if (pairs) for (const b of ids.slice(i + 1)) for (const vb of values(b)) out.push({ ...base, [a]: va, [b]: vb });
+    }
+  });
+  return out;
+}
+
+function clean(t, at) {
+  assert.equal(typeof t, 'string', at);
+  assert.deepEqual(learnerTextFaults(t), [], `${at}: ${t}`);
+  assert.ok(t.length <= 600, `${at}: ${t.length} characters`);
+  assert.doesNotMatch(t, /NaN|undefined|Infinity|–/, at);
+}
+
+test('the page texts read clean in every state the Calculator reaches', () => {
+  for (const p of grid(DEFAULTS, [...CONTROLS.map((c) => c[0]), 'modcod'], false)) {
+    const b = budget(p), at = JSON.stringify(p);
+    assert.doesNotMatch(backoffNote(b, backoffCurve(p)), /NaN|undefined|Infinity/, at);
+    for (const v of Object.values(resultValues(b))) assert.doesNotMatch(v, /NaN|undefined|Infinity/, at);
+    for (const r of budgetRows(b)) assert.doesNotMatch(r.value, /NaN|undefined|Infinity/, at);
+  }
+});
+
+test('the sweep helpers cover what they promise', () => {
+  assert.deepEqual(values('rxTempK'), [50, 300, 110, 55, 220]);
+  assert.deepEqual(values('modcod'), Object.keys(MODCODS));
+  const ids = ['rxTempK', 'satGtDb'], one = grid(DEFAULTS, ids, false), two = grid(DEFAULTS, ids);
+  assert.equal(one.length, 1 + values('rxTempK').length + values('satGtDb').length);
+  assert.equal(two.length, one.length + values('rxTempK').length * values('satGtDb').length);
+  assert.ok(two.some((p) => p.rxTempK === 55 && p.satGtDb === -3));
+  clean('A clean sentence.', 'sample');
+  assert.throws(() => clean('A semicolon; here.', 'sample'));
+  assert.throws(() => clean('Margin –', 'sample'));
+});
