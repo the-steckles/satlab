@@ -96,11 +96,11 @@ const PINNED = {
   image: ['2800 MHz', '1650 MHz', '1150 MHz', '−10 dBm', '0 dBc', 'step 15'],
   leakage: ['−3.0 dBm', '13.9 dB', '−33.0 dBm'],
   twotone: ['−20 dBm', '1 MHz', '−70.0 dBc', '2·F1 − F2'],
-  ip3: ['3:1', '10 dB', '30 dB', '9.9 dB', '29.8 dB', '−20 dBm', '−10 dBm', '−50.1 dBc', '15.0 dBm', '7.6 dBm'],
+  ip3: ['3:1', '1:1','10 dB', '30 dB', '9.9 dB', '29.8 dB', '−20 dBm', '−10 dBm', '−50.1 dBc', '15.0 dBm', '7.6 dBm'],
   compression: ['1 dB', '6.1 dBm', '+8 dBm', '−8.8 dB', '−7.4 dB', '6.9 dB', '0.5 dB'],
   lodrive: ['+7 dBm', '−3 dBm', '11.4 dB', '5.0 dBm', '15.0 dBm', '−11.1 dB', '0.3 dB', '−10 dBm', '−7.4 dB', '6.9 dB', '10.6 dB', '0.5 dB'],
   highside: ['5150 MHz', '1200 MHz', '6 dB'],
-  lnb: ['2450 MHz', '3950 MHz', '5150 MHz', '−95 dBm', '−40 dBm', '−48.4 dBm', '−23.9 dBm', '1200 MHz', '71.1 dB', '0.8 dB'],
+  lnb: ['11 to 12 GHz', '2450 MHz','3950 MHz', '5150 MHz', '−95 dBm', '−40 dBm', '−48.4 dBm', '−23.9 dBm', '1200 MHz', '71.1 dB', '0.8 dB'],
   imagefilter: ['6350 MHz', '5150 MHz', '1200 MHz', '−85 dBm', '−49.0 dBc', '+10.0 dBc', '3.8 dB', '+14.4 dBc'],
   buc: ['LO 13050', '1200 MHz', '13050 MHz', '14250 MHz', '+36.4 dBm', '−42.2 dBc', '14 GHz'],
 };
@@ -545,8 +545,8 @@ test('clarity review 3: the readings the Do asks for, the LO the setup chose, an
   assert.match(html, /<label data-row="imageOn">[^\n]*\n\s*<label id="imageLevelWrap" data-row="imageDbm">Image level/);
   // Step 14: Ground downlink opens as a Ku-band LNB, and the site uses its own downconverter LO.
   assert.ok(SCENES.groundDown.defaults.rfMHz > 10000, 'Ground downlink opens at Ku-band');
-  assert.match(by('lnb').what, /The Scenes tab’s Ground downlink scene has the same stages, set up for a Ku-band LNB\./);
-  assert.match(by('lnb').what, /The C-band site tab, later, uses a 2450 MHz low-side LO for the same band, and both LOs reach L-band\./);
+  assert.match(by('lnb').what, /The Scenes tab’s Ground downlink scene has the same stages, set up for a Ku-band LNB, around 11 to 12 GHz\./);
+  assert.match(by('lnb').what, /The C-band site tab, later, uses a 2450 MHz low-side LO, an LO below F1, for the same band, and both LOs reach L-band\./);
   assert.match(readFileSync(new URL('../src/site/cascade.js', import.meta.url), 'utf8'), /export const LO_HZ = 2450e6;/);
   // Step 16 quotes the Wanted product label as main.js writes it for a held output.
   const gu = run('buc');

@@ -90,13 +90,13 @@ export const SITE_LESSONS = [
         + `The LNA box shows the LNA input at ${fmt(L.inDbm)} dBm, ${vsP1(L)}. `
         + 'A strong signal near P1dB lowers the gain for every signal passing through, so the weak carriers lose gain too. '
         + `The LNA box’s “peaks past P1dB” badge means the 5G average sits below P1dB, but the 5G peaks, ${fmt(g.crestDb, 0)} dB higher (Crest factor on the ${named(site, g.id)} card in the Interferers section), go past P1dB.`
-        + `${D.inDbm > D.p1dbInDbm ? ' After the LNA’s gain, the 5G average itself is past the downconverter’s P1dB: the Downconverter box’s “past P1dB” badge.' : ''}`;
+        + `${D.pastP1dB ? ' After the LNA’s gain, the 5G average itself is past the downconverter’s P1dB: the Downconverter box’s “past P1dB” badge.' : ''}`;
     },
     do: ({ site, results }) => {
       const c2 = row(siteResults(decodeSite('')), 'c2'), D = results.runs.clear.stages[1];
       return `Compare c2’s C, N and C/(N+I) in the Carriers table with step 1’s ${fmt(c2.cDbm)} dBm, ${fmt(c2.nDbm)} dBm and ${fmt(c2.esN0Db)} dB. `
         + `Set Point to LNA output, above the spectrum, to see the LNA widen the 5G block near P1dB, which is called spectral regrowth, “${SITE_KINDS.self.name}” in the spectrum legend. `
-        + `Click the Downconverter box in the C-band site chain box, read the Downconverter panel under the chain, and note that the downconverter’s own input is ${D.inDbm > D.p1dbInDbm ? 'past' : 'below'} P1dB. `
+        + `Click the Downconverter box in the C-band site chain box, read the Downconverter panel under the chain, and note that the downconverter’s own input is ${D.pastP1dB ? 'past' : 'below'} P1dB. `
         + `Find “${named(site, row(results, 'c1').iBreakdown[0].label)} … Lands on c1” in the Products and spurs table.`;
     },
     after: ({ site, results }) => {

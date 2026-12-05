@@ -310,9 +310,12 @@ test('every experiment reads clean with each option flipped', () => {
   for (const [scene, list] of Object.entries(LESSONS)) list.forEach((_, k) => {
     const p = lessonParams(scene, k);
     // Each yes/no option flipped, the slider near the bottom of Level per tone, every Mixer type, and every Wanted product the page offers.
-    const offered = Object.keys(PRODUCTS).filter((id) => !SCENES[scene].noLo && !p.holdOutput && (id === 'sum' ? p.rfMHz + p.loMHz : id === 'rfMinusLo' ? p.rfMHz - p.loMHz : p.loMHz - p.rfMHz) > 0);
+    // As the page does: with Keep output frequency on, a product is offered when an LO exists for it, and the LO moves there.
+    const out = runScene(scene, p).wantedMHz, offered = SCENES[scene].noLo ? [] : Object.keys(PRODUCTS).flatMap((product) => p.holdOutput
+      ? (loForProduct(product, p.rfMHz, out) === null ? [] : [{ product, loMHz: loForProduct(product, p.rfMHz, out) }])
+      : ((product === 'sum' ? p.rfMHz + p.loMHz : product === 'rfMinusLo' ? p.rfMHz - p.loMHz : p.loMHz - p.rfMHz) > 0 ? [{ product }] : []));
     const changes = [{}, ...['twoTone', 'unevenTones', 'imageOn', 'filtersOn', 'holdOutput'].map((key) => ({ [key]: !p[key] })), { rfDbm: -120 },
-      ...['single', 'balanced', 'double'].map((mixerType) => ({ mixerType })), ...offered.map((product) => ({ product }))];
+      ...['single', 'balanced', 'double'].map((mixerType) => ({ mixerType })), ...offered];
     for (const change of changes) {
       const t = renderTry(scene, k, change), at = `${scene} ${k + 1} ${JSON.stringify(change)}`;
       assert.doesNotMatch(t, /undefined|NaN|[–—]/, at); assert.ok(t.length <= 600, `${at}: ${t.length}`); assert.deepEqual(learnerTextFaults(t), [], at);
