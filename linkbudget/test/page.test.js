@@ -132,7 +132,7 @@ test('in the page, a fixed What happened notes a control moved before the step\'
   lesson.open(STEPS.findIndex((s) => s.id === 'esn0'));
   slide('txPowerW', 400); slide('rxDishM', 2.4);
   assert.equal(lesson.done, true);
-  assert.match(els.lAfter.textContent, /These are the readings from the step’s setup\. Restart step to see them\.$/);
+  assert.match(els.lAfter.textContent, /These readings are from the step’s setup with the Do done\. Restart step and do the step again to see them\.$/);
   assert.doesNotMatch(els.lAfter.textContent, /Largest noise source/); // the panel reads Nonlinear distortion here
   lesson.restart(); slide('rxDishM', 2.4);
   assert.doesNotMatch(els.lAfter.textContent, /Restart step/); assert.match(els.lAfter.textContent, /as Largest noise source in the Result panel says/);

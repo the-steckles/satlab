@@ -290,7 +290,7 @@ test('step 11 does not pass on a MODCOD made best by another control', () => {
   assert.equal(go({ rxDishM: 0.7 }, { modcod: '8PSK 3/4' }, { modcod: '16APSK 3/4' }), true);
 });
 // A fixed What happened quotes the setup's readings. Once a control outside the step's own list has moved, the text says so.
-const SETUP_NOTE = 'These are the readings from the step’s setup. Restart step to see them.';
+const SETUP_NOTE = 'These readings are from the step’s setup with the Do done. Restart step and do the step again to see them.';
 const FIXED = ['arrive', 'eirp', 'path', 'transponder', 'downlink', 'noise', 'cn0', 'uplinknoise', 'esn0', 'quality'];
 const endsOf = (id) => (id === 'modcod' ? [Object.keys(MODCODS)[0], Object.keys(MODCODS).at(-1)] : CONTROLS.find((c) => c[0] === id).slice(2, 4));
 test('a fixed What happened says the readings are the setup\'s once another shown control has moved', () => {
@@ -370,7 +370,9 @@ const ROW_NAMES = [[/Transmit power/, 'txPower'], [/Waveguide loss/, 'txLoss'], 
 const FIT_WINDOW = 800;
 // From step 16 the backoff box sits above the ladder. The controller measured step 16's Input backoff (10th row) at 998 px on 929462a,
 // 370 px below the model's 628 without the box: the 270 px canvas plus 100 px of heading, legend, note, padding and gap.
-const BACKOFF_CANVAS = +html.match(/#backoff \{ height:(\d+)px; \}/)[1];
+// The 518 px base, the backoff term (100 + canvas), the ladder shrink and the 17 px row are fitted to browser measurements,
+// not derived from the CSS box model. A layout change near the ladder, the table or the backoff plot needs a browser recheck.
+const BACKOFF_CANVAS =+html.match(/#backoff \{ height:(\d+)px; \}/)[1];
 const tableBottom = (place, ladder, pad, backoff = false) => 518 - (320 - ladder) + place * (15 + 2 * pad) + (backoff ? 100 + BACKOFF_CANVAS : 0);
 // Learn's own ladder height and cell padding, or the shared ones when Learn sets none.
 const LEARN_LADDER = +(html.match(/body\[data-tab=learn\] #ladder \{ height:(\d+)px; \}/)?.[1] ?? 320);

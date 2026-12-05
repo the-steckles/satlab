@@ -44,7 +44,7 @@ export function learnView(params, start = null) {
 // A What happened that quotes the setup's readings. Once a control outside the step's own list has moved, or the step's own control has left the pass, the screen shows other readings, so the text says so.
 function fixed(own, text, done) {
   const other = (v) => v.start && Object.keys(v.p).some((k) => !own.includes(k) && v.p[k] !== v.start.p[k]);
-  return { own, done, after: (v) => { const t = typeof text === 'function' ? text(v) : text; return other(v) || !done(v) ? `${t} These are the readings from the step’s setup. Restart step to see them.` : t; } };
+  return { own, done, after: (v) => { const t = typeof text === 'function' ? text(v) : text; return other(v) || !done(v) ? `${t} These readings are from the step’s setup with the Do done. Restart step and do the step again to see them.` : t; } };
 }
 
 // Step 17's goal: the link closes in the setup's rain on the setup's MODCOD.
