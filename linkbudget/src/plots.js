@@ -50,6 +50,7 @@ export function drawLadder(canvas, b, { stages = null, noise = true, ring = [] }
   ctx.stroke();
   ctx.lineWidth = 1;
   const narrow = pw / points.length < 86;
+  const values = []; // the point values' boxes, which the noise level must keep clear of
   points.forEach((s, i) => {
     if (!drawn(s)) return;
     const named = ring.includes(s[0]);
@@ -64,18 +65,28 @@ export function drawLadder(canvas, b, { stages = null, noise = true, ring = [] }
     // Valley labels go under the point, clear of the two lines meeting there, unless that reaches the stage names.
     const under = Y(s[1]) + 17 + (named ? 5 : 0);
     const valley = i > 0 && i < points.length - 1 && s[1] < points[i - 1][1] && s[1] < points[i + 1][1] && under <= h - m.b;
-    ctx.fillText(s[1].toFixed(1).replace('-', '−'), X(i), valley ? under : Y(s[1]) - 9 - (named ? 5 : 0));
+    const value = s[1].toFixed(1).replace('-', '−'), y = valley ? under : Y(s[1]) - 9 - (named ? 5 : 0);
+    ctx.fillText(value, X(i), y);
+    values.push(box(value, X(i) - (value.length * CHAR_PX) / 2, y));
     ctx.fillStyle = named ? ACCENT : C.axis;
     const words = narrow ? s[0].split(' ') : [s[0]];
     words.forEach((word, row) => ctx.fillText(word, X(i), h - 25 + row * 13));
   });
-  // On a phone the legend names this line, because the label would collide with the last points.
-  if (noise && !narrow) {
+  // The level, as the points print theirs, so a move of a few dB can be read. Where the stage names wrap, the legend names the line.
+  if (noise) {
     ctx.fillStyle = C.text;
     ctx.textAlign = 'right';
-    ctx.fillText(`noise in ${b.p.rsMsps} MHz`, m.l + pw, Y(b.noiseInRsDbw) + 14);
+    const level = `${b.noiseInRsDbw.toFixed(1).replace('-', '−')} dBW`, text = narrow ? level : `noise in ${b.p.rsMsps} MHz, ${level}`;
+    const left = m.l + pw - text.length * CHAR_PX, ny = Y(b.noiseInRsDbw);
+    // Under the line, or above the line when a point's value sits there, as the At dish value can on a phone.
+    const clear = (y) => !values.some((v) => overlaps(v, box(text, left, y)));
+    ctx.fillText(text, m.l + pw, [ny + 14, ny - 5, ny + 28].find(clear) ?? ny + 14);
   }
 }
+
+const CHAR_PX = 6.7; // the 11px monospace plot font
+const box = (text, left, y) => ({ l: left, r: left + text.length * CHAR_PX, t: y - 10, b: y + 2 });
+const overlaps = (a, c) => a.l < c.r && c.l < a.r && a.t < c.b && c.t < a.b;
 
 export function backoffNote(b, curve) {
   if (!curve.rows.length) return `The other carriers alone overdrive this transponder, so no backoff on this plot is reachable. This link is at ${num(b.iboDb)}.`;
@@ -116,7 +127,7 @@ export function drawBackoff(canvas, b, curve) {
     const one = b.p.otherCarriers === 1;
     [one ? 'The other carrier alone' : 'The other carriers alone', one ? 'already drives the tube' : 'already drive the tube', `to ${num(last)} backoff,`, 'so this link cannot', 'back off further'].forEach((t, i) => ctx.fillText(t, m.l + pw - 6, m.t + 16 + i * 14));
   }
-  const series = [['up', '#5f7df0', 2], ['down', '#c9780f', 2], ['im', '#d0559a', 2], ['dist', '#8a8f2a', 2], ['esN0', '#dbe5ea', 3]];
+  const series = [['up', '#5f7df0', 2], ['down', '#c9780f', 2], ['im', '#a77cf0', 2], ['dist', '#8a8f2a', 2], ['esN0', '#dbe5ea', 3]];
   for (const [key, color, width] of series) {
     ctx.strokeStyle = color;
     ctx.lineWidth = width;

@@ -161,6 +161,13 @@ test('the backoff plot keeps the out-of-reach words inside the plot, in Learn an
     }
   }
 });
+test('the backoff plot\'s Intermodulation line is not the pink that steps 6 to 9 teach as Noise at the receiver', () => {
+  const swatch = (row) => html.match(new RegExp(`data-row="${row}"><i style="background:(#[0-9a-f]{6})"`))[1];
+  const plots = read('../src/plots.js'), im = plots.match(/\['im', '(#[0-9a-f]{6})'/)[1];
+  assert.equal(swatch('legend:bo-im'), im);
+  assert.notEqual(im, swatch('legend:noise'));
+  for (const r of ['legend:bo-up', 'legend:bo-down', 'legend:bo-dist', 'legend:bo-total', 'legend:carrier']) assert.notEqual(im, swatch(r), r);
+});
 test('on a phone, Learn puts the level diagram after the controls once the backoff plot shows', () => {
   const phone = html.match(/@media \(max-width:1180px\) \{([\s\S]*?)\n  \}/)[1];
   assert.match(phone, /body\[data-tab=learn\] main:has\(#backoffBox\.shown\) #ladderBox \{ order:5; \}/);
@@ -174,6 +181,26 @@ test('the level diagram keeps each value clear of the stage names', () => {
       // Values are the numeric labels drawn at the points, stage names sit from h - 25 down.
       for (const l of log.filter((x) => /^−?\d+\.\d$/.test(x.s))) assert.ok(l.y <= h - 40 && l.y >= 10, `${JSON.stringify(p)} ${h} px: ${l.s} at ${l.y}`);
     }
+  }
+});
+
+// The pink dashed line carries its level, so steps 6 and 8 can be read off the screen: 568 and 553 px are the ladder at 1280 px
+// (without and with a scrollbar), 336 and 306 px on 390 and 360 px phones, 900 px a wide single column.
+test('the level diagram prints the noise level beside the pink dashed line, clear of every other label', () => {
+  const box = ({ s, x, y, align }) => { const w = s.length * CHAR_PX, l = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x; return { l, r: l + w, t: y - 10, b: y + 2 }; };
+  const overlap = (a, c) => a.l < c.r && c.l < a.r && a.t < c.b && c.t < a.b;
+  const states = [DEFAULTS, fullSetup({}), fullSetup({ rxTempK: 220 }), fullSetup({ rsMsps: 10 }), fullSetup({ rxTempK: 50 }), fullSetup({ rxTempK: 300, rsMsps: 30 }), fullSetup({ rsMsps: 1 }),
+    fullSetup({ downRainDb: 8 }), fullSetup({ downRainDb: 15, rxDishM: 0.6 }), fullSetup({ rxDishM: 2.4 }), fullSetup({ satGtDb: -3 }), fullSetup({ otherCarriers: 1, txPowerW: 120 })];
+  for (const p of states) for (const w of [568, 553, 336, 306, 900]) for (const [ring, h] of [[[], 260], [['At dish', 'After antenna'], 260], [[], 320]]) {
+    const { canvas, log } = texts(w, h), b = budget(p), at = `${JSON.stringify(p)} ${w}×${h}`;
+    drawLadder(canvas, b, { ring });
+    const value = b.noiseInRsDbw.toFixed(1).replace('-', '−'), label = log.filter((l) => l.s.endsWith(`${value} dBW`));
+    assert.equal(label.length, 1, at);
+    // Value only where the stage names wrap, and the bandwidth too where there is room.
+    assert.equal(label[0].s, w < 600 ? `${value} dBW` : `noise in ${p.rsMsps} MHz, ${value} dBW`, at);
+    const mine = box(label[0]);
+    assert.ok(mine.l >= 52 && mine.r <= w && mine.t >= 0 && mine.b <= h - 36, `${at}: ${JSON.stringify(mine)}`);
+    for (const other of log.filter((l) => l !== label[0] && l.s !== 'Level (dBW)')) assert.ok(!overlap(mine, box(other)), `${at}: "${label[0].s}" meets "${other.s}"`);
   }
 });
 

@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MODCODS } from '../../lib/modcods.js';
+import { MODCODS, throughputMbps } from '../../lib/modcods.js';
 import { CONTROLS, stepOf } from '../src/controls.js';
 import { backoffCurve, bestModcod, budget, DEFAULTS, MODEM_MER_LIMIT_DB, pointingToleranceDeg, rainMarginDb } from '../src/model.js';
 import { budgetRows, linkState, resultValues, ROW_KEYS } from '../src/readouts.js';
+import { backoffNote, ladderPoints } from '../src/plots.js';
 import { part } from '../../lib/learn.js';
 import { fullSetup, GT_COLD, learnView, near, NEVER_IN_LEARN, noteChange, shownRows, STEPS, VIRTUAL } from '../src/steps.js';
 
@@ -33,6 +34,10 @@ test('no step passes on arrival', () => { for (const s of STEPS) assert.equal(s.
 test('shownRows adds each step to the ones before and drops the step\'s own hide list', () => {
   const steps = [{ show: ['a', 'b'] }, { show: ['c'], hide: ['a'] }, { show: ['d'] }];
   assert.deepEqual([...shownRows(steps, 1)], ['b', 'c']); assert.deepEqual([...shownRows(steps, 2)], ['a', 'b', 'c', 'd']);
+  // The Ringed legend shows only on a step that rings a point.
+  const ringed = [{ show: ['legend:ringed', 'stage:HPA'] }, { show: ['x'] }, { show: ['stage:At dish'] }];
+  assert.deepEqual([0, 1, 2].map((i) => shownRows(ringed, i).has('legend:ringed')), [true, false, true]);
+  assert.deepEqual(STEPS.filter((s, i) => shownRows(STEPS, i).has('legend:ringed')).map((s) => s.id), ['arrive', 'eirp', 'path', 'transponder', 'downlink']);
 });
 test('every row a step shows exists, and no step shows a never-row', () => {
   const exists = (r) => VIRTUAL.test(r) || CONTROLS.some((c) => c[0] === r) || r === 'modcod' || (r.startsWith('row:') && ROW_KEYS.includes(r.slice(4))) || html.includes(`data-row="${r}"`);
@@ -67,23 +72,23 @@ const PASS = {
 };
 const PINNED = {
   arrive: ['20 W', '13.0 dBW', '10 W', '10.0 dBW', '3 dB', '0 dBW', '1 W', '30 dBm'],
-  eirp: ['3.8 m', '7.6 m', '53.0 dBi', '58.7 dBi', '5.7 dB', '6 dB', '65.0 dBW', '1.0 dB'],
+  eirp: ['3.8 m', '7.6 m', '53.0 dBi', '58.7 dBi', '5.7 dB', '6 dB', '13.0 − 1.0 + 53.0 = 65.0 dBW', '1.0 dB'],
   path: ['35°', '10°', '38,181 km', '40,586 km', '2,400 km', '207.2 dB', '207.7 dB', '0.2 dB', '0.7 dB'],
   transponder: ['−88.0 dBW/m²', '50.0 dBW', '40 W', '1 W', '9.8 dB', '6.8 dB', '3.0 dB', '4.6 dB', '2.4 dB', '45.4 dBW', '47.6 dBW', '2.2 dB'],
   downlink: ['1.2 m', '0.6 m', '42.2 dBi', '206.0 dB', '−118.7 dBW', '−124.7 dBW', '6.0 dB', '−125 dBW', '−95 dBm', '14.25 GHz', '12.5 GHz', '1.2 dB'],
-  noise: ['110 K', '220 K', '5 MHz', '−141.2 dBW', '−138.2 dBW', '3.0 dB', '22.5 dB'],
+  noise: ['110 K', '220 K', '5 MHz', '5 Msym/s', '−141.2 dBW', '−138.2 dBW', '3.0 dB', '22.5 dB'],
   gt: ['55 K', '110 K', '1.2 m', '21.8 dB/K', '24.8 dB/K', '1.7 m', '24.7 dB/K'],
-  cn0: ['5.0 Msym/s', '10.0 Msym/s', '89.5 dB-Hz', '3.0 dB'],
+  cn0: ['5.0 Msym/s', '10.0 Msym/s', '89.5 dB-Hz', '3.0 dB', '−141.2 dBW', '−138.2 dBW'],
   uplinknoise: ['3.0 dB/K', '−3.0 dB/K', '89.3 dB-Hz', '83.3 dB-Hz', '6.0 dB'],
   // Slider settings as their readouts show them: 5.0 Msym/s, 15.0 Msym/s and 8.0 dB (the brief's 5, 15 and 8).
-  esn0: ['1.2 m', '2.4 m', '22.3 dB', '22.5 dB', '32.6 dB', '19.2 dB', '28.4 dB', '5.9 dB', '21.0 dB', '1.8 dB', '5.0 Msym/s'],
-  modcod: ['0.6 m', '15.0 Msym/s', '10.7 dB', '1 dB', '10.2 dB', '0.5 dB', '7.9 dB', '2.8 dB', '45.0 Mbit/s', '33.8 Mbit/s'],
-  quality: ['0.8 dB', '19.3 dB', '18.8 dB', '18.5 dB', '28 dB'],
-  rain: ['110 K', '323 K', '1 dB', '7.2 dB'],
+  esn0: ['2.4 m', '67.0 dB', '5 MHz', '22.3 dB', '22.5 dB', '32.6 dB', '19.2 dB', '28.4 dB', '5.9 dB', '21.0 dB', '1.8 dB'],
+  modcod: ['0.6 m', '15.0 Msym/s', 'QPSK carries 2 bits per symbol, 8PSK 3, 16APSK 4 and 32APSK 5', '10.7 dB', '1 dB', '10.2 dB', '0.5 dB', '7.9 dB', '2.8 dB', '45.0 Mbit/s', '33.8 Mbit/s'],
+  quality: ['2 × 1/2 = 1 data bit', '0.8 dB', '19.3 dB', '18.8 dB', '18.5 dB', '28 dB'],
+  rain: ['110 K', '323 K', '21.8 dB/K', '17.1 dB/K', '1 dB', '7.2 dB'],
   pointing: ['0.40°', '1.1 dB', '1 dB', '0.38°', '1.19°', '0.01°'],
   sharing: ['Other carriers to 1', 'With 1 other carrier', '20 W', '6.8 dB', '2.4 dB', '24.6 dB', '17.4 dB', '44.6 dBW'],
-  backoff: ['120 W', '1.3 dB', '12.6 dB', '6.0 dB', '17.7 dB'],
-  close: ['8.0 dB', '16APSK 3/4', '−1.8 dB', '1 dB'],
+  backoff: ['120 W', '1 W', '1.3 dB', '12.6 dB', '6.0 dB', '17.7 dB'],
+  close: ['8.0 dB', '16APSK 3/4', '−1.8 dB', '11.0 dB', '11.2 dB', '1 dB'],
 };
 const NAMES = ['Es/N0', 'Eb/N0', 'C/N0', 'C/IM0', 'C/D0', 'N0', 'DVB-S2', 'SatLab-1', '3 dB bandwidth', ...Object.keys(MODCODS)].sort((a, b) => b.length - a.length);
 test('every number a step states is pinned to the model', () => {
@@ -111,6 +116,8 @@ test('steps 2 to 9 state what the model gives', () => {
   let [a, b] = ab('eirp');
   assert.deepEqual([a.p.txDishM, t(a.txGainDbi), t(b.txGainDbi), diff(b.txGainDbi, a.txGainDbi), t(a.eirpUpDbw), out('txLossDb', a.p.txLossDb), Math.round(20 * Math.log10(2))], [3.8, '53.0', '58.7', '5.7', '65.0', '1.0 dB', 6]);
   assert.equal(diff(b.eirpUpDbw, a.eirpUpDbw), diff(b.txGainDbi, a.txGainDbi)); // "Uplink EIRP rose by the same amount"
+  // "13.0 − 1.0 + 53.0 = 65.0 dBW", each term as the budget box's rows show it
+  assert.deepEqual([t(a.txPowerDbw), t(a.p.txLossDb), t(a.txGainDbi), t(+t(a.txPowerDbw) - +t(a.p.txLossDb) + +t(a.txGainDbi))], ['13.0', '1.0', '53.0', '65.0']);
   [a, b] = ab('path');
   assert.deepEqual([a.p.txElDeg, km(a.upRangeKm), km(b.upRangeKm), km(Math.round((b.upRangeKm - a.upRangeKm) / 100) * 100), t(a.upPathDb), t(b.upPathDb), t(a.upAtmDb), t(b.upAtmDb)],
     [35, '38,181', '40,586', '2,400', '207.2', '207.7', '0.2', '0.7']);
@@ -120,7 +127,11 @@ test('steps 2 to 9 state what the model gives', () => {
   [a, b] = ab('downlink');
   assert.deepEqual([a.p.rxDishM, t(a.rxGainDbi), t(a.downPathDb), t(a.rxCarrierDbw), t(b.rxCarrierDbw), diff(a.rxCarrierDbw, b.rxCarrierDbw), Math.round(b.rxCarrierDbw), Math.round(b.rxCarrierDbw + 30), a.p.upMHz, a.p.downMHz, diff(a.upPathDb, a.downPathDb), a.p.txElDeg === a.p.rxElDeg],
     [1.2, '42.2', '206.0', '−118.7', '−124.7', '6.0', -125, -95, 14250, 12500, '1.2', true]);
+  // "The 42.2 dBi rise from the At dish point to the After antenna point", as the two points print
+  const pts = Object.fromEntries(ladderPoints(a));
+  assert.equal(diff(pts['After antenna'], pts['At dish']), '42.2');
   [a, b] = ab('noise');
+  assert.equal(out('rsMsps', a.p.rsMsps), '5.0 Msym/s'); // "the symbol rate, 5 Msym/s"
   assert.deepEqual([a.p.rxTempK, a.p.rsMsps, t(a.noiseInRsDbw), t(b.noiseInRsDbw), diff(b.noiseInRsDbw, a.noiseInRsDbw), diff(a.rxCarrierDbw, a.noiseInRsDbw)], [110, 5, '−141.2', '−138.2', '3.0', '22.5']);
   // "the downlink C/N shrank by the same 3.0 dB"
   assert.equal(t(+diff(a.rxCarrierDbw, a.noiseInRsDbw) - +diff(b.rxCarrierDbw, b.noiseInRsDbw)), '3.0');
@@ -128,7 +139,7 @@ test('steps 2 to 9 state what the model gives', () => {
   const cold = budget(fullSetup({ rxTempK: 55 }));
   assert.deepEqual([a.p.rxDishM, t(a.gtDbK), t(cold.gtDbK), cold.gtDbK, t(b.gtDbK)], [1.2, '21.8', '24.8', GT_COLD, '24.7']);
   [a, b] = ab('cn0');
-  assert.deepEqual([out('rsMsps', a.p.rsMsps), out('rsMsps', b.p.rsMsps), t(a.cn0DownDbHz), t(b.cn0DownDbHz), diff(b.noiseInRsDbw, a.noiseInRsDbw)], ['5.0 Msym/s', '10.0 Msym/s', '89.5', '89.5', '3.0']);
+  assert.deepEqual([out('rsMsps', a.p.rsMsps), out('rsMsps', b.p.rsMsps), t(a.cn0DownDbHz), t(b.cn0DownDbHz), diff(b.noiseInRsDbw, a.noiseInRsDbw), t(a.noiseInRsDbw), t(b.noiseInRsDbw)], ['5.0 Msym/s', '10.0 Msym/s', '89.5', '89.5', '3.0', '−141.2', '−138.2']);
   [a, b] = ab('uplinknoise');
   assert.deepEqual([out('satGtDb', a.p.satGtDb), out('satGtDb', b.p.satGtDb), t(a.cn0UpDbHz), t(b.cn0UpDbHz), diff(a.cn0UpDbHz, b.cn0UpDbHz)], ['3.0 dB/K', '−3.0 dB/K', '89.3', '83.3', '6.0']);
   assert.equal(t(a.noiseInRsDbw), t(b.noiseInRsDbw)); // "the pink dashed line did not move"
@@ -171,11 +182,11 @@ test('steps 2 to 9 show the rows and carry the tags from the plan table', () => 
 test('the steps name the noise line by its legend name', () => {
   for (const s of STEPS) assert.doesNotMatch(textOf(s, PASS[s.id] ?? {}), /the noise line|the noise in\b/, s.id);
   assert.match(textOf(by('noise'), PASS.noise), /the pink dashed line, named Noise at the receiver in the legend/);
-  // The ladder leaves the line's own label out on narrow canvases (1280×800 and phones), so no step quotes that label.
+  // On narrow canvases (1280×800 and phones) the line's label is the level alone, so no step quotes the "noise in" words.
   for (const s of STEPS) assert.doesNotMatch(textOf(s, PASS[s.id] ?? {}), /“noise in|label on the pink/, s.id);
 });
-test('steps 1, 4 and 14 say how to land on the slider\'s exact value', () => {
-  for (const [id, key, unit] of [['arrive', 'txPowerW', ' W'], ['transponder', 'txPowerW', ' W'], ['pointing', 'rxPointDeg', '°']]) {
+test('steps 1, 4, 14 and 16 say how to land on the slider\'s exact value', () => {
+  for (const [id, key, unit] of [['arrive', 'txPowerW', ' W'], ['transponder', 'txPowerW', ' W'], ['pointing', 'rxPointDeg', '°'], ['backoff', 'txPowerW', ' W']]) {
     assert.match(part(by(id).do, arrive(by(id))), new RegExp(`Drag close, then use the arrow keys, which move ${stepOf(key)}${unit} per press\\.$`), id);
   }
 });
@@ -183,17 +194,26 @@ test('steps 1, 4 and 14 say how to land on the slider\'s exact value', () => {
 const rsDb = (b) => 10 * Math.log10(b.p.rsMsps * 1e6); // a per-hertz figure less this is the figure in the symbol bandwidth
 test('steps 10 to 17 state what the model gives', () => {
   let [a, b] = ab('esn0');
-  assert.deepEqual([out('rxDishM', a.p.rxDishM), out('rxDishM', b.p.rxDishM), out('rsMsps', a.p.rsMsps), t(a.cn0UpDbHz - rsDb(a)), t(a.cn0DownDbHz - rsDb(a)), t(a.distortionDb), t(a.esN0Db), t(b.cn0DownDbHz - rsDb(b)), diff(b.cn0DownDbHz - rsDb(b), a.cn0DownDbHz - rsDb(a)), t(b.esN0Db), diff(b.esN0Db, a.esN0Db)],
-    ['1.2 m', '2.4 m', '5.0 Msym/s', '22.3', '22.5', '32.6', '19.2', '28.4', '5.9', '21.0', '1.8']);
+  assert.deepEqual([out('rxDishM', b.p.rxDishM), t(rsDb(a)), a.p.rsMsps, t(a.cn0UpDbHz - rsDb(a)), t(a.cn0DownDbHz - rsDb(a)), t(a.distortionDb), t(a.esN0Db), t(b.cn0DownDbHz - rsDb(b)), diff(b.cn0DownDbHz - rsDb(b), a.cn0DownDbHz - rsDb(a)), t(b.esN0Db), diff(b.esN0Db, a.esN0Db)],
+    ['2.4 m', '67.0', 5, '22.3', '22.5', '32.6', '19.2', '28.4', '5.9', '21.0', '1.8']);
+  // "A row minus 67.0 dB gives that noise's C/N", each per-hertz row as the budget box shows it
+  assert.deepEqual([a.cn0UpDbHz, a.cn0DownDbHz, a.distortion0DbHz].map((x) => t(+t(x) - 67)), ['22.3', '22.5', '32.6']);
+  // "However big the dish, Es/N0 cannot pass the uplink's 22.3 dB"
+  assert.ok(budget({ ...a.p, rxDishM: 1000 }).esN0Db < a.cn0UpDbHz - rsDb(a));
   assert.equal(b.limitedBy, 'Uplink'); // "the uplink now sets most of the noise"
   [a, b] = ab('modcod');
   assert.deepEqual([out('rxDishM', a.p.rxDishM), out('rsMsps', a.p.rsMsps), a.p.modcod, t(a.esN0Db), t(a.needDb), t(a.marginDb), linkState(a), t(b.needDb), t(b.marginDb), t(a.mbps), t(b.mbps), bestModcod(b.p)],
     ['0.6 m', '15.0 Msym/s', '16APSK 3/4', '10.7', '10.2', '0.5', 'Marginal', '7.9', '2.8', '45.0', '33.8', '8PSK 3/4']);
+  // "QPSK carries 2 bits per symbol, 8PSK 3, 16APSK 4 and 32APSK 5", and "The list runs from slowest to fastest"
+  assert.deepEqual(['QPSK', '8PSK', '16APSK', '32APSK'].map((m) => throughputMbps(`${m} 1/1`, 1)), [2, 3, 4, 5]);
+  const speeds = Object.keys(MODCODS).map((m) => throughputMbps(m, 1));
+  assert.deepEqual(speeds, [...speeds].sort((x, y) => x - y));
   [a, b] = ab('quality');
   assert.deepEqual([diff(a.esN0Db, a.cnOccupiedDb), diff(b.esN0Db, b.cnOccupiedDb), t(b.esN0Db), t(b.ebN0Db), t(b.cnOccupiedDb), t(b.merDb)], ['0.8', '0.8', '19.3', '19.3', '18.5', '18.8']);
   assert.ok(b.distortionDb > a.distortionDb); // QPSK 1/2 suffers less distortion than 16APSK 3/4
+  assert.equal(throughputMbps('QPSK 1/2', 1), 2 * (1 / 2)); // "2 × 1/2 = 1 data bit per symbol"
   [a, b] = ab('rain');
-  assert.deepEqual([Math.round(a.tsysK), Math.round(b.tsysK), t(rainMarginDb(a.p)), linkState(b)], [110, 323, '7.2', 'Marginal']);
+  assert.deepEqual([Math.round(a.tsysK), Math.round(b.tsysK), t(rainMarginDb(a.p)), linkState(b), t(a.gtDbK), t(b.gtDbK)], [110, 323, '7.2', 'Marginal', '21.8', '17.1']);
   [a, b] = ab('pointing');
   const pt = pointingToleranceDeg(b.p);
   assert.deepEqual([b.p.rxPointDeg.toFixed(2), t(b.rxPointLossDb), resultValues(a).rPoint, pt.oneDbDeg.toFixed(2), pt.closesPastBeam, pt.closesDeg.toFixed(2)], ['0.40', '1.1', '0.38°', '0.38', false, '1.19']);
@@ -204,6 +224,9 @@ test('steps 10 to 17 state what the model gives', () => {
   assert.deepEqual([a.p.txPowerW, t(a.iboDb), t(a.esN0Db), t(c.best.iboDb), t(c.best.esN0), t(b.iboDb), t(b.esN0Db), c.bestAtEdge, c.rows.at(-1).iboDb < 21.5], [120, '1.3', '12.6', '6.0', '17.7', '6.0', '17.7', false, true]);
   [a, b] = ab('close');
   assert.deepEqual([out('downRainDb', a.p.downRainDb), a.p.modcod, t(a.marginDb), linkState(a), linkState(b)], ['8.0 dB', '16APSK 3/4', '−1.8', 'Link does not close', 'Link closes']);
+  // "The note under the Choosing a backoff plot shows the best Es/N0 power can reach, 11.0 dB, short of the 11.2 dB needed."
+  assert.match(backoffNote(a, backoffCurve(a.p)), /^Best Es\/N0 is 11\.0 dB /);
+  assert.equal(t(a.needDb + 1), '11.2');
 });
 
 // One slider step short of the PASS value and one past (step 15's 0 is the arrival).
@@ -223,6 +246,15 @@ test('step 11 waits for a MODCOD change and checks the live best', () => {
   assert.equal(on({ rxDishM: 0.7 }, []), false); // the setup's MODCOD becomes the best, but nothing was chosen
   assert.equal(on({ modcod: '8PSK 3/4' }, ['modcod']), true); assert.equal(on({ modcod: '16APSK 3/4' }, ['modcod']), false);
   assert.equal(on({ rxDishM: 0.7, modcod: '16APSK 3/4' }, ['modcod']), true);
+});
+test('step 13 names the clear-sky slider and the live Receive G/T, and Overdriven waits for step 16', () => {
+  const s = by('rain');
+  for (const r of [6.5, 7]) {
+    const v = moved(s, { downRainDb: r }), clear = t(budget({ ...v.p, downRainDb: 0 }).gtDbK);
+    assert.ok(part(s.after, v).includes(`from 110 K, the clear-sky System temperature in the Receive site box, to ${Math.round(v.b.tsysK)} K. Receive G/T in The budget box fell from ${clear} dB/K to ${t(v.b.gtDbK)} dB/K`), r);
+  }
+  assert.doesNotMatch(textOf(by('modcod'), PASS.modcod), /Overdriven/);
+  assert.match(part(by('backoff').after, moved(by('backoff'), PASS.backoff)), /Overdriven, on the state line, means the carriers drive the tube past saturation\./);
 });
 test('step 13 passes on Marginal from rain only', () => {
   for (const [r, ok] of [[6, false], [6.5, true], [7, true], [7.5, false]]) assert.equal(by('rain').done(moved(by('rain'), { downRainDb: r }), new Set()), ok, r);
@@ -372,7 +404,7 @@ const FIT_WINDOW = 800;
 // 370 px below the model's 628 without the box: the 270 px canvas plus 100 px of heading, legend, note, padding and gap.
 // The 518 px base, the backoff term (100 + canvas), the ladder shrink and the 17 px row are fitted to browser measurements,
 // not derived from the CSS box model. A layout change near the ladder, the table or the backoff plot needs a browser recheck.
-const BACKOFF_CANVAS =+html.match(/#backoff \{ height:(\d+)px; \}/)[1];
+const BACKOFF_CANVAS = Number(html.match(/#backoff \{ height:(\d+)px; \}/)[1]);
 const tableBottom = (place, ladder, pad, backoff = false) => 518 - (320 - ladder) + place * (15 + 2 * pad) + (backoff ? 100 + BACKOFF_CANVAS : 0);
 // Learn's own ladder height and cell padding, or the shared ones when Learn sets none.
 const LEARN_LADDER = +(html.match(/body\[data-tab=learn\] #ladder \{ height:(\d+)px; \}/)?.[1] ?? 320);
