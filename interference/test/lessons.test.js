@@ -185,6 +185,25 @@ test('experiment 17\'s live line names the interference, whatever the Type', () 
   assert.match(rendered(16, I({ kind: 'narrow' })), /The Receiver row reads [^.]*\. Move Position in transponder, in the Your carrier box, off the interference,/);
   for (const kind of ['barrage', 'narrow', 'partial', 'swept']) assert.doesNotMatch(rendered(16, I({ kind })), /off the tone|tone still/, kind);
 });
+// A sweep crosses your carrier only now and then, so the live line reads the whole sweep, not one instant, and offers a move only when a slot holds Locked.
+test('experiment 17\'s live line offers a move off a sweep only when one gets clear', () => {
+  const line = (change, tS) => LESSONS[16].text({ r: evaluate(at(16, change), tS) });
+  const drops = / The Receiver row does not hold Locked through the sweep\. /;
+  // The sweep spans −23 to +7 MHz, so Position at +15 MHz never meets the sweep. Crossing at 2 s, clear at 0 s.
+  for (const tS of [0, 2]) {
+    const t = line(I({ kind: 'swept' }), tS);
+    assert.match(t, drops); assert.match(t, /Move Position in transponder, in the Your carrier box, to a slot the sweep never reaches, or pick a more robust MODCOD\./);
+    assert.doesNotMatch(t, /off the interference|now reads Locked/); assert.ok(t.length <= 600, t.length);
+  }
+  // A 36 MHz Sweep span centered on the transponder reaches every Position, so no move helps. Crossing at 1 s.
+  for (const tS of [0, 1]) {
+    const t = line(I({ kind: 'swept', offsetMHz: 0, spanMHz: 36 }), tS);
+    assert.match(t, drops); assert.match(t, /No Position in transponder, in the Your carrier box, holds Locked through the sweep, so pick a more robust MODCOD\./);
+    assert.doesNotMatch(t, /Move Position|now reads Locked/); assert.ok(t.length <= 600, t.length);
+  }
+  // Moved clear of the sweep, the line reads Locked as before.
+  assert.match(line({ carrierMHz: 13, ...I({ kind: 'swept' }) }, 2), /Your carrier now reads Locked, /);
+});
 // Experiment 6 describes the start, so the description holds with any Type, any Level or the interference off.
 test('experiment 6 describes the swept tone at the start, and the live shares follow the screen', () => {
   for (const change of [{}, I({ kind: 'cw' }), I({ icDb: -30 }), { interferer: { on: false } }]) {

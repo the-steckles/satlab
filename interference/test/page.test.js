@@ -12,6 +12,10 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const html = read('../index.html'), main = read('../src/main.js');
 globalThis.window = { devicePixelRatio: 1 };
 
+test('the header subtitle names the lab\'s three parts', () => {
+  assert.match(html, /<span>What interference does to a satellite link, how to tell the causes apart, and how operators respond<\/span>/);
+});
+
 // A canvas whose context logs the name of every call.
 const fake = (w, h, log) => {
   const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : (...a) => { log.push(k); }) });

@@ -1,6 +1,7 @@
 // The Experiments tab. Each sets a scenario, then explains the scenario with the readings at the start, so the text stays true once the learner acts.
 // A Try question quotes the start too, and the answer shows on screen once the learner makes the change.
 import { ALC_RANGE_DB, DEFAULTS, evaluate, lockShare, SYSTEM_TEMP_K, usableShare } from './model.js';
+import { SLIDERS } from './controls.js';
 import { marginText, num, sign } from './readouts.js';
 import { I, mergeState } from './steps.js';
 import { throughputMbps } from '../../lib/modcods.js';
@@ -22,6 +23,11 @@ function respondNow(r) {
   const a = r.sites.A, on = r.params.interferer.on, hit = on && Number.isFinite(a.iDb); // an overlapping other carrier also gives a finite C/I
   if (!['Locked', 'Off'].includes(a.neighborState)) return `The Other carrier row reads ${a.neighborState}, so this change hurts another station. A fix must leave the other carrier Locked.`;
   if (a.state !== 'Locked' && !on) return `The Receiver row reads ${a.state}, with the interference off, so another change took the margin. Undo that change, or pick a more robust MODCOD.`;
+  // A sweep crosses your carrier only now and then, so read the whole sweep. A move helps only if a Position slider end, with no other carrier, holds Locked.
+  if (on && r.params.interferer.kind === 'swept' && lockShare(r.params) < 1) {
+    const clear = SLIDERS.carrierMHz.slice(0, 2).some((x) => lockShare({ ...r.params, carrierMHz: x, neighborOn: false }) === 1);
+    return `The Receiver row does not hold Locked through the sweep. ${clear ? 'Move Position in transponder, in the Your carrier box, to a slot the sweep never reaches, or pick a more robust MODCOD.' : 'No Position in transponder, in the Your carrier box, holds Locked through the sweep, so pick a more robust MODCOD.'}`;
+  }
   if (a.state !== 'Locked' && !hit) return `The Receiver row reads ${a.state}, though the interference misses your carrier. Read the Margin row, then pick a more robust MODCOD.`;
   if (a.state !== 'Locked') return `The Receiver row reads ${a.state}. Move Position in transponder, in the Your carrier box, off the interference, or pick a more robust MODCOD.`;
   return `Your carrier now reads Locked, ${marginText(a.margin)}, at about ${throughputMbps(r.params.modcod, r.params.rsMHz).toFixed(1)} Mbit/s${hit ? ', with the interference still on your carrier' : ''}.`;
