@@ -334,7 +334,7 @@ export const STEPS = [
       (v) => near(v.p.iboDb, -3)),
     setup: {},
     show: ['carrierBox', 'iboDb'],
-    hide: ['site:beacon', 'site:opp', 'site:inCarrier', 'site:cnUp', 'site:cnDown', 'site:ci'],
+    hide: ['site:beacon', 'site:opp', 'site:inCarrier', 'site:cnUp', 'site:cnDown', 'site:ci', 'site:es'],
     introduces: [],
     uses: ['backoff', 'saturation', 'spectral-regrowth', 'intermodulation'],
   },

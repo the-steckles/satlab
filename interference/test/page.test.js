@@ -286,3 +286,7 @@ test('Learn hides rows and empty sections, and each panel shows only in its own 
   for (const id of ['lTitle', 'lWhat', 'lDo', 'lAfterBox', 'lAfter', 'lFoot', 'lBtns', 'lRestart', 'lBack', 'lNext']) assert.match(html, new RegExp(`id="${id}"`), id);
   assert.doesNotMatch(html + main, /modeLearn|modeDiagnose|modeSandbox/);
 });
+
+test('on a phone in Learn, Sources and further reading comes after the IQ and power boxes', () => {
+  assert.match(html, /body\[data-tab=learn\] #iqBox \{ order:5; \} body\[data-tab=learn\] #powerBox \{ order:6; \} body\[data-tab=learn\] #sourcesBox \{ order:7; \}/);
+});

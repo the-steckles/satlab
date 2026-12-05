@@ -36,7 +36,7 @@ const HIDE = {
   neighbour: ['site:cnUp', 'site:cnDown', 'site:cim', 'site:inCarrier'],
   robbing: ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:floor'],
   alcrob: ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:floor'],
-  overdrive: ['site:beacon', 'site:opp', 'site:inCarrier', 'site:cnUp', 'site:cnDown', 'site:ci'],
+  overdrive: ['site:beacon', 'site:opp', 'site:inCarrier', 'site:cnUp', 'site:cnDown', 'site:ci', 'site:es'],
   respond: ['icDb', 'offsetMHz', 'iKind', 'iPath', 'rainDb', 'mispointDb', 'trimDb', 'alc', 'iboDb', 'cwNote', 'narrowMHz', 'wideMHz', 'interfererBox', 'conditionsBox', 'txBox',
     'site:beacon', 'site:opp', 'site:floor', 'site:inCarrier', 'site:cnUp', 'site:cnDown', 'site:cim'],
 };
@@ -430,8 +430,10 @@ test('steps 10 to 19 show the rows and carry the tags from the plan table', () =
   assert.deepEqual(STEPS.slice(9).map((s) => s.id), TABLE.map((r) => r[0]));
   for (const [id, show, introduces, uses, hide = undefined] of TABLE) assert.deepEqual([by(id).show, by(id).introduces, by(id).uses, by(id).hide], [show, introduces, uses, hide], id);
 });
-// A row is named when the row's name stands alone, so C/IM does not name C/I.
-const ROW_NAME = Object.fromEntries(SITE_ROWS.map((r) => [`site:${r.key}`, r.name])), names = (t, r) => new RegExp(`${ROW_NAME[r].replace(/[/+]/g, '\\$&')}(?![\\w/])`).test(t);
+// A row is named when its name or short form stands alone, in any case, so C/IM does not name C/I but "the noise floor rose" names the Noise floor row.
+const SHORT = { floor: 'noise floor', inCarrier: 'N+I', cnUp: 'C/N', cnDown: 'C/N', margin: 'margin', beacon: 'beacon level', opp: 'opposite pol' };
+const ROW_NAME = Object.fromEntries(SITE_ROWS.map((r) => [`site:${r.key}`, r.name])), esc = (n) => n.replace(/[/+]/g, '\\$&');
+const names = (t, r) => [ROW_NAME[r], SHORT[r.slice(5)]].filter(Boolean).some((n) => new RegExp(`${esc(n)}(?![\\w/])`, 'i').test(t));
 // Changes that reach each What happened branch beyond PASS, so the hide check reads every text a step can show.
 const BRANCHES = {
   spread: [{ p: I({ kind: 'narrow' }) }, { p: I({ kind: 'barrage', icDb: -6 }) }],
