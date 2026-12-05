@@ -27,6 +27,19 @@ function textOf(s, change) {
   return [part(s.what, arrive(s)), part(s.do, arrive(s)), part(s.after, learnView(L, arrive(s), seenAlong(s, list)))].join(' ');
 }
 
+// The 1280×800 fit (answer 3), measured in the browser with the step passed and each step's longest What happened shown (QA round 1, F1).
+// Each list hides site rows the step never names, so every named row ends above the fold. The lists are QA round 1's, per step.
+const HIDE = {
+  spread: ['site:cnUp', 'site:cnDown', 'site:cim'],
+  beacon: ['site:cnUp', 'site:cnDown', 'site:cim', 'site:ci'],
+  neighbour: ['site:cnUp', 'site:cnDown', 'site:cim', 'site:inCarrier'],
+  robbing: ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:floor'],
+  alcrob: ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:floor'],
+  overdrive: ['site:beacon', 'site:opp', 'site:inCarrier', 'site:cnUp', 'site:cnDown', 'site:ci'],
+  respond: ['icDb', 'offsetMHz', 'iKind', 'iPath', 'rainDb', 'mispointDb', 'trimDb', 'alc', 'iboDb', 'cwNote', 'narrowMHz', 'wideMHz', 'interfererBox', 'conditionsBox', 'txBox',
+    'site:beacon', 'site:opp', 'site:floor', 'site:inCarrier', 'site:cnUp', 'site:cnDown', 'site:cim'],
+};
+
 const SETUPS = [
   {},
   { p: I({ kind: 'cw', icDb: -30, offsetMHz: -8 }) },
@@ -126,7 +139,8 @@ const PINNED = {
   neighbour: ['9.0 dB', '−2.1 dB', '−2.0 dB', '9.0 to 17.0 dB', '2 dB', '0 dB', '6 dB', '3.6 dB'],
   pol: ['−6 MHz', '+8 MHz', '−5.1 dB', 'about 1', 'about 10 dB', 'about 0', 'about −14 dB', '+15.0 dB', '15 dB', '30 dB'],
   robbing: ['31%', '37%', '1%', '+10 dB', '−10.8 dB', '−4.2 dB', '83%', '94%', 'about 0 dB'],
-  alc: ['−5.0 dB', '−3.7', '13.6', '4.7 dB', '−0.3', '14.5', '17.0', '±15 dB'],
+  // The same 5 dB is the setup's fade of the other carrier's uplink, which no Learn control shows.
+  alc: ['−5.0 dB', 'the same 5 dB', '−3.7', '13.6', '4.7 dB', '−0.3', '14.5', '17.0', '±15 dB'],
   alcrob: ['+10 dB', '−10.8 dB', '7.8 dB', '1.9 dB', '−9.0 dB', '9.0 dB', '9.0 to 23.0 dB', '6.0 to 10.4 dB'],
   overdrive: ['6 dB', '−3 dB', '1.9 dB', '−1.6 dB', '22.8 to 9.0 dB', '8.6 dB'],
   respond: ['−3.8 dB', '6.1 dB', '15.0 Mbit/s', '2.4 dB', '7.5 Mbit/s'],
@@ -246,11 +260,11 @@ test('steps 2 to 9 show the rows and carry the tags from the plan table', () => 
     ['frequency', ['site:other'], [], ['carrier', 'c-i']],
     ['rings', ['iqBox', 'iqNote'], ['iq', 'constellation'], ['symbol-rate', 'modcod', 'mer', 'es-n0']],
     ['cloud', ['iKind', 'narrowMHz'], ['modulated-interference'], ['cw', 'iq', 'occupied-bandwidth', 'noise']],
-    ['spread', ['wideMHz', 'site:floor', 'site:inCarrier'], [], ['noise-floor', 'c-i', 'modulated-interference']],
+    ['spread', ['wideMHz', 'site:floor', 'site:inCarrier'], [], ['noise-floor', 'c-i', 'modulated-interference'], HIDE.spread],
     ['swept', [], ['swept-interference', 'reacquisition'], ['waterfall', 'lock-state']],
   ];
   assert.deepEqual(STEPS.slice(1, 9).map((s) => s.id), TABLE.map((r) => r[0]));
-  for (const [id, show, introduces, uses] of TABLE) assert.deepEqual([by(id).show, by(id).introduces, by(id).uses], [show, introduces, uses], id);
+  for (const [id, show, introduces, uses, hide = undefined] of TABLE) assert.deepEqual([by(id).show, by(id).introduces, by(id).uses, by(id).hide], [show, introduces, uses, hide], id);
 });
 test('the fixed What happened notes a moved control outside the step\'s own', () => {
   const note = /Restart step and do the step again to see them\.$/;
@@ -259,8 +273,28 @@ test('the fixed What happened notes a moved control outside the step\'s own', ()
   assert.match(part(by('swept').after, moved(by('swept'), { p: I({ icDb: -1 }) })), note); // step 9 owns no control
   assert.doesNotMatch(part(by('swept').after, moved(by('swept'), PASS.swept)), note);
 });
-test('every step fits What\'s happening and Do in 700 characters', () => {
-  for (const s of STEPS) { const n = part(s.what, arrive(s)).length + part(s.do, arrive(s)).length; assert.ok(n <= 700, `${s.id}: ${n} characters`); }
+// Every live Do variant: steps 5, 9 and 11 rewrite the Do as the learner works.
+const LIVE_DO = {
+  frequency: [{ p: I({ offsetMHz: 8, icDb: -15 }) }],
+  swept: [{ paused: true, t: 0 }, { p: I({ icDb: -30 }) }, { p: I({ icDb: -30 }), paused: true }],
+  beacon: [[{ p: { rainDb: 6 } }], [{ p: { mispointDb: 6 } }], [{ p: { rainDb: 6, mispointDb: 6 } }], [{ p: { rainDb: 6 } }, { p: { rainDb: 6, mispointDb: 6 } }]],
+};
+const liveDos = (s) => [part(s.do, arrive(s)), ...(LIVE_DO[s.id] ?? []).map((c) => { const cs = [c].flat(); return part(s.do, moved(s, cs.at(-1), seenAlong(s, cs))); })];
+test('every step fits What\'s happening and Do in 700 characters, in every live Do', () => {
+  for (const s of STEPS) for (const d of liveDos(s)) { const n = part(s.what, arrive(s)).length + d.length; assert.ok(n <= 700, `${s.id}: ${n} characters: ${d}`); }
+  assert.equal(new Set(liveDos(by('beacon'))).size, 4); assert.equal(new Set(liveDos(by('swept'))).size, 3); assert.equal(new Set(liveDos(by('frequency'))).size, 2);
+});
+test('step 2 locates the Level slider by the slider\'s box, never by a column', () => {
+  for (const s of STEPS) assert.doesNotMatch(textOf(s, PASS[s.id]), /left column|right column/, s.id);
+  assert.match(part(by('adds').what, arrive(by('adds'))), /The new slider, Level relative to nominal carrier, is in the Simulated interference box\./);
+});
+test('step 5\'s Do says when the tone lands on the other carrier but the other carrier still reads Locked', () => {
+  const s = by('frequency'), line = 'The tone lands on the other carrier, but the Other carrier row still reads Locked. Raise Level relative to nominal carrier, in the Simulated interference box, to −7 dB, or press Restart step.';
+  const low = moved(s, { p: I({ offsetMHz: 8, icDb: -15 }) }), ok = moved(s, { p: I({ offsetMHz: 8, icDb: -7 }) });
+  assert.ok(part(s.do, low).endsWith(` ${line}`)); assert.equal(s.done(low, new Set()), false);
+  assert.ok(!part(s.do, ok).includes('still reads')); assert.equal(s.done(ok, new Set()), true);
+  for (const x of [{}, { p: I({ offsetMHz: 0, icDb: -15 }) }, { p: I({ offsetMHz: -8, icDb: -15 }) }]) assert.ok(!part(s.do, moved(s, x)).includes('still reads'), JSON.stringify(x));
+  assert.equal(s.setup.p.interferer.icDb, -7); // −7 dB is the setup's Level
 });
 
 // Steps 10 to 19.
@@ -289,15 +323,16 @@ test('step 11 passes on both parts in either order, and not on one part or both 
   const s = by('beacon'), run = (cs) => s.done(moved(s, cs.at(-1), seenAlong(s, cs)), seenAlong(s, cs));
   assert.equal(run([{ p: { rainDb: 6 } }, { p: { rainDb: 0, mispointDb: 6 } }]), true); assert.equal(run([{ p: { mispointDb: 6 } }, { p: { rainDb: 6, mispointDb: 0 } }]), true);
   for (const cs of [[{ p: { rainDb: 6 } }], [{ p: { mispointDb: 6 } }], [{ p: { rainDb: 6, mispointDb: 6 } }]]) assert.equal(run(cs), false, JSON.stringify(cs));
-  const both = 'Set one of the two sliders back to 0';
+  const both = 'Set one back to 0 dB';
   assert.ok(part(s.do, moved(s, { p: { rainDb: 6, mispointDb: 6 } })).includes(both)); assert.ok(!part(s.do, moved(s, { p: { rainDb: 6 } })).includes(both));
 });
-test('step 11\'s Do names the part still to do once one part is recorded', () => {
+test('step 11\'s Do is replaced by the part still to do once one part is recorded', () => {
   const s = by('beacon'), doAfter = (cs) => part(s.do, moved(s, cs.at(-1), seenAlong(s, cs)));
-  assert.match(doAfter([{ p: { rainDb: 6 } }]), /Rain fade is recorded\. Still to do: Rain fade at 0 dB with Antenna mispointing loss at 6 dB\.$/);
-  assert.match(doAfter([{ p: { mispointDb: 6 } }]), /Mispointing is recorded\. Still to do: Rain fade at 6 dB with Antenna mispointing loss at 0 dB\.$/);
+  assert.equal(doAfter([{ p: { rainDb: 6 } }]), 'Rain fade is recorded. Now set Rain fade, in the Site A conditions box, to 0 dB and Antenna mispointing loss to 6 dB.');
+  assert.equal(doAfter([{ p: { mispointDb: 6 } }]), 'Mispointing is recorded. Now set Rain fade, in the Site A conditions box, to 6 dB and Antenna mispointing loss to 0 dB.');
   assert.doesNotMatch(part(s.do, arrive(s)), /recorded|Set one/);
-  assert.match(doAfter([{ p: { rainDb: 6 } }, { p: { rainDb: 6, mispointDb: 6 } }]), /only one cause acts at a time\.$/); // both up beats the reminder
+  // Both up beats the reminder.
+  for (const cs of [[{ p: { rainDb: 6, mispointDb: 6 } }], [{ p: { rainDb: 6 } }, { p: { rainDb: 6, mispointDb: 6 } }]]) assert.match(doAfter(cs), /^Both sliders, in the Site A conditions box, are above 0 dB\. Set one back to 0 dB, so only one cause acts at a time/);
 });
 test('steps 12, 14 and 17 pass at their value and not one slider step short or past', () => {
   const ok = (id, c) => by(id).done(moved(by(id), c), new Set());
@@ -363,7 +398,8 @@ test('steps 10 to 19 quote the model', () => {
   assert.deepEqual([pct(r0.shares.carrier), pct(r0.shares.neighbor), pct(r0.shares.interference), pct(r0.shares.noise)], ['31%', '31%', '37%', '1%']);
   assert.deepEqual([t1(r10.A.carrierDeltaDb), t1(r10.B.carrierDeltaDb), marginText(r10.A.margin), marginText(r10.A.neighborMargin), pct(r10.r.inputShare), pct(r10.r.shares.interference), r10.A.iDb], ['−10.8', '−10.8', '−4.2 dB', '−4.2 dB', '83%', '94%', Infinity]);
   const top = spectrum(r10.p, 'input', 0); assert.equal(Math.round(+top.db[Math.round(((-8 - top.lowMHz) / (top.highMHz - top.lowMHz)) * 511)].toFixed(1)) + 0, 0);
-  const off = learnView(fullSetup(by('alc').setup)), on = learnView(mergeState(fullSetup(by('alc').setup), PASS.alc));
+  assert.deepEqual([by('alc').setup.p.trimDb, by('alc').setup.p.neighborTrimDb], [-5, -5]); assert.doesNotMatch(part(by('alc').what, arrive(by('alc'))), /other carrier’s power/);
+  const off = learnView(fullSetup(by('alc').setup)), on =learnView(mergeState(fullSetup(by('alc').setup), PASS.alc));
   assert.deepEqual([t1(off.A.carrierDeltaDb), t1(off.A.esn0), t1(off.A.cnUp), t1(on.r.tp.alcDb), t1(on.A.carrierDeltaDb), t1(on.A.esn0), t1(on.A.cnUp)], ['−3.7', '13.6', '17.0', '4.7', '−0.3', '14.5', '17.0']);
   const roff = learnView(fullSetup(by('alcrob').setup)), ron = learnView(mergeState(fullSetup(by('alcrob').setup), PASS.alcrob));
   assert.equal(roff.A.state, 'Demod locked, FEC failing'); // "your carrier fails"
@@ -374,26 +410,20 @@ test('steps 10 to 19 quote the model', () => {
   assert.equal(marginText(siteA('respond').margin), '−3.8 dB');
   assert.equal(t1(siteA('report').esn0), '−2.6'); assert.equal(siteA('report').state, 'Demod locked, FEC failing');
 });
-// The 1280×800 fit (answer 3), measured in the browser with each step's longest What happened. Only step 14 needs a list: its Other carrier row ends at 743 px with site:es back.
-// Steps 15 to 17 show every row: their last named rows end by about 775 px (step 16's tpNote) with nothing hidden.
-const HIDE_ORDER = ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:floor', 'site:ci', 'site:es'];
-const HIDE = {
-  robbing: ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:floor'],
-};
 // What's happening plus Do at arrival, at most this many characters: the lengths measured in the browser.
-const FIT = { robbing: 375, alc: 346, alcrob: 237, overdrive: 251 };
+// Step 15's grew by the QA round 1 rewording (F4), so the browser check re-measures step 15 at this length.
+const FIT = { robbing: 375, alc: 362, alcrob: 237, overdrive: 251 };
 test('steps 10 to 19 show the rows and carry the tags from the plan table', () => {
   const TABLE = [
     ['path', ['iPath', 'view:input', 'view:output'], ['interference-path'], ['satellite-relay', 'transponder', 'interference']],
-    ['beacon', ['conditionsBox', 'rainDb', 'mispointDb', 'site:beacon', 'site:carrier'], [], ['rain-fade', 'pointing-loss', 'beacon', 'noise-floor', 'tsys']],
-    ['neighbour', [], ['adjacent-satellite-interference'], ['beamwidth', 'main-lobe', 'pointing-loss', 'peaking', 'beacon', 'geostationary-orbit']],
+    ['beacon', ['conditionsBox', 'rainDb', 'mispointDb', 'site:beacon', 'site:carrier'], [], ['rain-fade', 'pointing-loss', 'beacon', 'noise-floor', 'tsys'], HIDE.beacon],
+    ['neighbour', [], ['adjacent-satellite-interference'], ['beamwidth', 'main-lobe', 'pointing-loss', 'peaking', 'beacon', 'geostationary-orbit'], HIDE.neighbour],
     ['pol', ['pol', 'site:opp'], ['polarization', 'cross-polarization'], ['interference-path']],
     ['robbing', ['powerBox', 'tpNote'], ['power-robbing'], ['shared-transponder', 'saturation', 'twta', 'interference-path'], HIDE.robbing],
     ['alc', ['txBox', 'trimDb', 'alc'], ['alc'], ['twta', 'rain-fade', 'shared-transponder'], HIDE.alc],
     ['alcrob', [], [], ['power-robbing', 'alc', 'intermodulation', 'saturation'], HIDE.alcrob],
     ['overdrive', ['carrierBox', 'iboDb'], [], ['backoff', 'saturation', 'spectral-regrowth', 'intermodulation'], HIDE.overdrive],
-    ['respond', ['carrierMHz', 'modcod', 'rateNote'], [], ['modcod', 'throughput', 'link-margin', 'c-i', 'power-robbing'],
-      ['icDb', 'offsetMHz', 'iKind', 'iPath', 'rainDb', 'mispointDb', 'trimDb', 'alc', 'iboDb', 'cwNote', 'narrowMHz', 'wideMHz', 'interfererBox', 'conditionsBox', 'txBox']],
+    ['respond', ['carrierMHz', 'modcod', 'rateNote'], [], ['modcod', 'throughput', 'link-margin', 'c-i', 'power-robbing'], HIDE.respond],
     ['report', [], ['geolocation'], ['interference-path', 'spectrum', 'waterfall']],
   ];
   assert.deepEqual(STEPS.slice(9).map((s) => s.id), TABLE.map((r) => r[0]));
@@ -401,14 +431,28 @@ test('steps 10 to 19 show the rows and carry the tags from the plan table', () =
 });
 // A row is named when the row's name stands alone, so C/IM does not name C/I.
 const ROW_NAME = Object.fromEntries(SITE_ROWS.map((r) => [`site:${r.key}`, r.name])), names = (t, r) => new RegExp(`${ROW_NAME[r].replace(/[/+]/g, '\\$&')}(?![\\w/])`).test(t);
-test('steps 14 to 17 hide only rows their texts do not name', () => {
+// Changes that reach each What happened branch beyond PASS, so the hide check reads every text a step can show.
+const BRANCHES = {
+  spread: [{ p: I({ kind: 'narrow' }) }, { p: I({ kind: 'barrage', icDb: -6 }) }],
+  beacon: [[{ p: { rainDb: 6 } }, { p: { rainDb: 0, mispointDb: 6 } }, { p: I({ on: false, icDb: -9.5 }) }]],
+  neighbour: [{ p: { mispointDb: 0.5 } }, { p: I({ kind: 'cw' }) }],
+  alcrob: [{ p: { alc: false } }, { p: I({ kind: 'narrow' }) }],
+  overdrive: [{ p: { iboDb: -2.5 } }],
+  respond: [{ p: { carrierMHz: 8 } }, { p: { modcod: '8PSK 2/3' } }, { p: { modcod: 'QPSK 3/4' } }, { p: { carrierMHz: 0 } }],
+};
+test('steps with a hide list hide only rows their texts never name', () => {
+  assert.deepEqual(Object.keys(HIDE).sort(), STEPS.filter((s) => s.hide).map((s) => s.id).sort());
   for (const id of Object.keys(HIDE)) {
-    const s = by(id), t = [textOf(s, PASS[id]), part(s.do, moved(s, PASS[id]))].join(' ');
+    const s = by(id), i = STEPS.indexOf(s);
+    const t = [textOf(s, PASS[id]), ...liveDos(s), part(s.do, moved(s, PASS[id])), ...(BRANCHES[id] ?? []).map((c) => { const cs = [c].flat(); return part(s.after, moved(s, cs.at(-1), seenAlong(s, cs))); })].join(' ');
     assert.deepEqual(s.hide, HIDE[id], id);
-    // Taken in the fixed order, skipping only rows the step names.
-    assert.deepEqual(s.hide, HIDE_ORDER.filter((r) => !names(t, r)).slice(0, s.hide.length), id);
-    for (const r of s.hide) assert.ok(!names(t, r), `${id} names ${ROW_NAME[r]}`);
+    for (const r of s.hide.filter((x) => x.startsWith('site:'))) {
+      assert.ok(!names(t, r), `${id} names ${ROW_NAME[r]}`);
+      assert.ok(STEPS.slice(0, i).some((x) => x.show.includes(r)), `${id} hides ${r}, which no earlier step shows`);
+    }
   }
+  // The note under the Site comparison table, which step 16 names, stays shown.
+  assert.ok(shownRows(STEPS, STEPS.indexOf(by('alcrob'))).has('tpNote'));
 });
 test('steps 14 to 17 fit What\'s happening and Do above the rows they name', () => {
   for (const [id, n] of Object.entries(FIT)) { const s = by(id), len = part(s.what, arrive(s)).length + part(s.do, arrive(s)).length; assert.ok(len <= n, `${id}: ${len} > ${n}`); }

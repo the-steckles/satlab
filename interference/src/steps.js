@@ -71,6 +71,11 @@ function sweptDo(v) {
 
 // The tone sits within 2.5 MHz of the other carrier, where a tone still lands in part. Step 5's check and text share it.
 const onOther = (v) => Math.abs(v.p.interferer.offsetMHz - v.p.neighborMHz) <= 2.5;
+// A learner who lowered the Level first lands the tone on the other carrier without failing the other carrier, so the Do says how to go on.
+function frequencyDo(v) {
+  const base = 'Drag Center, in the Simulated interference box, onto the other carrier, at +8 MHz.';
+  return onOther(v) && v.A.neighborMargin >= 0 ? `${base} The tone lands on the other carrier, but the Other carrier row still reads ${v.A.neighborState}. Raise ${LEVEL} to −7 dB, or press Restart step.` : base;
+}
 
 // Where the tone lands: on your carrier, on the other carrier, or on neither.
 // A strong tone also robs power from every carrier, wherever the tone lands.
@@ -91,9 +96,10 @@ function frequencyAfter(v) {
 // Step 11 records each cause alone, so the two causes can be compared one at a time.
 function beaconDo(v) {
   const base = 'Part 1: set Rain fade, in the Site A conditions box, to 6 dB, with Antenna mispointing loss at 0 dB. Part 2: set Rain fade to 0 dB and Antenna mispointing loss to 6 dB. Either order works.';
-  if (v.p.rainDb > 0 && v.p.mispointDb > 0) return `${base} Set one of the two sliders back to 0, so only one cause acts at a time.`;
-  if (v.seen.has('rain') && !v.seen.has('point')) return `${base} Rain fade is recorded. Still to do: Rain fade at 0 dB with Antenna mispointing loss at 6 dB.`;
-  if (v.seen.has('point') && !v.seen.has('rain')) return `${base} Mispointing is recorded. Still to do: Rain fade at 6 dB with Antenna mispointing loss at 0 dB.`;
+  // Each live line replaces the Do, so What's happening plus Do stays within 700 characters.
+  if (v.p.rainDb > 0 && v.p.mispointDb > 0) return 'Both sliders, in the Site A conditions box, are above 0 dB. Set one back to 0 dB, so only one cause acts at a time: Rain fade 6 dB or Antenna mispointing loss 6 dB, with the other at 0 dB.';
+  if (v.seen.has('rain') && !v.seen.has('point')) return 'Rain fade is recorded. Now set Rain fade, in the Site A conditions box, to 0 dB and Antenna mispointing loss to 6 dB.';
+  if (v.seen.has('point') && !v.seen.has('rain')) return 'Mispointing is recorded. Now set Rain fade, in the Site A conditions box, to 6 dB and Antenna mispointing loss to 0 dB.';
   return base;
 }
 
@@ -129,7 +135,7 @@ export const STEPS = [
   {
     id: 'adds',
     title: 'Interference adds to noise',
-    what: 'On the Mixer Lab’s C-band site, interference was any unwanted signal that lands in a receiver’s band. This step turns on a simulated tone, like the test tone from lab 1. The tone sits on your carrier, at −8 MHz, 30 dB below your carrier. The new slider, Level relative to nominal carrier, is in the Simulated interference box in the left column. Nominal means your carrier at the carrier’s normal clear-sky level, so the Level slider counts dB above or below that. The new C/I row, in the Site comparison box, reads 30.0 dB. C/I is the carrier power divided by the interference power, in dB.',
+    what: 'On the Mixer Lab’s C-band site, interference was any unwanted signal that lands in a receiver’s band. This step turns on a simulated tone, like the test tone from lab 1. The tone sits on your carrier, at −8 MHz, 30 dB below your carrier. The new slider, Level relative to nominal carrier, is in the Simulated interference box. Nominal means your carrier at the carrier’s normal clear-sky level, so the Level slider counts dB above or below that. The new C/I row, in the Site comparison box, reads 30.0 dB. C/I is the carrier power divided by the interference power, in dB.',
     do: `Raise ${LEVEL} to −15 dB.`,
     ...fixed(['icDb'], 'The C/I row now reads 15.0 dB. In the Site comparison box, Es/N0 fell from 16.5 to 12.7 dB, and Margin fell from 6.3 to 2.5 dB. The demodulator cannot tell interference from noise, so the interference power adds to the noise power. That sum is the C/(N+I) of the C-band site. An operator usually spots interference first as a falling Es/N0 and a falling margin.',
       (v) => near(v.p.interferer.icDb, -15)),
@@ -166,7 +172,7 @@ export const STEPS = [
     id: 'frequency',
     title: 'Frequency decides who is hit',
     what: 'The setup puts a stronger tone back on your carrier. The Margin row, in the Site comparison box, reads −3.8 dB, and the Receiver row reads Demod locked, FEC failing at both sites. The new Other carrier row shows the other station’s carrier at each site: the receiver state, then the margin. The Other carrier row reads Locked, 6.1 dB.',
-    do: 'Drag Center, in the Simulated interference box, onto the other carrier, at +8 MHz.',
+    do: frequencyDo,
     after: frequencyAfter,
     done: (v) => onOther(v) && !Number.isFinite(v.A.iDb) && v.A.neighborMargin < 0,
     setup: { p: I({ kind: 'cw', icDb: -7, offsetMHz: -8 }) },
@@ -207,6 +213,7 @@ export const STEPS = [
       (v) => v.p.interferer.kind === 'barrage', typeGuard(['cw', 'barrage'], 'barrage', 'to compare the spread signal with the tone')),
     setup: { p: I({ kind: 'cw', icDb: -7, offsetMHz: -8 }) },
     show: ['wideMHz', 'site:floor', 'site:inCarrier'],
+    hide: ['site:cnUp', 'site:cnDown', 'site:cim'],
     introduces: [],
     uses: ['noise-floor', 'c-i', 'modulated-interference'],
   },
@@ -249,6 +256,7 @@ export const STEPS = [
     done: (v, seen) => seen.has('rain') && seen.has('point'),
     setup: {},
     show: ['conditionsBox', 'rainDb', 'mispointDb', 'site:beacon', 'site:carrier'],
+    hide: ['site:cnUp', 'site:cnDown', 'site:cim', 'site:ci'],
     introduces: [],
     uses: ['rain-fade', 'pointing-loss', 'beacon', 'noise-floor', 'tsys'],
   },
@@ -261,6 +269,7 @@ export const STEPS = [
       (v) => near(v.p.mispointDb, 0), typeGuard(['partial'])),
     setup: { p: { mispointDb: 2, ...I({ source: 'asi', kind: 'partial', path: 'downlink', icDb: -14, offsetMHz: -8, bwMHz: 10 }) } },
     show: [],
+    hide: ['site:cnUp', 'site:cnDown', 'site:cim', 'site:inCarrier'],
     introduces: ['adjacent-satellite-interference'],
     uses: ['beamwidth', 'main-lobe', 'pointing-loss', 'peaking', 'beacon', 'geostationary-orbit'],
   },
@@ -294,7 +303,7 @@ export const STEPS = [
   {
     id: 'alc',
     title: 'ALC holds the drive',
-    what: 'The setup fades both uplinks, as rain at both transmit sites might, so the new Carrier power slider, in the Transmit site box, reads −5.0 dB, and so does the other carrier’s power. The interference is off. In the Site comparison box, the Carrier change row reads −3.7 dB, and Es/N0 reads 13.6 dB.',
+    what: 'The setup fades both uplinks, as rain at both transmit sites might, so the new Carrier power slider, in the Transmit site box, reads −5.0 dB, and the other carrier’s uplink fades by the same 5 dB. The interference is off. In the Site comparison box, the Carrier change row reads −3.7 dB, and Es/N0 reads 13.6 dB.',
     do: 'Turn on Transponder ALC, in the Transmit site box.',
     ...fixed(['alc'], 'ALC, automatic level control, measured the weak input and added 4.7 dB of gain ahead of the tube, so Carrier change reads −0.3 dB and Es/N0 reads 14.5 dB. The C/N uplink row stays at 17.0 dB, because uplink noise picked up on the faded uplink rises with the carrier. ALC’s range is ±15 dB.',
       (v) => v.p.alc),
@@ -312,6 +321,7 @@ export const STEPS = [
       (v) => v.p.alc, typeGuard(['cw'])),
     setup: { p: I({ kind: 'cw', icDb: 10, offsetMHz: 0 }), view: 'output' },
     show: [],
+    hide: ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:floor'],
     introduces: [],
     uses: ['power-robbing', 'alc', 'intermodulation', 'saturation'],
   },
@@ -324,6 +334,7 @@ export const STEPS = [
       (v) => near(v.p.iboDb, -3)),
     setup: {},
     show: ['carrierBox', 'iboDb'],
+    hide: ['site:beacon', 'site:opp', 'site:inCarrier', 'site:cnUp', 'site:cnDown', 'site:ci'],
     introduces: [],
     uses: ['backoff', 'saturation', 'spectral-regrowth', 'intermodulation'],
   },
@@ -336,7 +347,8 @@ export const STEPS = [
     done: (v) => v.A.state === 'Locked' && v.A.neighborState === 'Locked' && SAME.every((k) => JSON.stringify(v.p[k]) === JSON.stringify(v.start.p[k])),
     setup: { p: I({ kind: 'cw', icDb: -7, offsetMHz: -8 }) },
     show: ['carrierMHz', 'modcod', 'rateNote'],
-    hide: ['icDb', 'offsetMHz', 'iKind', 'iPath', 'rainDb', 'mispointDb', 'trimDb', 'alc', 'iboDb', 'cwNote', 'narrowMHz', 'wideMHz', 'interfererBox', 'conditionsBox', 'txBox'],
+    hide: ['icDb', 'offsetMHz', 'iKind', 'iPath', 'rainDb', 'mispointDb', 'trimDb', 'alc', 'iboDb', 'cwNote', 'narrowMHz', 'wideMHz', 'interfererBox', 'conditionsBox', 'txBox',
+      'site:beacon', 'site:opp', 'site:floor', 'site:inCarrier', 'site:cnUp', 'site:cnDown', 'site:cim'],
     introduces: [],
     uses: ['modcod', 'throughput', 'link-margin', 'c-i', 'power-robbing'],
   },
