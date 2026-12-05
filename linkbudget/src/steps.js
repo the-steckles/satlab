@@ -170,7 +170,7 @@ export const STEPS = [
   {
     id: 'modcod',
     title: 'Choosing a MODCOD',
-    what: 'A MODCOD is a modulation and a code rate, such as 16APSK 3/4, where 3/4 of the bits carry data. QPSK carries 2 bits per symbol, 8PSK 3, 16APSK 4 and 32APSK 5. Needed in the Result panel, and the number beside each MODCOD in the list, is the Es/N0 that MODCOD needs, 10.2 dB for 16APSK 3/4. Es/N0 reads 10.7 dB, so Margin, Es/N0 minus Needed, reads 0.5 dB. Throughput reads 45.0 Mbit/s. The state line in the Result panel reads Marginal, under 1 dB of margin. Link closes needs 1 dB or more, and Link does not close means below zero.',
+    what: 'A MODCOD is a modulation and a code rate, such as 16APSK 3/4, where 3/4 of the bits carry data. QPSK carries 2 bits per symbol, 8PSK 3, 16APSK 4 and 32APSK 5. Needed in the Result panel, and the number beside each MODCOD in the list, is the Es/N0 that MODCOD needs, 10.2 dB for 16APSK 3/4. At first, Es/N0 reads 10.7 dB, so Margin, Es/N0 minus Needed, reads 0.5 dB. Throughput reads 45.0 Mbit/s. The state line in the Result panel reads Marginal, under 1 dB of margin. Link closes needs 1 dB or more, and Link does not close means below zero.',
     do: 'In the Carrier box, choose the fastest MODCOD that shows Link closes. The list runs from slowest to fastest. Watch Margin and Throughput in the Result panel.',
     after: (v) => {
       if (!v.best) return 'No MODCOD keeps 1 dB of margin at these settings. A bigger receive dish or a lower symbol rate would bring one back.';
@@ -198,7 +198,7 @@ export const STEPS = [
     id: 'rain',
     title: 'Rain fade',
     what: 'Rain on the downlink absorbs part of the carrier, and the wet air radiates noise, which raises the system temperature Tsys at the receiver. In the Result panel, Downlink rain it survives reads 7.2 dB, the rain this link takes before the state line at the top of the Result panel reads Link does not close. Downlink rain it survives counts from clear sky, so the reading holds still as rain is added.',
-    do: 'In the Receive site box, raise Downlink rain until the state line at the top of the Result panel reads Marginal. If the state line reads Link does not close, lower Downlink rain one step.',
+    do: 'In the Receive site box, raise Downlink rain until the state line at the top of the Result panel reads Marginal. If the state line reads Link does not close, lower Downlink rain with the arrow keys until the state line reads Marginal.',
     after: (v) => (v.p.downRainDb > 0
       ? `The rain absorbed part of the carrier. The wet air raised Tsys from ${Math.round(v.p.rxTempK)} K, the clear-sky System temperature in the Receive site box, to ${Math.round(v.b.tsysK)} K, a value the page shows only as the drop in Receive G/T. Receive G/T in The budget box fell from ${num(budget({ ...v.p, downRainDb: 0 }).gtDbK, 'dB/K')} to ${num(v.b.gtDbK, 'dB/K')} to match, so the link lost on both counts: less carrier and more noise. Marginal means less than 1 dB of margin is left. A link budget keeps margin mostly for rain, and Downlink rain it survives says how much rain that margin buys.`
       : `With no rain, Tsys stays at ${Math.round(v.b.tsysK)} K. A link budget keeps margin mostly for rain, and Downlink rain it survives says how much rain that margin buys.`),

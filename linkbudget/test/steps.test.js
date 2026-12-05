@@ -232,6 +232,10 @@ test('steps 10 to 17 state what the model gives', () => {
   assert.equal(throughputMbps('QPSK 1/2', 1), 2 * (1 / 2)); // "2 × 1/2 = 1 data bit per symbol"
   [a, b] = ab('rain');
   assert.deepEqual([Math.round(a.tsysK), Math.round(b.tsysK), t(rainMarginDb(a.p)), linkState(b), t(a.gtDbK), t(b.gtDbK)], [110, 323, '7.2', 'Marginal', '21.8', '17.1']);
+  // The Do's way back from an overshoot: arrow keys down until Marginal, which 7.0 dB reads and 7.5 dB does not
+  assert.deepEqual([7, 7.5].map((r) => linkState(budget(fullSetup({ ...by('rain').setup, downRainDb: r })))), ['Marginal', 'Link does not close']);
+  assert.match(by('rain').do, /lower Downlink rain with the arrow keys until the state line reads Marginal\.$/);
+  assert.match(by('modcod').what, /At first, Es\/N0 reads 10\.7 dB/); // the readings are the arrival's
   [a, b] = ab('pointing');
   const pt = pointingToleranceDeg(b.p);
   assert.deepEqual([b.p.rxPointDeg.toFixed(2), t(b.rxPointLossDb), resultValues(a).rPoint, pt.oneDbDeg.toFixed(2), pt.closesPastBeam, pt.closesDeg.toFixed(2)], ['0.40', '1.1', '0.38°', '0.38', false, '1.19']);
