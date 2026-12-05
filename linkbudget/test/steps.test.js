@@ -72,17 +72,17 @@ const PASS = {
 };
 const PINNED = {
   arrive: ['20 W', '13.0 dBW', '10 W', '10.0 dBW', '3 dB', '0 dBW', '1 W', '30 dBm'],
-  eirp: ['3.8 m', '7.6 m', '53.0 dBi', '58.7 dBi', '5.7 dB', '6 dB', '13.0 − 1.0 + 53.0 = 65.0 dBW', '1.0 dB'],
+  eirp: ['3.8 m', '7.6 m', '13.0 dBW', '53.0 dBi', '58.7 dBi', '5.7 dB', '6 dB', '13.0 − 1.0 + 53.0 = 65.0 dBW', '1.0 dB'],
   path: ['35°', '10°', '38,181 km', '40,586 km', '2,400 km', '207.2 dB', '207.7 dB', '0.2 dB', '0.7 dB'],
   transponder: ['−88.0 dBW/m²', '50.0 dBW', '40 W', '9.8 dB', '6.8 dB', '3.0 dB', '4.6 dB', '2.4 dB', '45.4 dBW', '47.6 dBW', '2.2 dB'],
   downlink: ['1.2 m', '0.6 m', '42.2 dBi', '206.0 dB', '−118.7 dBW', '−124.7 dBW', '6.0 dB', '−125 dBW', '−95 dBm', '14.25 GHz', '12.5 GHz', '1.2 dB'],
   noise: ['110 K', '220 K', '5 MHz', '5 Msym/s', '−141.2 dBW', '−138.2 dBW', '3.0 dB', '22.5 dB'],
-  gt: ['55 K', '110 K', '1.2 m', '42.2 dBi', '20.4 dB', '21.8 dB/K', '24.8 dB/K', '1.7 m', '24.7 dB/K', '1.4 times'],
+  gt: ['55 K', '110 K', '1.2 m', '42.2 dBi', '10·log10(110) = 20.4 dB', '21.8 dB/K', '24.8 dB/K', '1.7 m', '24.7 dB/K', '1.4 times'],
   cn0: ['5.0 Msym/s', '10.0 Msym/s', '89.5 dB-Hz', '3.0 dB', '−141.2 dBW', '−138.2 dBW'],
   uplinknoise: ['3.0 dB/K', '−3.0 dB/K', '89.3 dB-Hz', '83.3 dB-Hz', '6.0 dB'],
   // Slider settings as their readouts show them: 5.0 Msym/s, 15.0 Msym/s and 8.0 dB (the brief's 5, 15 and 8).
   esn0: ['2.4 m', '67.0 dB', '5 MHz', '1 Hz', '22.3 dB', '22.5 dB', '86.2 dB-Hz', '19.2 dB', '28.4 dB', '5.9 dB', '21.0 dB', '1.8 dB'],
-  modcod: ['0.6 m', '15.0 Msym/s', '3/4 of the bits', 'QPSK carries 2 bits per symbol, 8PSK 3, 16APSK 4 and 32APSK 5', '10.7 dB', '1 dB', '10.2 dB', '7.9 dB', '2.8 dB', '45.0 Mbit/s', '33.8 Mbit/s'],
+  modcod: ['3/4 of the bits', 'QPSK carries 2 bits per symbol, 8PSK 3, 16APSK 4 and 32APSK 5', '10.7 dB', '0.5 dB', '1 dB', '10.2 dB', '7.9 dB', '2.8 dB', '45.0 Mbit/s', '33.8 Mbit/s'],
   quality: ['1.2 m', '5.0 Msym/s', '2 × 1/2 = 1 data bit', '18.4 dB', '0.8 dB', '19.3 dB', '18.8 dB', '18.5 dB'],
   rain: ['110 K', '323 K', '21.8 dB/K', '17.1 dB/K', '1 dB', '7.2 dB'],
   pointing: ['0.40°', '1.1 dB', '1 dB', '0.38°', '1.19°', '0.01°'],
@@ -141,7 +141,7 @@ test('steps 2 to 9 state what the model gives', () => {
   [a, b] = ab('gt');
   const cold = budget(fullSetup({ rxTempK: 55 }));
   assert.deepEqual([a.p.rxDishM, t(a.gtDbK), t(cold.gtDbK), cold.gtDbK, t(b.gtDbK), t(b.p.rxDishM / a.p.rxDishM)], [1.2, '21.8', '24.8', GT_COLD, '24.7', '1.4']);
-  // "Receive G/T reads 21.8 dB/K, the 1.2 m dish’s 42.2 dBi from step 5 minus 110 K in dB, 20.4 dB"
+  // "Receive G/T reads 21.8 dB/K, the 1.2 m dish’s 42.2 dBi from step 5 minus 110 K written in dB, 10·log10(110) = 20.4 dB"
   assert.deepEqual([t(a.rxGainDbi), t(10 * Math.log10(a.p.rxTempK)), diff(a.rxGainDbi, 10 * Math.log10(a.p.rxTempK))], ['42.2', '20.4', '21.8']);
   [a, b] = ab('cn0');
   assert.deepEqual([out('rsMsps', a.p.rsMsps), out('rsMsps', b.p.rsMsps), t(a.cn0DownDbHz), t(b.cn0DownDbHz), diff(b.noiseInRsDbw, a.noiseInRsDbw), t(a.noiseInRsDbw), t(b.noiseInRsDbw)], ['5.0 Msym/s', '10.0 Msym/s', '89.5', '89.5', '3.0', '−141.2', '−138.2']);
@@ -215,6 +215,7 @@ test('steps 10 to 17 state what the model gives', () => {
   [a, b] = ab('modcod');
   assert.deepEqual([out('rxDishM', a.p.rxDishM), out('rsMsps', a.p.rsMsps), a.p.modcod, t(a.esN0Db), t(a.needDb), t(a.marginDb), linkState(a), t(b.needDb), t(b.marginDb), t(a.mbps), t(b.mbps), bestModcod(b.p)],
     ['0.6 m', '15.0 Msym/s', '16APSK 3/4', '10.7', '10.2', '0.5', 'Marginal', '7.9', '2.8', '45.0', '33.8', '8PSK 3/4']);
+  assert.equal(diff(a.esN0Db, a.needDb), t(a.marginDb)); // "Margin, Es/N0 minus Needed, reads 0.5 dB"
   // "QPSK carries 2 bits per symbol, 8PSK 3, 16APSK 4 and 32APSK 5", and "The list runs from slowest to fastest"
   assert.deepEqual(['QPSK', '8PSK', '16APSK', '32APSK'].map((m) => throughputMbps(`${m} 1/1`, 1)), [2, 3, 4, 5]);
   const speeds = Object.keys(MODCODS).map((m) => throughputMbps(m, 1));

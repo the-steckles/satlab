@@ -67,7 +67,7 @@ export const STEPS = [
   {
     id: 'eirp',
     title: 'Uplink EIRP',
-    what: 'Between the HPA and the transmit dish, the waveguide loses 1.0 dB. Waveguide loss is lab 1’s cable loss, in a metal pipe. The dish then focuses the power toward the satellite. EIRP is the power an antenna that sends equally in every direction would need, to send as much power toward the satellite as this dish does. In The budget box, the 3.8 m dish gives 53.0 dBi of gain, and Uplink EIRP reads 13.0 − 1.0 + 53.0 = 65.0 dBW.',
+    what: 'Between the HPA and the transmit dish, the waveguide loses 1.0 dB. Waveguide loss is lab 1’s cable loss, in a metal pipe. The dish then focuses the power toward the satellite. EIRP is the power an antenna that sends equally in every direction would need, to send as much power toward the satellite as this dish does. In The budget box, Transmit power is the HPA’s 13.0 dBW, the 3.8 m dish gives 53.0 dBi of gain, and Uplink EIRP reads 13.0 − 1.0 + 53.0 = 65.0 dBW.',
     do: 'In the Transmit site box, set Dish diameter to 7.6 m, twice as wide, and watch Transmit antenna gain in The budget box. Arrow keys fine-tune.',
     ...fixed(['txDishM'], 'Transmit antenna gain rose from 53.0 dBi to 58.7 dBi, so 5.7 dB, a little short of the 6 dB that twice the diameter gives in theory. A bigger dish is harder to build exactly, so the dish surface strays further from the ideal curve, and the model takes off a little gain for that. Uplink EIRP rose by the same amount.', (v) => near(v.p, 'txDishM', 7.6)),
     setup: {},
@@ -100,7 +100,7 @@ export const STEPS = [
   {
     id: 'downlink',
     title: 'The downlink',
-    what: 'The carrier comes back down through 206.0 dB of path loss. The uplink at 14.25 GHz loses 1.2 dB more than the downlink at 12.5 GHz over the same distance, because path loss is counted for an antenna that receives equally in every direction, and such an antenna catches less of the spread power at a higher frequency. The At dish point in the Level through the link box is the carrier arriving at the dish. The 42.2 dBi rise from the At dish point to the After antenna point is the 1.2 m dish’s gain. The After antenna point is what the receiver gets, −118.7 dBW.',
+    what: 'The carrier comes back down through 206.0 dB of path loss. The uplink at 14.25 GHz loses 1.2 dB more than the downlink at 12.5 GHz over the same distance. Path loss is counted for an antenna that receives equally in every direction. Such an antenna is smaller at a higher frequency, so that antenna catches less of the spread power. The At dish point in the Level through the link box is the carrier arriving at the dish. The 42.2 dBi rise from the At dish point to the After antenna point is the 1.2 m dish’s gain. The After antenna point is what the receiver gets, −118.7 dBW.',
     do: 'In the Receive site box, set Dish diameter to 0.6 m and watch the After antenna point in the Level through the link box.',
     ...fixed(['rxDishM'], 'The After antenna point fell from −118.7 dBW to −124.7 dBW, 6.0 dB lower. A smaller dish collects less of the carrier. The carrier now reaches the receiver near −125 dBW, about −95 dBm.', (v) => near(v.p, 'rxDishM', 0.6)),
     setup: {},
@@ -113,7 +113,7 @@ export const STEPS = [
     title: 'Noise at the receiver',
     what: 'Every receiver adds thermal noise, with power k·T·B: Boltzmann’s constant k, the system temperature T and the noise bandwidth B. In the Level through the link box, the pink dashed line, named Noise at the receiver in the legend, shows that power, −141.2 dBW at 110 K. The gap between the After antenna point and the pink dashed line is the downlink C/N, here 22.5 dB.',
     do: 'In the Receive site box, raise System temperature from 110 K to 220 K and watch the pink dashed line in the Level through the link box. Arrow keys fine-tune.',
-    ...fixed(['rxTempK'], 'Doubling T raised the receiver’s noise from −141.2 dBW to −138.2 dBW, 3.0 dB, and the downlink C/N shrank by the same 3.0 dB. The noise bandwidth B is lab 1’s 3 dB bandwidth, equal to the symbol rate, 5 Msym/s, set by the Symbol rate slider in the Carrier box from step 8, so the receiver’s noise here is counted in 5 MHz.', (v) => near(v.p, 'rxTempK', 220)),
+    ...fixed(['rxTempK'], 'Doubling T raised the receiver’s noise from −141.2 dBW to −138.2 dBW, 3.0 dB, and the downlink C/N shrank by the same 3.0 dB. The noise bandwidth B is lab 1’s 3 dB bandwidth, equal to the symbol rate, here 5 Msym/s, so the receiver’s noise is counted in 5 MHz. A later step adds the Symbol rate slider.', (v) => near(v.p, 'rxTempK', 220)),
     setup: {},
     show: ['rxTempK', 'ladder:noise', 'legend:noise'],
     introduces: ['thermal-noise'],
@@ -122,7 +122,7 @@ export const STEPS = [
   {
     id: 'gt',
     title: 'G/T: one number for a receiver',
-    what: 'A receiver does better with more antenna gain G or a lower system temperature T. G/T, gain over temperature in dB/K, joins the two into one number. In The budget box, Receive G/T reads 21.8 dB/K, the 1.2 m dish’s 42.2 dBi from step 5 minus 110 K in dB, 20.4 dB.',
+    what: 'A receiver does better with more antenna gain G or a lower system temperature T. G/T, gain over temperature in dB/K, joins the two into one number. In The budget box, Receive G/T reads 21.8 dB/K, the 1.2 m dish’s 42.2 dBi from step 5 minus 110 K written in dB, 10·log10(110) = 20.4 dB.',
     do: 'Part 1: in the Receive site box, keep Dish diameter at 1.2 m, set System temperature to 55 K and note Receive G/T in The budget box. Part 2: put System temperature back to 110 K and raise Dish diameter until Receive G/T comes within a tenth of a dB of Part 1’s reading. Arrow keys fine-tune.',
     after: 'At 55 K, Receive G/T read 24.8 dB/K. At 110 K, a 1.7 m dish gives 24.7 dB/K, nearly the same. Halving T or making the dish about 1.4 times wider buys the same G/T, so G/T lets two receivers be compared whatever their dish and temperature.',
     setup: {},
@@ -170,7 +170,7 @@ export const STEPS = [
   {
     id: 'modcod',
     title: 'Choosing a MODCOD',
-    what: 'The setup set a 0.6 m dish and 15.0 Msym/s. A MODCOD is a modulation and a code rate, such as 16APSK 3/4, where 3/4 of the bits carry data. QPSK carries 2 bits per symbol, 8PSK 3, 16APSK 4 and 32APSK 5. Needed in the Result panel, and the number beside each MODCOD in the list, is the Es/N0 that MODCOD needs, 10.2 dB for 16APSK 3/4. Es/N0 reads 10.7 dB, and Throughput reads 45.0 Mbit/s. The state line in the Result panel reads Marginal, under 1 dB of margin. Link closes needs 1 dB or more, and Link does not close means below zero.',
+    what: 'A MODCOD is a modulation and a code rate, such as 16APSK 3/4, where 3/4 of the bits carry data. QPSK carries 2 bits per symbol, 8PSK 3, 16APSK 4 and 32APSK 5. Needed in the Result panel, and the number beside each MODCOD in the list, is the Es/N0 that MODCOD needs, 10.2 dB for 16APSK 3/4. Es/N0 reads 10.7 dB, so Margin, Es/N0 minus Needed, reads 0.5 dB. Throughput reads 45.0 Mbit/s. The state line in the Result panel reads Marginal, under 1 dB of margin. Link closes needs 1 dB or more, and Link does not close means below zero.',
     do: 'In the Carrier box, choose the fastest MODCOD that shows Link closes. The list runs from slowest to fastest. Watch Margin and Throughput in the Result panel.',
     after: (v) => {
       if (!v.best) return 'No MODCOD keeps 1 dB of margin at these settings. A bigger receive dish or a lower symbol rate would bring one back.';
@@ -198,7 +198,7 @@ export const STEPS = [
     id: 'rain',
     title: 'Rain fade',
     what: 'Rain on the downlink absorbs part of the carrier, and the wet air radiates noise, which raises the system temperature Tsys at the receiver. In the Result panel, Downlink rain it survives reads 7.2 dB, the rain this link takes before the state line at the top of the Result panel reads Link does not close. Downlink rain it survives counts from clear sky, so the reading holds still as rain is added.',
-    do: 'In the Receive site box, raise Downlink rain until the state line at the top of the Result panel reads Marginal.',
+    do: 'In the Receive site box, raise Downlink rain until the state line at the top of the Result panel reads Marginal. If the state line reads Link does not close, lower Downlink rain one step.',
     after: (v) => (v.p.downRainDb > 0
       ? `The rain absorbed part of the carrier. The wet air raised Tsys from ${Math.round(v.p.rxTempK)} K, the clear-sky System temperature in the Receive site box, to ${Math.round(v.b.tsysK)} K, a value the page shows only as the drop in Receive G/T. Receive G/T in The budget box fell from ${num(budget({ ...v.p, downRainDb: 0 }).gtDbK, 'dB/K')} to ${num(v.b.gtDbK, 'dB/K')} to match, so the link lost on both counts: less carrier and more noise. Marginal means less than 1 dB of margin is left. A link budget keeps margin mostly for rain, and Downlink rain it survives says how much rain that margin buys.`
       : `With no rain, Tsys stays at ${Math.round(v.b.tsysK)} K. A link budget keeps margin mostly for rain, and Downlink rain it survives says how much rain that margin buys.`),
@@ -211,7 +211,7 @@ export const STEPS = [
   {
     id: 'pointing',
     title: 'How close to peak is good enough?',
-    what: 'A dish aimed a little off the satellite loses gain. In The budget box, Transmit pointing loss and Receive pointing loss show that cost at each end, both zero while each dish is peaked. In the Result panel, Pointing error for 1 dB loss reads 0.38° for the receive dish, a common target when peaking a dish.',
+    what: 'A dish aimed a little off the satellite loses gain. In The budget box, Transmit pointing loss and Receive pointing loss show that cost at each end, both zero while each dish is peaked. In the Result panel, Pointing error for 1 dB loss reads 0.38° for the receive dish. Keeping pointing loss under 1 dB is a common target when peaking a dish.',
     do: 'In the Receive site box, set Pointing error to 0.40° and watch Receive pointing loss in The budget box. Drag close, then use the arrow keys, which move 0.01° per press.',
     after: (v) => {
       const loss = v.b.rxPointLossDb, target = v.point.oneDbDeg.toFixed(2), deg = v.point.closesDeg.toFixed(2);
