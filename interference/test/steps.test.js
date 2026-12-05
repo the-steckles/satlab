@@ -35,6 +35,8 @@ function textOf(s, change) {
 // Steps 11, 15 and 17 also hide the Simulated interference box, which no text there uses while the interference is off (clarity round 1, item 14).
 // Clarity round 2 lengthened steps 5 and 13, so they hide unnamed rows above the rows they name.
 const HIDE = {
+  // The 1280×800 re-measure of round 2 put step 2's C/I row at 802 px, so step 2 also hides C/IM, the unnamed row just above.
+  adds: ['site:cim'],
   frequency: ['site:cnUp', 'site:cnDown', 'site:cim'],
   pol: ['site:es', 'site:beacon'],
   tone: ['site:receiver', 'site:es', 'site:margin', 'site:cnUp', 'site:cnDown', 'site:cim'],
@@ -272,7 +274,7 @@ test('step 9 passes only on a pause while Site A is not Locked, and asks again a
 });
 test('steps 2 to 9 show the rows and carry the tags from the plan table', () => {
   const TABLE = [
-    ['adds', ['interfererBox', 'icDb', 'site:ci'], ['interference', 'c-i'], ['c-n-i', 'test-tone', 'es-n0', 'link-margin']],
+    ['adds', ['interfererBox', 'icDb', 'site:ci'], ['interference', 'c-i'], ['c-n-i', 'test-tone', 'es-n0', 'link-margin'], HIDE.adds],
     ['cliff', [], [], ['lock-state', 'fec', 'link-margin']],
     ['tone', ['offsetMHz', 'cwNote', 'waterfall', 'pause'], ['cw', 'waterfall'], ['test-tone', 'rbw', 'channel-power', 'spectrum'], HIDE.tone],
     ['frequency', ['site:other'], [], ['carrier', 'c-i'], HIDE.frequency],
@@ -449,7 +451,7 @@ const FIT = { robbing: 545, alc: 329, alcrob: 229, overdrive: 296 };
 const WORDING = {
   sites: ['Positions count from the transponder’s centre, 12500 MHz on the axis.', 'and Beacon is the satellite’s steady line, outside the transponder.'],
   adds: ['The thin spike now above your carrier is the tone, which step 4 explains.', 'That sum is the N+I in the C-band site’s C/(N+I).',
-    'Nominal means your carrier’s normal clear-sky level, and the Level slider counts dB above or below nominal.', 'like the Spectrum Analyzer Lab’s test tone'],
+    'Nominal is your carrier’s normal clear-sky level.', 'like the Spectrum Analyzer Lab’s test tone'],
   cliff: ['Once Es/N0 falls below −3 dB, here from a Level of +2 dB, the Receiver row reads Lost, the C-band site’s word',
     'So watch Es/N0 over time: a falling Es/N0 warns before service drops, and is often the first sign of interference.'],
   tone: ['midway between Yours and Other', 'but below the Beacon line.', 'The Site comparison box shows only C/I here.', 'The new Pause button, above the spectrum, freezes the noisy trace.', '50 slices, and 50 times is 17 dB',
