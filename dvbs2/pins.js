@@ -15,7 +15,7 @@ const NAMES = ['Es/(N+I)', 'C/(N+I)', 'Es/N0', 'C/N', 'DVB-S2', 'SatLab-1', 'SAT
 
 // The text with those names and the step, part and experiment references removed, so any digit left is an unpinned number.
 export function stripNames(t) {
-  t = t.replace(/\b(step|steps|Part|experiment) \d+|\blab 1\b/g, '');
+  t = t.replace(/\b([Ss]tep|steps|Part|experiment) \d+|\blab 1\b/g, '');
   for (const n of NAMES) t = t.split(n).join('');
   return t;
 }

@@ -109,12 +109,16 @@ test('the sweep helpers cover what they promise', () => {
 });
 
 // Each step's record states, beyond nothing seen: step 10 at every hold level the text can quote, before and after the release.
-const SEENS = { hold: [[], ...[-2.5, -2, -1.5].flatMap((r) => [['hold', `hold:${r}`], ['hold', `hold:${r}`, 'letGo']])] };
+const SEENS = { hold: [[], ...[-2.5, -2].flatMap((r) => [['hold', `hold:${r}`], ['hold', `hold:${r}`, 'letGo']])] };
+// Once the overlay slider shows, the learner can drop either signal under the hold level, so the receiver can search from any setting.
+// From Searching the receiver meets acquisition states, such as FEC lock on the overlay at step 9, that a run from the setup's receiver never reaches.
+const SEARCHING = { state: 'searching', source: null, timer: 0 };
 test('every Learn part reads clean in every state its shown controls reach', (t) => {
   STEPS.forEach((s, i) => {
     const shown = shownRows(STEPS, i), ids = IDS.filter((id) => shown.has(id)), L0 = fullSetup(s.setup), start = learnView(L0);
     const seens = SEENS[s.id] ?? [[]]; let longest = ['', null];
-    for (const p of [...grid(L0.p, ids), ...randomStates(L0.p, ids, 60, i + 1)]) for (const rx of receivers(L0.rx, p)) for (const paused of shown.has('pause') ? [false, true] : [false]) for (const stale of paused ? [false, true] : [false]) for (const seen of seens) {
+    const starts = shown.has('ratioDb') ? [L0.rx, SEARCHING] : [L0.rx];
+    for (const p of [...grid(L0.p, ids), ...randomStates(L0.p, ids, 60, i + 1)]) for (const rx of starts.flatMap((r0) => receivers(r0, p))) for (const paused of shown.has('pause') ? [false, true] : [false]) for (const stale of paused ? [false, true] : [false]) for (const seen of seens) {
       const v = { ...learnView({ ...L0, p, rx, paused }, start, new Set(seen)), stale }; // stale as main.js passes it, for the paused Resume line
       for (const key of ['what', 'do', 'after']) cleanLearn(part(s[key], v), `${s.id}.${key} ${JSON.stringify({ p, rx, seen })}`);
       assert.ok(part(s.what, v).length + part(s.do, v).length <= 700, s.id);
