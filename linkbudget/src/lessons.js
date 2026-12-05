@@ -1,4 +1,4 @@
-// Guided walkthrough. Each step sets the link, then explains it using the live budget.
+// The Calculator's guided experiments. Each sets the link, then explains the live budget. A Try question quotes the setup, so its starting value holds once the learner acts.
 import { BACKOFF_MAX_DB, backoffCurve, bestModcod, budget, DEFAULTS, pointingToleranceDeg, rainMarginDb } from './model.js';
 
 const n = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d).replace('-', '−') : '–');
@@ -7,7 +7,7 @@ const n = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d).replace('-', '−') :
 const noiseTerms = (b) => {
   const rs = 10 * Math.log10(b.p.rsMsps * 1e6);
   return [['the uplink', b.cn0UpDbHz], ['the downlink', b.cn0DownDbHz], ['intermodulation', b.cim0DbHz], ['nonlinear distortion', b.distortion0DbHz]]
-    .filter(([, v]) => Number.isFinite(v)).map(([name, v]) => ({ name, db: v - rs, times: Math.round(10 ** ((v - rs) / 10)) }));
+    .filter(([, v]) => Number.isFinite(v)).map(([name, v]) => ({ name, db: v - rs }));
 };
 const list = (items) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : items[0]);
 
@@ -22,65 +22,95 @@ export function sharing(b) {
     : `The tube’s output is shared, so whatever power your carrier takes comes from the others. ${at}, up from ${n(nominal)} dBW at your nominal ${watts(DEFAULTS.txPowerW)}, because your carrier now takes less of the output. ${why}`;
 }
 
+// The difference of two readings as the screen shows them, at one decimal.
+const diff = (a, b) => n(+a.toFixed(1) - +b.toFixed(1));
+const atSetup = (change) => budget({ ...DEFAULTS, ...change });
+const others = (k) => `${k} other carrier${k > 1 ? 's' : ''}`;
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+
 function noiseAddsUp(b) {
-  const terms = noiseTerms(b), [low, next] = [...terms].sort((x, y) => x.db - y.db);
-  const total = 10 ** (b.esN0Db / 10), times = (v) => Math.round(v).toLocaleString('en-US');
-  const ratios = list(terms.map((t, i) => (i ? `${t.name} ${n(t.db)} dB` : `${t.name} has a carrier-to-noise ratio of ${n(t.db)} dB`)));
-  const close = next && next.db - low.db < 3
-    ? `${low.name[0].toUpperCase()}${low.name.slice(1)} and ${next.name} are within 3 dB of each other, so improving only one of them buys little.`
-    : 'It is well below the others, so improving anything else helps very little.';
-  return `Each part of the path adds its own noise to your carrier. Measured alone in the ${n(b.p.rsMsps)} Msym/s symbol bandwidth, ${ratios}. A higher ratio means less noise. Your demodulator sees all of that noise at once, so the noise powers add. As plain ratios, the carrier is ${list(terms.map((t) => times(t.times)))} times stronger than each noise source. Add the noise as fractions of the carrier: ${terms.map((t) => `1/${times(t.times)}`).join(' + ')} = about 1/${times(total)}. The carrier is about ${times(total)} times the total noise, which is ${n(b.esN0Db)} dB, lower than every single ratio. The lowest ratio, ${low.name}, contributes the most noise. ${close} This total is the Es/N0 in the Result panel. For a DVB-S2 carrier it is the carrier-to-noise ratio measured in the symbol bandwidth, as every number above was, and it is the figure the demodulator needs. The next step covers it and its close relatives.`;
+  const terms = noiseTerms(b), [low, next] = [...terms].sort((x, y) => x.db - y.db), k = b.p.otherCarriers;
+  const ratios = list(terms.map((t, i) => (i ? `${t.name} ${n(t.db)} dB` : `${t.name} gives a C/N of ${n(t.db)} dB`)));
+  const close = +next.db.toFixed(1) - +low.db.toFixed(1) < 3
+    ? `${cap(low.name)} and ${next.name} are within 3 dB of each other, so improving only one of them buys little.`
+    : `${cap(low.name)} sits more than 3 dB below the rest, so improving ${low.name} helps most.`;
+  return `As in Learn step 10, but with ${k ? `${others(k)} sharing the tube, which adds intermodulation` : 'no other carrier, so no intermodulation'}. Alone in the ${n(b.p.rsMsps)} Msym/s symbol bandwidth, ${ratios}. Each noise power is a fraction of the carrier, and the fractions add, so Es/N0 in the Result panel reads ${n(b.esN0Db)} dB, lower than any one C/N. Largest noise source, in the Result panel, reads ${b.limitedBy}. ${close}`;
 }
 
 export const LESSONS = [
   {
-    title: 'What a link budget is', show: ['ladderBox', 'rEs', 'rNeed', 'rMargin', 'modcod'], set: {},
-    text: ({ b }) => `A link budget adds up every gain and loss between the transmitter and the receiver, in dB. It answers one question: does enough signal arrive above the noise? This carrier ends with ${n(b.esN0Db)} dB Es/N0. ${b.p.modcod} needs ${n(b.needDb)} dB, so it has ${n(b.marginDb)} dB of margin. Follow the level diagram from left to right. Other labs use simplified versions of SatLab-1, so their numbers differ from this worked carrier.`,
+    title: 'What a link budget is', show: ['ladderBox', 'budgetBox', 'backoffBox', 'rEs', 'rNeed', 'rMargin', 'modcod'], set: {},
+    text: ({ b }) => `A link budget adds every gain and loss from the HPA to the receiver, in dB. The controls sit in the Transmit site, Satellite, Receive site and Carrier boxes. This carrier shares the satellite with ${b.p.otherCarriers ? others(b.p.otherCarriers) : 'no other carrier'}. The Level through the link box draws the carrier at each stage, The budget box lists each gain and loss, and the Choosing a backoff box shows the satellite’s tube. In the Result panel, Es/N0 reads ${n(b.esN0Db)} dB, ${b.p.modcod}, the MODCOD in the Carrier box, needs ${n(b.needDb)} dB, and Margin reads ${n(b.marginDb)} dB. Other labs use simplified versions of SatLab-1, so their numbers differ from this carrier.`,
+    introduces: [], uses: ['link-budget', 'eirp', 'es-n0', 'modcod', 'link-margin', 'hpa'],
   },
   {
     title: 'Uplink EIRP', show: ['txPowerW', 'txLossDb', 'txDishM', 'stage:HPA', 'stage:Uplink EIRP', 'row:txPower', 'row:txLoss', 'row:txGain', 'row:eirpUp'], set: {},
-    text: ({ b }) => `EIRP is the power an ideal antenna would need to produce the same signal strength in the beam’s direction. Here ${n(b.p.txPowerW, 0)} W is ${n(b.txPowerDbw)} dBW. Subtract ${n(b.p.txLossDb)} dB of waveguide loss and add ${n(b.txGainDbi)} dBi of antenna gain to get ${n(b.eirpUpDbw)} dBW. Doubling the dish diameter adds 6 dB, the same as four times the power.`,
+    text: ({ b }) => { const s = atSetup({}), big = atSetup({ txDishM: 2 * s.p.txDishM });
+      return `Learn step 2 on the Calculator’s numbers. In The budget box, ${b.p.txPowerW} W at the HPA is ${n(b.txPowerDbw)} dBW of Transmit power, Waveguide loss reads ${n(-b.p.txLossDb)} dB, the ${n(b.p.txDishM)} m dish adds ${n(b.txGainDbi)} dBi of Transmit antenna gain, and Uplink EIRP reads ${n(b.eirpUpDbw)} dBW. At ${s.p.txPowerW} W, the ${n(big.p.txDishM)} m dish gives ${n(big.txGainDbi)} dBi against the ${n(s.p.txDishM)} m dish’s ${n(s.txGainDbi)} dBi, ${diff(big.txGainDbi, s.txGainDbi)} dB more, a little short of the 6 dB that twice the diameter gives in theory. Try this yourself: with Dish diameter, in the Transmit site box, at ${n(s.p.txDishM)} m, what Power at the HPA gives the ${n(big.p.txDishM)} m dish’s ${n(big.eirpUpDbw)} dBW of Uplink EIRP?`; },
+    introduces: [], uses: ['eirp', 'antenna-gain', 'hpa', 'dbw'],
   },
   {
-    title: 'Free-space path loss', show: ['stage:At satellite', 'row:upPath'], set: {},
-    text: ({ b }) => `Over ${Math.round(b.upRangeKm).toLocaleString('en-US')} km the uplink loses ${n(b.upPathDb)} dB. Nothing absorbs this power. It simply spreads over a huge sphere, and the loss formula also accounts for how small a receiving aperture is at this wavelength. It is the largest number in the budget, and you cannot change it.`,
+    title: 'Free-space path loss', show: ['txElDeg', 'rxElDeg', 'stage:At satellite', 'row:upPath', 'row:upAtm', 'row:downPath'], set: {},
+    text: ({ b }) => `Learn step 3 on the Calculator. At ${b.p.txElDeg}°, the Elevation in the Transmit site box, the satellite is ${Math.round(b.upRangeKm).toLocaleString('en-US')} km away. In The budget box, Uplink path loss reads ${n(-b.upPathDb)} dB and Atmosphere and rain ${n(-(b.upAtmDb + b.p.upRainDb))} dB. Free-space path loss is spreading, not absorption, so the air shows only in the second row. At ${b.p.rxElDeg}°, the Elevation in the Receive site box, Downlink path loss reads ${n(-b.downPathDb)} dB. The uplink runs at ${b.p.upMHz / 1000} GHz and the downlink at ${b.p.downMHz / 1000} GHz. Try this yourself: set both Elevation sliders to the same angle, so both paths are the same length. Why does the uplink still lose more than the downlink?`,
+    introduces: [], uses: ['free-space-path-loss', 'atmospheric-loss'],
   },
   {
-    title: 'G/T: how good a receiver is', show: ['rxDishM', 'rxTempK', 'satGtDb', 'row:satGt', 'row:rxGt'], set: {},
-    text: ({ b }) => `G/T is antenna gain divided by system noise temperature, in dB/K. It combines how much signal a receiver collects with how much noise it adds. This ${n(b.p.rxDishM)} m dish has ${n(b.rxGainDbi)} dBi of gain and a ${Math.round(b.tsysK)} K system, so its G/T is ${n(b.gtDbK)} dB/K. The satellite’s receive G/T is ${n(b.p.satGtDb)} dB/K, much lower because its antenna covers a wide area.`,
+    title: 'G/T: how good a receiver is', show: ['rxDishM', 'rxTempK', 'satGtDb', 'row:satGt', 'row:rxGt', 'row:cn0Up', 'row:cn0Down'], set: {},
+    text: ({ b }) => { const gap = +b.gtDbK.toFixed(1) - +b.p.satGtDb.toFixed(1);
+      return `G/T, gain over temperature, sets how good a receiver is, as in Learn step 7. Receive G/T, in The budget box, reads ${n(b.gtDbK)} dB/K: the ${n(b.p.rxDishM)} m dish in the Receive site box gives ${n(b.rxGainDbi)} dBi of antenna gain, and Tsys, the system temperature, is ${Math.round(b.tsysK)} K. Satellite G/T, set by Receive G/T in the Satellite box, reads ${n(b.p.satGtDb)} dB/K${gap > 0 ? `, ${n(gap)} dB below the dish’s G/T` : ''}. As in Learn step 9, the satellite’s antenna covers a wide area and looks at the warm Earth, which keeps the satellite’s G/T low. Uplink C/N0 reads ${n(b.cn0UpDbHz)} dB-Hz and Downlink C/N0 ${n(b.cn0DownDbHz)} dB-Hz.`; },
+    introduces: [], uses: ['g-t', 'tsys', 'antenna-gain', 'cn0'],
   },
   {
     title: 'Through the transponder', show: ['sfdDbWm2', 'satEirpDbw', 'otherCarriers', 'txPowerW', 'stage:Downlink EIRP', 'row:ibo', 'row:obo', 'row:eirpDown', 'row:eirpOther'], set: {},
-    text: ({ b }) => `Saturated flux density (SFD) is the signal strength at the satellite that drives its TWTA to full output, here ${n(b.p.sfdDbWm2)} dBW/m². All carriers together arrive ${n(b.iboDb)} dB below that, which is the input backoff. The tube then runs ${n(b.oboDb)} dB below full output. This carrier gets its share of the ${n(b.p.satEirpDbw)} dBW maximum, or ${n(b.eirpDownDbw)} dBW.${b.neighborEirpDbw === null ? '' : ` Each other carrier gets ${n(b.neighborEirpDbw)} dBW. Raise your HPA power and watch that number fall: near saturation, your gain comes out of their share.`}`,
+    text: ({ b }) => { const s = atSetup({}), k = b.p.otherCarriers;
+      const share = k ? `As in Learn step 15, ${others(k)} ${k > 1 ? 'share' : 'shares'} the tube.` : 'With Other carriers at 0, this carrier drives the tube alone.';
+      return `As in Learn step 4, the transponder saturates when the arriving power per square meter reaches Saturated flux density, ${n(b.p.sfdDbWm2)} dBW/m² in the Satellite box, and then gives Saturated EIRP, ${n(b.p.satEirpDbw)} dBW. ${share} In The budget box, Input backoff reads ${n(b.iboDb)} dB and Output backoff ${n(b.oboDb)} dB${b.overdriven ? ', past saturation' : ''}. Downlink EIRP reads ${n(b.eirpDownDbw)} dBW for this carrier${k ? ` and ${n(b.neighborEirpDbw)} dBW for each other carrier` : ''}. Try this yourself: at ${n(s.p.sfdDbWm2)} dBW/m², Input backoff reads ${n(s.iboDb)} dB. Lower Saturated flux density by 3 dB, to ${n(s.p.sfdDbWm2 - 3)} dBW/m². What will Input backoff read?`; },
+    introduces: [], uses: ['sfd', 'transponder', 'backoff', 'shared-transponder', 'eirp'],
   },
   {
-    title: 'The downlink', show: ['stage:Downlink EIRP', 'stage:At dish', 'stage:After antenna', 'row:downPath', 'row:rxGt'], set: {},
-    text: ({ b }) => `The satellite’s ${n(b.eirpDownDbw)} dBW loses ${n(b.downPathDb)} dB on the way down, and the dish adds ${n(b.rxGainDbi)} dBi. The carrier reaches the receiver at ${n(b.rxCarrierDbw)} dBW, which is about ${n(b.rxCarrierDbw + 30)} dBm. That is tiny, but the noise in the same bandwidth is only ${n(b.noiseInRsDbw + 30)} dBm.`,
+    title: 'The downlink', show: ['stage:Downlink EIRP', 'stage:At dish', 'stage:After antenna', 'row:downPath', 'row:downAtm', 'row:rxGt'], set: {},
+    text: ({ b }) => `Learn step 5 and Learn step 6 on the Calculator. The satellite’s ${n(b.eirpDownDbw)} dBW of Downlink EIRP loses ${n(b.downPathDb)} dB of free-space path loss and ${n(b.downAtmDb + b.p.downRainDb)} dB to Atmosphere and rain, and the ${n(b.p.rxDishM)} m dish adds ${n(b.rxGainDbi)} dBi. The After antenna point in the Level through the link box reads ${n(b.rxCarrierDbw)} dBW, about ${n(+b.rxCarrierDbw.toFixed(1) + 30)} dBm. Thermal noise sits far lower: the pink dashed line, named Noise at the receiver in the legend, is at ${n(b.noiseInRsDbw)} dBW, about ${n(+b.noiseInRsDbw.toFixed(1) + 30)} dBm, from Tsys ${Math.round(b.tsysK)} K in the ${n(b.p.rsMsps)} Msym/s symbol bandwidth. The gap, ${diff(b.rxCarrierDbw, b.noiseInRsDbw)} dB, is the downlink C/N.`,
+    introduces: [], uses: ['free-space-path-loss', 'thermal-noise', 'eirp', 'antenna-gain', 'tsys', 'cn'],
   },
   {
-    title: 'Noise adds up', show: ['rEs', 'rLimit'], set: {},
+    title: 'Noise adds up', show: ['rEs', 'rLimit', 'row:cn0Up', 'row:cn0Down', 'row:cim0', 'row:dist0'], set: {},
     text: ({ b }) => noiseAddsUp(b),
+    introduces: [], uses: ['es-n0', 'intermodulation', 'nonlinear-distortion', 'cn'],
   },
   {
     title: 'C/N, Es/N0, Eb/N0 and MER', show: ['rCn0', 'rCn', 'rEs', 'rEb', 'rMer'], set: {},
-    text: ({ b }) => `These are four views of signal quality. C/N0 is ${n(b.cn0DbHz)} dB-Hz, a ratio per hertz that ignores bandwidth. C/N is ${n(b.cnOccupiedDb)} dB in the occupied bandwidth, which is what integrated channel power gives you. An analyzer marker from the carrier top to the floor reads (C+N)/N instead, about ${n(b.analyzerDeltaDb)} dB here. To convert it, C/N = 10·log10(10^(reading/10) − 1). With a narrow RBW, that result tracks Es/N0 except for constellation distortion, which an analyzer cannot see. If the analyzer looks healthy but MER is poor, suspect overdrive. Es/N0 is ${n(b.esN0Db)} dB per symbol, the number DVB-S2 thresholds use. Eb/N0 is ${n(b.ebN0Db)} dB per data bit, useful for comparing MODCODs. MER is ${n(b.merDb)} dB and is measured from the constellation, the plot of received symbols in amplitude and phase, so trust it for what the demodulator really sees.`,
+    text: ({ b }) => `Learn step 12 showed several views of quality. In the Result panel, C/N0 reads ${n(b.cn0DbHz)} dB-Hz, per hertz. C/N, occupied bandwidth reads ${n(b.cnOccupiedDb)} dB, what integrated channel power measures. An analyzer marker from the carrier top to the noise floor reads (C+N)/N, about ${n(b.analyzerDeltaDb)} dB, and C/N = 10·log10(10^(reading/10) − 1) gives ${n(b.analyzerCnDb)} dB. Es/N0 reads ${n(b.esN0Db)} dB, Eb/N0 ${n(b.ebN0Db)} dB and Expected MER ${n(b.merDb)} dB. MER comes from the constellation, the plot of received symbols in amplitude and phase, so MER sees the tube’s warp, which an analyzer cannot. If the analyzer looks healthy but MER is poor, suspect overdrive.`,
+    introduces: [], uses: ['cn0', 'cn', 'es-n0', 'eb-n0', 'mer', 'channel-power'],
   },
   {
-    title: 'Rain', show: ['downRainDb', 'stage:At dish', 'rMargin', 'rRain'], set: { downRainDb: 4 },
-    text: ({ b }) => { const clear = { ...b.p, downRainDb: 0 }; return `Rain on the downlink is costing ${n(b.p.downRainDb)} dB of signal, and the wet air also raises the system temperature to ${Math.round(b.tsysK)} K. Margin is now ${n(b.marginDb)} dB. This setup can survive about ${n(rainMarginDb(clear))} dB of downlink rain. Link margin is mostly bought to survive rain, especially at Ku-band and above.`; },
+    title: 'Rain', show: ['downRainDb', 'upRainDb', 'stage:At dish', 'rMargin', 'rRain'], set: { downRainDb: 4 },
+    text: ({ b }) => { const p = b.p;
+      const down = p.downRainDb > 0 ? `${n(p.downRainDb)} dB of Downlink rain, in the Receive site box, absorbs part of the carrier and raises Tsys from ${p.rxTempK} K to ${Math.round(b.tsysK)} K.` : `with Downlink rain, in the Receive site box, at 0.0 dB, Tsys stays at ${p.rxTempK} K.`;
+      return `As in Learn step 13, ${down} Margin in the Result panel reads ${n(b.marginDb)} dB, and Downlink rain it survives reads ${n(rainMarginDb(p))} dB. Link margin is mostly kept for rain fade, more so at Ku-band and above. Uplink rain, in the Transmit site box, fades the carrier on the way up instead${p.upRainDb > 0 ? `, here ${n(p.upRainDb)} dB, and Uplink C/N0 reads ${n(b.cn0UpDbHz)} dB-Hz` : ''}. Uplink rain lowers Uplink C/N0 and the drive to the tube, but leaves Tsys alone, because the rain is far from the receiver.`; },
+    introduces: [], uses: ['rain-fade', 'tsys', 'link-margin', 'cn0'],
   },
   {
-    title: 'How close to peak is good enough?', show: ['rxPointDeg', 'rxDishM', 'row:rxPoint', 'rPoint'], set: { rxPointDeg: 0.4 },
-    text: ({ b }) => { const t = pointingToleranceDeg(b.p); return `This dish has a ${n(b.rxBeamDeg, 2)}° beamwidth. Being ${n(b.p.rxPointDeg, 2)}° off costs ${n(b.rxPointLossDb)} dB, because loss grows with the square of the error. A common target is under 1 dB, which here means within ${n(t.oneDbDeg, 2)}°. ${t.closesPastBeam ? 'The link still closes at a full beamwidth off, though other satellites would then matter.' : `The link stops closing at ${n(t.closesDeg, 2)}°.`} A bigger dish has a narrower beam, so it needs tighter pointing.`; },
+    title: 'How close to peak is good enough?', show: ['rxPointDeg', 'rxDishM', 'txPointDeg', 'row:rxPoint', 'row:txPoint', 'rPoint'], set: { rxPointDeg: 0.4 },
+    text: ({ b }) => { const t = pointingToleranceDeg(b.p);
+      return `As in Learn step 14, the ${n(b.p.rxDishM)} m receive dish has a ${n(b.rxBeamDeg, 2)}° beamwidth. At ${n(b.p.rxPointDeg, 2)}° of Pointing error, in the Receive site box, Receive pointing loss in The budget box reads ${n(-b.rxPointLossDb)} dB. Pointing error for 1 dB loss, in the Result panel, reads ${n(t.oneDbDeg, 2)}°, a common target when peaking a dish. The ${n(b.p.txDishM)} m transmit dish has a ${n(b.txBeamDeg, 2)}° beamwidth, so Pointing error in the Transmit site box costs ${b.txBeamDeg < b.rxBeamDeg ? 'more' : 'less'} per degree. Set the transmit Pointing error to 0.10° and watch Transmit pointing loss.`; },
     see: { href: '/peaker/', text: 'Practice peaking: Peaker' },
+    introduces: [], uses: ['pointing-loss', 'beamwidth', 'peaking', 'link-margin'],
   },
   {
     title: 'What backoff should I run?', show: ['backoffBox', 'txPowerW', 'row:ibo', 'row:eirpOther'], set: { txPowerW: 120 },
-    text: ({ b }) => { const c = backoffCurve(b.p), capped = c.rows.length && c.rows.at(-1).iboDb < BACKOFF_MAX_DB - 0.5; return `More uplink power helps until the satellite’s tube compresses. The Choosing a backoff plot shows the tradeoff. Its horizontal axis is input backoff, how far below saturation all carriers together drive the tube, so moving right means less uplink power. The colored lines are the four carrier-to-noise ratios from the Noise adds up step, and the white line is their total, the Es/N0. Moving right, the uplink and downlink ratios fall because less power goes up and comes back down. Moving left, the tube nears saturation, so the downlink stops improving while intermodulation and distortion get worse. ${c.bestAtEdge ? 'The best point is outside this plot, so check the settings.' : `The white total peaks where these balance, marked with a dot near ${n(c.best.iboDb)} dB backoff.`} The dashed line is this link, at ${n(b.iboDb)} dB.${capped ? ' The shaded area on the right is out of reach, because the other carriers alone already drive the tube that hard.' : ''} ${b.neighborEirpDbw === null ? '' : sharing(b)} Signs of overdrive are that more power stops raising the output, MER falls, and shoulders grow beside the carrier.`; },
+    text: ({ b }) => { const c = backoffCurve(b.p), k = b.p.otherCarriers, capped = c.rows.length && c.rows.at(-1).iboDb < BACKOFF_MAX_DB - 0.5;
+      const plot = !c.best ? 'The other carriers alone overdrive this transponder, so the Choosing a backoff box has no reachable point.'
+        : c.bestAtEdge ? 'The Total Es/N0 peak is at the edge of the Choosing a backoff box, so the best backoff lies outside the plot.'
+          : `In the Choosing a backoff box, the dot marks the Total Es/N0 peak, ${n(c.best.esN0)} dB at ${n(c.best.iboDb)} dB of input backoff, and the dashed line is this link. Toward saturation from the dot, intermodulation and nonlinear distortion grow faster than the uplink improves.${capped ? ' The shaded area is out of reach, as the other carriers alone drive the tube that hard.' : ''}`;
+      return `Learn step 16 on the Calculator, with Power at the HPA at ${b.p.txPowerW} W and ${k ? `${others(k)} sharing the tube` : 'no other carrier'}. Input backoff reads ${n(b.iboDb)} dB and Es/N0 ${n(b.esN0Db)} dB. ${plot} Signs of overdrive: more power stops raising the output, MER falls, and shoulders grow beside the carrier.`; },
     see: { href: '/mixers/?scene=satTx&lesson=3', text: 'See the tube saturate: Mixer Lab' },
+    introduces: [], uses: ['backoff', 'intermodulation', 'nonlinear-distortion', 'es-n0', 'shared-transponder', 'saturation', 'mer'],
   },
   {
-    title: 'Choosing a MODCOD', show: ['modcod', 'rRate', 'rBest', 'rMargin'], set: {},
-    text: ({ b }) => { const pick = bestModcod(b.p); return `A higher MODCOD carries more data but needs more Es/N0. ${b.p.modcod} carries about ${n(b.mbps)} Mbit/s here. With 1 dB in reserve, the fastest MODCOD this link supports is ${pick ?? 'none'}. In practice, leave enough margin for your site’s rain, or use adaptive coding to step down during a fade.`; },
+    title: 'Choosing a MODCOD', show: ['modcod', 'rNeed', 'rMargin', 'rRate', 'rBest'], set: {},
+    text: ({ b }) => { const pick = bestModcod(b.p);
+      const best = pick ? `Fastest MODCOD with 1 dB spare, in the Result panel, reads ${pick}, which would carry ${n(budget({ ...b.p, modcod: pick }).mbps)} Mbit/s.` : 'Fastest MODCOD with 1 dB spare, in the Result panel, reads none, so no MODCOD keeps 1 dB of margin here.';
+      return `As in Learn step 11, ${b.p.modcod} in the Carrier box needs ${n(b.needDb)} dB, leaves ${n(b.marginDb)} dB of margin and carries ${n(b.mbps)} Mbit/s, as Throughput in the Result panel reads. ${best} The fastest MODCOD keeps only 1 dB for rain fade. To ride out rain, run a slower MODCOD with margin to spare, or have the modem step down to a slower MODCOD during a fade.`; },
+    introduces: [], uses: ['modcod', 'throughput', 'link-margin', 'rain-fade'],
   },
 ];

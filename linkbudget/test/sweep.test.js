@@ -1,4 +1,4 @@
-// The one shared sweep over the states the page can reach. Later tasks add the Learn sweep here.
+// The one shared sweep over the states the page can reach: the Calculator's texts, every Learn part and every experiment.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MODCODS } from '../../lib/modcods.js';
@@ -6,11 +6,12 @@ import { learnerTextFaults } from '../../lib/learner-text.js';
 import { CONTROLS } from '../src/controls.js';
 import { backoffCurve, budget, DEFAULTS } from '../src/model.js';
 import { backoffNote } from '../src/plots.js';
+import { LESSONS } from '../src/lessons.js';
 import { budgetRows, resultValues } from '../src/readouts.js';
 import { fullSetup, learnView, part, shownRows, STEPS } from '../src/steps.js';
 
 // Values the steps and experiments name, beyond each control's ends and default.
-const NAMED = { txPowerW: [10, 25, 31, 40, 68, 120], txDishM: [7.6], txElDeg: [10], rxDishM: [0.6, 0.7, 1.5, 1.7, 1.8, 2.4], rxTempK: [55, 220], rsMsps: [2.5, 3, 10, 15], satGtDb: [-3], downRainDb: [6, 6.5, 7, 7.5, 8], rxPointDeg: [0.38, 0.4], otherCarriers: [0, 1, 2, 3, 4, 5] };
+const NAMED = { txPowerW: [10, 25, 31, 40, 68, 73, 74, 120], txDishM: [7.6], txElDeg: [10], txPointDeg: [0.1], upRainDb: [4], sfdDbWm2: [-91], rxDishM: [0.6, 0.7, 1.5, 1.7, 1.8, 2.4], rxTempK: [55, 220], rsMsps: [2.5, 3, 10, 15], satGtDb: [-3], downRainDb: [6, 6.5, 7, 7.5, 8], rxPointDeg: [0.38, 0.4], otherCarriers: [0, 1, 2, 3, 4, 5] };
 
 function values(id) {
   if (id === 'modcod') return Object.keys(MODCODS);
@@ -64,4 +65,8 @@ test('every Learn part reads clean in every state its shown controls reach', () 
     const start = learnView(fullSetup(s.setup));
     for (const p of grid(fullSetup(s.setup), ids)) for (const key of ['what', 'do', 'after']) clean(part(s, key, learnView(p, start)), `${s.id}.${key} ${JSON.stringify(p)}`);
   });
+});
+
+test('every experiment reads clean with each control at each of its values', () => {
+  LESSONS.forEach((l, k) => { for (const p of grid({ ...DEFAULTS, ...l.set }, [...CONTROLS.map((c) => c[0]), 'modcod'], false)) clean(l.text({ b: budget(p) }), `experiment ${k + 1} ${JSON.stringify(p)}`); });
 });
