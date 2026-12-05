@@ -502,14 +502,14 @@ const WORDING = {
     'But the wideband signal also hits the other carrier, down to 3.0 dB of margin, and the Noise floor beside carrier row rose 3.8 dB, while In-carrier N+I fell from +11.1 to +4.2 dB.', 'Occupied width slider, here 36 MHz.'],
   swept: ['The setup turns on a swept tone at a Level of 0 dB, moving', 'The Center slider reads Sweep center, the middle of the sweep.', 'so the Receiver row reads Reacquiring after the tone has passed.', 'The threshold is the Es/N0 the MODCOD needs. Worked out over a whole sweep, the link is above threshold 81% of each sweep, but'],
   path: ['End with both set, in either order.', 'The new Enters on list picks where', 'Satellite input, centred on 14250 MHz, shows what arrives at the satellite.', 'A signal seen at one site only entered that site’s downlink, from a local emitter or, as step 12 shows, a neighbouring satellite.'],
-  beacon: ['Rain raised the Noise floor beside carrier row 1.2 dB, because wet air radiates noise. Mispointing lowered the same row 2.0 dB. Rain also weakens the uplink noise the satellite relays, but the wet air adds more noise than that. Mispointing only weakens what arrives, noise included, so the row falls.',
+  beacon: ['Rain raised the Noise floor beside carrier row 1.2 dB, because wet air radiates noise. Mispointing lowered the same row 2.0 dB. Rain also weakens the uplink noise the satellite relays, but the wet air adds more noise than that. Mispointing weakens relayed noise, not receiver noise, so the row falls.',
     'Two new rows in the Site comparison box measure the drop.', 'two causes that lower every carrier at Site A only', 'by 6.0 dB at Site A. Rain'],
   neighbour: ['Beacon level reads −2.0 dB, the same size as Antenna mispointing loss, in the Site A conditions box. So the dish is off the satellite, and a small or mispointed dish also receives the next satellite along the orbit.',
     'The Noise floor beside carrier row reads +6.9 dB because the 10 MHz block reaches past your carrier’s edges.',
     'The C/I row rose from 9.0 to 17.0 dB, but Carrier change rose only 2 dB, so the neighbouring satellite’s signal fell 6 dB. Repeaking put your satellite back on the beam’s flat peak and pushed the neighbouring satellite down the beam’s steep edge. Site A reads Locked. With a block at one site and the beacon down, repeak the dish first, then check the block.'],
   pol: ['The new On opposite pol row says how much stronger the block is on the opposite polarization than on yours. The row reads +15.0 dB now. Set Polarization',
-    'On Opposite, the block at −6 MHz stands at about 10 dB. On Yours, the block alone shows as the step just right of your carrier, at about −5 dB. The difference, 15 dB, is what the On opposite pol row reads. The other carrier, at +8 MHz, sinks into the noise floor.',
-    'leaking into yours through only 15 dB of isolation, often from a badly aligned uplink feed. Well-aligned feeds give 30 dB or more, so carriers meant for your polarization sink.',
+    'On Opposite, the block at −6 MHz stands at about 10 dB, and the other carrier, at +8 MHz, sinks into the noise floor. Switch back to Yours and the block alone is the step just right of your carrier, at about −5 dB.',
+    'leaking through only 15 dB of isolation, how far a feed holds out the opposite polarization. Good feeds give 30 dB or more.',
     'Both sites fail, so the block is on the satellite, as step 10 showed, but the source is still unknown.'],
   robbing: ['the tone 37%, labelled Interference, and each carrier 31%.', 'a tone at a Level of 0 dB between',
     'The Receiver row reads Demod locked, FEC failing at both sites. The Other carrier row reads the same, with a margin of −4.2 dB.', 'with the analyzer on Transponder output.', 'in the new Where the transponder’s power goes box under the spectrum,',
@@ -535,8 +535,8 @@ test('each step carries clarity rounds 1 to 4\'s wording', () => {
   // Round 2's cuts, then round 4's.
   const gone = { adds: /An operator usually spots|lab 1|thin spike/, tone: /newest at the top|which helps since|below the Beacon line/, alc: /±15 dB|The interference is off|the Carrier change row|by the same 5 dB/,
     alcrob: /the Carrier change row|again\.|the clear link’s reading/, overdrive: /as backoff did in Link Budget|The interference is off|in the Site comparison box, rose/,
-    pol: /That says where|about −14 dB|the Do shows why|your carriers vanish|reads \+15\.0 dB at both sites/, path: /is local to that site|Either order works|in the Simulated interference box, picks/, rings: /as in Link Budget|MER reads higher/,
-    neighbour: /not because of rain|turned away|A local emitter/, spread: /to make room|on the analyzer just outside|hidden in this step/, beacon: /help tell the causes apart|at Site A only\.|left Site A failing/, robbing: /as strong as your carrier|Carrier change/, report: /the block stands/ };
+    pol: /That says where|about −14 dB|the Do shows why|your carriers vanish|reads \+15\.0 dB at both sites|\. On Yours,/, path: /is local to that site|Either order works|in the Simulated interference box, picks/, rings: /as in Link Budget|MER reads higher/,
+    neighbour: /not because of rain|turned away|A local emitter/, spread: /to make room|on the analyzer just outside|hidden in this step/, beacon: /help tell the causes apart|at Site A only\.|left Site A failing|noise included/, robbing: /as strong as your carrier|Carrier change/, report: /the block stands/ };
   for (const [id, re] of Object.entries(gone)) assert.doesNotMatch(textOf(by(id), PASS[id]), re, id);
 });
 test('steps 10 to 19 show the rows and carry the tags from the plan table', () => {
@@ -581,7 +581,7 @@ test('steps with a hide list hide only rows their texts never name', () => {
     const s = by(id), i = STEPS.indexOf(s);
     const all = [textOf(s, PASS[id]), ...liveDos(s), part(s.do, moved(s, PASS[id])), ...(BRANCHES[id] ?? []).map((c) => { const cs = [c].flat(); return part(s.after, moved(s, cs.at(-1), seenAlong(s, cs))); })].join(' ');
     // Step 14's one phrase that quotes the Other carrier row's own margin, not the Margin row. Reworded, the phrase stops matching and the test fails.
-    const t = all.replace('The Other carrier row reads the same, with a margin of ', '');
+    const t = all.replaceAll('The Other carrier row reads the same, with a margin of ', '');
     assert.deepEqual(s.hide, HIDE[id], id);
     for (const r of s.hide.filter((x) => x.startsWith('site:'))) {
       assert.ok(!names(t, r), `${id} names ${ROW_NAME[r]}`);

@@ -183,6 +183,10 @@ test('experiment 17 reads the live view once the learner moves or hardens', () =
   assert.match(rendered(16, { trimDb: 6 }), / The Receiver row reads Marginal\. Carrier power lifts your carrier but drives the tube toward saturation, so the C\/IM row falls\. Set Carrier power to 0 dB\. Part 2/);
   assert.match(rendered(16, { trimDb: 3 }), / The Receiver row reads Demod locked, FEC failing\. Carrier power lifts your carrier but drives the tube toward saturation, so the C\/IM row falls\. Set Carrier power to 0 dB\. Part 2/);
   assert.ok(evaluate(at(16, { trimDb: 6 })).sites.A.cim < evaluate(at(16)).sites.A.cim);
+  // Below about −1 dB of backoff C/IM sits at its 9.0 dB floor, so the line drops the C/IM claim.
+  const deep = { neighborModcod: 'QPSK 1/2', iboDb: -3 };
+  assert.equal(t1(evaluate(at(16, { ...deep, trimDb: 3 })).sites.A.cim), t1(evaluate(at(16, deep)).sites.A.cim));
+  assert.match(rendered(16, { ...deep, trimDb: 3 }), / The Receiver row reads Demod locked, FEC failing\. Carrier power lifts your carrier but drives the tube harder\. Set Carrier power to 0 dB\. Part 2/);
 });
 // With the interference switched off, the live line claims no interference: not as the cause, and not as still on the carrier.
 test('experiment 17\'s live line holds with the interference off', () => {
@@ -330,9 +334,13 @@ test('the experiments keep the clarity round 4 wording', () => {
 test('experiment 17\'s live line rejects Carrier power above 0 dB, even when Locked', () => {
   for (const change of [{ alc: true, trimDb: 10 }, { carrierMHz: 0, trimDb: 3 }]) {
     const t = rendered(16, change);
-    assert.match(t, /Your carrier now reads Locked, [\d.]+ dB, but Carrier power above 0 dB robs the other carriers, as Learn step 14 showed, so set Carrier power back to 0 dB\./, JSON.stringify(change));
+    assert.match(t, /Your carrier now reads Locked, [\d.]+ dB, but Carrier power above 0 dB robs the other carrier, so set Carrier power back to 0 dB\./, JSON.stringify(change));
     assert.doesNotMatch(t, /Mbit\/s/); assert.ok(t.length <= 600, t.length);
   }
+  // With Second carrier off there is no other carrier to rob.
+  const alone = rendered(16, { neighborOn: false, carrierMHz: 0, trimDb: 3 });
+  assert.match(alone, /Your carrier now reads Locked, 8\.1 dB, but Carrier power above 0 dB would rob other carriers sharing the tube, so set Carrier power back to 0 dB\./);
+  assert.doesNotMatch(alone, /robs the other carrier,? so/);
   assert.match(rendered(16, { alc: true, trimDb: 10 }), /Your carrier now reads Locked, 4\.8 dB, but/);
   assert.match(rendered(16, { carrierMHz: 0 }), /Your carrier now reads Locked, 6\.1 dB, at about 15\.0 Mbit\/s\./);
 });

@@ -29,10 +29,12 @@ function respondNow(r) {
     const clear = SLIDERS.carrierMHz.slice(0, 2).some((x) => lockShare({ ...r.params, carrierMHz: x }) === 1);
     return `The Receiver row does not hold Locked through the sweep. ${clear ? 'Move Position in transponder, in the Your carrier box, to a slot the sweep never reaches, or pick a more robust MODCOD.' : 'No Position in transponder, in the Your carrier box, holds Locked through the sweep, so pick a more robust MODCOD.'}`;
   }
-  if (a.state !== 'Locked' && r.params.trimDb > 0 && !r.params.alc) return `The Receiver row reads ${a.state}. Carrier power lifts your carrier but drives the tube toward saturation, so the C/IM row falls. Set Carrier power to 0 dB.`;
+  // C/IM floors at 9.0 dB deep in saturation, so claim the fall only when the row shows one.
+  const cimFalls = () => a.cim < evaluate({ ...r.params, trimDb: 0 }).sites.A.cim - 0.05;
+  if (a.state !== 'Locked' && r.params.trimDb > 0 && !r.params.alc) return `The Receiver row reads ${a.state}. Carrier power lifts your carrier but drives the tube ${cimFalls() ? 'toward saturation, so the C/IM row falls' : 'harder'}. Set Carrier power to 0 dB.`;
   if (a.state !== 'Locked' && !hit) return `The Receiver row reads ${a.state}, though the interference misses your carrier. Read the Margin row, then pick a more robust MODCOD.`;
   if (a.state !== 'Locked') return `The Receiver row reads ${a.state}. Move Position in transponder, in the Your carrier box, off the interference, or pick a more robust MODCOD.`;
-  if (r.params.trimDb > 0) return `Your carrier now reads Locked, ${marginText(a.margin)}, but Carrier power above 0 dB robs the other carriers, as Learn step 14 showed, so set Carrier power back to 0 dB.`;
+  if (r.params.trimDb > 0) return `Your carrier now reads Locked, ${marginText(a.margin)}, but Carrier power above 0 dB ${r.params.neighborOn ? 'robs the other carrier' : 'would rob other carriers sharing the tube'}, so set Carrier power back to 0 dB.`;
   return `Your carrier now reads Locked, ${marginText(a.margin)}, at about ${throughputMbps(r.params.modcod, r.params.rsMHz).toFixed(1)} Mbit/s${hit ? ', with the interference still on your carrier' : ''}.`;
 }
 
