@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MODCODS } from '../../lib/modcods.js';
-import { CONTROLS } from '../src/controls.js';
+import { CONTROLS, stepOf } from '../src/controls.js';
 import { backoffCurve, bestModcod, budget, DEFAULTS, MODEM_MER_LIMIT_DB, pointingToleranceDeg, rainMarginDb } from '../src/model.js';
-import { linkState, resultValues, ROW_KEYS } from '../src/readouts.js';
-import { fullSetup, GT_COLD, learnView, near, NEVER_IN_LEARN, noteChange, part, shownRows, STEPS, VIRTUAL } from '../src/steps.js';
+import { budgetRows, linkState, resultValues, ROW_KEYS } from '../src/readouts.js';
+import { part } from '../../lib/learn.js';
+import { fullSetup, GT_COLD, learnView, near, NEVER_IN_LEARN, noteChange, shownRows, STEPS, VIRTUAL } from '../src/steps.js';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const by = (id) => STEPS.find((s) => s.id === id);
@@ -20,7 +21,7 @@ function seenAlong(step, changes) {
   return seen;
 }
 // What's happening and Do at arrival, What happened once the learner made the change.
-const textOf = (step, change) => [part(step, 'what', arrive(step)), part(step, 'do', arrive(step)), part(step, 'after', moved(step, change))].join(' ');
+const textOf = (step, change) => [part(step.what, arrive(step)), part(step.do, arrive(step)), part(step.after, moved(step, change))].join(' ');
 
 const SETUPS = [{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { rxDishM: 0.6, rsMsps: 15 }, {}, {}, {}, {}, { otherCarriers: 1, txPowerW: 120 }, { otherCarriers: 1, downRainDb: 8 }];
 
@@ -68,7 +69,7 @@ const PINNED = {
   arrive: ['20 W', '13.0 dBW', '10 W', '10.0 dBW', '3 dB', '0 dBW', '1 W', '30 dBm'],
   eirp: ['3.8 m', '7.6 m', '53.0 dBi', '58.7 dBi', '5.7 dB', '6 dB', '65.0 dBW', '1.0 dB'],
   path: ['35°', '10°', '38,181 km', '40,586 km', '2,400 km', '207.2 dB', '207.7 dB', '0.2 dB', '0.7 dB'],
-  transponder: ['−88.0 dBW/m²', '50.0 dBW', '40 W', '9.8 dB', '6.8 dB', '3.0 dB', '4.6 dB', '2.4 dB', '45.4 dBW', '47.6 dBW', '2.2 dB'],
+  transponder: ['−88.0 dBW/m²', '50.0 dBW', '40 W', '1 W', '9.8 dB', '6.8 dB', '3.0 dB', '4.6 dB', '2.4 dB', '45.4 dBW', '47.6 dBW', '2.2 dB'],
   downlink: ['1.2 m', '0.6 m', '42.2 dBi', '206.0 dB', '−118.7 dBW', '−124.7 dBW', '6.0 dB', '−125 dBW', '−95 dBm', '14.25 GHz', '12.5 GHz', '1.2 dB'],
   noise: ['110 K', '220 K', '5 MHz', '−141.2 dBW', '−138.2 dBW', '3.0 dB', '22.5 dB'],
   gt: ['55 K', '110 K', '1.2 m', '21.8 dB/K', '24.8 dB/K', '1.7 m', '24.7 dB/K'],
@@ -79,7 +80,7 @@ const PINNED = {
   modcod: ['0.6 m', '15.0 Msym/s', '10.7 dB', '1 dB', '10.2 dB', '0.5 dB', '7.9 dB', '2.8 dB', '45.0 Mbit/s', '33.8 Mbit/s'],
   quality: ['0.8 dB', '19.3 dB', '18.8 dB', '18.5 dB', '28 dB'],
   rain: ['110 K', '323 K', '1 dB', '7.2 dB'],
-  pointing: ['0.40°', '1.1 dB', '1 dB', '0.38°', '1.19°'],
+  pointing: ['0.40°', '1.1 dB', '1 dB', '0.38°', '1.19°', '0.01°'],
   sharing: ['Other carriers to 1', 'With 1 other carrier', '20 W', '6.8 dB', '2.4 dB', '24.6 dB', '17.4 dB', '44.6 dBW'],
   backoff: ['120 W', '1.3 dB', '12.6 dB', '6.0 dB', '17.7 dB'],
   close: ['8.0 dB', '16APSK 3/4', '−1.8 dB', '1 dB'],
@@ -170,6 +171,13 @@ test('steps 2 to 9 show the rows and carry the tags from the plan table', () => 
 test('the steps name the noise line by its legend name', () => {
   for (const s of STEPS) assert.doesNotMatch(textOf(s, PASS[s.id] ?? {}), /the noise line|the noise in\b/, s.id);
   assert.match(textOf(by('noise'), PASS.noise), /the pink dashed line, named Noise at the receiver in the legend/);
+  // The ladder leaves the line's own label out on narrow canvases (1280×800 and phones), so no step quotes that label.
+  for (const s of STEPS) assert.doesNotMatch(textOf(s, PASS[s.id] ?? {}), /“noise in|label on the pink/, s.id);
+});
+test('steps 1, 4 and 14 say how to land on the slider\'s exact value', () => {
+  for (const [id, key, unit] of [['arrive', 'txPowerW', ' W'], ['transponder', 'txPowerW', ' W'], ['pointing', 'rxPointDeg', '°']]) {
+    assert.match(part(by(id).do, arrive(by(id))), new RegExp(`Drag close, then use the arrow keys, which move ${stepOf(key)}${unit} per press\\.$`), id);
+  }
 });
 
 const rsDb = (b) => 10 * Math.log10(b.p.rsMsps * 1e6); // a per-hertz figure less this is the figure in the symbol bandwidth
@@ -264,7 +272,7 @@ test('steps 10 to 17 repeat the noun, and step 10 leaves the MODCOD to step 12',
   assert.match(textOf(by('quality'), PASS.quality), /depends on the MODCOD/);
 });
 test('step 11 names the live best, and says so when no MODCOD fits', () => {
-  const s = by('modcod'), after = (change) => part(s, 'after', moved(s, change));
+  const s = by('modcod'), after = (change) => part(s.after, moved(s, change));
   assert.match(after({ modcod: '8PSK 3/4' }), /8PSK 3\/4/);
   assert.match(after({ rxDishM: 0.7, modcod: '16APSK 3/4' }), /16APSK 3\/4 needs 10\.2 dB/);
   assert.equal(bestModcod(fullSetup({ ...s.setup, txPowerW: 1 })), null);
@@ -288,7 +296,7 @@ const endsOf = (id) => (id === 'modcod' ? [Object.keys(MODCODS)[0], Object.keys(
 test('a fixed What happened says the readings are the setup\'s once another shown control has moved', () => {
   assert.deepEqual(STEPS.filter((s) => s.own).map((s) => s.id), FIXED);
   for (const id of FIXED) {
-    const s = by(id), start = fullSetup(s.setup), after = (v) => part(s, 'after', v);
+    const s = by(id), start = fullSetup(s.setup), after = (v) => part(s.after, v);
     assert.ok(!after(moved(s, PASS[id])).includes(SETUP_NOTE), id);
     const others = [...shownRows(STEPS, STEPS.indexOf(s))].filter((r) => (r === 'modcod' || CONTROLS.some((c) => c[0] === r)) && !s.own.includes(r));
     let passes = 0;
@@ -307,10 +315,30 @@ test('a fixed What happened says the readings are the setup\'s once another show
   // The review's case: 400 W, then the 2.4 m dish, leaves the downlink-overdriven tube as the largest source.
   const v = moved(by('esn0'), { txPowerW: 400, rxDishM: 2.4 });
   assert.notEqual(v.b.limitedBy, 'Uplink');
-  assert.doesNotMatch(part(by('esn0'), 'after', v), /Largest noise source/);
+  assert.doesNotMatch(part(by('esn0').after, v), /Largest noise source/);
+});
+test('a fixed What happened notes the setup\'s readings once the step\'s own control leaves the pass', () => {
+  for (const id of FIXED) {
+    const s = by(id);
+    for (const o of s.own) for (const end of endsOf(o)) {
+      const v = moved(s, { ...PASS[id], [o]: end }), t = part(s.after, v), at = `${id} ${o}=${end}`;
+      if (s.done(v, new Set())) assert.ok(!t.includes(SETUP_NOTE), at); else assert.ok(t.endsWith(SETUP_NOTE), `${at}: ${t}`);
+      assert.ok(t.length <= 600, at);
+    }
+  }
+  // The review's case: step 10 passes at 2.4 m, then the dish goes back to 0.6 m.
+  assert.ok(part(by('esn0').after, moved(by('esn0'), { rxDishM: 0.6 })).endsWith(SETUP_NOTE));
+});
+test('step 17 says the link closes only while the state line says so', () => {
+  const s = by('close'), after = (c) => part(s.after, moved(s, c));
+  assert.match(after({ rxDishM: 1.8 }), /^The link closes in the rain with 16APSK 3\/4\./);
+  for (const c of [{ rxDishM: 1.2 }, { rxDishM: 1.8, modcod: '32APSK 9/10' }]) {
+    assert.notEqual(moved(s, c).state, 'Link closes');
+    assert.doesNotMatch(after(c), /The link closes/, JSON.stringify(c));
+  }
 });
 test('step 14 never names a 0.00° angle', () => {
-  const s = by('pointing'), after = (c) => part(s, 'after', moved(s, { rxPointDeg: 0.4, ...c }));
+  const s = by('pointing'), after = (c) => part(s.after, moved(s, { rxPointDeg: 0.4, ...c }));
   for (const c of [{ modcod: '32APSK 9/10' }, { downRainDb: 15 }]) {
     assert.equal(pointingToleranceDeg(fullSetup(c)).closesDeg, 0, JSON.stringify(c));
     assert.doesNotMatch(after(c), /0\.00°/); assert.match(after(c), /At these settings the link does not close even with the dish peaked\./);
@@ -328,7 +356,39 @@ test('angles are written with no space before the degree sign, as the Result row
 const FIT_CAP = 700;
 test('every step fits What\'s happening and Do above the Result rows the step names', () => {
   for (const s of STEPS) {
-    const length = part(s, 'what', arrive(s)).length + part(s, 'do', arrive(s)).length;
+    const length = part(s.what, arrive(s)).length + part(s.do, arrive(s)).length;
     assert.ok(length <= FIT_CAP, `${s.id}: ${length} characters`);
   }
+});
+
+// How a step's text names each budget row. "Atmosphere and rain" is the uplink's, the first of the two.
+const ROW_NAMES = [[/Transmit power/, 'txPower'], [/Waveguide loss/, 'txLoss'], [/Transmit antenna gain/, 'txGain'], [/Transmit pointing loss/, 'txPoint'], [/Uplink EIRP/, 'eirpUp'],
+  [/Uplink path loss/, 'upPath'], [/Atmosphere and rain/, 'upAtm'], [/Satellite G\/T/, 'satGt'], [/Uplink C\/N0/, 'cn0Up'], [/Input backoff/, 'ibo'], [/Output backoff/, 'obo'],
+  [/Downlink EIRP/, 'eirpDown'], [/Downlink path loss/, 'downPath'], [/Receive pointing loss/, 'rxPoint'], [/Receive G\/T/, 'rxGt'], [/Downlink C\/N0/, 'cn0Down'], [/C\/IM0/, 'cim0'], [/C\/D0/, 'dist0'], [/Total C\/N0/, 'cn0']];
+// QA round 1 measured at 1280×800 on cfa32b4, page at the top: with a 320 px ladder and 3 px cell padding, the budget table's rows
+// started at 518 px and each row was 21 px tall (14 px of text, the padding and a 1 px border). A row's bottom is then 518 + 21 × its place.
+const FIT_WINDOW = 800;
+const tableBottom = (place, ladder, pad) => 518 - (320 - ladder) + place * (15 + 2 * pad);
+// Learn's own ladder height and cell padding, or the shared ones when Learn sets none.
+const LEARN_LADDER = +(html.match(/body\[data-tab=learn\] #ladder \{ height:(\d+)px; \}/)?.[1] ?? 320);
+const LEARN_PAD = +(html.match(/body\[data-tab=learn\] td \{ padding:(\d+)px 4px; \}/)?.[1] ?? 3);
+test('at 1280×800, every budget row a step names in The budget box is shown and above the window\'s bottom', () => {
+  // The model gives back QA's three measurements: step 10's C/D0 (16th row), step 14's Receive pointing loss (15th), step 15's C/IM0 (18th).
+  assert.deepEqual([16, 15, 18].map((k) => tableBottom(k, 320, 3)), [854, 833, 896]);
+  STEPS.forEach((s, i) => {
+    const shown = shownRows(STEPS, i);
+    for (const v of [arrive(s), moved(s, PASS[s.id])]) {
+      const t = ['what', 'do', 'after'].map((k) => part(s[k], v)).join(' ');
+      if (!t.includes('The budget box')) continue;
+      // The model leaves out the backoff plot, which Learn puts above the table from step 16 on.
+      assert.ok(!shown.has('backoffBox'), `${s.id} names The budget box under the backoff plot`);
+      const rows = budgetRows(v.b).map((r) => r.key).filter((k) => shown.has(`row:${k}`));
+      for (const [name, key] of ROW_NAMES) {
+        if (!name.test(t)) continue;
+        assert.ok(rows.includes(key), `${s.id} names ${key}`);
+        const bottom = tableBottom(rows.indexOf(key) + 1, LEARN_LADDER, LEARN_PAD);
+        assert.ok(bottom <= FIT_WINDOW, `${s.id}: row:${key} ends at ${bottom} px`);
+      }
+    }
+  });
 });

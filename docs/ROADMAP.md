@@ -51,6 +51,7 @@ Still open, from the [second review round](reviews/2026-11-22-round-2/README.md)
   - The Station never warns to mute the HPA before its output is opened.
   - In Watch, a report on the wrong carrier long after a drop still counts as "right event, wrong carrier", not as an extra.
 - Mixer C-band site: carrier labels on the spectrum can overlap when carriers sit close together, and the radar elevation curve is read by eye from a chart (about ±2 dB). Its full list of modeling limits is in the main README.
+- All labs, from the Link Budget Lab QA of 2026-12-05: on a phone, a wide slider such as Power at the HPA (1 to 400 W) is too coarse to land on an exact value with a finger, and phones have no arrow keys. A finer touch control, shared by every lab, is still to come.
 - SatLab-1 and the TWTA are not unified across labs. Their differences are stated on screen.
 - Not tested on real hardware, real phones or screen readers.
 

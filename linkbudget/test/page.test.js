@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { mountLearn } from '../../lib/learn.js';
+import { mountLearn, part } from '../../lib/learn.js';
 import { backoffCurve, budget, DEFAULTS } from '../src/model.js';
 import { budgetRows, linkState, ROW_KEYS } from '../src/readouts.js';
 import { drawBackoff, drawLadder } from '../src/plots.js';
 import { LESSONS } from '../src/lessons.js';
-import { fullSetup, learnView, part, shownRows, STEPS } from '../src/steps.js';
+import { fullSetup, learnView, shownRows, STEPS } from '../src/steps.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const html = read('../index.html'), main = read('../src/main.js');
@@ -151,20 +151,28 @@ test('the backoff plot keeps the out-of-reach words inside the plot, in Learn an
     for (const w of [560, 480, 360]) {
       const { canvas, log } = texts(w, 270), b = budget(p);
       drawBackoff(canvas, b, backoffCurve(p));
-      const words = log.filter((l) => /carriers alone|back off further|backoff,/.test(l.s));
+      const words = log.filter((l) => /carriers? alone|back off further|backoff,/.test(l.s));
       assert.ok(words.length > 0, `${w}`);
       for (const l of words) assert.ok(rightEdge(l) <= w - 14, `${w} px: "${l.s}" ends at ${rightEdge(l)}`);
-      for (const l of words) assert.doesNotMatch(l.s, /\b(it|its)\b/);
+      for (const l of words) assert.doesNotMatch(l.s, /\b(it|its|you)\b/);
+      // One other carrier is singular.
+      const said = log.map((l) => l.s).join(' ');
+      if (p.otherCarriers === 1) assert.match(said, /The other carrier alone already drives the tube/); else assert.match(said, /The other carriers alone already drive the tube/);
     }
   }
 });
+test('on a phone, Learn puts the level diagram after the controls once the backoff plot shows', () => {
+  const phone = html.match(/@media \(max-width:1180px\) \{([\s\S]*?)\n  \}/)[1];
+  assert.match(phone, /body\[data-tab=learn\] main:has\(#backoffBox\.shown\) #ladderBox \{ order:5; \}/);
+});
 test('the level diagram keeps each value clear of the stage names', () => {
   for (const p of [{ ...DEFAULTS, downRainDb: 8 }, { ...DEFAULTS, otherCarriers: 1, downRainDb: 8 }, { ...DEFAULTS, downRainDb: 15, rxDishM: 0.6 }, DEFAULTS]) {
-    for (const ring of [[], ['At dish']]) {
-      const { canvas, log } = texts(560, 320);
+    // 260 px is Learn's shorter ladder.
+    for (const [ring, h] of [[[], 320], [['At dish'], 320], [[], 260], [['At dish'], 260]]) {
+      const { canvas, log } = texts(560, h);
       drawLadder(canvas, budget(p), { ring });
       // Values are the numeric labels drawn at the points, stage names sit from h - 25 down.
-      for (const l of log.filter((x) => /^−?\d+\.\d$/.test(x.s))) assert.ok(l.y <= 320 - 40, `${JSON.stringify(p)} ${l.s} at ${l.y}`);
+      for (const l of log.filter((x) => /^−?\d+\.\d$/.test(x.s))) assert.ok(l.y <= h - 40 && l.y >= 10, `${JSON.stringify(p)} ${h} px: ${l.s} at ${l.y}`);
     }
   }
 });
@@ -174,7 +182,7 @@ const RESULT_NAMES = [[/state line/, 'rState'], [/\bMargin\b/, 'rMargin'], [/Thr
   [/Pointing error for 1 dB loss/, 'rPoint'], [/Expected MER/, 'rMer'], [/C\/N, occupied bandwidth/, 'rCn'], [/Eb\/N0/, 'rEb'], [/Es\/N0 in the Result panel|Es\/N0 reads/, 'rEs']];
 test('every Result row a step names is shown, label and value together', () => {
   STEPS.forEach((s, i) => {
-    const v = learnView(fullSetup(s.setup)), t = ['what', 'do', 'after'].map((k) => part(s, k, v)).join(' '), shown = shownRows(STEPS, i);
+    const v = learnView(fullSetup(s.setup)), t = ['what', 'do', 'after'].map((k) => part(s[k], v)).join(' '), shown = shownRows(STEPS, i);
     for (const [name, row] of RESULT_NAMES) if (name.test(t)) assert.ok(shown.has(row), `${s.id} names ${row}`);
   });
   // Each label and value share one row name, so Learn shows or hides them together.

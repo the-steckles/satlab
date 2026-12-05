@@ -55,6 +55,9 @@
   body[data-tab=learn] section:not(.shown):not(:has(.shown)) { display:none !important; }
   body:not([data-tab=learn]) #learnBox { display:none; }
   body[data-tab=learn] #backoffBox { order:-1; }
+  /* At 1280×800, a shorter ladder and tighter table rows keep every budget row a step names in view. */
+  body[data-tab=learn] #ladder { height:260px; }
+  body[data-tab=learn] td { padding:1px 4px; }
   #learnBox { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px; display:flex; flex-direction:column; gap:8px; font-size:13px; }
   #lBody { display:flex; flex-direction:column; gap:4px; }
   #lBody > p { margin:0; }
@@ -72,6 +75,8 @@
     #lessonBox { order:1; } #resultBox { order:2; } #ladderBox { order:3; } #backoffBox { order:3; }
     body[data-tab=learn] #learnBox { order:1; } body[data-tab=learn] #backoffBox { order:2; } body[data-tab=learn] #ladderBox { order:3; }
     body[data-tab=learn] #resultBox { order:5; } body[data-tab=learn] #budgetBox { order:6; }
+    /* The backoff plot sits right above the slider that moves its dashed line. Result follows the ladder in page order. */
+    body[data-tab=learn] main:has(#backoffBox.shown) #ladderBox { order:5; }
     select { font-size:16px; }
     button { min-height:40px; }
   }

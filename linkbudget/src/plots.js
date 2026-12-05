@@ -105,7 +105,7 @@ export function drawBackoff(canvas, b, curve) {
   verticalLabel(ctx, 'C/N in symbol rate (dB)', 11, m.t + ph / 2);
   ctx.save();
   ctx.beginPath(); ctx.rect(m.l, m.t, pw, ph); ctx.clip();
-  // Past the last reachable backoff the other carriers alone drive the tube harder, so your carrier would need no power.
+  // Past the last reachable backoff the other carriers alone drive the tube harder, so this carrier would need no power.
   const last = rows.at(-1).iboDb;
   if (last < BACKOFF_MAX_DB - 0.5) {
     ctx.fillStyle = 'rgba(255,255,255,0.04)';
@@ -113,7 +113,8 @@ export function drawBackoff(canvas, b, curve) {
     ctx.fillStyle = C.axis;
     // Right-aligned to the plot's edge, so the words stay inside the plot however narrow the shaded area is.
     ctx.textAlign = 'right';
-    ['The other carriers alone', 'already drive the tube', `to ${num(last)} backoff,`, 'so you cannot back off', 'further'].forEach((t, i) => ctx.fillText(t, m.l + pw - 6, m.t + 16 + i * 14));
+    const one = b.p.otherCarriers === 1;
+    [one ? 'The other carrier alone' : 'The other carriers alone', one ? 'already drives the tube' : 'already drive the tube', `to ${num(last)} backoff,`, 'so this link cannot', 'back off further'].forEach((t, i) => ctx.fillText(t, m.l + pw - 6, m.t + 16 + i * 14));
   }
   const series = [['up', '#5f7df0', 2], ['down', '#c9780f', 2], ['im', '#d0559a', 2], ['dist', '#8a8f2a', 2], ['esN0', '#dbe5ea', 3]];
   for (const [key, color, width] of series) {

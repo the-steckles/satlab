@@ -8,7 +8,8 @@ import { backoffCurve, budget, DEFAULTS } from '../src/model.js';
 import { backoffNote } from '../src/plots.js';
 import { LESSONS } from '../src/lessons.js';
 import { budgetRows, resultValues } from '../src/readouts.js';
-import { fullSetup, learnView, part, shownRows, STEPS } from '../src/steps.js';
+import { part } from '../../lib/learn.js';
+import { fullSetup, learnView, shownRows, STEPS } from '../src/steps.js';
 
 // Values the steps and experiments name, beyond each control's ends and default.
 const NAMED = { txPowerW: [10, 25, 31, 40, 68, 73, 74, 120], txDishM: [7.6], txElDeg: [10], txPointDeg: [0.1], upRainDb: [4], sfdDbWm2: [-91], rxDishM: [0.6, 0.7, 1.5, 1.7, 1.8, 2.4], rxTempK: [55, 220], rsMsps: [2.5, 3, 10, 15], satGtDb: [-3], downRainDb: [6, 6.5, 7, 7.5, 8], rxPointDeg: [0.38, 0.4], otherCarriers: [0, 1, 2, 3, 4, 5] };
@@ -62,7 +63,7 @@ test('every Learn part reads clean in every state its shown controls reach', () 
     const ids = [...shownRows(STEPS, i)].filter((r) => r === 'modcod' || CONTROLS.some((c) => c[0] === r));
     const start = learnView(fullSetup(s.setup));
     for (const p of grid(fullSetup(s.setup), ids)) for (const key of ['what', 'do', 'after']) {
-      const t = part(s, key, learnView(p, start)), at = `${s.id}.${key} ${JSON.stringify(p)}`;
+      const t = part(s[key], learnView(p, start)), at = `${s.id}.${key} ${JSON.stringify(p)}`;
       clean(t, at);
       assert.doesNotMatch(t, /\b0\.00°/, at); // a Learn angle of zero is the peak or no tolerance, said in words
     }

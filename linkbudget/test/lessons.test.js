@@ -37,7 +37,12 @@ test('every experiment carries at least the plan table’s tags and spotlights',
 test('the texts name what the plan asks them to name', () => {
   assert.match(rendered(4), /Saturated flux density/); assert.match(rendered(4), /Saturated EIRP/);
   assert.match(rendered(5), /the pink dashed line, named Noise at the receiver in the legend/); assert.doesNotMatch(rendered(5), /the noise in/);
-  assert.match(rendered(7), /the noise floor/); assert.match(rendered(7), /the constellation, the plot of received symbols in amplitude and phase/); assert.match(rendered(7), /\(C\+N\)\/N/);
+  assert.match(rendered(7), /the noise floor/); assert.doesNotMatch(rendered(7), /several views of quality/);
+  // The two C/N readings differ, and the text says why.
+  assert.match(rendered(7), /occupied bandwidth reads 16\.6 dB[^]*gives 17\.9 dB, higher because the marker leaves out the roll-off and the tube’s warp\./);
+  // One other carrier is singular.
+  assert.match(rendered(10), /as the other carrier alone drives the tube that hard/); assert.match(rendered(10, { otherCarriers: 3 }), /as the other carriers alone drive the tube that hard/);
+ assert.match(rendered(7), /the constellation, the plot of received symbols in amplitude and phase/); assert.match(rendered(7), /\(C\+N\)\/N/);
   assert.match(rendered(8), /Uplink rain, in the Transmit site box/);
   assert.match(rendered(9), /Pointing error in the Transmit site box/);
   assert.match(rendered(11), /Fastest MODCOD with 1 dB spare/); assert.match(rendered(11), /have the modem step down to a slower MODCOD during a fade/);
@@ -121,8 +126,9 @@ const PINS = [
   (b) => { const rs = 10 * Math.log10(b.p.rsMsps * 1e6), [up, down, im, dist] = [b.cn0UpDbHz, b.cn0DownDbHz, b.cim0DbHz, b.distortion0DbHz].map((v) => r1(v) - r1(rs)); // the C/N0 row reading less the symbol rate's dB
     assert.equal(b.limitedBy, 'Downlink'); assert.ok(r1(up) - r1(down) < 3, 'the uplink and downlink are within 3 dB');
     return ['Learn step 10', `${b.p.otherCarriers} other carrier`, `less ${t(rs)} dB`, `${t(b.p.rsMsps)} Msym/s`, `the uplink ${t(up)} dB`, `downlink ${t(down)} dB`, `intermodulation ${t(im)} dB`, `nonlinear distortion ${t(dist)} dB`, `reads ${t(b.esN0Db)} dB`, '3 dB']; },
-  (b) => ['Learn step 12', `C/N0 reads ${t(b.cn0DbHz)} dB-Hz`, `occupied bandwidth reads ${t(b.cnOccupiedDb)} dB`, `about ${t(b.analyzerDeltaDb)} dB`, '10·log10(10^(reading/10) − 1)', `gives ${t(b.analyzerCnDb)} dB`,
-    `Es/N0 reads ${t(b.esN0Db)} dB`, `Eb/N0 ${t(b.ebN0Db)} dB`, `Expected MER ${t(b.merDb)} dB`],
+  (b) => { assert.ok(b.analyzerCnDb > b.cnOccupiedDb); // the text says the analyzer's C/N reads higher
+    return ['As in Learn step 12', `C/N0 reads ${t(b.cn0DbHz)} dB-Hz`, `occupied bandwidth reads ${t(b.cnOccupiedDb)} dB`, `about ${t(b.analyzerDeltaDb)} dB`, '10·log10(10^(reading/10) − 1)', `gives ${t(b.analyzerCnDb)} dB`,
+      `Es/N0 reads ${t(b.esN0Db)} dB`, `Eb/N0 ${t(b.ebN0Db)} dB`, `Expected MER ${t(b.merDb)} dB`]; },
   (b) => ['Learn step 13', `${t(b.p.downRainDb)} dB of Downlink rain`, `from ${b.p.rxTempK} K to ${Math.round(b.tsysK)} K`, `Margin in the Result panel reads ${t(b.marginDb)} dB`, `survives reads ${t(rainMarginDb(b.p))} dB`],
   (b) => { const pt = pointingToleranceDeg(b.p), tx = budget({ ...b.p, txPointDeg: 0.1 });
     assert.ok(tx.txPointLossDb > 0.05);

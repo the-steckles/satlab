@@ -1,7 +1,8 @@
 // The Calculator's guided experiments. Each sets the link, then explains the live budget. A Try question quotes the setup, so its starting value holds once the learner acts.
 import { BACKOFF_MAX_DB, backoffCurve, bestModcod, budget, DEFAULTS, pointingToleranceDeg, rainMarginDb } from './model.js';
+import { num } from './readouts.js';
 
-const n = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d).replace('-', '−') : '–');
+const n = (v, d = 1) => num(v, '', d);
 
 // Each noise source on its own, as C/N in the symbol bandwidth: the C/N0 row's reading less the symbol rate in dB. A lone carrier has no intermodulation term.
 const noiseTerms = (b) => {
@@ -79,7 +80,7 @@ export const LESSONS = [
   },
   {
     title: 'C/N, Es/N0, Eb/N0 and MER', show: ['rCn0', 'rCn', 'rEs', 'rEb', 'rMer'], set: {},
-    text: ({ b }) => `Learn step 12 showed several views of quality. In the Result panel, C/N0 reads ${n(b.cn0DbHz)} dB-Hz, per hertz. C/N, occupied bandwidth reads ${n(b.cnOccupiedDb)} dB, what integrated channel power measures. An analyzer marker from the carrier top to the noise floor reads (C+N)/N, about ${n(b.analyzerDeltaDb)} dB, and C/N = 10·log10(10^(reading/10) − 1) gives ${n(b.analyzerCnDb)} dB. Es/N0 reads ${n(b.esN0Db)} dB, Eb/N0 ${n(b.ebN0Db)} dB and Expected MER ${n(b.merDb)} dB. MER comes from the constellation, the plot of received symbols in amplitude and phase, so MER sees the tube’s warp, which an analyzer cannot. If the analyzer looks healthy but MER is poor, suspect overdrive.`,
+    text: ({ b }) => `As in Learn step 12, the Result panel’s C/N0 reads ${n(b.cn0DbHz)} dB-Hz. C/N, occupied bandwidth reads ${n(b.cnOccupiedDb)} dB, what channel power measures. An analyzer marker from the carrier top to the noise floor reads (C+N)/N, about ${n(b.analyzerDeltaDb)} dB, and C/N = 10·log10(10^(reading/10) − 1) gives ${n(b.analyzerCnDb)} dB, higher because the marker leaves out the roll-off and the tube’s warp. Es/N0 reads ${n(b.esN0Db)} dB, Eb/N0 ${n(b.ebN0Db)} dB and Expected MER ${n(b.merDb)} dB. MER comes from the constellation, the plot of received symbols in amplitude and phase, so MER sees the warp. If the analyzer looks healthy but MER is poor, suspect overdrive.`,
     introduces: [], uses: ['cn0', 'cn', 'es-n0', 'eb-n0', 'mer', 'channel-power'],
   },
   {
@@ -101,7 +102,7 @@ export const LESSONS = [
     text: ({ b }) => { const c = backoffCurve(b.p), k = b.p.otherCarriers, capped = c.rows.length && c.rows.at(-1).iboDb < BACKOFF_MAX_DB - 0.5;
       const plot = !c.best ? 'The other carriers alone overdrive this transponder, so the Choosing a backoff box has no reachable point.'
         : c.bestAtEdge ? 'The Total Es/N0 peak is at the edge of the Choosing a backoff box, so the best backoff lies outside the plot.'
-          : `In the Choosing a backoff box, the dot marks the Total Es/N0 peak, and the note under the plot reads Best Es/N0 is ${n(c.best.esN0)} dB at ${n(c.best.iboDb)} dB input backoff. The dashed line is this link.${capped ? ' The shaded area is out of reach, as the other carriers alone drive the tube that hard.' : ''}`;
+          : `In the Choosing a backoff box, the dot marks the Total Es/N0 peak, and the note under the plot reads Best Es/N0 is ${n(c.best.esN0)} dB at ${n(c.best.iboDb)} dB input backoff. The dashed line is this link.${capped ? ` The shaded area is out of reach, as ${k > 1 ? 'the other carriers alone drive' : 'the other carrier alone drives'} the tube that hard.` : ''}`;
       return `Learn step 16, with Power at the HPA at ${b.p.txPowerW} W and ${k ? `${others(k)} on the shared transponder` : 'no other carrier'}. Input backoff reads ${n(b.iboDb)} dB and Es/N0 ${n(b.esN0Db)} dB. ${plot} Toward saturation, ${k ? 'intermodulation and nonlinear distortion outgrow' : 'nonlinear distortion outgrows'} the uplink’s gain. Signs of overdrive: more power stops raising the output, MER falls, and shoulders grow beside the carrier.`; },
     see: { href: '/mixers/?scene=satTx&lesson=3', text: 'See the tube saturate: Mixer Lab' },
     introduces: [], uses: ['backoff', 'intermodulation', 'nonlinear-distortion', 'es-n0', 'shared-transponder', 'saturation', 'mer'],
