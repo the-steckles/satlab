@@ -50,7 +50,8 @@ export function drawLadder(canvas, b, { stages = null, noise = true, ring = [] }
   ctx.stroke();
   ctx.lineWidth = 1;
   const narrow = pw / points.length < 86;
-  const values = []; // the point values' boxes, which the noise level must keep clear of
+  // The point values' boxes, and the dots' and C/N bracket's, which the noise level must keep clear of.
+  const values = [], marks = noise ? [{ l: nx + 9, r: nx + 11, t: Math.min(Y(b.rxCarrierDbw), Y(b.noiseInRsDbw)), b: Math.max(Y(b.rxCarrierDbw), Y(b.noiseInRsDbw)) }] : [];
   points.forEach((s, i) => {
     if (!drawn(s)) return;
     const named = ring.includes(s[0]);
@@ -59,6 +60,7 @@ export function drawLadder(canvas, b, { stages = null, noise = true, ring = [] }
     ctx.strokeStyle = C.bg;
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(X(i), Y(s[1]), 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    const r = named ? 10 : 5; marks.push({ l: X(i) - r, r: X(i) + r, t: Y(s[1]) - r, b: Y(s[1]) + r }); // the dot, and the ring round a named one
     ctx.lineWidth = 1;
     ctx.fillStyle = named ? ACCENT : C.text;
     ctx.textAlign = 'center';
@@ -77,10 +79,12 @@ export function drawLadder(canvas, b, { stages = null, noise = true, ring = [] }
     ctx.fillStyle = C.text;
     ctx.textAlign = 'right';
     const level = `${b.noiseInRsDbw.toFixed(1).replace('-', '−')} dBW`, text = narrow ? level : `noise in ${b.p.rsMsps} MHz, ${level}`;
-    const left = m.l + pw - text.length * CHAR_PX, ny = Y(b.noiseInRsDbw);
-    // Under the line, or above the line when a point's value sits there, as the At dish value can on a phone.
-    const clear = (y) => !values.some((v) => overlaps(v, box(text, left, y)));
-    ctx.fillText(text, m.l + pw, [ny + 14, ny - 5, ny + 28].find(clear) ?? ny + 14);
+    const ny = Y(b.noiseInRsDbw), clear = (list) => ([x, y]) => y + 2 <= h - m.b + 4 && !list.some((v) => overlaps(v, box(text, x - text.length * CHAR_PX, y)));
+    // Under the line, or above the line when a point sits there, as the After antenna dot does once C/N is negative.
+    // Failing those, the same heights nudged into the right margin, clear of the At dish dot on a phone.
+    const spots = [m.l + pw, w - 2].flatMap((x) => [ny + 14, ny - 5, ny + 28, ny - 19, ny + 42].map((y) => [x, y]));
+    // Where a phone leaves no spot clear of everything, the words at least stay clear of the other words.
+    ctx.fillText(text, ...(spots.find(clear([...values, ...marks])) ?? spots.find(clear(values)) ?? spots[0]));
   }
 }
 

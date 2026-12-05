@@ -140,9 +140,13 @@ test('in the page, a fixed What happened notes a control moved before the step\'
 
 // A canvas whose context logs every fillText with the alignment in force.
 const texts = (w, h) => {
-  const log = [], state = {};
-  const ctx = new Proxy(state, { get: (t, k) => (k === 'fillText' ? (s, x, y) => log.push({ s, x, y, align: t.textAlign }) : k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
-  return { canvas: { clientWidth: w, clientHeight: h, width: 0, height: 0, getContext: () => ctx }, log };
+  const log = [], shapes = [], state = {};
+  // Besides the texts, each dot (an arc) and each vertical line (the C/N bracket) is logged as a box.
+  let from = null;
+  const draw = { fillText: (s, x, y) => log.push({ s, x, y, align: state.textAlign }), arc: (x, y, r) => shapes.push({ l: x - r, r: x + r, t: y - r, b: y + r }),
+    moveTo: (x, y) => { from = [x, y]; }, lineTo: (x, y) => { if (from && from[0] === x && from[1] !== y) shapes.push({ l: x - 1, r: x + 1, t: Math.min(y, from[1]), b: Math.max(y, from[1]) }); from = [x, y]; } };
+  const ctx = new Proxy(state, { get: (t, k) => draw[k] ?? (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
+  return { canvas: { clientWidth: w, clientHeight: h, width: 0, height: 0, getContext: () => ctx }, log, shapes };
 };
 const CHAR_PX = 6.7; // 11px monospace
 const rightEdge = ({ s, x, align }) => (align === 'right' ? x : align === 'center' ? x + (s.length * CHAR_PX) / 2 : x + s.length * CHAR_PX);
@@ -190,9 +194,9 @@ test('the level diagram prints the noise level beside the pink dashed line, clea
   const box = ({ s, x, y, align }) => { const w = s.length * CHAR_PX, l = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x; return { l, r: l + w, t: y - 10, b: y + 2 }; };
   const overlap = (a, c) => a.l < c.r && c.l < a.r && a.t < c.b && c.t < a.b;
   const states = [DEFAULTS, fullSetup({}), fullSetup({ rxTempK: 220 }), fullSetup({ rsMsps: 10 }), fullSetup({ rxTempK: 50 }), fullSetup({ rxTempK: 300, rsMsps: 30 }), fullSetup({ rsMsps: 1 }),
-    fullSetup({ downRainDb: 8 }), fullSetup({ downRainDb: 15, rxDishM: 0.6 }), fullSetup({ rxDishM: 2.4 }), fullSetup({ satGtDb: -3 }), fullSetup({ otherCarriers: 1, txPowerW: 120 })];
+    fullSetup({ downRainDb: 8 }), fullSetup({ downRainDb: 15, rxDishM: 0.6 }), { ...DEFAULTS, downRainDb: 15, rxDishM: 0.6 }, fullSetup({ downRainDb: 15, rxDishM: 0.6, rsMsps: 30 }), fullSetup({ rxDishM: 2.4 }), fullSetup({ satGtDb: -3 }), fullSetup({ otherCarriers: 1, txPowerW: 120 })];
   for (const p of states) for (const w of [568, 553, 336, 306, 900]) for (const [ring, h] of [[[], 260], [['At dish', 'After antenna'], 260], [[], 320]]) {
-    const { canvas, log } = texts(w, h), b = budget(p), at = `${JSON.stringify(p)} ${w}×${h}`;
+    const { canvas, log, shapes } = texts(w, h), b = budget(p), at = `${JSON.stringify(p)} ${w}×${h}`;
     drawLadder(canvas, b, { ring });
     const value = b.noiseInRsDbw.toFixed(1).replace('-', '−'), label = log.filter((l) => l.s.endsWith(`${value} dBW`));
     assert.equal(label.length, 1, at);
@@ -201,6 +205,8 @@ test('the level diagram prints the noise level beside the pink dashed line, clea
     const mine = box(label[0]);
     assert.ok(mine.l >= 52 && mine.r <= w && mine.t >= 0 && mine.b <= h - 36, `${at}: ${JSON.stringify(mine)}`);
     for (const other of log.filter((l) => l !== label[0] && l.s !== 'Level (dBW)')) assert.ok(!overlap(mine, box(other)), `${at}: "${label[0].s}" meets "${other.s}"`);
+    // Nor the dots or the C/N bracket, which sit under the line once C/N is negative. On a phone the At dish dot can leave no clear spot, so only the wide ladders are held to this.
+    if (w >= 553) for (const shape of shapes) assert.ok(!overlap(mine, shape), `${at}: "${label[0].s}" meets a dot or the bracket ${JSON.stringify(shape)}`);
   }
 });
 
