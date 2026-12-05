@@ -8,7 +8,7 @@ The change of audience is a three-part effort:
 
 1. **Part 1, done:** the Peaker analyzer controls, so Peaker's analyzer behaves like the real one the new lab teaches: Auto RBW, click to center, drag to zoom and azimuth labels. Deployed on 2026-12-02 in PR #1.
 2. **Part 2, done:** the Spectrum Analyzer Lab, the first lab written for the new audience, now lab 1. Deployed on 2026-12-02 in PR #1.
-3. **Part 3, in progress:** reworking the other labs, which were written for working RF and satcom technicians, so each builds on the one before with no gaps. Its design is `superpowers/specs/2026-12-03-part3-audience-rework-design.md`. Piece 1 is done: the concept map in `lib/concepts.js`, with the Spectrum Analyzer Lab tagged, and a test that walks the learning path and fails when a step uses a concept no earlier step introduced. Piece 2 is done: the Learn engine moved to `lib/learn.js`, Peaker's Learn tab and Experiments, and Peaker in the concept walk. Its design is `superpowers/specs/2026-12-04-peaker-rework-design.md`. Piece 3 is done: the Mixer Lab's Learn tab, Scenes and C-band site tabs, rewritten experiments, and the Mixer Lab in the concept walk. Its design is `superpowers/specs/2026-12-04-mixer-rework-design.md`. Piece 4 is done: the Link Budget Lab’s Learn and Calculator tabs, rewritten experiments, and the lab in the concept walk. Its design is `superpowers/specs/2026-12-05-linkbudget-rework-design.md`. The Interference Lab is next.
+3. **Part 3, in progress:** reworking the other labs, which were written for working RF and satcom technicians, so each builds on the one before with no gaps. Its design is `superpowers/specs/2026-12-03-part3-audience-rework-design.md`. Piece 1 is done: the concept map in `lib/concepts.js`, with the Spectrum Analyzer Lab tagged, and a test that walks the learning path and fails when a step uses a concept no earlier step introduced. Piece 2 is done: the Learn engine moved to `lib/learn.js`, Peaker's Learn tab and Experiments, and Peaker in the concept walk. Its design is `superpowers/specs/2026-12-04-peaker-rework-design.md`. Piece 3 is done: the Mixer Lab's Learn tab, Scenes and C-band site tabs, rewritten experiments, and the Mixer Lab in the concept walk. Its design is `superpowers/specs/2026-12-04-mixer-rework-design.md`. Piece 4 is done: the Link Budget Lab’s Learn and Calculator tabs, rewritten experiments, and the lab in the concept walk. Its design is `superpowers/specs/2026-12-05-linkbudget-rework-design.md`. Piece 5 is done: the Interference Lab’s Learn, Experiments, Diagnose and Sandbox tabs, rewritten experiments, and the lab in the concept walk with the tickets. Its design is `superpowers/specs/2026-12-05-interference-rework-design.md`. The DVB-S2 Overlay Lab is next.
 
 Between parts 2 and 3, the Mixer Lab gained a C-band receive site with 5G and radar interference (PRs #3 to #5). That scene is written in the new style.
 
@@ -24,7 +24,7 @@ Each lab sets up the next. Part 3, the audience rework described above, is under
 | 2 | Peaker | Live | Learn tab, pointing, peaking, side lobes, auto-peak, step-track, daily satellite motion |
 | 3 | Mixer Lab | Live | Mixing products, images, spurs, compression and intermodulation through a full link, a Learn tab, and a C-band receive site with 5G and radar interference |
 | 4 | Link Budget Lab | Live | A Learn tab, then where Es/N0 comes from before anything disturbs it, and choosing backoff and MODCOD |
-| 5 | Interference Lab | Live | Interference types, power robbing, ALC, rain, mispointing, cross-pol, adjacent satellites and the operator's response |
+| 5 | Interference Lab | Live | A Learn tab, then interference types, power robbing, ALC, rain, mispointing, cross-pol, adjacent satellites and the operator's response |
 | 6 | DVB-S2 Overlay Lab | Live | Receiver lock states, capture by a stronger signal, monitoring and content authentication |
 | 7 | Field Troubleshooter | Live, still in work | Applies every earlier lab to a modem that will not lock and to an interference report |
 
@@ -44,7 +44,7 @@ Design notes for the larger labs are in `mixers-plan.md`, `interference-plan.md`
 
 Still open, from the [second review round](reviews/2026-11-22-round-2/README.md) unless noted:
 
-- Interference: the Other carrier row does not show Reacquiring, and each Diagnose cause has one evidence answer.
+- Interference: each Diagnose cause has one evidence answer.
 - Mixer: the TWTA plot has no Psat line or IBO and OBO markers.
 - Troubleshooter: throughput ignores framing overhead, and the analyzer scale changes between tickets.
 - Spectrum Analyzer Lab, from the QA reviews of 2026-12-02:

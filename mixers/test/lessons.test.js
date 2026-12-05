@@ -86,7 +86,7 @@ test('Bench 3 and Bench 10 keep the starting value in the question after the cha
 test('the experiment counts and outbound links stay', () => {
   assert.deepEqual(Object.values(LESSONS).map((l) => l.length), [12, 4, 4, 4, 4]);
   assert.equal(LESSONS.bench[11].see.href, '/troubleshoot/?lesson=5');
-  assert.equal(LESSONS.satTx[2].title, 'Into saturation'); assert.equal(LESSONS.satTx[2].see.href, '/interference/?lesson=11');
+  assert.equal(LESSONS.satTx[2].title, 'Into saturation'); assert.equal(LESSONS.satTx[2].see.href, '/interference/?tab=experiments&lesson=11');
 });
 
 // The ids each text relies on beyond the plan table (controller ruling, fix round 1). Each is introduced in Learn.

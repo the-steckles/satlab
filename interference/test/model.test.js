@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { learnerTextFaults } from '../../lib/learner-text.js';
 import { BEACON_MHZ, CASES, DEFAULTS, EVIDENCE, evaluate, interfererBand, iqSamples, liveState, lockShare, MODCODS, spectrum, ANSWERS, carrierToImDb, ticketSet, twtaOutput, usableShare, XPOL_ISOLATION_DB } from '../src/model.js';
 
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} expected ${b} ± ${tol}, got ${a}`);
@@ -266,6 +267,17 @@ test('the opposite polarization shows a cross-pol signal stronger and your carri
   assert.ok(at(x, 8) < at(co, 8) - 10, 'your carriers fade');
 });
 
+test('only a receive-feed leak at Site A brings your own carriers across at 15 dB', () => {
+  const at = (path, view, mhz) => spectrum(withI({ source: 'xpol', kind: 'partial', path, icDb: -3, offsetMHz: -6, bwMHz: 8 }), view, 0, 512, 26, 0, 'x').db[Math.round((mhz + 26) / 52 * 511)];
+  // Another station's bad uplink feed leaks only that station's carrier, so the other carrier sinks into the noise floor.
+  assert.ok(at('uplink', 'A', 8) < -17, `uplink ${at('uplink', 'A', 8)}`);
+  near(at('uplink', 'A', 8), at('uplink', 'A', 14), 1);
+  assert.ok(at('downlink', 'A', 8) > -15, `downlink ${at('downlink', 'A', 8)}`); // a bad receive feed at Site A leaks everything Site A receives
+  assert.ok(at('downlink', 'B', 8) < -17, 'Site B keeps good feeds');
+  // The receive-feed leak enters at Site A, so on Opposite the block shows at Site A only, not at Site B or on the satellite.
+  for (const view of ['A', 'B', 'input', 'output']) assert.equal(at('downlink', view, -3) > 0, view === 'A', `${view} ${at('downlink', view, -3)}`);
+});
+
 test('cross-pol and adjacent-satellite tickets have their own signatures', () => {
   const run = (id) => evaluate(CASES.find((c) => c.id === id).set);
   assert.equal(A(run('xpolI')).oppositePolDb, XPOL_ISOLATION_DB);
@@ -338,3 +350,12 @@ test('rain and mispointing tickets show the same table state at every varied fad
   const states = (id) => new Set([0, 0.25, 0.5, 0.75, 0.999].map((x) => A(evaluate(ticketSet(CASES.find((c) => c.id === id), () => x))).state));
   assert.deepEqual([...states('rain')], [...states('mispoint')]);
 });
+
+test('the Other carrier row reads Reacquiring after a sweep crosses the other carrier', () => {
+  const p = withI({ kind: 'swept', icDb: 0, offsetMHz: 0, spanMHz: 32, sweepS: 8 }), at = (t) => liveState(p, 'A', t, 'other');
+  const states = Array.from({ length: 160 }, (_, k) => at(k * 0.05));
+  assert.ok(states.includes('Reacquiring')); assert.ok(states.includes('Locked'));
+  assert.equal(liveState({}, 'A', 0, 'other'), 'Locked'); assert.equal(liveState({ neighborOn: false }, 'A', 0, 'other'), 'Off');
+});
+
+test('the evidence strings pass the text rules', () => { for (const t of [...Object.values(EVIDENCE), ...Object.values(ANSWERS)]) assert.deepEqual(learnerTextFaults(t), [], t); });

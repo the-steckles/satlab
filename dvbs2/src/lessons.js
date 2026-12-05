@@ -40,7 +40,7 @@ export const LESSONS = [
   },
   {
     title: 'A second signal appears', show: ['overlayOn', 'ratioDb', 'esCarrier', 'esNeed', 'iq'], set: { overlayOn: true, ratioDb: -15 },
-    see: { href: '/interference/?lesson=2', text: 'Review how interference adds to noise: Interference Lab' },
+    see: { href: '/interference/?tab=experiments&lesson=2', text: 'Review how interference adds to noise: Interference Lab' },
     text: ({ l, p, rx }) => `A second uplink shares the same frequency, ${relative(p)}. To the receiver it is added interference. Es/(N+I) is ${n(l.carrierEs)} dB, ${versus(l.carrierEs, l.need)}. ${stateLine(rx)} ${decoding(rx) ? 'The IQ plot warns you before the video does.' : ''} The second signal is modulated and runs on its own symbol clock, so the receiver catches it between its symbols at a different size every time. That spreads each point into a round cloud, just like noise. A CW tone keeps one size and only turns, which is why it draws a ring around each point instead.`.replace(/ {2,}/g, ' '),
   },
   {
@@ -66,7 +66,7 @@ export const LESSONS = [
   },
   {
     title: 'Why the demod stays on it', show: ['rxSource', 'esCarrier', 'esOverlay', 'history'], set: { overlayOn: true, ratioDb: -2.5 }, only: { modcod: '8PSK 2/3', cnDb: 16 }, peakDb: 12,
-    see: { href: '/interference/?lesson=6', text: 'See what reacquisition time costs: Interference Lab' },
+    see: { href: '/interference/?tab=experiments&lesson=6', text: 'See what reacquisition time costs: Interference Lab' },
     text: ({ l, p, rx }) => {
       const es = rx.source === 'overlay' ? l.overlayEs : rx.source === 'carrier' ? l.carrierEs : -Infinity;
       const limits = `Keeping demod lock takes ${n(DEMOD_HOLD_DB)} dB in this model, but acquiring a signal takes ${n(DEMOD_ACQUIRE_DB)} dB.`;

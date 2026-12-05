@@ -1,65 +1,55 @@
 import { drawConstellation } from '../../lib/constellation.js';
-import { LESSONS } from './lessons.js';
+import { mountLearn } from '../../lib/learn.js';
+import { startFromSearch, TABS } from './address.js';
+import { lessonParams, LESSONS } from './lessons.js';
 import { ANSWERS, BEACON_MHZ, CASES, DEFAULTS, EVIDENCE, evaluate, iqSamples, liveState, lockShare, MODCODS, spectrum, ticketSet, usableShare, VIEWS } from './model.js';
+import { num, sandboxText, sign, siteCell, SITE_ROWS } from './readouts.js';
 import { throughputMbps } from '../../lib/modcods.js';
 import { createWaterfall, drawTrace } from './plots.js';
-import { mountSuite, parseLesson, writeLesson } from '../../lib/suite.js';
+import { mountSuite, writeLesson } from '../../lib/suite.js';
+import { fullSetup, learnView, shownRows, STEPS } from './steps.js';
 
-const suite = mountSuite('interference', { jumps: [['lessonBox', 'Lesson'], ['siteBox', 'Sites'], ['specBox', 'Spectrum'], ['iqBox', 'IQ'], ['carrierBox', 'Controls']] });
+const start = startFromSearch(location.search); // read before anything rewrites the address
+const suite = mountSuite('interference', { jumps: [[['learnBox', 'lessonBox'], 'Lesson'], ['siteBox', 'Sites'], ['specBox', 'Spectrum'], ['iqBox', 'IQ'], [['carrierBox', 'interfererBox', 'conditionsBox'], 'Controls']] });
 const $ = (id) => document.getElementById(id);
 const BINS = 512, TOP_DB = 40, BOTTOM_DB = -40, FRAME_MS = 90;
 const fresh = () => ({ ...DEFAULTS, interferer: { ...DEFAULTS.interferer } });
-const S = { mode: 'learn', params: fresh(), view: 'A', pol: 'co', iqSite: 'A', lesson: 0, caseOrder: [], caseIndex: 0, picked: null, answered: null, scores: new Map(), ticketSets: new Map(), answers: new Map(), t: 0, paused: false, hoverX: null, last: 0, db: null, meta: null };
-const sign = (v, unit) => (Math.abs(v) < 0.05 ? `0.0 ${unit}` : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)} ${unit}`);
-const num = (v, unit = 'dB') => (Number.isFinite(v) ? `${(Math.abs(v) < 0.05 ? 0 : v).toFixed(1).replace('-', '−')} ${unit}` : '–');
-let waterfall;
-
-const stateClass = (state) => state.split(' ')[0]; // 'Demod locked, FEC failing' styles as Demod.
-
-const ROWS = [
-  ['Receiver', (s, name, r) => liveState(r.params, name, S.t), (s, name, r) => stateClass(liveState(r.params, name, S.t))],
-  // The fourth field marks rows that would give away a Diagnose ticket.
-  ['Es/N0', (s) => num(s.esn0), null, true],
-  ['Margin', (s) => num(s.margin), null, true],
-  ['Beacon level', (s) => sign(s.beaconDeltaDb, 'dB')],
-  ['On opposite pol', (s) => (s.oppositePolDb === null ? 'not seen' : sign(s.oppositePolDb, 'dB'))],
-  ['Carrier change', (s) => sign(s.carrierDeltaDb, 'dB'), null, true],
-  ['Floor beside carrier', (s) => sign(s.floorDeltaDb, 'dB'), null, true],
-  ['In-carrier N+I', (s) => sign(s.inCarrierDeltaDb, 'dB'), null, true],
-  ['C/N uplink', (s) => num(s.cnUp), null, true],
-  ['C/N downlink', (s) => num(s.cnDown), null, true],
-  ['C/IM', (s) => num(s.cim), null, true],
-  ['C/I', (s) => num(s.iDb), null, true],
-  ['Other carrier', (s) => s.neighborState, (s) => stateClass(s.neighborState)],
-];
+// Learn and the tool tabs each keep their own parameters, test point, polarization and pause, so nothing done in one reaches the other.
+const S = { tab: 'learn', learn: fullSetup(), tool: { p: fresh(), view: 'A', pol: 'co', paused: false, t: 0, iqSite: 'A' }, lesson: 0, caseOrder: [], caseIndex: 0, picked: null, answered: null, scores: new Map(), ticketSets: new Map(), answers: new Map(), hoverX: null, last: 0, db: null, meta: null };
+const st = () => (S.tab === 'learn' ? S.learn : S.tool);
+const iqSite = () => (S.tab === 'learn' ? 'A' : S.tool.iqSite); // Learn's IQ plot reads Site A
+const seen = new Set(); // what the learner did in this Learn step
+let shown = new Set(), learnStart = null, waterfall;
 
 function buildSites() {
-  $('sites').replaceChildren(...ROWS.map((row) => {
+  $('sites').replaceChildren(...SITE_ROWS.map((row) => {
     const tr = document.createElement('tr'), th = document.createElement('td');
-    th.textContent = row[0];
-    if (row[0] === 'Beacon level') tr.id = 'beaconRow'; // Lessons highlight it.
+    th.textContent = row.name;
+    tr.dataset.row = `site:${row.key}`;
+    if (row.key === 'beacon') tr.id = 'beaconRow'; // Lessons highlight it.
     tr.append(th, document.createElement('td'), document.createElement('td'));
     return tr;
   }));
 }
 
 function renderSites(r) {
-  ROWS.forEach((row, i) => {
+  const L = st(), masked = S.tab === 'diagnose' && !S.answered; // Tickets are read from the analyzer until answered.
+  SITE_ROWS.forEach((row, i) => {
     const tr = $('sites').children[i];
-    tr.hidden = S.mode === 'diagnose' && !!row[3] && !S.answered; // Tickets are read from the analyzer until answered.
+    tr.hidden = masked && !!row.secret;
     ['A', 'B'].forEach((site, n) => {
       const td = tr.children[n + 1];
-      td.textContent = row[1](r.sites[site], site, r);
-      td.className = row[2] ? row[2](r.sites[site], site, r) : '';
+      td.textContent = siteCell(row, r, site, L.t, masked);
+      td.className = row.cls ? row.cls(r.sites[site], site, r, L.t) : '';
     });
   });
   const robbing = r.params.interferer.on && r.params.interferer.path === 'uplink' && r.robbedDb > 0.05 ? ` Interference is taking ${r.robbedDb.toFixed(1)} dB of output from each carrier.` : '';
   const swept = r.params.interferer.on && r.params.interferer.kind === 'swept' ? ` Above threshold ${Math.round(lockShare(r.params) * 100)}% of each sweep, usable about ${Math.round(usableShare(r.params) * 100)}% after relock time.` : '';
-  $('tpNote').textContent = S.mode === 'diagnose' && !S.answered ? 'Exact levels stay hidden until you answer. Read this one from the analyzer.' : `Transponder output is ${num(-r.outputDb)} below saturation.${S.mode === 'diagnose' ? '' : robbing + swept}`;
+  $('tpNote').textContent = masked ? 'Exact levels stay hidden until you answer. Read this one from the analyzer.' : `Transponder output is ${num(-r.outputDb)} below saturation.${S.tab === 'diagnose' ? '' : robbing + swept}`;
 }
 
 function syncControls() {
-  const p = S.params, i = p.interferer;
+  const L = st(), p = L.p, i = p.interferer;
   for (const id of ['carrierMHz', 'neighborMHz']) { $(id).value = p[id]; $(`${id}Out`).textContent = sign(p[id], 'MHz'); }
   for (const id of ['iboDb', 'rainDb', 'mispointDb']) { $(id).value = p[id]; $(`${id}Out`).textContent = num(p[id]); }
   for (const id of ['trimDb', 'neighborTrimDb']) { $(id).value = p[id]; $(`${id}Out`).textContent = sign(p[id], 'dB'); }
@@ -74,7 +64,7 @@ function syncControls() {
   $('iKind').value = i.kind;
   $('iPath').value = i.path;
   $('iSource').value = i.source;
-  $('iSourceWrap').hidden = S.mode !== 'sandbox';
+  $('iSourceWrap').hidden = S.tab !== 'sandbox';
   $('icDb').value = i.icDb; $('icDbOut').textContent = `${sign(i.icDb, 'dB')}`;
   $('offsetMHz').value = i.offsetMHz; $('offsetMHzOut').textContent = sign(i.offsetMHz, 'MHz');
   for (const id of ['narrowMHz', 'bwMHz', 'wideMHz', 'spanMHz', 'sweepWidthMHz']) { $(id).value = i[id]; $(`${id}Out`).textContent = `${i[id].toFixed(1)} MHz`; }
@@ -88,25 +78,24 @@ function syncControls() {
   $('bwWrap').hidden = i.kind !== 'partial';
   $('wideWrap').hidden = i.kind !== 'barrage';
   $('sweepWrap').hidden = i.kind !== 'swept';
-  const diagnosing = S.mode === 'diagnose';
+  const diagnosing = S.tab === 'diagnose';
   $('interfererBox').hidden = diagnosing;
   $('conditionsBox').hidden = diagnosing;
   $('powerBox').hidden = diagnosing;
   $('signatureBox').hidden = diagnosing; // It would hand over the ticket answers.
-  // Power lessons need the carrier levels and ALC, so they show the transmit controls too.
-  $('txBox').hidden = !(S.mode === 'sandbox' || (S.mode === 'learn' && LESSONS[S.lesson].tx));
-  $('sandboxReset').hidden = S.mode !== 'sandbox';
-  $('pol').value = S.pol;
-  $('iqSite').value = S.iqSite;
+  // Power experiments need the carrier levels and ALC, so they show the transmit controls too. In Learn the step's rows decide.
+  $('txBox').hidden = !(S.tab === 'learn' || S.tab === 'sandbox' || (S.tab === 'experiments' && LESSONS[S.lesson].tx));
+  $('sandboxReset').hidden = S.tab !== 'sandbox';
+  $('pol').value = L.pol;
+  $('iqSite').value = iqSite();
   $('iboDb').closest('label').hidden = diagnosing; // Its value would give away the overdrive case.
+  for (const id of ['rsMHz', 'neighborRsMHz']) $(id).closest('label').hidden = S.tab === 'experiments'; // no experiment uses Symbol rate, and moving one changes the quoted readings
+  $('pause').textContent = L.paused ? 'Resume' : 'Pause';
+  $('pause').setAttribute('aria-pressed', L.paused);
   for (const b of $('views').children) {
-    const on = b.dataset.view === S.view;
+    const on = b.dataset.view === L.view;
     b.classList.toggle('active', on);
     b.setAttribute('aria-pressed', on);
-  }
-  for (const [id, mode] of [['modeLearn', 'learn'], ['modeDiagnose', 'diagnose'], ['modeSandbox', 'sandbox']]) {
-    $(id).classList.toggle('active', S.mode === mode);
-    $(id).setAttribute('aria-pressed', S.mode === mode);
   }
 }
 
@@ -127,26 +116,27 @@ function renderPower(r) {
     return span;
   }));
   $('powerNote').textContent = r.params.alc
-    ? `ALC is on and applying ${r.tp.alcDb > 0 ? '+' : ''}${r.tp.alcDb.toFixed(1)} dB (range ±15 dB). It holds the tube’s drive constant, so a stronger input turns every signal down together.`
+    ? `ALC is on and applying ${sign(r.tp.alcDb, 'dB')} (range ±15 dB). It holds the tube’s drive constant, so a stronger input turns every signal down together.`
     : 'Fixed gain: the tube has a physical output limit. As it nears that limit, a stronger signal leaves less output for the others.';
 }
 
 function renderIq(r) {
-  const iq = iqSamples(r, S.iqSite);
+  const at = iqSite(), iq = iqSamples(r, at);
   drawConstellation($('iq'), { samples: iq.samples, ideal: iq.ideal, label: r.params.modcod });
-  const site = r.sites[S.iqSite];
+  const site = r.sites[at];
+  // Learn's Receiver row reads Reacquiring after a swept hit, so Learn's note does too. The other tabs keep the note as it was.
+  const state = S.tab === 'learn' ? liveState(r.params, at, st().t) : site.state;
   const readsHigh = iq.merDb > site.esn0 + 1 ? ' MER reads high on a poor signal, because each symbol is scored against its nearest point.' : '';
-  $('iqNote').textContent = S.mode === 'diagnose' && !S.answered ? `Site ${S.iqSite}: ${site.state}. White crosses are the ideal symbol positions.` : `Site ${S.iqSite}: MER ${num(iq.merDb)}, Es/N0 ${num(site.esn0)}, ${site.state}. White crosses are the ideal symbol positions.${readsHigh}`;
+  $('iqNote').textContent = S.tab === 'diagnose' && !S.answered ? `Site ${at}: ${state}. White crosses are the ideal symbol positions.` : `Site ${at}: MER ${num(iq.merDb)}, Es/N0 ${num(site.esn0)}, ${state}. White crosses are the ideal symbol positions.${readsHigh}`;
 }
 
 function renderLesson(r) {
-  $('lessonText').setAttribute('aria-live', S.mode === 'sandbox' ? 'off' : 'polite'); // Sandbox text changes with every sweep frame.
-  suite.spotlight(S.mode === 'learn' ? LESSONS[S.lesson].show : []); // Diagnose must not point at the answer.
-  if (S.mode === 'sandbox') {
-    const a = r.sites.A;
+  $('lessonText').setAttribute('aria-live', S.tab === 'sandbox' ? 'off' : 'polite'); // Sandbox text changes with every sweep frame.
+  suite.spotlight(S.tab === 'experiments' ? LESSONS[S.lesson].show : []); // Diagnose must not point at the answer.
+  if (S.tab === 'sandbox') {
     $('lessonHead').textContent = 'Sandbox';
     $('lessonTitle').textContent = 'Build your own scenario';
-    suite.text($('lessonText'), `Set up the transmit site, the second carrier and the interference, then watch the spectrum, IQ plot and site table respond. Your carrier needs ${num(r.need)} and has ${num(a.esn0)} at Site A, so its margin is ${num(a.margin)}.`);
+    suite.text($('lessonText'), sandboxText(r));
     $('lessonPos').textContent = '';
     $('lessonBack').hidden = true;
     $('lessonNext').hidden = true;
@@ -157,7 +147,7 @@ function renderLesson(r) {
   }
   $('lessonBack').hidden = false;
   $('lessonNext').hidden = false;
-  if (S.mode === 'learn') {
+  if (S.tab === 'experiments') {
     const l = LESSONS[S.lesson];
     $('lessonHead').textContent = 'Guided experiment';
     $('lessonTitle').textContent = l.title;
@@ -172,7 +162,7 @@ function renderLesson(r) {
   }
   suite.related(null, false);
   const c = CASES[S.caseOrder[S.caseIndex]];
-  $('lessonHead').textContent = 'Diagnose it';
+  $('lessonHead').textContent = 'Diagnose';
   $('lessonTitle').textContent = `Trouble ticket ${S.caseIndex + 1}`;
   const right = S.answered && S.answered.cause === c.answer && S.answered.evidence === c.evidence;
   suite.text($('lessonText'), S.answered ? `${right ? 'Correct, with the right evidence.' : `Not quite. This was ${ANSWERS[c.answer]}, shown by: ${EVIDENCE[c.evidence].toLowerCase()}.`} ${c.why}` : S.picked ? `You chose ${ANSWERS[S.picked]}. What did you see that shows it?` : 'A customer reports a problem. The table shows who is affected. Use the spectrum, waterfall and IQ plot at each test point to work out what it is, choose the most likely cause, then choose your evidence.');
@@ -199,42 +189,54 @@ const noisy = (clean) => clean.map((v) => {
 
 function drawFrame(addRow) {
   // The trace shows where a sweep is now. The waterfall row holds everything it crossed during the frame.
-  const s = spectrum(S.params, S.view, S.t, BINS, 26, 0, S.pol);
+  const L = st(), s = spectrum(L.p, L.view, L.t, BINS, 26, 0, L.pol);
   S.db = noisy(s.db); S.meta = s;
-  if (addRow) waterfall.push(S.params.interferer.on && S.params.interferer.kind === 'swept' ? noisy(spectrum(S.params, S.view, S.t, BINS, 26, FRAME_MS / 1000, S.pol).db) : S.db, BOTTOM_DB + 10, TOP_DB - 25);
+  if (addRow) waterfall.push(L.p.interferer.on && L.p.interferer.kind === 'swept' ? noisy(spectrum(L.p, L.view, L.t, BINS, 26, FRAME_MS / 1000, L.pol).db) : S.db, BOTTOM_DB + 10, TOP_DB - 25);
   paint();
 }
 
 function paint() {
   if (!S.db) return;
-  const p = S.params;
+  const L = st(), p = L.p;
   const carriers = [{ mhz: p.carrierMHz, width: p.rsMHz * 1.2, name: 'Yours', main: true }];
   if (p.neighborOn) carriers.push({ mhz: p.neighborMHz, width: p.neighborRsMHz * 1.2, name: 'Other', main: false });
-  drawTrace($('spectrum'), { db: S.db, lowMHz: S.meta.lowMHz, highMHz: S.meta.highMHz, centerMHz: S.meta.centerMHz, topDb: TOP_DB, bottomDb: BOTTOM_DB, carriers, beaconMHz: S.view === 'input' ? null : BEACON_MHZ, hoverX: S.hoverX });
-  $('specTitle').textContent = `Spectrum at ${VIEWS[S.view].name}${S.pol === 'x' ? ', opposite polarization' : ''}`;
+  drawTrace($('spectrum'), { db: S.db, lowMHz: S.meta.lowMHz, highMHz: S.meta.highMHz, centerMHz: S.meta.centerMHz, topDb: TOP_DB, bottomDb: BOTTOM_DB, carriers, beaconMHz: L.view === 'input' ? null : BEACON_MHZ, hoverX: S.hoverX });
+  $('specTitle').textContent = `Spectrum at ${VIEWS[L.view].name}${L.pol === 'x' ? ', opposite polarization' : ''}`;
+}
+
+// Learn shows the rows its steps have introduced.
+function markRows() {
+  for (const el of document.querySelectorAll('[data-row]')) el.classList.toggle('shown', shown.has(el.dataset.row));
 }
 
 function render() {
-  const r = evaluate(S.params, S.t);
+  const L = st(), r = evaluate(L.p, L.t), learn = S.tab === 'learn';
+  if (learn) markRows(); // before the draws, so a canvas Learn just showed has a size
   syncControls();
   renderSites(r);
-  renderLesson(r);
   renderPower(r);
   renderIq(r);
+  drawFrame(false);
+  if (learn) {
+    const v = learnView(L, learnStart, seen);
+    for (const e of lesson.step.events?.(v) ?? []) seen.add(e);
+    lesson.render();
+    lesson.check(seen);
+  } else renderLesson(r);
 }
 
-function applyLesson(i) {
-  const l = LESSONS[i];
-  S.lesson = i;
-  writeLesson(i);
+const toolState = (set, view) => {
   const base = fresh();
-  S.params = { ...base, ...l.set, interferer: { ...base.interferer, ...l.set.interferer } };
-  S.view = l.view;
-  S.pol = 'co';
-  S.t = 0;
+  S.tool = { p: { ...base, ...set, interferer: { ...base.interferer, ...set.interferer } }, view, pol: 'co', paused: false, t: 0, iqSite: S.tool.iqSite };
   waterfall.clear();
   render();
-  drawFrame(false);
+};
+
+function applyLesson(i) {
+  S.lesson = i;
+  writeLesson(i, { tab: 'experiments' });
+  S.tool.iqSite = 'A'; // Experiment 7 asks the learner to switch to Site B.
+  toolState(lessonParams(i), LESSONS[i].view);
 }
 
 function applyCase(i) {
@@ -242,32 +244,33 @@ function applyCase(i) {
   // Going back shows the same ticket and answer, so the score always matches what is on screen.
   S.answered = S.answers.get(i) ?? null;
   S.picked = S.answered?.cause ?? null;
-  const c = CASES[S.caseOrder[i]], base = fresh();
+  const c = CASES[S.caseOrder[i]];
   if (!S.ticketSets.has(i)) S.ticketSets.set(i, ticketSet(c));
-  const set = S.ticketSets.get(i);
-  S.params = { ...base, ...set, interferer: { ...base.interferer, ...set.interferer } };
-  S.view = 'A';
-  S.pol = 'co';
-  S.t = 0;
-  waterfall.clear();
-  render();
-  drawFrame(false);
+  toolState(S.ticketSets.get(i), 'A');
 }
 
-function applySandbox() {
-  S.params = fresh();
-  S.params.interferer.on = true;
-  S.view = 'A';
-  S.t = 0;
-  waterfall.clear();
-  render();
-  drawFrame(false);
+const applySandbox = () => toolState({ interferer: { on: true } }, 'A');
+
+const writeTab = (t) => history.replaceState(null, '', `?tab=${t}`);
+
+// In Learn the IQ plot sits under the controls and the power box under the spectrum. The tool tabs keep today's places.
+function placeBoxes(tab) {
+  if (tab === 'learn') { $('conditionsBox').after($('iqBox')); $('specBox').after($('powerBox')); } else { $('signatureBox').after($('iqBox')); $('siteBox').after($('powerBox')); }
 }
 
-function setMode(mode) {
-  S.mode = mode;
-  if (mode === 'learn') { applyLesson(S.lesson); return; }
-  if (mode === 'sandbox') { applySandbox(); return; }
+// Learn comes back as the learner left it. Each tool tab resets on entry.
+function show(t) {
+  if (t === S.tab) return;
+  S.tab = t;
+  document.body.dataset.tab = t;
+  for (const x of TABS) { $(`tab-${x}`).setAttribute('aria-pressed', String(x === t)); $(`tab-${x}`).classList.toggle('active', x === t); }
+  placeBoxes(t);
+  suite.spotlight();
+  suite.related(null, false);
+  if (t === 'learn') { writeLesson(lesson.i); waterfall.clear(); render(); return; }
+  if (t === 'experiments') { applyLesson(S.lesson); return; }
+  writeTab(t);
+  if (t === 'sandbox') { applySandbox(); return; }
   S.scores = new Map();
   S.ticketSets = new Map();
   S.answers = new Map();
@@ -281,12 +284,12 @@ function setMode(mode) {
 
 function wire() {
   for (const id of ['modcod', 'neighborModcod']) $(id).append(...Object.entries(MODCODS).map(([name, v]) => new Option(`${name} (${v.toFixed(1)} dB)`, name)));
-  $('neighborModcod').addEventListener('change', (e) => { S.params.neighborModcod = e.target.value; render(); });
   $('views').append(...Object.entries(VIEWS).map(([id, v]) => {
     const b = document.createElement('button');
     b.dataset.view = id;
+    b.dataset.row = `view:${id}`;
     b.textContent = v.name;
-    b.addEventListener('click', () => { S.view = id; waterfall.clear(); syncControls(); drawFrame(false); });
+    b.addEventListener('click', () => { st().view = id; waterfall.clear(); render(); });
     return b;
   }));
   $('answers').append(...Object.entries(ANSWERS).map(([id, text]) => {
@@ -308,43 +311,39 @@ function wire() {
     });
     return b;
   }));
-  for (const id of ['carrierMHz', 'iboDb', 'rainDb', 'mispointDb', 'rsMHz', 'trimDb', 'neighborMHz', 'neighborRsMHz', 'neighborTrimDb']) $(id).addEventListener('input', (e) => { S.params[id] = +e.target.value; render(); drawFrame(false); });
-  $('modcod').addEventListener('change', (e) => { S.params.modcod = e.target.value; render(); });
-  const setI = (key, value) => { S.params.interferer[key] = value; render(); drawFrame(false); };
+  for (const id of ['carrierMHz', 'iboDb', 'rainDb', 'mispointDb', 'rsMHz', 'trimDb', 'neighborMHz', 'neighborRsMHz', 'neighborTrimDb']) $(id).addEventListener('input', (e) => { st().p[id] = +e.target.value; render(); });
+  for (const id of ['modcod', 'neighborModcod']) $(id).addEventListener('change', (e) => { st().p[id] = e.target.value; render(); });
+  for (const id of ['neighborOn', 'alc']) $(id).addEventListener('change', (e) => { st().p[id] = e.target.checked; render(); });
+  const setI = (key, value) => { st().p.interferer[key] = value; render(); };
   $('iOn').addEventListener('change', (e) => setI('on', e.target.checked));
   $('iKind').addEventListener('change', (e) => setI('kind', e.target.value));
   $('iPath').addEventListener('change', (e) => setI('path', e.target.value));
   $('iSource').addEventListener('change', (e) => setI('source', e.target.value));
   for (const key of ['icDb', 'offsetMHz', 'narrowMHz', 'bwMHz', 'wideMHz', 'spanMHz', 'sweepWidthMHz', 'sweepS']) $(key).addEventListener('input', (e) => setI(key, +e.target.value));
   $('sweepShape').addEventListener('change', (e) => setI('sweepShape', e.target.value));
-  for (const id of ['neighborOn', 'alc']) $(id).addEventListener('change', (e) => { S.params[id] = e.target.checked; render(); drawFrame(false); });
-  $('iqSite').addEventListener('change', (e) => { S.iqSite = e.target.value; render(); });
-  $('pol').addEventListener('change', (e) => { S.pol = e.target.value; waterfall.clear(); syncControls(); drawFrame(false); });
+  $('iqSite').addEventListener('change', (e) => { S.tool.iqSite = e.target.value; render(); });
+  $('pol').addEventListener('change', (e) => { st().pol = e.target.value; waterfall.clear(); render(); });
+  $('pause').addEventListener('click', () => { st().paused = !st().paused; render(); });
   $('sandboxReset').addEventListener('click', applySandbox);
-  $('modeSandbox').addEventListener('click', () => setMode('sandbox'));
-  $('modeLearn').addEventListener('click', () => setMode('learn'));
-  $('modeDiagnose').addEventListener('click', () => setMode('diagnose'));
-  $('lessonBack').addEventListener('click', () => (S.mode === 'learn' ? applyLesson(S.lesson - 1) : applyCase(S.caseIndex - 1)));
-  $('lessonNext').addEventListener('click', () => (S.mode === 'learn' ? applyLesson(S.lesson + 1) : applyCase(S.caseIndex + 1)));
-  $('pause').addEventListener('click', () => {
-    S.paused = !S.paused;
-    $('pause').textContent = S.paused ? 'Resume' : 'Pause';
-    $('pause').setAttribute('aria-pressed', S.paused);
-  });
+  for (const t of TABS) $(`tab-${t}`).addEventListener('click', () => show(t));
+  $('lessonBack').addEventListener('click', () => (S.tab === 'experiments' ? applyLesson(S.lesson - 1) : applyCase(S.caseIndex - 1)));
+  $('lessonNext').addEventListener('click', () => (S.tab === 'experiments' ? applyLesson(S.lesson + 1) : applyCase(S.caseIndex + 1)));
   const canvas = $('spectrum');
   for (const type of ['pointerdown', 'pointermove']) canvas.addEventListener(type, (e) => { S.hoverX = e.clientX - canvas.getBoundingClientRect().left; paint(); });
   canvas.addEventListener('pointerleave', () => { S.hoverX = null; paint(); });
-  window.addEventListener('resize', () => { paint(); renderIq(evaluate(S.params, S.t)); });
+  window.addEventListener('resize', () => { paint(); renderIq(evaluate(st().p, st().t)); });
 }
 
 function loop(now) {
-  if (!S.paused && now - S.last >= FRAME_MS) {
-    S.t += Math.min(0.25, (now - S.last) / 1000);
+  const L = st();
+  if (!L.paused && now - S.last >= FRAME_MS) {
+    L.t += Math.min(0.25, (now - S.last) / 1000);
     S.last = now;
-    const r = evaluate(S.params, S.t);
-    if (S.params.interferer.on && S.params.interferer.kind === 'swept') {
+    const r = evaluate(L.p, L.t);
+    if (L.p.interferer.on && L.p.interferer.kind === 'swept') {
       renderSites(r);
-      if (S.mode === 'sandbox') renderLesson(r);
+      if (S.tab === 'sandbox') renderLesson(r);
+      if (S.tab === 'learn') { lesson.render(); lesson.check(seen); }
     }
     renderIq(r);
     drawFrame(true);
@@ -352,9 +351,23 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
+const lesson = mountLearn({
+  steps: STEPS, text: suite.text,
+  active: () => S.tab === 'learn',
+  apply: (setup) => { S.learn = fullSetup(setup); },
+  snapshot: () => structuredClone(S.learn),
+  restore: (snap) => { S.learn = structuredClone(snap); },
+  begin: (l) => { seen.clear(); shown = shownRows(STEPS, STEPS.indexOf(l)); learnStart = learnView(S.learn); waterfall.clear(); render(); },
+  view: () => learnView(S.learn, learnStart, seen),
+  openTab: show,
+});
+
 buildSites();
 waterfall = createWaterfall($('waterfall'), BINS);
 wire();
-S.lesson = parseLesson(location.search, LESSONS.length);
-setMode('learn');
+S.lesson = start.tab === 'experiments' ? start.lesson : 0;
+document.body.dataset.tab = 'learn';
+placeBoxes('learn');
+lesson.open(start.tab === 'learn' ? start.lesson : 0);
+if (start.tab !== 'learn') show(start.tab);
 requestAnimationFrame(loop);

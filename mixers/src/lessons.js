@@ -168,7 +168,7 @@ export const LESSONS = {
     },
     {
       title: 'Into saturation', show: ['rfDbm', 'mIbo', 'mObo', 'mIm3', 'slope'], set: { rfDbm: -35 }, span: 'near',
-      see: { href: '/interference/?lesson=11', text: 'See what this does to shared carriers: Power robbing' },
+      see: { href: '/interference/?tab=experiments&lesson=11', text: 'See what this does to shared carriers: Power robbing' },
       introduces: [], uses: ['twta', 'backoff', 'saturation', 'intermodulation', 'dbc'],
       text: ({ r, s }) => { const b = amplifierBackoff(r, 'twta'), two = r.params.twoTone, im = !two ? `. ${ONE_TONE}` : Number.isFinite(s.im3Dbc) ? `, and Third-order IM reads ${db(s.im3Dbc)} dBc.` : `. ${IM3_GONE}`, setup = lessonParams('satTx', 2);
         // Read at the chain's output, as s is: the rise since experiment 2's level, and the Try's cut from this setup.

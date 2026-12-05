@@ -17,7 +17,7 @@ const BEACON_DB = 10; // Illustrative display height of the beacon line.
 const ASI_DB_PER_POINTING_DB = 3, ASI_MAX_RISE_DB = 20;
 const ALC_RANGE_DB = 15, UPLINK_CN_DB = 22, DOWNLINK_CN_AT_SAT_DB = 25, SYSTEM_TEMP_K = 150, RAIN_TEMP_K = 275;
 
-export { carrierToImDb, MODCODS, twtaOutput };
+export { ALC_RANGE_DB, carrierToImDb, MODCODS, SYSTEM_TEMP_K, twtaOutput };
 
 export const DEFAULTS = {
   carrierMHz: -8, rsMHz: RS_MHZ, neighborOn: true, neighborMHz: 8, neighborRsMHz: RS_MHZ, neighborTrimDb: 0, neighborModcod: '16APSK 3/4',
@@ -205,10 +205,11 @@ export function spectrum(params, view, tS, bins = 512, spanHalf = 26, dwellS = 0
   const shownMHz = instant ? (Math.max(bin(instant[0]), bin(instant[1])) - bin(instant[0]) + 1) * binMHz : 1;
   const iDensity = band ? (tp.iPower / shownMHz) / (isInput ? 1 : tp.weak) : 0; // The interferer itself is not suppressed.
   const xSource = p.interferer.source === 'xpol', opposite = pol === 'x';
-  // A bad feed leaks at 15 dB. Where the feeds are good, your signals are 30 dB down on the other polarization.
-  const own = opposite ? lin(-(xSource && (p.interferer.path === 'uplink' || view === 'A') ? XPOL_ISOLATION_DB : GOOD_ISOLATION_DB)) : 1;
-  // A cross-pol signal is a real carrier on the other polarization, so there it is stronger by the isolation, at every site.
-  const onSatellite = p.interferer.path === 'uplink' || (opposite && xSource);
+  // A bad feed leaks at 15 dB: another station's uplink feed leaks only that station's carrier, and a bad receive feed at Site A leaks everything Site A receives.
+  // Where the feeds are good, your signals are 30 dB down on the other polarization.
+  const own = opposite ? lin(-(xSource && p.interferer.path === 'downlink' && view === 'A' ? XPOL_ISOLATION_DB : GOOD_ISOLATION_DB)) : 1;
+  // A cross-pol signal is stronger by the isolation on the other polarization: at every site from a bad uplink feed, at Site A only from Site A's receive feed.
+  const onSatellite = p.interferer.path === 'uplink' || (opposite && xSource && view === 'A');
   const iScale = !opposite ? 1 : xSource ? lin(XPOL_ISOLATION_DB) : own;
   const beaconBin = isInput ? -1 : bin(BEACON_MHZ);
   const out = new Float64Array(bins);
@@ -232,12 +233,15 @@ export function spectrum(params, view, tS, bins = 512, spanHalf = 26, dwellS = 0
 const recoveryS = (site) => (site.esn0 < DEMOD_HOLD_DB ? RELOCK_S : RELOCK_STEPS.fecLock);
 
 // The state to display during a sweep, including the wait to recover after a hit.
-export function liveState(params, siteName, tS) {
-  const now = evaluate(params, tS).sites[siteName], i = params.interferer;
+// which 'other' judges the other carrier the same way, and reads 'Off' when there is none.
+export function liveState(params, siteName, tS, which = 'own') {
+  const pick = (s) => (which === 'other' ? { margin: s.neighborMargin, state: s.neighborState, esn0: s.neighborEsn0 } : s);
+  const now = pick(evaluate(params, tS).sites[siteName]), i = params.interferer;
+  if (now.margin === null) return 'Off';
   if (!i?.on || i.kind !== 'swept' || now.margin < 0) return now.state;
   const period = i.sweepS, step = 0.05;
   for (let back = step; back <= RELOCK_S; back += step) {
-    const then = evaluate(params, (((tS - back) % period) + period) % period).sites[siteName];
+    const then = pick(evaluate(params, (((tS - back) % period) + period) % period).sites[siteName]);
     if (then.margin < 0 && back < recoveryS(then)) return 'Reacquiring';
   }
   return now.state;
@@ -288,52 +292,63 @@ export const CASES = [
   {
     id: 'rain', answer: 'rain', evidence: 'floorUp', set: { rainDb: 11 }, // Same fade range as mispointing, so only the analyzer floor separates them.
     why: 'Only Site A dropped, and its noise floor rose. Rain both absorbs the signal and radiates thermal noise into the antenna, which is what separates it from a pointing error. Check the weather and the beacon at Site A.',
+    introduces: [], uses: ['rain-fade', 'noise-floor', 'beacon', 'thermal-noise', 'pointing-loss'],
   },
   {
     id: 'mispoint', answer: 'mispoint', evidence: 'floorFlat', set: { mispointDb: 11 },
     why: 'Only Site A dropped, but its noise floor stayed about the same or fell slightly. That points to the antenna rather than the atmosphere. Check tracking and peak the antenna on the beacon.',
+    introduces: [], uses: ['pointing-loss', 'peaking', 'beacon', 'noise-floor'],
   },
   {
     id: 'uplinkI', answer: 'uplinkBand', evidence: 'block', set: { interferer: { on: true, kind: 'partial', path: 'uplink', icDb: 4, offsetMHz: -8, bwMHz: 6 } },
     why: 'Both sites lost margin on the same carrier, so the source entered at the satellite. The analyzer shows a raised block of energy with width, which means a modulated signal. Capture the spectrum and contact the satellite operator, who can investigate and geolocate it.',
+    introduces: [], uses: ['interference-path', 'modulated-interference', 'link-margin', 'spectrum', 'geolocation'],
   },
   {
     id: 'uplinkTone', answer: 'uplinkTone', evidence: 'line', set: { interferer: { on: true, kind: 'cw', path: 'uplink', icDb: -6, offsetMHz: -8 } },
     why: 'Both sites are hit, so it entered at the satellite. The analyzer shows one thin line on the carrier, and the waterfall shows a steady vertical stripe. That is an unmodulated tone. A common accidental source is a terminal transmitting an unmodulated carrier.',
+    introduces: [], uses: ['interference-path', 'cw', 'waterfall', 'spectrum'],
   },
   {
     id: 'sweptI', answer: 'swept', evidence: 'moving', set: { interferer: { on: true, kind: 'swept', path: 'uplink', icDb: 2, offsetMHz: 0, spanMHz: 30, sweepS: 6 } },
     why: 'Service drops and returns on a repeating schedule at both sites. A single analyzer sweep can miss it, but the waterfall shows a line moving across the transponder. Time-based views are what catch intermittent interference.',
+    introduces: [], uses: ['swept-interference', 'waterfall', 'spectrum'],
   },
   {
     id: 'xpolI', answer: 'xpol', evidence: 'opposite', set: { interferer: { on: true, source: 'xpol', kind: 'partial', path: 'uplink', icDb: -3, offsetMHz: -6, bwMHz: 8 } },
     why: 'Both sites see a signal with width, so it is on the satellite. The opposite-polarization row shows the same signal 15 dB stronger on the other polarization. That is a carrier on the other polarization leaking across through only 15 dB of isolation, often from a poorly aligned uplink feed. Give the operator both polarization readings.',
+    introduces: [], uses: ['cross-polarization', 'polarization', 'interference-path'],
   },
   {
     id: 'asiI', answer: 'asi', evidence: 'beaconBlock', set: { mispointDb: 2, interferer: { on: true, source: 'asi', kind: 'partial', path: 'downlink', icDb: -14, offsetMHz: -8, bwMHz: 10 } },
     why: 'Only Site A is affected, there is a signal with width, and its beacon is also slightly down. A local emitter would leave the beacon alone. A small or mispointed dish moves its main beam toward a neighboring satellite and receives that satellite’s carriers. Repeak the antenna, then see whether the signal falls.',
+    introduces: [], uses: ['adjacent-satellite-interference', 'beacon', 'main-lobe', 'peaking'],
   },
   {
     id: 'healthy', answer: 'none', evidence: 'clean', set: {},
     why: 'Both sites are locked with healthy margin, and the spectrum shows only the two expected carriers. Not every ticket is an RF fault. Check the customer’s equipment and configuration before escalating.',
+    introduces: [], uses: ['lock-state', 'link-margin', 'carrier', 'spectrum'],
   },
   {
     id: 'downlinkI', answer: 'downlink', evidence: 'localLine', set: { interferer: { on: true, kind: 'cw', path: 'downlink', icDb: -6, offsetMHz: -8 } },
     why: 'Only Site A is affected and its carrier level is unchanged, but a new signal sits on top of it. The problem is local to the receive site. Look for nearby emitters, and check cabling and the LNB.',
+    introduces: [], uses: ['interference-path', 'carrier', 'lnb'],
   },
   {
     id: 'overdrive', answer: 'overdrive', evidence: 'shoulders', set: { iboDb: -10 },
     why: 'Both sites and both carriers lost margin even though their received level went up, and no separate signal appeared. The transponder is being driven past saturation, so intermodulation is the limit. Reduce drive to restore backoff.',
+    introduces: [], uses: ['saturation', 'intermodulation', 'backoff', 'spectral-regrowth', 'transponder'],
   },
   {
     id: 'robbing', answer: 'robbing', evidence: 'between', set: { interferer: { on: true, kind: 'cw', path: 'uplink', icDb: 10, offsetMHz: 0 } },
     why: 'Both carriers fell at both sites, yet nothing lands on them. A strong line sits between them and takes the tube’s limited output. Unlike overdrive, there is a distinct new signal. Capture it and report it to the satellite operator.',
+    introduces: [], uses: ['power-robbing', 'twta', 'carrier'],
   },
 ];
 
 export const EVIDENCE = {
   line: 'Thin steady line on my carrier, at both sites', block: 'Raised block with width on my carrier, at both sites', moving: 'Line moving across the waterfall',
-  opposite: 'Same signal stronger on the opposite polarization', floorUp: 'Beacon down, floor beside the carrier up', floorFlat: 'Beacon down, floor beside the carrier flat',
+  opposite: 'Same signal stronger on the opposite polarization', floorUp: 'Beacon down, noise floor beside the carrier up', floorFlat: 'Beacon down, noise floor beside the carrier flat',
   beaconBlock: 'One site, beacon down, block with width', localLine: 'One site, beacon normal, new signal', shoulders: 'Shoulders beside the carriers, no new signal',
   between: 'Strong line between the carriers', clean: 'Only the two expected carriers',
 };
