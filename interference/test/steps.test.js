@@ -48,7 +48,7 @@ const HIDE = {
   spread: ['site:cnUp', 'site:cnDown', 'site:cim', 'site:es'],
   beacon: ['site:cnUp', 'site:cnDown', 'site:cim', 'site:ci', 'site:es', 'site:margin', 'interfererBox', 'site:inCarrier'],
   neighbour: ['site:cnUp', 'site:cnDown', 'site:cim', 'site:inCarrier', 'site:es'],
-  robbing: ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:floor', 'site:es', 'site:margin', 'site:cim', 'site:ci'],
+  robbing: ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:floor', 'site:es', 'site:margin', 'site:cim', 'site:ci', 'site:carrier'],
   // Steps 15 and 16 name the note in the Where the transponder’s power goes box, so the unnamed waterfall above that box hides (round 4, item 13).
   alc: ['interfererBox', 'site:beacon', 'site:opp', 'site:ci', 'site:floor', 'site:inCarrier', 'waterfall'],
   alcrob: ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:floor', 'site:ci', 'waterfall'],
@@ -158,7 +158,7 @@ const PINNED = {
   beacon: ['6 dB', '0 dB', '6.0 dB', '1.2 dB', '2.0 dB'],
   neighbour: ['9.0 dB', '−2.1 dB', '−2.0 dB', '9.0 to 17.0 dB', '2 dB', '+6.9 dB', '10 MHz', '0 dB', '6 dB'],
   pol: ['−6 MHz', '+8 MHz', '−5.1 dB', 'about 1', 'about 10 dB', 'about 0', '+15.0 dB', '15 dB', '30 dB'],
-  robbing: ['Level of 0 dB', '31%', '37%', '1.0 dB', '1.6 dB', '+10 dB', '−10.8 dB', '−4.2 dB', '10 times', '94%', 'about 0 dB'],
+  robbing: ['Level of 0 dB', '31%', '37%', '1.0 dB', '1.6 dB', '+10 dB', '−4.2 dB', '10 times', '94%', 'about 0 dB'],
   // −5 dB is the setup's fade, which Carrier change does not follow near saturation.
   alc: ['−5.0 dB', '−5 dB', '−3.7', '13.6', '4.7 dB', '−0.3', '14.5', '22.0 dB', '17.0', '32.4', '23.0'],
   alcrob: ['+10 dB', '−10.8 dB', '7.8 dB', '−9.0 dB', '9.0 dB', '9.0 to 23.0 dB', '6.0 to 10.4 dB'],
@@ -485,7 +485,7 @@ const WORDING = {
   rings: ['and the arrow keeps the same length but points a different way on every symbol, so each cluster spreads into a circle.', 'a position the modulation may send. The white crosses together are the constellation.',
     'The MER under the IQ plot reads about the same as Es/N0. On the IQ plot, rings point to a tone.'],
   cloud: ['set by the Occupied width slider, which appears once Type reads Narrowband (modulated).'],
-  spread: ['Es/N0, the C/N rows and C/IM are hidden in this step.', 'Noise floor beside carrier is read just outside your carrier.',
+  spread: ['Noise floor beside carrier is read just outside your carrier.',
     'But the wideband signal also hits the other carrier, down to 3.0 dB of margin, and the Noise floor beside carrier row rose 3.8 dB, while In-carrier N+I fell from +11.1 to +4.2 dB.', 'Occupied width slider, here 36 MHz.'],
   swept: ['The Center slider reads Sweep center, the middle of the sweep.', 'so the Receiver row reads Reacquiring after the tone has passed.', 'The threshold is the Es/N0 the MODCOD needs. Worked out over a whole sweep, the link is above threshold 81% of each sweep, but'],
   path: ['End with both set, in either order.', 'The new Enters on list picks where', 'Satellite input, centred on 14250 MHz, shows what arrives at the satellite.', 'A signal seen at one site only entered that site’s downlink, from a local emitter or, as step 12 shows, a neighbouring satellite.'],
@@ -498,7 +498,7 @@ const WORDING = {
     'while the other carrier, at +8 MHz, sinks from about 0 dB into the noise floor.', 'leaking into yours through only 15 dB of isolation, how much weaker a signal is on the wrong polarization. The source is often a badly aligned uplink feed. Well-aligned feeds give 30 dB or more, so carriers meant for your polarization sink.',
     'Both sites fail, so the block is on the satellite, as step 10 showed, but the source is still unknown.'],
   robbing: ['the tone 37%, labelled Interference, and each carrier 31%.', 'a tone at a Level of 0 dB between',
-    'Carrier change reads −10.8 dB, and the Receiver row reads Demod locked, FEC failing at both sites. The Other carrier row reads the same, with a margin of −4.2 dB.', 'with the analyzer on Transponder output.', 'in the new Where the transponder’s power goes box under the spectrum,',
+    'The Receiver row reads Demod locked, FEC failing at both sites. The Other carrier row reads the same, with a margin of −4.2 dB.', 'with the analyzer on Transponder output.', 'in the new Where the transponder’s power goes box under the spectrum,',
     'The new note under the Site comparison table reads 1.0 dB below saturation, and 1.6 dB of output taken from each carrier.',
     'Part 1: raise Level relative to nominal carrier, in the Simulated interference box, to +10 dB. Part 2: press Satellite input, in the Spectrum box. Either order works.',
     'The tone has 10 times each carrier’s power,', 'so the tone takes 94% of the output, as the power bar shows.', 'so the loss is inside the tube. A strong line between carriers, every carrier down, is the sign.'],
@@ -522,7 +522,7 @@ test('each step carries clarity rounds 1 to 4\'s wording', () => {
   const gone = { adds: /An operator usually spots|lab 1|thin spike/, tone: /newest at the top|which helps since|below the Beacon line/, alc: /±15 dB|The interference is off|the Carrier change row|by the same 5 dB/,
     alcrob: /the Carrier change row|again\.|the clear link’s reading/, overdrive: /as backoff did in Link Budget|The interference is off|in the Site comparison box, rose/,
     pol: /That says where|about −14 dB|the Do shows why|your carriers vanish|reads \+15\.0 dB at both sites/, path: /is local to that site|Either order works|in the Simulated interference box, picks/, rings: /as in Link Budget|MER reads higher/,
-    neighbour: /not because of rain|turned away|A local emitter/, spread: /to make room|on the analyzer just outside/, beacon: /help tell the causes apart|at Site A only\.|left Site A failing/, robbing: /as strong as your carrier/, report: /the block stands/ };
+    neighbour: /not because of rain|turned away|A local emitter/, spread: /to make room|on the analyzer just outside|hidden in this step/, beacon: /help tell the causes apart|at Site A only\.|left Site A failing/, robbing: /as strong as your carrier|Carrier change/, report: /the block stands/ };
   for (const [id, re] of Object.entries(gone)) assert.doesNotMatch(textOf(by(id), PASS[id]), re, id);
 });
 test('steps 10 to 19 show the rows and carry the tags from the plan table', () => {
@@ -565,10 +565,9 @@ test('steps with a hide list hide only rows their texts never name', () => {
   assert.deepEqual(Object.keys(HIDE).sort(), STEPS.filter((s) => s.hide).map((s) => s.id).sort());
   for (const id of Object.keys(HIDE)) {
     const s = by(id), i = STEPS.indexOf(s);
-    // A sentence that says which rows are hidden names them on purpose (step 8).
     const all = [textOf(s, PASS[id]), ...liveDos(s), part(s.do, moved(s, PASS[id])), ...(BRANCHES[id] ?? []).map((c) => { const cs = [c].flat(); return part(s.after, moved(s, cs.at(-1), seenAlong(s, cs))); })].join(' ');
     // A sentence that starts with the Other carrier row quotes that row's own margin (step 14), not the Margin row.
-    const t = (id === 'spread' ? all.replace(/[^.]* are hidden in this step[^.]*./g, '') : all).replace(/The Other carrier row reads[^.]*\./g, '');
+    const t = all.replace(/The Other carrier row reads[^.]*\./g, '');
     assert.deepEqual(s.hide, HIDE[id], id);
     for (const r of s.hide.filter((x) => x.startsWith('site:'))) {
       assert.ok(!names(t, r), `${id} names ${ROW_NAME[r]}`);

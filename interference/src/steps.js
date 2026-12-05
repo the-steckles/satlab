@@ -213,7 +213,7 @@ export const STEPS = [
   {
     id: 'spread',
     title: 'Spreading the same power',
-    what: 'The setup puts a stronger tone back on your carrier, so the Margin row, in the Site comparison box, reads −3.8 dB. Two new rows compare each site with the clear link. Noise floor beside carrier is read just outside your carrier. In-carrier N+I is noise plus interference inside your carrier. Es/N0, the C/N rows and C/IM are hidden in this step.',
+    what: 'The setup puts a stronger tone back on your carrier, so the Margin row, in the Site comparison box, reads −3.8 dB. Two new rows compare each site with the clear link. Noise floor beside carrier is read just outside your carrier. In-carrier N+I is noise plus interference inside your carrier.',
     do: 'Change Type, in the Simulated interference box, to Wideband. Wideband has a separate Occupied width slider, here 36 MHz.',
     ...fixed(['iKind'], 'Wideband spreads the same power across 36 MHz, so only about a seventh lands on your 5 MHz carrier. The C/I row rose from 6.8 to 15.5 dB, and the Margin row reads 2.8 dB, Locked. But the wideband signal also hits the other carrier, down to 3.0 dB of margin, and the Noise floor beside carrier row rose 3.8 dB, while In-carrier N+I fell from +11.1 to +4.2 dB. On the analyzer the wideband signal looks like a raised noise floor.',
       (v) => v.p.interferer.kind === 'barrage', typeGuard(['cw', 'barrage'], 'barrage', 'to compare the spread signal with the tone')),
@@ -302,12 +302,12 @@ export const STEPS = [
     what: 'The setup puts a tone at a Level of 0 dB between the two carriers, with the analyzer on Transponder output. The power bar, in the new Where the transponder’s power goes box under the spectrum, splits the tube’s output: the tone 37%, labelled Interference, and each carrier 31%. The new note under the Site comparison table reads 1.0 dB below saturation, and 1.6 dB of output taken from each carrier.',
     do: `Part 1: raise ${LEVEL} to +10 dB. Part 2: press Satellite input, in the Spectrum box. Either order works.`,
     // The quoted readings hold at any test point once the Level reads +10 dB.
-    ...fixed(['icDb'], 'Carrier change reads −10.8 dB, and the Receiver row reads Demod locked, FEC failing at both sites. The Other carrier row reads the same, with a margin of −4.2 dB. The tone has 10 times each carrier’s power, and near saturation the tube’s output barely grows, so the tone takes 94% of the output, as the power bar shows. At Satellite input your carrier tops out at about 0 dB, so the loss is inside the tube. A strong line between carriers, every carrier down, is the sign.',
+    ...fixed(['icDb'], 'The Receiver row reads Demod locked, FEC failing at both sites. The Other carrier row reads the same, with a margin of −4.2 dB. The tone has 10 times each carrier’s power, and near saturation the tube’s output barely grows, so the tone takes 94% of the output, as the power bar shows. At Satellite input your carrier tops out at about 0 dB, so the loss is inside the tube. A strong line between carriers, every carrier down, is the sign.',
       (v) => near(v.p.interferer.icDb, 10), typeGuard(['cw'])),
     done: (v) => near(v.p.interferer.icDb, 10) && v.view === 'input',
     setup: { p: I({ kind: 'cw', icDb: 0, offsetMHz: 0 }), view: 'output' },
     show: ['powerBox', 'tpNote'],
-    hide: ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:floor', 'site:es', 'site:margin', 'site:cim', 'site:ci'],
+    hide: ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:floor', 'site:es', 'site:margin', 'site:cim', 'site:ci', 'site:carrier'],
     introduces: ['power-robbing'],
     uses: ['shared-transponder', 'saturation', 'twta', 'interference-path'],
   },
