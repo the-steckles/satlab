@@ -46,7 +46,8 @@
   th { color:var(--muted); font-weight:400; text-align:right; padding:3px 4px; border-bottom:1px solid var(--line); }
   td { text-align:right; padding:3px 4px; border-bottom:1px solid #1c2730; font-variant-numeric:tabular-nums; white-space:nowrap; }
   th:first-child, td:first-child { text-align:left; color:var(--muted); }
-  #siteBox th, #siteBox td { white-space:normal; }
+  body:not([data-tab=learn]) #siteBox th, body:not([data-tab=learn]) #siteBox td { white-space:normal; } /* every row shows outside Learn, too wide for one line at 1280 */
+  #siteBox [data-row="site:other"] td { white-space:normal; } /* the last row, so in Learn its wrap moves no other row */
   .Locked { color:var(--accent); } .Marginal { color:var(--warn); } .Lost, .Demod { color:var(--bad); font-weight:600; } td.Demod { white-space:normal; } .Reacquiring { color:var(--warn); }
   #iq { height:280px; }
   .plotHead label { display:flex; align-items:center; gap:5px; margin:0; }

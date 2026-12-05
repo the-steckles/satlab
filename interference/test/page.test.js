@@ -8,6 +8,7 @@ import { drawTrace } from '../src/plots.js';
 import { marginText, num, sandboxText, sign, siteCell, SITE_ROWS } from '../src/readouts.js';
 import { TABS } from '../src/address.js';
 import { lessonParams } from '../src/lessons.js';
+import { fullSetup, shownRows, STEPS } from '../src/steps.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const html = read('../index.html'), main = read('../src/main.js');
@@ -250,16 +251,25 @@ test('the On opposite pol row reads no leak at Site B in experiment 15 with Down
 });
 // At 1280×900 the right column is 370 px wide, leaving 348 px inside the Site comparison box. A 12 px monospace glyph is at most 7.2 px wide, and each cell pads 8 px.
 // Cells that cannot wrap held the table at about 413 px, so the page scrolled sideways and clipped Site B ("Locke").
-test('at 1280×900 the Site comparison table fits the right column in every experiment and ticket', () => {
-  const desktop = html.slice(0, html.indexOf('@media (max-width')), wraps = /#siteBox th, #siteBox td \{ white-space:normal; \}/.test(desktop);
-  const inside = +html.match(/grid-template-columns:280px minmax\(0,1fr\) (\d+)px/)[1] - 22;
-  const width = (text) => Math.max(...(wraps ? text.split(' ') : [text]).map((w) => w.length)) * 7.2 + 8;
-  const states = [...Array(18).keys()].map((k) => lessonParams(k)).concat(CASES.map((c) => c.set));
-  for (const p of states) for (const t of [0, 1, 2, 3, 4, 5, 6, 7]) for (const masked of [false, true]) {
-    const r = evaluate(p, t), rows = SITE_ROWS.map((row) => [row.name, siteCell(row, r, 'A', t, masked), siteCell(row, r, 'B', t, masked)]);
-    const scroll = [0, 1, 2].reduce((sum, c) => sum + Math.max(...rows.map((row) => width(row[c]))), 0);
-    assert.ok(scroll <= inside, `${JSON.stringify(p)} at ${t} s: ${scroll} px > ${inside} px`);
-  }
+// Learn shows only a few rows, which fit on one line, so the wrap stays out of Learn and Learn rows keep their height.
+test('at 1280×900 the Site comparison table fits the right column in every experiment, ticket and Learn step', () => {
+  const desktop = html.slice(0, html.indexOf('@media (max-width')), inside = +html.match(/grid-template-columns:280px minmax\(0,1fr\) (\d+)px/)[1] - 22;
+  const toolWraps = /body:not\(\[data-tab=learn\]\) #siteBox th, body:not\(\[data-tab=learn\]\) #siteBox td \{ white-space:normal; \}/.test(desktop);
+  assert.doesNotMatch(desktop, /(^|\}\s*)#siteBox th, #siteBox td \{ white-space:normal; \}/, 'Learn rows stay one line');
+  // In Learn only the Other carrier cells may wrap: the Other carrier row is the last row, so its wrap moves no other row.
+  const otherWraps = /#siteBox \[data-row="site:other"\] td \{ white-space:normal; \}/.test(desktop);
+  assert.equal(SITE_ROWS.at(-1).key, 'other');
+  // td.Demod wraps on every tab.
+  const width = (text, wraps) => Math.max(...(wraps || text.startsWith('Demod') ? text.split(' ') : [text]).map((w) => w.length)) * 7.2 + 8;
+  const fits = (p, keys, wraps, masked, at) => { for (const t of [0, 1, 2, 3, 4, 5, 6, 7]) {
+    const r = evaluate(p, t), rows = SITE_ROWS.filter((row) => keys.includes(row.key)).map((row) => [row.name, siteCell(row, r, 'A', t, masked), siteCell(row, r, 'B', t, masked)]);
+    const scroll = [0, 1, 2].reduce((sum, c) => sum + Math.max(...rows.map((row) => width(row[c], wraps || (otherWraps && c > 0 && row[0] === 'Other carrier')))), 0);
+    assert.ok(scroll <= inside, `${at} at ${t} s: ${scroll} px > ${inside} px`);
+  } };
+  const all = SITE_ROWS.map((row) => row.key);
+  [...Array(18).keys()].forEach((k) => fits(lessonParams(k), all, toolWraps, false, `experiment ${k + 1}`));
+  CASES.forEach((c) => { fits(c.set, all, toolWraps, true, c.id); fits(c.set, all, toolWraps, false, c.id); });
+  STEPS.forEach((s, i) => fits(fullSetup(s.setup).p, [...shownRows(STEPS, i)].filter((x) => x.startsWith('site:')).map((x) => x.slice(5)), false, false, `Learn step ${i + 1}`));
 });
 test('Diagnose keeps the other carrier\'s margin hidden until answered', () => {
   assert.equal(siteCell(SITE_ROWS.find((x) => x.key === 'other'), evaluate(CASES[0].set), 'A', 0, true), 'Demod locked, FEC failing');
