@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { part } from '../../lib/learn.js';
-import { KIND_NAMES } from '../src/controls.js';
+import { throughputMbps } from '../../lib/modcods.js';
+import { CHOICES, KIND_NAMES, SLIDERS } from '../src/controls.js';
 import { DEFAULTS, evaluate, lockShare, MODCODS, spectrum, TP_HALF_MHZ, usableShare } from '../src/model.js';
-import { marginText } from '../src/readouts.js';
+import { marginText, SITE_ROWS } from '../src/readouts.js';
 import { ALWAYS, fixed, fullSetup, I, learnView, mergeState, NEVER_IN_LEARN, shownRows, STEPS } from '../src/steps.js';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -35,6 +36,16 @@ const SETUPS = [
   { p: { modcod: 'QPSK 3/4', ...I({ kind: 'cw', icDb: -9, offsetMHz: -8, narrowMHz: 3 }) } },
   { p: I({ kind: 'cw', icDb: -7, offsetMHz: -8 }) },
   { p: I({ kind: 'swept', icDb: 0, offsetMHz: 0, spanMHz: 32, sweepS: 8 }) },
+  { p: I({ kind: 'cw', icDb: -7, offsetMHz: -8 }) },
+  {},
+  { p: { mispointDb: 2, ...I({ source: 'asi', kind: 'partial', path: 'downlink', icDb: -14, offsetMHz: -8, bwMHz: 10 }) } },
+  { p: I({ source: 'xpol', kind: 'partial', icDb: -3, offsetMHz: -6, bwMHz: 8 }) },
+  { p: I({ kind: 'cw', icDb: 0, offsetMHz: 0 }), view: 'output' },
+  { p: { trimDb: -5, neighborTrimDb: -5 }, view: 'output' },
+  { p: I({ kind: 'cw', icDb: 10, offsetMHz: 0 }), view: 'output' },
+  {},
+  { p: I({ kind: 'cw', icDb: -7, offsetMHz: -8 }) },
+  { p: I({ kind: 'partial', icDb: 3, offsetMHz: -8, bwMHz: 6 }) },
 ];
 
 test('every setup is the base plus the step\'s own changes, at Yours, unpaused, at t = 0', () => {
@@ -91,7 +102,12 @@ test('fixed notes a moved control, a Do undone, and a Type the step did not choo
 const PASS = {
   sites: { view: 'B' }, adds: { p: I({ icDb: -15 }) }, cliff: { p: I({ icDb: -11 }) }, tone: { p: I({ icDb: -17 }) }, frequency: { p: I({ offsetMHz: 8 }) },
   rings: { p: I({ icDb: -9 }) }, cloud: { p: I({ kind: 'narrow' }) }, spread: { p: I({ kind: 'barrage' }) }, swept: { paused: true, t: 1 },
+  path: { p: I({ path: 'downlink' }), view: 'output' }, beacon: [{ p: { rainDb: 6 } }, { p: { rainDb: 0, mispointDb: 6 } }], neighbour: { p: { mispointDb: 0 } },
+  pol: { pol: 'x' }, robbing: { p: I({ icDb: 10 }) }, alc: { p: { alc: true } }, alcrob: { p: { alc: true } }, overdrive: { p: { iboDb: -3 } },
+  respond: { p: { carrierMHz: 0 } }, report: { view: 'input' },
 };
+// Steps whose What happened has more branches than PASS reaches: each change here adds that branch's What happened to the pinned text.
+const ALSO = { respond: [{ p: { modcod: 'QPSK 3/4' } }] };
 const PINNED = {
   sites: ['36 MHz', '−8 MHz', '+8 MHz', '100 kHz', '150 K', '16.7 dB', '22.0 dB', '20.0 dB', '22.8 dB', '10.2 dB', '6.5 dB'],
   adds: ['30 dB', '−8 MHz', '30.0 dB', '15.0 dB', '16.5 to 12.7 dB', '6.3 to 2.5 dB', '−15 dB'],
@@ -103,12 +119,23 @@ const PINNED = {
   cloud: ['3 MHz', '8.3 dB'],
   spread: ['−3.8 dB', '36 MHz', '5 MHz', 'a seventh', '6.8 to 15.5 dB', '2.8 dB', '3.0 dB', '3.8 dB'],
   swept: ['8 s', '81%', '72%'],
+  path: ['6.5 dB', '−3.7 dB'],
+  // 6 dB and 0 dB are the slider values the Do asks for.
+  beacon: ['6 dB', '0 dB', '6.0 dB', '1.2 dB', '−0.4 dB', '2.0 dB', '2.7 dB'],
+  neighbour: ['9.0 dB', '−2.1 dB', '−2.0 dB', '9.0 to 17.0 dB', '2 dB', '0 dB', '6 dB', '3.6 dB'],
+  pol: ['−6 MHz', '+8 MHz', '−5.1 dB', 'about 1', 'about 10 dB', 'about 0', 'about −14 dB', '+15.0 dB', '15 dB', '30 dB'],
+  robbing: ['31%', '37%', '1%', '+10 dB', '−10.8 dB', '−4.2 dB', '83%', '94%', 'about 0 dB'],
+  alc: ['−5.0 dB', '−3.7', '13.6', '4.7 dB', '−0.3', '14.5', '17.0', '±15 dB'],
+  alcrob: ['+10 dB', '−10.8 dB', '7.8 dB', '1.9 dB', '9.0 dB', '9.0 to 23.0 dB', '6.0 to 10.4 dB'],
+  overdrive: ['6 dB', '−3 dB', '1.9 dB', '−1.6 dB', '22.8 to 9.0 dB', '8.6 dB'],
+  respond: ['−3.8 dB', '6.1 dB', '15.0 Mbit/s', '2.4 dB', '7.5 Mbit/s'],
+  report: [],
 };
 const NAMES = ['C/(N+I)', 'N+I', 'Es/N0', 'C/IM', 'C/N', 'C/I', 'SatLab-1', 'DVB-S2', ...Object.keys(MODCODS)].sort((a, b) => b.length - a.length);
 const t1 = (x) => x.toFixed(1).replace('-', '−');
 test('every number a step states is pinned to the model', () => {
   for (const s of STEPS) {
-    let t = textOf(s, PASS[s.id]);
+    let t = [textOf(s, PASS[s.id]), ...(ALSO[s.id] ?? []).map((c) => part(s.after, moved(s, c)))].join(' ');
     for (const n of PINNED[s.id]) assert.ok(t.includes(n), `${s.id} says ${n}`);
     // Longest first, so a short pin cannot eat the middle of a longer one.
     for (const n of [...PINNED[s.id]].sort((a, b) => b.length - a.length)) t = t.split(n).join('');
@@ -235,4 +262,128 @@ test('the fixed What happened notes a moved control outside the step\'s own', ()
 });
 test('every step fits What\'s happening and Do in 700 characters', () => {
   for (const s of STEPS) { const n = part(s.what, arrive(s)).length + part(s.do, arrive(s)).length; assert.ok(n <= 700, `${s.id}: ${n} characters`); }
+});
+
+// Steps 10 to 19.
+test('the step after step 9 opens unpaused and does not pass', () => {
+  const next = STEPS[STEPS.indexOf(by('swept')) + 1], L = fullSetup(next.setup);
+  assert.equal(L.paused, false); assert.equal(L.t, 0); assert.equal(next.done(arrive(next), new Set()), false);
+});
+test('step 9 says when the Receiver row cannot leave Locked, and how to get the swept tone back', () => {
+  const s = by('swept'), stuck = 'never leaves Locked. Press Restart step';
+  for (const x of [{ p: I({ icDb: -30 }) }, { p: I({ icDb: -30 }), paused: true }, { p: I({ kind: 'cw', offsetMHz: 0 }) }]) assert.ok(part(s.do, moved(s, x)).includes(stuck), JSON.stringify(x));
+  for (const x of [{}, { paused: true, t: 0 }, { p: I({ icDb: -10 }) }]) assert.ok(!part(s.do, moved(s, x)).includes(stuck), JSON.stringify(x));
+  assert.ok(!part(s.do, moved(s, { p: I({ icDb: -30 }), paused: true })).includes('Site A read Locked at the moment you paused')); // the retry line would ask the impossible
+});
+test('no step\'s events depend on the time, so the frame loop never needs a seen-event pass', () => {
+  for (const s of STEPS.filter((x) => x.events)) for (const c of [{}, { p: { rainDb: 6 } }, { p: { mispointDb: 6 } }]) {
+    const at = (t) => s.events(learnView({ ...mergeState(fullSetup(s.setup), c), t }, arrive(s)));
+    assert.deepEqual(at(1.3), at(0), s.id);
+  }
+});
+test('step 10 passes on Downlink with Transponder output, in either order', () => {
+  const s = by('path'), go = (...c) => s.done(moved(s, c.reduce((a, x) => ({ ...a, ...x, p: { ...a.p, ...x.p } }), {})), new Set());
+  assert.equal(go({ view: 'output' }, { p: I({ path: 'downlink' }) }), true); assert.equal(go({ p: I({ path: 'downlink' }) }, { view: 'output' }), true);
+  assert.equal(go({ p: I({ path: 'downlink' }) }), false); assert.equal(go({ view: 'output' }), false);
+});
+test('step 11 passes on both parts in either order, and not on one part or both sliders up', () => {
+  const s = by('beacon'), run = (cs) => s.done(moved(s, cs.at(-1), seenAlong(s, cs)), seenAlong(s, cs));
+  assert.equal(run([{ p: { rainDb: 6 } }, { p: { rainDb: 0, mispointDb: 6 } }]), true); assert.equal(run([{ p: { mispointDb: 6 } }, { p: { rainDb: 6, mispointDb: 0 } }]), true);
+  for (const cs of [[{ p: { rainDb: 6 } }], [{ p: { mispointDb: 6 } }], [{ p: { rainDb: 6, mispointDb: 6 } }]]) assert.equal(run(cs), false, JSON.stringify(cs));
+  const both = 'Set one of the two sliders back to 0';
+  assert.ok(part(s.do, moved(s, { p: { rainDb: 6, mispointDb: 6 } })).includes(both)); assert.ok(!part(s.do, moved(s, { p: { rainDb: 6 } })).includes(both));
+});
+test('step 11\'s Do names the part still to do once one part is recorded', () => {
+  const s = by('beacon'), doAfter = (cs) => part(s.do, moved(s, cs.at(-1), seenAlong(s, cs)));
+  assert.match(doAfter([{ p: { rainDb: 6 } }]), /Rain fade is recorded\. Still to do: Rain fade at 0 dB with Antenna mispointing loss at 6 dB\.$/);
+  assert.match(doAfter([{ p: { mispointDb: 6 } }]), /Mispointing is recorded\. Still to do: Rain fade at 6 dB with Antenna mispointing loss at 0 dB\.$/);
+  assert.doesNotMatch(part(s.do, arrive(s)), /recorded|Set one/);
+  assert.match(doAfter([{ p: { rainDb: 6 } }, { p: { rainDb: 6, mispointDb: 6 } }]), /only one cause acts at a time\.$/); // both up beats the reminder
+});
+test('steps 12, 14 and 17 pass at their value and not one slider step short or past', () => {
+  const ok = (id, c) => by(id).done(moved(by(id), c), new Set());
+  for (const [m, pass] of [[0, true], [0.5, false]]) assert.equal(ok('neighbour', { p: { mispointDb: m } }), pass, m);
+  for (const [l, pass] of [[10, true], [9.5, false], [10.5, false]]) assert.equal(ok('robbing', { p: I({ icDb: l }) }), pass, l);
+  for (const [b, pass] of [[-3, true], [-2.5, false], [-3.5, false]]) assert.equal(ok('overdrive', { p: { iboDb: b } }), pass, b);
+  for (const id of ['pol', 'alc', 'alcrob']) assert.equal(ok(id, PASS[id]), true, id);
+  assert.equal(ok('pol', { pol: 'co' }), false); assert.equal(ok('report', { view: 'output' }), false); assert.equal(ok('report', PASS.report), true);
+});
+test('step 18 passes on a clear slot or a robust MODCOD, and on nothing else', () => {
+  const s = by('respond'), ok = (p) => s.done(moved(s, { p }), new Set());
+  for (const c of [-15, -11, -5, 0, 3, 13, 15]) assert.equal(ok({ carrierMHz: c }), true, c);
+  for (const c of [-10.5, -5.5, 3.5, 8, 12.5]) assert.equal(ok({ carrierMHz: c }), false, c);
+  for (const [m, pass] of [['QPSK 3/4', true], ['QPSK 1/2', true], ['8PSK 2/3', false]]) assert.equal(ok({ modcod: m }), pass, m);
+  for (const p of [{ carrierMHz: 0, trimDb: 1 }, { carrierMHz: 0, alc: true }, { carrierMHz: 0, iboDb: 5.5 }, { carrierMHz: 0, ...I({ icDb: -7.5 }) }, { trimDb: 10, alc: true }]) assert.equal(ok(p), false, JSON.stringify(p));
+});
+test('step 18 shows exactly Position in transponder, MODCOD and the rate note among the controls', () => {
+  const i = STEPS.indexOf(by('respond')), shown = shownRows(STEPS, i);
+  assert.deepEqual([...shown].filter((r) => r in SLIDERS || r in CHOICES || BOX[r] === 'carrierBox').sort(), ['carrierMHz', 'modcod', 'rateNote']);
+  for (const r of ['interfererBox', 'conditionsBox', 'txBox']) assert.ok(!shown.has(r), r); assert.ok(shownRows(STEPS, i + 1).has('icDb'));
+});
+test('step 18 reads the live view: moved, hardened, still failing, and on the other carrier', () => {
+  const after = (p) => part(by('respond').after, moved(by('respond'), { p }));
+  assert.match(after({ carrierMHz: 0 }), /^Your carrier now sits clear of the tone and reads Locked, with a margin of 6\.1 dB, at about 15\.0 Mbit\/s\..*report the interferer anyway\./);
+  assert.match(after({ carrierMHz: 0, modcod: 'QPSK 3/4' }), /margin of 12\.3 dB, at about 7\.5 Mbit\/s\./);
+  assert.match(after({ modcod: 'QPSK 3/4' }), /^With QPSK 3\/4, your carrier reads Locked on the same frequency, with the tone still on your carrier, a margin of 2\.4 dB, at about 7\.5 Mbit\/s instead of about 15\.0 Mbit\/s\./);
+  assert.match(after({ carrierMHz: -6, modcod: 'QPSK 1/2' }), /^With QPSK 1\/2, your carrier reads Locked, with the tone still on your carrier, a margin of/);
+  assert.match(after({ modcod: '8PSK 2/3' }), /^The Receiver row for Site A reads Demod locked, FEC failing, with a margin of −0\.2 dB\. The tone still lands on your carrier\./);
+  for (const c of [3.5, 8, 12.5]) assert.match(after({ carrierMHz: c }), /^Your carrier now overlaps the other carrier/, c);
+  assert.match(after({ carrierMHz: 3.5, modcod: 'QPSK 1/2' }), /^Your carrier now overlaps the other carrier, so the Other carrier row reads Demod locked, FEC failing\./);
+  const m = (c, mod = '16APSK 3/4') => marginText(siteA('respond', { p: { carrierMHz: c, modcod: mod } }).margin);
+  assert.deepEqual([m(-8), m(0), m(-8, 'QPSK 3/4'), m(0, 'QPSK 3/4'), m(-8, '8PSK 2/3')], ['−3.8 dB', '6.1 dB', '2.4 dB', '12.3 dB', '−0.2 dB']);
+  assert.deepEqual(['16APSK 3/4', 'QPSK 3/4'].map((x) => throughputMbps(x, DEFAULTS.rsMHz).toFixed(1)), ['15.0', '7.5']);
+});
+test('there are 19 steps in the spec order, and the last opens Diagnose', () => {
+  assert.deepEqual(STEPS.map((s) => s.id), ['sites', 'adds', 'cliff', 'tone', 'frequency', 'rings', 'cloud', 'spread', 'swept', 'path', 'beacon', 'neighbour', 'pol', 'robbing', 'alc', 'alcrob', 'overdrive', 'respond', 'report']);
+  assert.equal(STEPS.at(-1).tab, 'diagnose'); assert.ok(STEPS.every((s) => !s.see));
+  assert.match(part(by('report').after, moved(by('report'), PASS.report)), /illegal/);
+});
+test('ALC at the end of the range reads true', () => assert.equal(evaluate({ alc: true, ...I({ kind: 'cw', icDb: 20, offsetMHz: 0 }) }).tp.alcDb.toFixed(1), '-15.0'));
+test('steps 10, 12, 13, 14, 16 and 19 guard a Type the setup did not choose', () => {
+  for (const [id, back] of [['path', 'cw'], ['neighbour', 'partial'], ['pol', 'partial'], ['robbing', 'cw'], ['alcrob', 'cw'], ['report', 'partial']]) {
+    for (const k of Object.keys(KIND_NAMES).filter((x) => x !== back)) assert.equal(part(by(id).after, moved(by(id), { p: I({ kind: k }) })), `Type now reads ${KIND_NAMES[k]}. Set Type back to ${KIND_NAMES[back]} to see the readings this step quotes.`, `${id} ${k}`);
+  }
+});
+test('steps 10 to 19 quote the model', () => {
+  const d = siteA('path', PASS.path), dB = learnView(mergeState(fullSetup(by('path').setup), PASS.path)).B;
+  assert.deepEqual([marginText(dB.margin), marginText(d.margin), dB.state], ['6.5 dB', '−3.7 dB', 'Locked']);
+  const rain = siteA('beacon', { p: { rainDb: 6 } }), point = siteA('beacon', { p: { mispointDb: 6 } });
+  assert.deepEqual([t1(rain.carrierDeltaDb), t1(rain.beaconDeltaDb), t1(rain.floorDeltaDb), marginText(rain.margin), rain.state], ['−6.0', '−6.0', '1.2', '−0.4 dB', 'Demod locked, FEC failing']);
+  assert.deepEqual([t1(point.carrierDeltaDb), t1(point.beaconDeltaDb), t1(point.floorDeltaDb), marginText(point.margin), point.state], ['−6.0', '−6.0', '−2.0', '2.7 dB', 'Locked']);
+  const n2 = siteA('neighbour'), n0 = siteA('neighbour', PASS.neighbour);
+  assert.deepEqual([t1(n2.iDb), marginText(n2.margin), t1(n2.beaconDeltaDb), t1(n0.iDb), marginText(n0.margin), n0.state], ['9.0', '−2.1 dB', '−2.0', '17.0', '3.6 dB', 'Locked']);
+  assert.equal((17.0 - 9.0) - 2.0, 6); assert.equal(t1(n0.carrierDeltaDb - n2.carrierDeltaDb), '2.0');
+  const x = learnView(fullSetup(by('pol').setup)), trace = (pol, mhz) => { const s = spectrum(x.p, 'A', 0, 512, 26, 0, pol); return Math.round(+s.db[Math.round(((mhz - s.lowMHz) / (s.highMHz - s.lowMHz)) * 511)].toFixed(1)) + 0; };
+  assert.deepEqual([marginText(x.A.margin), marginText(x.B.margin), x.A.oppositePolDb, x.B.oppositePolDb], ['−5.1 dB', '−5.1 dB', 15, 15]);
+  assert.deepEqual([trace('co', -6), trace('x', -6), trace('co', 8), trace('x', 8)], [1, 10, 0, -14]);
+  const pct = (v) => `${Math.round(v * 100)}%`, r0 = evaluate(fullSetup(by('robbing').setup).p), r10 = learnView(mergeState(fullSetup(by('robbing').setup), PASS.robbing));
+  assert.deepEqual([pct(r0.shares.carrier), pct(r0.shares.neighbor), pct(r0.shares.interference), pct(r0.shares.noise)], ['31%', '31%', '37%', '1%']);
+  assert.deepEqual([t1(r10.A.carrierDeltaDb), t1(r10.B.carrierDeltaDb), marginText(r10.A.margin), marginText(r10.A.neighborMargin), pct(r10.r.inputShare), pct(r10.r.shares.interference), r10.A.iDb], ['−10.8', '−10.8', '−4.2 dB', '−4.2 dB', '83%', '94%', Infinity]);
+  const top = spectrum(r10.p, 'input', 0); assert.equal(Math.round(+top.db[Math.round(((-8 - top.lowMHz) / (top.highMHz - top.lowMHz)) * 511)].toFixed(1)) + 0, 0);
+  const off = learnView(fullSetup(by('alc').setup)), on = learnView(mergeState(fullSetup(by('alc').setup), PASS.alc));
+  assert.deepEqual([t1(off.A.carrierDeltaDb), t1(off.A.esn0), t1(off.A.cnUp), t1(on.r.tp.alcDb), t1(on.A.carrierDeltaDb), t1(on.A.esn0), t1(on.A.cnUp)], ['−3.7', '13.6', '17.0', '4.7', '−0.3', '14.5', '17.0']);
+  const roff = learnView(fullSetup(by('alcrob').setup)), ron = learnView(mergeState(fullSetup(by('alcrob').setup), PASS.alcrob));
+  assert.deepEqual([t1(roff.A.carrierDeltaDb), t1(roff.A.cim), t1(roff.A.esn0), t1(ron.r.tp.alcDb), t1(-ron.r.outputDb), t1(ron.A.carrierDeltaDb), t1(ron.A.cim), t1(ron.A.esn0), ron.A.state], ['−10.8', '9.0', '6.0', '−7.8', '1.9', '−9.0', '23.0', '10.4', 'Marginal']);
+  const base = learnView(fullSetup()), od = learnView(mergeState(fullSetup(), PASS.overdrive));
+  assert.deepEqual([base.p.iboDb, t1(base.A.cim), t1(od.A.carrierDeltaDb), marginText(od.A.margin), marginText(od.B.margin), marginText(od.A.neighborMargin), t1(od.A.cim), t1(od.A.floorDeltaDb)], [6, '22.8', '1.9', '−1.6 dB', '−1.6 dB', '−1.6 dB', '9.0', '8.6']);
+  assert.equal(marginText(siteA('overdrive', { p: { iboDb: 0 } }).margin), '−0.0 dB'); // shown signed, never quoted
+  assert.equal(marginText(siteA('respond').margin), '−3.8 dB');
+  assert.equal(t1(siteA('report').esn0), '−2.6'); assert.equal(siteA('report').state, 'Demod locked, FEC failing');
+});
+test('steps 10 to 19 show the rows and carry the tags from the plan table', () => {
+  const TABLE = [
+    ['path', ['iPath', 'view:input', 'view:output'], ['interference-path'], ['satellite-relay', 'transponder', 'interference']],
+    ['beacon', ['conditionsBox', 'rainDb', 'mispointDb', 'site:beacon', 'site:carrier'], [], ['rain-fade', 'pointing-loss', 'beacon', 'noise-floor', 'tsys']],
+    ['neighbour', [], ['adjacent-satellite-interference'], ['beamwidth', 'main-lobe', 'pointing-loss', 'peaking', 'beacon', 'geostationary-orbit']],
+    ['pol', ['pol', 'site:opp'], ['polarization', 'cross-polarization'], ['interference-path']],
+    ['robbing', ['powerBox', 'tpNote'], ['power-robbing'], ['shared-transponder', 'saturation', 'twta', 'interference-path']],
+    ['alc', ['txBox', 'trimDb', 'alc'], ['alc'], ['twta', 'rain-fade', 'shared-transponder']],
+    ['alcrob', [], [], ['power-robbing', 'alc', 'intermodulation', 'saturation']],
+    ['overdrive', ['carrierBox', 'iboDb'], [], ['backoff', 'saturation', 'spectral-regrowth', 'intermodulation']],
+    ['respond', ['carrierMHz', 'modcod', 'rateNote'], [], ['modcod', 'throughput', 'link-margin', 'c-i', 'power-robbing'],
+      ['icDb', 'offsetMHz', 'iKind', 'iPath', 'rainDb', 'mispointDb', 'trimDb', 'alc', 'iboDb', 'cwNote', 'narrowMHz', 'wideMHz', 'interfererBox', 'conditionsBox', 'txBox']],
+    ['report', [], ['geolocation'], ['interference-path', 'spectrum', 'waterfall']],
+  ];
+  assert.deepEqual(STEPS.slice(9).map((s) => s.id), TABLE.map((r) => r[0]));
+  for (const [id, show, introduces, uses, hide = undefined] of TABLE) assert.deepEqual([by(id).show, by(id).introduces, by(id).uses, by(id).hide], [show, introduces, uses, hide], id);
 });

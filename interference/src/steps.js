@@ -2,6 +2,7 @@
 import { CHOICES, KIND_NAMES, SLIDERS, val } from './controls.js';
 import { DEFAULTS, evaluate, liveState, lockShare, usableShare } from './model.js';
 import { marginText, num } from './readouts.js';
+import { throughputMbps } from '../../lib/modcods.js';
 
 // Today's defaults, with the interference off until a step turns the interference on.
 export const LEARN_BASE = structuredClone(DEFAULTS);
@@ -60,12 +61,23 @@ function cliffAfter(v) {
   return `The Receiver row for Site A now reads ${v.A.state}, with a margin of ${marginText(v.A.margin)}. Only 4 dB more interference took the margin from 2.5 dB to below zero, and Marginal held only from −12.5 to −11.5 dB. Error correction works almost perfectly until the margin is gone, then fails abruptly. So trend Es/N0: a falling Es/N0 warns before service drops. From +2 dB the Receiver row reads Lost, the C-band site’s word for a receiver that no longer finds the carrier.`;
 }
 
-// Where the tone lands: on your carrier, on the other carrier (within 2.5 MHz, where a tone still lands in part), or on neither.
+// Step 9 cannot pass when nothing ever takes Site A out of Locked, such as a low Level or a tone moved off your carrier.
+const STUCK = 'At these settings the Receiver row for Site A never leaves Locked. Press Restart step to bring back the setup’s swept tone.';
+const neverLeavesLocked = (p) => Array.from({ length: 96 }, (_, k) => evaluate(p, (k / 96) * p.interferer.sweepS)).every((r) => r.sites.A.state === 'Locked');
+function sweptDo(v) {
+  const extra = neverLeavesLocked(v.p) ? STUCK : v.paused && v.liveA === 'Locked' ? RETRY : '';
+  return `Watch the Receiver row for Site A, at the top of the Site comparison box. Press Pause, above the spectrum, while that Receiver row reads anything other than Locked.${extra && ` ${extra}`}`;
+}
+
+// The tone sits within 2.5 MHz of the other carrier, where a tone still lands in part. Step 5's check and text share it.
+const onOther = (v) => Math.abs(v.p.interferer.offsetMHz - v.p.neighborMHz) <= 2.5;
+
+// Where the tone lands: on your carrier, on the other carrier, or on neither.
 // A strong tone also robs power from every carrier, wherever the tone lands.
 function frequencyAfter(v) {
-  const A = v.A, onYours = Number.isFinite(A.iDb), onOther = Math.abs(v.p.interferer.offsetMHz - v.p.neighborMHz) <= 2.5;
+  const A = v.A, onYours = Number.isFinite(A.iDb);
   if (onYours) return `The C/I row reads ${num(A.iDb)}, so the tone still lands on your carrier. Drag Center onto the other carrier, at +8 MHz.`;
-  if (onOther) {
+  if (onOther(v)) {
     if (A.neighborMargin >= 0) return `The tone lands on the other carrier, but the Other carrier row still reads ${A.neighborState}, ${marginText(A.neighborMargin)}. Raise the Level to see the other carrier fail.`;
     const reads = `Your carrier reads ${A.state}, ${marginText(A.margin)}, and the Other carrier row reads ${A.neighborState}, ${marginText(A.neighborMargin)}.`;
     // 6.1 dB is your margin with the setup's tone on the other carrier. Below that reading, the tone is also robbing power.
@@ -75,6 +87,31 @@ function frequencyAfter(v) {
   if (A.margin < 0 && A.neighborMargin < 0) return 'Every carrier fell, though no interference lands on either carrier, and the C/I row shows a dash. A tone this strong takes the satellite’s power from every carrier, which step 14 explains. Lower the Level to see the tone hit one carrier only.';
   return 'No interference lands on either carrier now, so the C/I row shows a dash. Drag Center onto the other carrier, at +8 MHz.';
 }
+
+// Step 11 records each cause alone, so the two causes can be compared one at a time.
+function beaconDo(v) {
+  const base = 'Part 1: set Rain fade, in the Site A conditions box, to 6 dB, with Antenna mispointing loss at 0 dB. Part 2: set Rain fade to 0 dB and Antenna mispointing loss to 6 dB. Either order works.';
+  if (v.p.rainDb > 0 && v.p.mispointDb > 0) return `${base} Set one of the two sliders back to 0, so only one cause acts at a time.`;
+  if (v.seen.has('rain') && !v.seen.has('point')) return `${base} Rain fade is recorded. Still to do: Rain fade at 0 dB with Antenna mispointing loss at 6 dB.`;
+  if (v.seen.has('point') && !v.seen.has('rain')) return `${base} Mispointing is recorded. Still to do: Rain fade at 6 dB with Antenna mispointing loss at 0 dB.`;
+  return base;
+}
+
+// Step 18 reads the live view: on the other carrier, still not Locked, moved clear, or hardened. Only Position and MODCOD show here.
+function respondAfter(v) {
+  const A = v.A, rate = (m) => `about ${throughputMbps(m, v.p.rsMHz).toFixed(1)} Mbit/s`, hit = Number.isFinite(A.iDb);
+  if (A.neighborState !== 'Locked') return `Your carrier now overlaps the other carrier, so the Other carrier row reads ${A.neighborState}. A move must go to a clear slot, never onto another station’s carrier. Move Position in transponder off the other carrier.`;
+  if (A.state !== 'Locked') {
+    const m = Math.abs(A.margin) >= 0.05 ? `, with a margin of ${marginText(A.margin)}` : '';
+    return `The Receiver row for Site A reads ${A.state}${m}.${hit ? ' The tone still lands on your carrier.' : ''} Move Position in transponder clear of the tone, or choose a more robust MODCOD.`;
+  }
+  if (!hit) return `Your carrier now sits clear of the tone and reads Locked, with a margin of ${marginText(A.margin)}, at ${rate(v.p.modcod)}. A move needs a clear slot and the satellite operator’s agreement, and leaves the interferer for the next user, so report the interferer anyway. Rates are approximate, before framing overhead.`;
+  const same = v.start && v.p.carrierMHz === v.start.p.carrierMHz ? ' on the same frequency' : '';
+  return `With ${v.p.modcod}, your carrier reads Locked${same}, with the tone still on your carrier, a margin of ${marginText(A.margin)}, at ${rate(v.p.modcod)} instead of ${rate(DEFAULTS.modcod)}. A more robust MODCOD keeps the link but carries less data. Rates are approximate, before framing overhead. Report the interferer too.`;
+}
+
+// Step 18 passes only with the interference and the power controls as the setup left them, so more power is never the fix.
+const SAME = ['interferer', 'trimDb', 'neighborTrimDb', 'alc', 'iboDb', 'rainDb', 'mispointDb'];
 
 export const STEPS = [
   {
@@ -131,7 +168,7 @@ export const STEPS = [
     what: 'The setup puts a stronger tone back on your carrier. The Margin row, in the Site comparison box, reads −3.8 dB, and the Receiver row reads Demod locked, FEC failing at both sites. The new Other carrier row shows the other station’s carrier at each site: the receiver state, then the margin. The Other carrier row reads Locked, 6.1 dB.',
     do: 'Drag Center, in the Simulated interference box, onto the other carrier, at +8 MHz.',
     after: frequencyAfter,
-    done: (v) => Math.abs(v.p.interferer.offsetMHz - 8) <= 2.5 && !Number.isFinite(v.A.iDb) && v.A.neighborMargin < 0,
+    done: (v) => onOther(v) && !Number.isFinite(v.A.iDb) && v.A.neighborMargin < 0,
     setup: { p: I({ kind: 'cw', icDb: -7, offsetMHz: -8 }) },
     show: ['site:other'],
     introduces: [],
@@ -177,7 +214,7 @@ export const STEPS = [
     id: 'swept',
     title: 'Swept interference',
     what: 'The setup turns on a swept tone as strong as your carrier. A swept tone moves across the transponder and back every 8 s, so the swept tone crosses each carrier twice per sweep. After a hit that loses the carrier, a receiver needs time to find the carrier again, so service stays down after the tone has passed. Meanwhile the Receiver row reads Reacquiring.',
-    do: (v) => `Watch the Receiver row for Site A, at the top of the Site comparison box. Press Pause, above the spectrum, while that Receiver row reads anything other than Locked.${v.paused && v.liveA === 'Locked' ? ` ${RETRY}` : ''}`,
+    do: sweptDo,
     // The shares do not depend on the pause, so the What happened holds whenever no control has moved.
     ...fixed([], 'The link is above threshold 81% of each sweep, but the time to find the carrier again after each hit leaves the link usable only about 72% of the time. On the waterfall the sweep is a diagonal track. Errors that repeat on a fixed period are a clue that a view over time, like the waterfall, catches and a single trace can miss.',
       () => true, typeGuard(['swept'])),
@@ -186,5 +223,135 @@ export const STEPS = [
     show: [],
     introduces: ['swept-interference', 'reacquisition'],
     uses: ['waterfall', 'lock-state'],
+  },
+  {
+    id: 'path',
+    title: 'Uplink or downlink?',
+    what: 'The setup puts the tone from step 5 back on your carrier, and the Receiver row, in the Site comparison box, reads Demod locked, FEC failing at both sites. Two new test points sit beside the site buttons in the Spectrum box. Satellite input shows what arrives at the satellite. Transponder output shows what the tube sends down. The new Enters on list, in the Simulated interference box, picks where the interference joins the link: on the uplink, before the satellite, or on the downlink, at Site A only.',
+    do: 'Part 1: set Enters on, in the Simulated interference box, to Downlink (Site A only). Part 2: press Transponder output, in the Spectrum box. Either order works.',
+    // The quoted readings hold at any test point once the tone is on the downlink.
+    ...fixed(['iPath'], 'Site B now reads Locked, with a margin of 6.5 dB, while Site A still fails, with a margin of −3.7 dB. At Transponder output the tone is gone, because a downlink signal never passes through the satellite. A signal seen at every site entered on the uplink. A signal seen at one site only is local to that site.',
+      (v) => v.p.interferer.path === 'downlink', typeGuard(['cw'])),
+    done: (v) => v.p.interferer.path === 'downlink' && v.view === 'output',
+    setup: { p: I({ kind: 'cw', icDb: -7, offsetMHz: -8 }) },
+    show: ['iPath', 'view:input', 'view:output'],
+    introduces: ['interference-path'],
+    uses: ['satellite-relay', 'transponder', 'interference'],
+  },
+  {
+    id: 'beacon',
+    title: 'Rain or mispointing?',
+    what: 'The setup clears the interference. The new Site A conditions box holds two causes that lower the carrier at Site A only: rain on the path, and a dish pointed slightly off the satellite. Two new rows in the Site comparison box help tell the causes apart. Carrier change compares your carrier with the clear link, and Beacon level does the same for the beacon. The beacon comes from the satellite on a path of the beacon’s own, outside the transponder, so interference leaves the beacon alone, as in Peaker.',
+    do: beaconDo,
+    ...fixed(['rainDb', 'mispointDb'], 'Both causes cut Carrier change and Beacon level by 6.0 dB at Site A only. Rain raised the Noise floor beside carrier row 1.2 dB, because wet air radiates noise, and left Site A failing, with a margin of −0.4 dB. Mispointing lowered the Noise floor beside carrier row 2.0 dB and kept Site A Locked, with a margin of 2.7 dB. The drop is the same, so the Noise floor beside carrier row tells rain from mispointing.',
+      (v) => v.seen.has('rain') && v.seen.has('point')),
+    events: (v) => [near(v.p.rainDb, 6) && near(v.p.mispointDb, 0) && 'rain', near(v.p.rainDb, 0) && near(v.p.mispointDb, 6) && 'point'].filter(Boolean),
+    done: (v, seen) => seen.has('rain') && seen.has('point'),
+    setup: {},
+    show: ['conditionsBox', 'rainDb', 'mispointDb', 'site:beacon', 'site:carrier'],
+    introduces: [],
+    uses: ['rain-fade', 'pointing-loss', 'beacon', 'noise-floor', 'tsys'],
+  },
+  {
+    id: 'neighbour',
+    title: 'A neighbouring satellite',
+    what: 'The setup turns on a block at Site A only. Type reads Partial-band, a block of set width, and Enters on reads Downlink. In the Site comparison box, the C/I row reads 9.0 dB, the Margin row for Site A reads −2.1 dB, and Beacon level reads −2.0 dB. Antenna mispointing loss, in the Site A conditions box, reads 2 dB. A local emitter would leave the beacon alone. A small or mispointed dish also receives the next satellite along the orbit.',
+    do: 'Lower Antenna mispointing loss, in the Site A conditions box, to 0 dB.',
+    ...fixed(['mispointDb'], 'The C/I row rose from 9.0 to 17.0 dB. Your carrier came back 2 dB, and the neighbouring satellite’s signal fell 6 dB, because the dish turned away from the side of the beam that faced the neighbour. Site A reads Locked, with a margin of 3.6 dB. With a block at one site and the beacon down, repeak the dish first, then see whether the block falls.',
+      (v) => near(v.p.mispointDb, 0), typeGuard(['partial'])),
+    setup: { p: { mispointDb: 2, ...I({ source: 'asi', kind: 'partial', path: 'downlink', icDb: -14, offsetMHz: -8, bwMHz: 10 }) } },
+    show: [],
+    introduces: ['adjacent-satellite-interference'],
+    uses: ['beamwidth', 'main-lobe', 'pointing-loss', 'peaking', 'beacon', 'geostationary-orbit'],
+  },
+  {
+    id: 'pol',
+    title: 'The other polarization',
+    what: 'A satellite reuses each frequency on two polarizations, and a feed is aligned to receive one. The setup turns on a block at −6 MHz on the satellite, so the Margin row, in the Site comparison box, reads −5.1 dB at both sites. That says where the block is, but not where the block came from. The new Polarization list, above the spectrum, switches the analyzer to the opposite polarization. The new On opposite pol row, in the Site comparison box, reads a signal found there.',
+    do: 'Set Polarization, above the spectrum, to Opposite.',
+    // The quoted readings come from both polarizations, so they hold whichever one shows.
+    ...fixed([], 'On Opposite, the block at −6 MHz stands at about 10 dB instead of about 1 dB, and the other carrier’s flat top, at +8 MHz, falls from about 0 dB to about −14 dB. The On opposite pol row, in the Site comparison box, reads +15.0 dB at both sites. The block is a carrier on the other polarization, leaking into your polarization through only 15 dB of isolation, often from a badly aligned uplink feed. A well-aligned feed gives 30 dB or more. Give the satellite operator both readings.',
+      () => true, typeGuard(['partial'])),
+    done: (v) => v.pol === 'x',
+    setup: { p: I({ source: 'xpol', kind: 'partial', icDb: -3, offsetMHz: -6, bwMHz: 8 }) },
+    show: ['pol', 'site:opp'],
+    introduces: ['polarization', 'cross-polarization'],
+    uses: ['interference-path'],
+  },
+  {
+    id: 'robbing',
+    title: 'Power robbing',
+    what: 'The setup puts a tone as strong as your carrier between the two carriers. The power bar, in the new Where the transponder’s power goes box, splits the tube’s output: each carrier 31%, the tone 37%, uplink noise 1%.',
+    do: `Raise ${LEVEL} to +10 dB, watch the power bar, then compare Satellite input with Transponder output.`,
+    ...fixed(['icDb'], 'Carrier change, in the Site comparison box, reads −10.8 dB, and the Margin and Other carrier rows read −4.2 dB, though the C/I row shows a dash. Near saturation the tube’s output barely grows, so the tone takes 83% of the input and 94% of the output. At Satellite input your carrier still tops out at about 0 dB. A strong line between carriers, with every carrier down, is the sign.',
+      (v) => near(v.p.interferer.icDb, 10), typeGuard(['cw'])),
+    setup: { p: I({ kind: 'cw', icDb: 0, offsetMHz: 0 }), view: 'output' },
+    show: ['powerBox', 'tpNote'],
+    introduces: ['power-robbing'],
+    uses: ['shared-transponder', 'saturation', 'twta', 'interference-path'],
+  },
+  {
+    id: 'alc',
+    title: 'ALC holds the drive',
+    what: 'The setup fades both uplinks, as rain at both transmit sites might, so the new Carrier power slider, in the Transmit site box, reads −5.0 dB, and so does the other carrier’s power. The interference is off. In the Site comparison box, the Carrier change row reads −3.7 dB, and Es/N0 reads 13.6 dB.',
+    do: 'Turn on Transponder ALC, in the Transmit site box.',
+    ...fixed(['alc'], 'ALC, automatic level control, measured the weak input and added 4.7 dB of gain ahead of the tube, so Carrier change reads −0.3 dB and Es/N0 reads 14.5 dB. The C/N uplink row stays at 17.0 dB, because uplink noise picked up on the faded uplink rises with the carrier. ALC’s range is ±15 dB.',
+      (v) => v.p.alc),
+    setup: { p: { trimDb: -5, neighborTrimDb: -5 }, view: 'output' },
+    show: ['txBox', 'trimDb', 'alc'],
+    introduces: ['alc'],
+    uses: ['twta', 'rain-fade', 'shared-transponder'],
+  },
+  {
+    id: 'alcrob',
+    title: 'ALC cannot tell a fade from a strong signal',
+    what: 'The setup brings back the robbing tone from step 14, at +10 dB, with ALC off. In the Site comparison box, the Carrier change row reads −10.8 dB, C/IM reads 9.0 dB, and your carrier fails.',
+    do: 'Turn on Transponder ALC, in the Transmit site box.',
+    ...fixed(['alc'], 'ALC turned everything down 7.8 dB to hold the drive, so the note under the Site comparison table reads 1.9 dB below saturation again. But the Carrier change row still reads −9.0 dB, because ALC holds the tone’s power along with the carriers. Pulling the tube back from saturation raised C/IM from 9.0 to 23.0 dB, so Es/N0 rose from 6.0 to 10.4 dB, and Site A reads Marginal. Fixed gain or ALC, a strong signal takes power from the other carriers.',
+      (v) => v.p.alc, typeGuard(['cw'])),
+    setup: { p: I({ kind: 'cw', icDb: 10, offsetMHz: 0 }), view: 'output' },
+    show: [],
+    introduces: [],
+    uses: ['power-robbing', 'alc', 'intermodulation', 'saturation'],
+  },
+  {
+    id: 'overdrive',
+    title: 'Overdrive: no new signal',
+    what: 'The setup clears the interference. The new Tube input backoff slider, in the Your carrier box, is set by the transponder’s gain and reads 6 dB, as backoff did in Link Budget.',
+    do: 'Lower Tube input backoff, in the Your carrier box, to −3 dB, past saturation.',
+    ...fixed(['iboDb'], 'The Carrier change row, in the Site comparison box, rose 1.9 dB, yet the Margin row and the Other carrier row read −1.6 dB at both sites. C/IM fell from 22.8 to 9.0 dB, and shoulders of spectral regrowth beside each carrier lifted the Noise floor beside carrier row 8.6 dB. No new signal appeared, which is what separates overdrive from power robbing. The fix is the satellite operator restoring the backoff.',
+      (v) => near(v.p.iboDb, -3)),
+    setup: {},
+    show: ['carrierBox', 'iboDb'],
+    introduces: [],
+    uses: ['backoff', 'saturation', 'spectral-regrowth', 'intermodulation'],
+  },
+  {
+    id: 'respond',
+    title: 'Respond: move or harden',
+    what: 'The setup puts the tone from step 5 back on your carrier, and the Margin row, in the Site comparison box, reads −3.8 dB. There are two ways out, both in the Your carrier box: move your carrier to a clear part of the transponder with Position in transponder, or harden your carrier with a more robust MODCOD. More power is not offered, because more power takes power from the other carriers, as step 14 showed.',
+    do: 'Get the Receiver row for Site A, in the Site comparison box, back to Locked without hurting the other carrier.',
+    after: respondAfter,
+    done: (v) => v.A.state === 'Locked' && v.A.neighborState === 'Locked' && SAME.every((k) => JSON.stringify(v.p[k]) === JSON.stringify(v.start.p[k])),
+    setup: { p: I({ kind: 'cw', icDb: -7, offsetMHz: -8 }) },
+    show: ['carrierMHz', 'modcod', 'rateNote'],
+    hide: ['icDb', 'offsetMHz', 'iKind', 'iPath', 'rainDb', 'mispointDb', 'trimDb', 'alc', 'iboDb', 'cwNote', 'narrowMHz', 'wideMHz', 'interfererBox', 'conditionsBox', 'txBox'],
+    introduces: [],
+    uses: ['modcod', 'throughput', 'link-margin', 'c-i', 'power-robbing'],
+  },
+  {
+    id: 'report',
+    title: 'Report it',
+    what: 'The setup turns on a block on your carrier, and the Receiver row, in the Site comparison box, reads Demod locked, FEC failing at both sites. A signal that hurts every site is on the satellite, as step 10 showed. Before reporting the block, confirm where the block enters.',
+    do: 'Press Satellite input, in the Spectrum box.',
+    // The quoted facts do not depend on the test point once the learner has seen the input.
+    ...fixed([], 'The block arrives at the satellite, so the source is an uplink inside the satellite’s receive beam, which no ground station can find alone. Save a capture with the time, frequency, bandwidth, level and sites hit, and give the capture to the satellite operator, who can geolocate the uplink by comparing the uplink’s signal on two satellites. Most interference is accidental, from faulty equipment or a misaligned feed. Intentional interference is illegal, and regulators pursue the source.',
+      () => true, typeGuard(['partial'])),
+    done: (v) => v.view === 'input',
+    setup: { p: I({ kind: 'partial', icDb: 3, offsetMHz: -8, bwMHz: 6 }) },
+    show: [],
+    introduces: ['geolocation'],
+    uses: ['interference-path', 'spectrum', 'waterfall'],
+    tab: 'diagnose',
   },
 ];

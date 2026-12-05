@@ -5,6 +5,7 @@ import { startFromSearch, TABS } from '../src/address.js';
 
 const cases = [['', 'learn', 0], ['?lesson=sites', 'learn', 0], ['?lesson=99', 'learn', 0], ['?lesson=nope', 'learn', 0], ['?tab=learn', 'learn', 0],
   ['?tab=experiments', 'experiments', 0], ['?tab=experiments&lesson=11', 'experiments', 10], ['?tab=experiments&lesson=19', 'experiments', 0],
+  ['?lesson=11', 'learn', 10], ['?lesson=report', 'learn', 18], ['?lesson=19', 'learn', 18], ['?tab=learn&lesson=19', 'learn', 18],
   ['?tab=diagnose', 'diagnose', 0], ['?tab=sandbox', 'sandbox', 0], ['?tab=bogus&lesson=1', 'learn', 0]];
 test('every address opens the tab and step the plan names', () => {
   assert.deepEqual(TABS, ['learn', 'experiments', 'diagnose', 'sandbox']);
