@@ -294,7 +294,7 @@ export const STEPS = [
     done: (v) => v.pol === 'x',
     setup: { p: I({ source: 'xpol', kind: 'partial', icDb: -3, offsetMHz: -6, bwMHz: 8 }) },
     show: ['pol', 'site:opp'],
-    hide: ['site:es', 'site:beacon', 'site:cnUp', 'site:cnDown', 'site:cim', 'site:inCarrier'],
+    hide: ['site:es', 'site:beacon', 'site:cnUp', 'site:cnDown', 'site:cim', 'site:inCarrier', 'site:carrier'],
     introduces: ['polarization', 'cross-polarization'],
     uses: ['interference-path'],
   },

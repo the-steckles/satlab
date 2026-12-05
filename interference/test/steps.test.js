@@ -47,7 +47,8 @@ const HIDE = {
   rings: ['site:cnUp', 'site:cnDown', 'site:cim'],
   cloud: ['site:cnUp', 'site:cnDown', 'site:cim'],
   frequency: ['site:cnUp', 'site:cnDown', 'site:cim'],
-  pol: ['site:es', 'site:beacon', 'site:cnUp', 'site:cnDown', 'site:cim', 'site:inCarrier'],
+  // Step 13 also hides Carrier change, which its text never names, so the Noise floor beside carrier row stays within 785 px (measured 788 px before).
+  pol: ['site:es', 'site:beacon', 'site:cnUp', 'site:cnDown', 'site:cim', 'site:inCarrier', 'site:carrier'],
   tone: ['site:receiver', 'site:es', 'site:margin', 'site:cnUp', 'site:cnDown', 'site:cim'],
   spread: ['site:cnUp', 'site:cnDown', 'site:cim', 'site:es'],
   beacon: ['site:cnUp', 'site:cnDown', 'site:cim', 'site:ci', 'site:es', 'site:margin', 'interfererBox', 'site:inCarrier'],
