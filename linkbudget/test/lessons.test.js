@@ -67,8 +67,8 @@ test('each Try ends in one question that the Calculator answers, frozen at the s
   assert.match(rendered(4), q5); assert.match(rendered(4, { sfdDbWm2: -91 }), q5); assert.match(rendered(4, { otherCarriers: 5, txPowerW: 400 }), q5);
   assert.equal(budget(setup(4, { sfdDbWm2: -91 })).iboDb.toFixed(1), '3.8');
   // Experiment 4: the C/N0 rows come closest at 2.5 dB/K of Satellite G/T, 88.8 against 88.7 dB-Hz.
-  const q4 = /Try this yourself: Uplink C\/N0 reads 89\.3 dB-Hz, 0\.6 dB above Downlink C\/N0’s 88\.7 dB-Hz\. Lower the Satellite box’s Receive G\/T until the two C\/N0 rows come closest\. What will Satellite G\/T read\?$/;
-  assert.match(rendered(3), q4); assert.match(rendered(3, { satGtDb: 2.5 }), q4);
+  const q4 = /Try this yourself: Uplink C\/N0 reads 89\.3 dB-Hz, 0\.6 dB above Downlink C\/N0’s 88\.7 dB-Hz\. Lower Satellite G\/T in the Satellite box until the two C\/N0 rows come closest\. What will Satellite G\/T read\?$/;
+  assert.match(rendered(3), q4); assert.match(rendered(3, { satGtDb: 2.5 }), q4); assert.doesNotMatch(rendered(3), /Receive G\/T slider|Satellite box’s Receive G\/T/);
   const gap = (g) => { const x = budget(setup(3, { satGtDb: g })); return Math.abs(+x.cn0UpDbHz.toFixed(1) - +x.cn0DownDbHz.toFixed(1)); };
   assert.equal([...Array(31)].map((_, i) => -5 + i / 2).reduce((a, g) => (gap(g) < gap(a) ? g : a)), 2.5);
   // Experiment 9: 3 dB of uplink rain takes Margin from 2.5 dB to 0.1 dB and leaves Receive G/T at 17.8 dB/K.

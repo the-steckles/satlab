@@ -74,21 +74,21 @@ const PINNED = {
   arrive: ['20 W', '13.0 dBW', '10 W', '10.0 dBW', '3 dB', '0 dBW', '1 W', '30 dBm'],
   eirp: ['3.8 m', '7.6 m', '53.0 dBi', '58.7 dBi', '5.7 dB', '6 dB', '13.0 − 1.0 + 53.0 = 65.0 dBW', '1.0 dB'],
   path: ['35°', '10°', '38,181 km', '40,586 km', '2,400 km', '207.2 dB', '207.7 dB', '0.2 dB', '0.7 dB'],
-  transponder: ['−88.0 dBW/m²', '50.0 dBW', '40 W', '1 W', '9.8 dB', '6.8 dB', '3.0 dB', '4.6 dB', '2.4 dB', '45.4 dBW', '47.6 dBW', '2.2 dB'],
+  transponder: ['−88.0 dBW/m²', '−97.8 dBW/m²', '50.0 dBW', '40 W', '9.8 dB', '6.8 dB', '3.0 dB', '4.6 dB', '2.4 dB', '45.4 dBW', '47.6 dBW', '2.2 dB'],
   downlink: ['1.2 m', '0.6 m', '42.2 dBi', '206.0 dB', '−118.7 dBW', '−124.7 dBW', '6.0 dB', '−125 dBW', '−95 dBm', '14.25 GHz', '12.5 GHz', '1.2 dB'],
   noise: ['110 K', '220 K', '5 MHz', '5 Msym/s', '−141.2 dBW', '−138.2 dBW', '3.0 dB', '22.5 dB'],
   gt: ['55 K', '110 K', '1.2 m', '21.8 dB/K', '24.8 dB/K', '1.7 m', '24.7 dB/K'],
   cn0: ['5.0 Msym/s', '10.0 Msym/s', '89.5 dB-Hz', '3.0 dB', '−141.2 dBW', '−138.2 dBW'],
   uplinknoise: ['3.0 dB/K', '−3.0 dB/K', '89.3 dB-Hz', '83.3 dB-Hz', '6.0 dB'],
   // Slider settings as their readouts show them: 5.0 Msym/s, 15.0 Msym/s and 8.0 dB (the brief's 5, 15 and 8).
-  esn0: ['2.4 m', '67.0 dB', '5 MHz', '22.3 dB', '22.5 dB', '32.6 dB', '19.2 dB', '28.4 dB', '5.9 dB', '21.0 dB', '1.8 dB'],
+  esn0: ['2.4 m', '67.0 dB', '5 MHz', '1 Hz', '22.3 dB', '22.5 dB', '32.6 dB', '19.2 dB', '28.4 dB', '5.9 dB', '21.0 dB', '1.8 dB'],
   modcod: ['0.6 m', '15.0 Msym/s', 'QPSK carries 2 bits per symbol, 8PSK 3, 16APSK 4 and 32APSK 5', '10.7 dB', '1 dB', '10.2 dB', '0.5 dB', '7.9 dB', '2.8 dB', '45.0 Mbit/s', '33.8 Mbit/s'],
-  quality: ['2 × 1/2 = 1 data bit', '0.8 dB', '19.3 dB', '18.8 dB', '18.5 dB', '28 dB'],
+  quality: ['2 × 1/2 = 1 data bit', '18.4 dB', '0.8 dB', '19.3 dB', '18.8 dB', '18.5 dB', '28 dB'],
   rain: ['110 K', '323 K', '21.8 dB/K', '17.1 dB/K', '1 dB', '7.2 dB'],
   pointing: ['0.40°', '1.1 dB', '1 dB', '0.38°', '1.19°', '0.01°'],
-  sharing: ['Other carriers to 1', 'With 1 other carrier', '20 W', '6.8 dB', '2.4 dB', '24.6 dB', '17.4 dB', '44.6 dBW'],
-  backoff: ['120 W', '1 W', '1.3 dB', '12.6 dB', '6.0 dB', '17.7 dB'],
-  close: ['8.0 dB', '16APSK 3/4', '−1.8 dB', '11.0 dB', '11.2 dB', '1 dB'],
+  sharing: ['Other carriers to 1', 'With 1 other carrier', '20 W', '6.8 dB', '2.4 dB', '24.6 dB', '5 MHz', '17.4 dB', '44.6 dBW'],
+  backoff: ['120 W', '1 W', '1.3 dB', '0.3 dB', '6.0 dB', '17.7 dB'],
+  close: ['8.0 dB', '16APSK 3/4', '−1.8 dB', '11.0 dB', '11.2 dB', '10.2 dB', '1 dB'],
 };
 const NAMES = ['Es/N0', 'Eb/N0', 'C/N0', 'C/IM0', 'C/D0', 'N0', 'DVB-S2', 'SatLab-1', '3 dB bandwidth', ...Object.keys(MODCODS)].sort((a, b) => b.length - a.length);
 test('every number a step states is pinned to the model', () => {
@@ -124,6 +124,8 @@ test('steps 2 to 9 state what the model gives', () => {
   [a, b] = ab('transponder');
   assert.deepEqual([out('sfdDbWm2', a.p.sfdDbWm2), out('satEirpDbw', a.p.satEirpDbw), t(a.iboDb), t(b.iboDb), diff(a.iboDb, b.iboDb), t(a.oboDb), t(b.oboDb), diff(a.oboDb, b.oboDb), t(a.eirpDownDbw), t(b.eirpDownDbw), diff(b.eirpDownDbw, a.eirpDownDbw)],
     ['−88.0 dBW/m²', '50.0 dBW', '9.8', '6.8', '3.0', '4.6', '2.4', '2.2', '45.4', '47.6', '2.2']);
+  // "The carrier arrives at −97.8 dBW/m², and Input backoff, 9.8 dB, is how far below the SFD that is"
+  assert.deepEqual([t(a.fluxDbWm2), t(a.p.sfdDbWm2 - a.fluxDbWm2)], ['−97.8', '9.8']);
   [a, b] = ab('downlink');
   assert.deepEqual([a.p.rxDishM, t(a.rxGainDbi), t(a.downPathDb), t(a.rxCarrierDbw), t(b.rxCarrierDbw), diff(a.rxCarrierDbw, b.rxCarrierDbw), Math.round(b.rxCarrierDbw), Math.round(b.rxCarrierDbw + 30), a.p.upMHz, a.p.downMHz, diff(a.upPathDb, a.downPathDb), a.p.txElDeg === a.p.rxElDeg],
     [1.2, '42.2', '206.0', '−118.7', '−124.7', '6.0', -125, -95, 14250, 12500, '1.2', true]);
@@ -185,8 +187,8 @@ test('the steps name the noise line by its legend name', () => {
   // On narrow canvases (1280×800 and phones) the line's label is the level alone, so no step quotes the "noise in" words.
   for (const s of STEPS) assert.doesNotMatch(textOf(s, PASS[s.id] ?? {}), /“noise in|label on the pink/, s.id);
 });
-test('steps 1, 4, 14 and 16 say how to land on the slider\'s exact value', () => {
-  for (const [id, key, unit] of [['arrive', 'txPowerW', ' W'], ['transponder', 'txPowerW', ' W'], ['pointing', 'rxPointDeg', '°'], ['backoff', 'txPowerW', ' W']]) {
+test('steps 1, 14 and 16 say how to land on the slider\'s exact value', () => {
+  for (const [id, key, unit] of [['arrive', 'txPowerW', ' W'],['pointing', 'rxPointDeg', '°'], ['backoff', 'txPowerW', ' W']]) {
     assert.match(part(by(id).do, arrive(by(id))), new RegExp(`Drag close, then use the arrow keys, which move ${stepOf(key)}${unit} per press\\.$`), id);
   }
 });
@@ -209,6 +211,7 @@ test('steps 10 to 17 state what the model gives', () => {
   const speeds = Object.keys(MODCODS).map((m) => throughputMbps(m, 1));
   assert.deepEqual(speeds, [...speeds].sort((x, y) => x - y));
   [a, b] = ab('quality');
+  assert.equal(t(a.cnOccupiedDb), '18.4'); // "C/N, occupied bandwidth reads 18.4 dB" at arrival
   assert.deepEqual([diff(a.esN0Db, a.cnOccupiedDb), diff(b.esN0Db, b.cnOccupiedDb), t(b.esN0Db), t(b.ebN0Db), t(b.cnOccupiedDb), t(b.merDb)], ['0.8', '0.8', '19.3', '19.3', '18.5', '18.8']);
   assert.ok(b.distortionDb > a.distortionDb); // QPSK 1/2 suffers less distortion than 16APSK 3/4
   assert.equal(throughputMbps('QPSK 1/2', 1), 2 * (1 / 2)); // "2 × 1/2 = 1 data bit per symbol"
@@ -224,9 +227,9 @@ test('steps 10 to 17 state what the model gives', () => {
   assert.deepEqual([a.p.txPowerW, t(a.iboDb), t(a.esN0Db), t(c.best.iboDb), t(c.best.esN0), t(b.iboDb), t(b.esN0Db), c.bestAtEdge, c.rows.at(-1).iboDb < 21.5], [120, '1.3', '12.6', '6.0', '17.7', '6.0', '17.7', false, true]);
   [a, b] = ab('close');
   assert.deepEqual([out('downRainDb', a.p.downRainDb), a.p.modcod, t(a.marginDb), linkState(a), linkState(b)], ['8.0 dB', '16APSK 3/4', '−1.8', 'Link does not close', 'Link closes']);
-  // "The note under the Choosing a backoff plot shows the best Es/N0 power can reach, 11.0 dB, short of the 11.2 dB needed."
+  // "The note under the Choosing a backoff plot shows the best Es/N0 power can reach, 11.0 dB, short of 11.2 dB, Needed’s 10.2 dB plus the 1 dB to spare."
   assert.match(backoffNote(a, backoffCurve(a.p)), /^Best Es\/N0 is 11\.0 dB /);
-  assert.equal(t(a.needDb + 1), '11.2');
+  assert.deepEqual([t(a.needDb), t(+t(a.needDb) + 1)], ['10.2', '11.2']);
 });
 
 // One slider step short of the PASS value and one past (step 15's 0 is the arrival).
@@ -251,7 +254,7 @@ test('step 13 names the clear-sky slider and the live Receive G/T, and Overdrive
   const s = by('rain');
   for (const r of [6.5, 7]) {
     const v = moved(s, { downRainDb: r }), clear = t(budget({ ...v.p, downRainDb: 0 }).gtDbK);
-    assert.ok(part(s.after, v).includes(`from 110 K, the clear-sky System temperature in the Receive site box, to ${Math.round(v.b.tsysK)} K. Receive G/T in The budget box fell from ${clear} dB/K to ${t(v.b.gtDbK)} dB/K`), r);
+    assert.ok(part(s.after, v).includes(`from 110 K, the clear-sky System temperature in the Receive site box, to ${Math.round(v.b.tsysK)} K, a value the page shows only as the drop in Receive G/T. Receive G/T in The budget box fell from ${clear} dB/K to ${t(v.b.gtDbK)} dB/K`), r);
   }
   assert.doesNotMatch(textOf(by('modcod'), PASS.modcod), /Overdriven/);
   assert.match(part(by('backoff').after, moved(by('backoff'), PASS.backoff)), /Overdriven, on the state line, means the carriers drive the tube past saturation\./);
@@ -273,6 +276,11 @@ test('step 17 shows exactly the seven controls a station uses', () => {
   const i = STEPS.findIndex((s) => s.id === 'close'), controls = [...shownRows(STEPS, i)].filter((r) => r === 'modcod' || CONTROLS.some((c) => c[0] === r));
   assert.deepEqual(controls.sort(), ['downRainDb', 'modcod', 'rsMsps', 'rxDishM', 'rxTempK', 'txDishM', 'txPowerW']);
 });
+test('the Satellite box slider is Satellite G/T, so Receive G/T is only the ground receiver', () => {
+  assert.equal(CONTROLS.find((c) => c[0] === 'satGtDb')[1], 'Satellite G/T');
+  assert.ok(!CONTROLS.some((c) => c[1] === 'Receive G/T'));
+  assert.match(part(by('uplinknoise').do, arrive(by('uplinknoise'))), /^In the Satellite box, set Satellite G\/T to −3\.0 dB\/K/);
+});
 test('there are 17 steps in the spec order', () => assert.deepEqual(STEPS.map((s) => s.id),
   ['arrive', 'eirp', 'path', 'transponder', 'downlink', 'noise', 'gt', 'cn0', 'uplinknoise', 'esn0', 'modcod', 'quality', 'rain', 'pointing', 'sharing', 'backoff', 'close']));
 test('the links and the closing button', () => {
@@ -282,7 +290,7 @@ test('the links and the closing button', () => {
   for (const s of STEPS) assert.doesNotMatch(s.see?.href ?? '', /interference|dvbs2|troubleshoot/);
 });
 const PLAN_2 = {
-  esn0: [['rEs', 'rLimit', 'rCn0', 'row:dist0', 'row:cn0'], ['es-n0', 'nonlinear-distortion'], ['cn0', 'compression']],
+  esn0: [['rEs', 'rLimit', 'row:dist0', 'row:cn0'], ['es-n0', 'nonlinear-distortion'], ['cn0', 'compression']],
   modcod: [['modcod', 'rNeed', 'rMargin', 'rState', 'rRate'], ['modcod', 'fec', 'throughput'], ['link-margin', 'c-n-i', 'es-n0']],
   quality: [['rCn', 'rEb', 'rMer'], ['eb-n0', 'mer'], ['roll-off', 'occupied-bandwidth', 'channel-power', 'es-n0', 'modcod']],
   rain: [['downRainDb', 'rRain'], ['rain-fade'], ['tsys', 'link-margin', 'es-n0']],

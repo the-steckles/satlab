@@ -89,8 +89,8 @@ export const STEPS = [
   {
     id: 'transponder',
     title: 'Through the transponder',
-    what: 'The transponder’s TWTA amplifies the carrier and sends the carrier back down. The tube saturates when the power arriving on each square meter at the satellite reaches the SFD, saturated flux density, here −88.0 dBW/m². Saturated, the tube gives 50.0 dBW of EIRP. Input backoff, 9.8 dB here, is how far below the SFD the carrier arrives. Output backoff, 4.6 dB, is how far below saturation the output sits, leaving a Downlink EIRP of 45.4 dBW.',
-    do: 'In the Transmit site box, set Power at the HPA to 40 W, and watch Input backoff and Output backoff in The budget box. Drag close, then use the arrow keys, which move 1 W per press.',
+    what: 'The transponder’s TWTA amplifies the carrier and sends the carrier back down. The tube saturates when the power arriving on each square meter at the satellite reaches the SFD, saturated flux density, here −88.0 dBW/m². Saturated, the tube gives 50.0 dBW of EIRP. The carrier arrives at −97.8 dBW/m², and Input backoff, 9.8 dB, is how far below the SFD that is. The At satellite point in the Level through the link box is total power, not per square meter. Output backoff, 4.6 dB, is how far below saturation the output sits, leaving a Downlink EIRP of 45.4 dBW.',
+    do: 'In the Transmit site box, set Power at the HPA to 40 W, and watch Input backoff and Output backoff in The budget box.',
     ...fixed(['txPowerW'], 'Input backoff fell from 9.8 dB to 6.8 dB, 3.0 dB closer to saturation. Output backoff fell only from 4.6 dB to 2.4 dB, so Downlink EIRP rose from 45.4 dBW to 47.6 dBW, just 2.2 dB. This is the Mixer Lab’s compression, in the TWTA. The Mixer Lab’s tube has different numbers, but the curve bends the same way.', (v) => near(v.p, 'txPowerW', 40)),
     setup: {},
     show: ['stage:Downlink EIRP', 'row:ibo', 'row:obo', 'row:eirpDown'],
@@ -147,8 +147,8 @@ export const STEPS = [
   {
     id: 'uplinknoise',
     title: 'The uplink has noise too',
-    what: 'The satellite’s receiver adds noise to the uplink as well. In The budget box, the row for the Receive G/T slider in the Satellite box is Satellite G/T, 3.0 dB/K, and Uplink C/N0 is 89.3 dB-Hz. The Receive G/T row in The budget box is the ground receiver’s. A satellite’s G/T is low because the satellite’s antenna covers a wide area and looks at the warm Earth.',
-    do: 'In the Satellite box, set Receive G/T to −3.0 dB/K and watch Uplink C/N0 in The budget box and the pink dashed line in the Level through the link box.',
+    what: 'The satellite’s receiver adds noise to the uplink as well. Satellite G/T, the slider in the Satellite box and the row of the same name in The budget box, reads 3.0 dB/K, and Uplink C/N0 is 89.3 dB-Hz. Receive G/T in The budget box is the ground receiver’s. A satellite’s G/T is low because the satellite’s antenna covers a wide area and looks at the warm Earth.',
+    do: 'In the Satellite box, set Satellite G/T to −3.0 dB/K and watch Uplink C/N0 in The budget box and the pink dashed line in the Level through the link box.',
     ...fixed(['satGtDb'], 'Uplink C/N0 fell from 89.3 dB-Hz to 83.3 dB-Hz, 6.0 dB, the same as the G/T change, but the pink dashed line did not move. The pink dashed line shows only the receiver’s noise. Uplink noise is added at the satellite and relayed down together with the carrier.', (v) => near(v.p, 'satGtDb', -3)),
     setup: {},
     show: ['satGtDb', 'row:satGt', 'row:cn0Up'],
@@ -158,19 +158,19 @@ export const STEPS = [
   {
     id: 'esn0',
     title: 'Es/N0: every noise at once',
-    what: 'The carrier arrives with three noises: uplink noise, downlink noise and nonlinear distortion, a warp from the satellite’s tube that acts like noise. Each noise has a per-hertz row in The budget box. A row minus 67.0 dB, which is 5 MHz in dB-Hz, gives that noise’s C/N: uplink 22.3 dB, downlink 22.5 dB, distortion 32.6 dB. As plain power ratios, noise over carrier, the three add. Total C/N0 in The budget box, and C/N0 in the Result panel, combine the three. Es/N0 in the Result panel, energy per symbol over noise density, equals C/N in 5 MHz and reads 19.2 dB, lower than any one C/N.',
-    do: 'In the Receive site box, set Dish diameter to 2.4 m, twice as wide, and watch Es/N0 in the Result panel.',
+    what: 'The carrier arrives with three noises, each given per hertz in The budget box: Uplink C/N0, Downlink C/N0 and Nonlinear distortion C/D0. D is for distortion, a warp from the satellite’s tube that acts like noise. 5 MHz is 67.0 dB above 1 Hz, so each row minus 67.0 dB is that noise’s C/N: uplink 22.3 dB, downlink 22.5 dB, distortion 32.6 dB. As power ratios, noise over carrier, the three add, and Total C/N0 in The budget box is the sum. Es/N0 in the Result panel, energy per symbol over noise density, equals C/N in 5 MHz and reads 19.2 dB, lower than any one C/N.',
+    do: 'In the Receive site box, set Dish diameter to 2.4 m and watch Es/N0 and Largest noise source in the Result panel.',
     // The Result panel is named only while Largest noise source there agrees.
     ...fixed(['rxDishM'], (v) => `The downlink C/N rose from 22.5 dB to 28.4 dB, 5.9 dB, but Es/N0 rose only from 19.2 dB to 21.0 dB, 1.8 dB. Before, uplink and downlink noise were about equal. Now the downlink adds about a quarter of the uplink’s, so the uplink sets most of the total${v.b.limitedBy === 'Uplink' ? ', as Largest noise source in the Result panel says' : ''}. However big the dish, Es/N0 cannot pass the uplink’s 22.3 dB. Improving a part that already adds little noise buys little, so the uplink is now the part to improve.`, (v) => near(v.p, 'rxDishM', 2.4)),
     setup: {},
-    show: ['rEs', 'rLimit', 'rCn0', 'row:dist0', 'row:cn0'],
+    show: ['rEs', 'rLimit', 'row:dist0', 'row:cn0'],
     introduces: ['es-n0', 'nonlinear-distortion'],
     uses: ['cn0', 'compression'],
   },
   {
     id: 'modcod',
     title: 'Choosing a MODCOD',
-    what: 'The setup set the receive dish to 0.6 m and the symbol rate to 15.0 Msym/s. A MODCOD is a modulation and a code rate, such as 16APSK 3/4. QPSK carries 2 bits per symbol, 8PSK 3, 16APSK 4 and 32APSK 5. Needed in the Result panel, and the number beside each MODCOD in the list, is the Es/N0 that MODCOD needs, 10.2 dB for 16APSK 3/4. Es/N0 reads 10.7 dB, a margin of 0.5 dB, and Throughput reads 45.0 Mbit/s. The state line in the Result panel reads Link closes at 1 dB of margin or more, Marginal below 1 dB, and Link does not close below zero.',
+    what: 'The setup set a 0.6 m dish and 15.0 Msym/s. A MODCOD is a modulation and a code rate, such as 16APSK 3/4. QPSK carries 2 bits per symbol, 8PSK 3, 16APSK 4 and 32APSK 5. Needed in the Result panel, and the number beside each MODCOD in the list, is the Es/N0 that MODCOD needs, 10.2 dB for 16APSK 3/4. Es/N0 reads 10.7 dB, a margin of 0.5 dB, and Throughput reads 45.0 Mbit/s. The state line in the Result panel reads Marginal, under 1 dB of margin. Link closes needs 1 dB or more, and Link does not close means below zero.',
     do: 'In the Carrier box, choose the fastest MODCOD that shows Link closes. The list runs from slowest to fastest. Watch Margin and Throughput in the Result panel.',
     after: (v) => {
       if (!v.best) return 'No MODCOD keeps 1 dB of margin at these settings. A bigger receive dish or a lower symbol rate would bring one back.';
@@ -186,8 +186,8 @@ export const STEPS = [
   {
     id: 'quality',
     title: 'Three more views of quality',
-    what: 'C/N, occupied bandwidth in the Result panel compares the carrier with the noise power across the whole bandwidth the carrier fills. Lab 1’s roll-off makes that bandwidth a fifth wider than the symbol rate, so C/N sits about 0.8 dB under Es/N0. Eb/N0 is the energy per data bit, which lets MODCODs be compared. Expected MER is what a demodulator measures from the received symbols. The modem’s own noise caps MER near 28 dB, however clean the link is.',
-    do: 'Part 1: in the Result panel, compare C/N, occupied bandwidth with Es/N0. Part 2: in the Carrier box, choose QPSK 1/2 and watch Es/N0, Eb/N0 and Expected MER in the Result panel.',
+    what: 'C/N, occupied bandwidth in the Result panel compares the carrier with the noise power across the whole bandwidth the carrier fills. Lab 1’s roll-off makes that bandwidth a fifth wider than the symbol rate, so C/N, occupied bandwidth reads 18.4 dB, 0.8 dB under Es/N0. Eb/N0 is the energy per data bit over the noise density, which lets MODCODs be compared. Expected MER is what a demodulator measures from the received symbols. The modem’s own noise caps MER near 28 dB, however clean the link is.',
+    do: 'In the Carrier box, choose QPSK 1/2 and watch Es/N0, Eb/N0 and Expected MER in the Result panel.',
     ...fixed(['modcod'], 'QPSK 1/2 carries 2 × 1/2 = 1 data bit per symbol, so Eb/N0 equals Es/N0, both 19.3 dB. C/N, occupied bandwidth reads 18.5 dB, still 0.8 dB under, and Expected MER reads 18.8 dB. Es/N0 rose a little because the nonlinear distortion depends on the MODCOD. Denser MODCODs such as 16APSK 3/4 pack the symbols closer together, so the warp from the tube hurts them more.', (v) => v.p.modcod === 'QPSK 1/2'),
     setup: {},
     show: ['rCn', 'rEb', 'rMer'],
@@ -197,10 +197,10 @@ export const STEPS = [
   {
     id: 'rain',
     title: 'Rain fade',
-    what: 'Rain on the downlink absorbs part of the carrier, and the wet air radiates noise, which raises the system temperature Tsys at the receiver. In the Result panel, Downlink rain it survives reads 7.2 dB, the rain this link takes before the state line at the top of the Result panel reads Link does not close.',
+    what: 'Rain on the downlink absorbs part of the carrier, and the wet air radiates noise, which raises the system temperature Tsys at the receiver. In the Result panel, Downlink rain it survives reads 7.2 dB, the rain this link takes before the state line at the top of the Result panel reads Link does not close. Downlink rain it survives counts from clear sky, so the reading holds still as rain is added.',
     do: 'In the Receive site box, raise Downlink rain until the state line at the top of the Result panel reads Marginal.',
     after: (v) => (v.p.downRainDb > 0
-      ? `The rain absorbed part of the carrier. The wet air raised Tsys from ${Math.round(v.p.rxTempK)} K, the clear-sky System temperature in the Receive site box, to ${Math.round(v.b.tsysK)} K. Receive G/T in The budget box fell from ${num(budget({ ...v.p, downRainDb: 0 }).gtDbK, 'dB/K')} to ${num(v.b.gtDbK, 'dB/K')} to match, so the carrier lost on both counts. Marginal means less than 1 dB of margin is left. A link budget keeps margin mostly for rain, and Downlink rain it survives says how much rain that margin buys.`
+      ? `The rain absorbed part of the carrier. The wet air raised Tsys from ${Math.round(v.p.rxTempK)} K, the clear-sky System temperature in the Receive site box, to ${Math.round(v.b.tsysK)} K, a value the page shows only as the drop in Receive G/T. Receive G/T in The budget box fell from ${num(budget({ ...v.p, downRainDb: 0 }).gtDbK, 'dB/K')} to ${num(v.b.gtDbK, 'dB/K')} to match, so the carrier lost on both counts. Marginal means less than 1 dB of margin is left. A link budget keeps margin mostly for rain, and Downlink rain it survives says how much rain that margin buys.`
       : `With no rain, Tsys stays at ${Math.round(v.b.tsysK)} K. A link budget keeps margin mostly for rain, and Downlink rain it survives says how much rain that margin buys.`),
     setup: {},
     done: (v) => v.state === 'Marginal' && v.p.downRainDb > 0,
@@ -238,7 +238,7 @@ export const STEPS = [
       const n = v.p.otherCarriers, b = v.b;
       if (!n) return 'With no other carriers, the tube amplifies this carrier alone, so no intermodulation lands on the carrier and Intermodulation C/IM0 in The budget box shows a dash.';
       const same = num(b.eirpDownDbw, 'dBW') === num(b.neighborEirpDbw, 'dBW');
-      return `With ${n} other carrier${n > 1 ? 's' : ''}, Input backoff reads ${num(b.iboDb)} and Output backoff ${num(b.oboDb)}. Intermodulation alone gives a C/N of ${num(b.cimDb)} in the symbol bandwidth, and Es/N0 reads ${num(b.esN0Db)}. ${same ? `Each carrier gets ${num(b.eirpDownDbw, 'dBW')} of downlink. ` : ''}${sharing(b)}`;
+      return `With ${n} other carrier${n > 1 ? 's' : ''}, Input backoff reads ${num(b.iboDb)} and Output backoff ${num(b.oboDb)}. Intermodulation alone gives a C/N of ${num(b.cimDb)} in ${v.p.rsMsps} MHz, the symbol rate, and Es/N0 reads ${num(b.esN0Db)}. ${same ? `Each carrier gets ${num(b.eirpDownDbw, 'dBW')} of downlink. ` : ''}${sharing(b)}`;
     },
     setup: {},
     done: (v) => v.p.otherCarriers === 1,
@@ -249,8 +249,8 @@ export const STEPS = [
   {
     id: 'backoff',
     title: 'What backoff should I run?',
-    what: 'The setup added one other carrier and 120 W at the HPA. The dashed line and the note in the Choosing a backoff plot put this link at 1.3 dB input backoff, and Es/N0 reads 12.6 dB. Each line is a C/N on the vertical axis. Moving right means less uplink power. The Uplink and Downlink lines fall, and the Intermodulation and Nonlinear distortion lines rise over most of the plot, as the tube backs off from saturation. The Total Es/N0 line adds all four, with a dot at the peak.',
-    do: 'Left of zero is past saturation, and the shaded area is out of reach. In the Transmit site box, lower Power at the HPA until the dashed line sits on the dot. Drag close, then use the arrow keys, which move 1 W per press.',
+    what: 'The setup added one other carrier and 120 W at the HPA. The dashed line in the Choosing a backoff plot puts this link at 1.3 dB input backoff. Each line is a C/N on the vertical axis. Moving right means less uplink power. The Uplink and Downlink lines fall, and the Nonlinear distortion line rises. The Intermodulation line rises right of zero. The Total Es/N0 line adds all four, with a dot at the peak. Left of zero is past saturation, and the shaded area is out of reach.',
+    do: 'In the Transmit site box, lower Power at the HPA until the note under the plot puts this link within 0.3 dB of the best backoff. Drag close, then use the arrow keys, which move 1 W per press.',
     after: (v) => {
       const c = v.curve;
       if (!c.best) return 'The other carriers alone overdrive this transponder, so no backoff on the Choosing a backoff plot is reachable.';
@@ -267,7 +267,7 @@ export const STEPS = [
   {
     id: 'close',
     title: 'Close the link',
-    what: 'The setup added one other carrier and 8.0 dB of downlink rain. Margin in the Result panel reads −1.8 dB, and the state line reads Link does not close. The station must close the link with 1 dB to spare, keeping 16APSK 3/4 and the rain. The note under the Choosing a backoff plot shows the best Es/N0 power can reach, 11.0 dB, short of the 11.2 dB needed. A power change also needs the satellite operator’s agreement.',
+    what: 'The setup added one other carrier and 8.0 dB of downlink rain. Margin in the Result panel reads −1.8 dB, and the state line reads Link does not close. The station must close the link with 1 dB to spare, keeping 16APSK 3/4 and the rain. The note under the Choosing a backoff plot shows the best Es/N0 power can reach, 11.0 dB, short of 11.2 dB, Needed’s 10.2 dB plus the 1 dB to spare. A power change also needs the satellite operator’s agreement.',
     do: 'Change the Transmit site, Receive site and Carrier boxes until the state line at the top of the Result panel reads Link closes. Try a bigger receive dish, a lower symbol rate at a lower throughput, or more power together with a bigger receive dish.',
     // Present tense only while the station's fix still holds: the learner may undo the fix after the pass.
     after: (v) => `The link ${closes(v) ? 'closes' : 'closed'} in the rain with 16APSK 3/4. Every fix costs something: a bigger dish costs money, a lower symbol rate carries less data, and more power needs the operator’s agreement. A link budget lets an engineer weigh those costs before a station is built.`,
