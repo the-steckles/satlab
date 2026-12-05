@@ -124,13 +124,28 @@ test('every Learn part reads clean in every state its shown controls reach', (t)
   });
 });
 
+// Each row's first mention sits in a sentence that names the row's box, or "the same box" just named.
+const ROW_BOX = { 'Es/(N+I) carrier': 'Simulator truth', 'Es/(N+I) overlay': 'Simulator truth', 'Signal being tracked': 'Simulator truth', 'Real carrier vs normal': 'Simulator truth',
+  'Needed to decode': 'Monitoring position', 'Total output vs normal': 'Monitoring position', 'Service identity': 'Monitoring position', 'Content signature': 'Monitoring position',
+  'Receiver row': 'Decoded video', 'MER row': 'Decoded video', 'Tracking row': 'Decoded video' };
+function boxNamed(t, at) {
+  const sentences = t.split(/(?<=[.?!:])\s+/);
+  for (const [row, box] of Object.entries(ROW_BOX)) {
+    const s = sentences.find((x) => x.includes(row));
+    if (s) assert.ok(s.includes(`${box} box`) || s.includes('the same box'), `${at}: ${row} without the ${box} box in "${s}"`);
+  }
+}
+test('boxNamed catches a row named without the box', () => {
+  boxNamed('The Receiver row, in the Decoded video box, reads Locked. The Receiver row reads Locked.', 'sample');
+  assert.throws(() => boxNamed('Es/(N+I) carrier reads 6.0 dB.', 'sample'));
+});
 // Every experiment, each control at each value and at random, over every receiver state met from the experiment's start.
 test('every experiment reads clean with each control at each value, in every receiver state reached', (t) => {
   LESSONS.forEach((l, k) => {
     const base = lessonParams(k), from = lessonRx(k); let longest = ['', null];
     for (const p of [...grid(base, IDS, false), ...randomStates(base, IDS, 40, 100 + k)]) for (const rx of receivers(from, p)) {
       const text = l.text({ p, l: levels(p), rx });
-      cleanLearn(text, `experiment ${k + 1} ${JSON.stringify({ p, rx })}`);
+      cleanLearn(text, `experiment ${k + 1} ${JSON.stringify({ p, rx })}`); boxNamed(text, `experiment ${k + 1} ${JSON.stringify({ p, rx })}`);
       if (text.length > longest[0].length) longest = [text, { p, rx }];
     }
     t.diagnostic(`experiment ${k + 1} longest ${longest[0].length}: ${JSON.stringify(longest[1])}`); // the controller measures this state

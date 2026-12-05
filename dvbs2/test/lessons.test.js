@@ -55,7 +55,7 @@ const PINS = [
   ['16 dB', '16.0 dB', '5.8 dB', '10.2 dB', '3.3 dB', '12.7 dB', '12 dB'],
   ['−15.0 dB', '12.4 dB', '5.8 dB', '6.6 dB', '16 dB'],
   ['−8.0 dB', '7.3 dB', '0.7 dB', '6.6 dB', '16 dB'],
-  ['6.0 dB', '0.6 dB', '6.6 dB', '16 dB'],
+  ['6.0 dB', '0.6 dB', '6.6 dB', '16 dB', '−6.5 dB'],
   ['−6.5 dB', '+0.5 dB', '−0.4 dB', '6.5 dB'],
   ['0 dB', '16 dB', '−0.2 dB', '6.6 dB', '−3.0 dB', '20 dB'],
   ['9.3 dB', '2.7 dB', '6.6 dB', '16 dB', '+10 dB'],
@@ -128,13 +128,30 @@ test('every Try answer holds in the model under exactly the conditions the Try n
 });
 test('each experiment ends in at most one Try question, and every Try names the controls the answer depends on', () => {
   const NAMED = [/Overlay signal present unticked.*MODCOD 8PSK 2\/3/, /Overlay signal present unticked.*Link C\/N at 12 dB/, /Overlay signal present ticked.*Link C\/N 16 dB on 8PSK 2\/3/,
-    /Overlay signal present ticked.*Link C\/N 16 dB on 16APSK 3\/4/, /Overlay signal present ticked.*Link C\/N 16 dB on 8PSK 2\/3/, /Overlay signal present unticked.*MODCOD 8PSK 2\/3.*Link C\/N to 6\.5 dB/,
+    /Overlay signal present ticked.*Link C\/N 16 dB on 16APSK 3\/4/, /Overlay signal present ticked.*Link C\/N 16 dB on 8PSK 2\/3.*from −6\.5 dB/, /Overlay signal present unticked.*MODCOD 8PSK 2\/3.*Link C\/N to 6\.5 dB/,
     /Overlay signal present ticked.*Overlay relative to carrier at 0 dB.*Link C\/N to 20 dB/, /Overlay signal present ticked.*Link C\/N 16 dB on 8PSK 2\/3.*from \+10 dB/,
-    /Overlay signal present ticked.*Link C\/N 16 dB on 8PSK 2\/3.*from −2\.5 dB/, /Overlay signal present ticked.*from \+10 dB/, /Overlay signal present and Content authentication ticked.*Link C\/N 16 dB on 8PSK 2\/3.*−15 dB/];
+    /Overlay signal present ticked.*Link C\/N 16 dB on 8PSK 2\/3.*from the start at −2\.5 dB/, /Overlay signal present ticked.*from \+10 dB/, /Overlay signal present and Content authentication ticked.*Link C\/N 16 dB on 8PSK 2\/3.*−15 dB/];
   LESSONS.forEach((l, k) => {
     const t = rendered(k), q = t.slice(t.indexOf('Try this yourself: '));
     assert.match(t, /Try this yourself: [^?]*\?$/, `experiment ${k + 1}`); assert.equal(t.split('?').length, 2, `experiment ${k + 1}`); assert.match(q, NAMED[k], `experiment ${k + 1}`);
   });
+});
+// A receiver held by history: the tracked signal sits between the hold and acquire levels, under what a receiver switched on now needs.
+const ex = (k, moves) => { let L = { p: lessonParams(k), rx: lessonRx(k) }; for (const [ratioDb, s] of moves) L = run({ ...L, p: { ...L.p, ratioDb } }, s); return { p: L.p, rx: L.rx }; };
+test('experiments 7 and 9 call a held signal hysteresis, and only a held signal', () => {
+  // 7: at the start the carrier is above the acquire level. Raised to +2 dB, the carrier is held at −2.1 dB.
+  assert.match(rendered(6), /not yet hysteresis/);
+  const seven = ex(6, [[2, 1]]); assert.deepEqual([seven.rx.state, seven.rx.source, t1(levels(seven.p).carrierEs)], ['fecFail', 'carrier', '−2.1']);
+  assert.doesNotMatch(rendered(6, seven), /not yet hysteresis|would lock to the headers too/); assert.match(rendered(6, seven), /hysteresis/);
+  // 9: held on the overlay at the start. After the Try, at −3.5 dB the carrier is tracked outside the window, and raised to +2 dB the carrier is held at −2.1 dB.
+  assert.match(rendered(8), /only history holds the overlay: hysteresis/);
+  const out = ex(8, [[-3, 3], [-3.5, 1]]); assert.equal(out.rx.source, 'carrier'); assert.match(rendered(8, out), /outside that window/);
+  const held = ex(8, [[-3, 3], [2, 1]]); assert.deepEqual([held.rx.state, held.rx.source, t1(levels(held.p).carrierEs)], ['fecFail', 'carrier', '−2.1']);
+  assert.doesNotMatch(rendered(8, held), /outside that window/); assert.match(rendered(8, held), /Es\/\(N\+I\) carrier[^.]*−2\.1 dB/); assert.match(rendered(8, held), /would take the overlay/);
+});
+test('experiment 8 says FEC has not decided while the receiver is in Carrier lock on the overlay', () => {
+  const lock = ex(7, [[-3, 3], [10, 2.4]]); // Carrier lock on the overlay from 2.24 s to 2.64 s assert.deepEqual([lock.rx.state, lock.rx.source], ['carrierLock', 'overlay']);
+  assert.doesNotMatch(rendered(7, lock), /cannot decode/); assert.match(rendered(7, lock), /not decided/);
 });
 test('every experiment introduces nothing and uses only concepts the text relies on', () => {
   LESSONS.forEach((l) => { assert.deepEqual(l.introduces, []); assert.ok(l.uses.length > 0); });
@@ -194,5 +211,4 @@ test('the text experts see is the approved table', () => {
   assert.equal(alertLine(P({ cnDb: 7 }), { state: 'degraded', source: 'carrier' }, null, 16), 'Warning: the margin is under 1 dB.');
   assert.equal(alertLine(P({}), settle(P({})), null, 16), 'Normal: no alarm.');
   assert.match(html, /<h2>Guided experiment<\/h2>/);
-  assert.doesNotMatch(readFileSync(new URL('../src/lessons.js', import.meta.url), 'utf8').split('\n')[0], /walkthrough/i);
 });

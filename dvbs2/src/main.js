@@ -2,7 +2,7 @@ import { drawConstellation } from '../../lib/constellation.js';
 import { LESSONS, rampCaption } from './lessons.js';
 import { createReceiver, DEFAULTS, iqSamples, isDecoding, levels, MODCODS, monitor, NORMAL_MER_DB, settle, STATES, stepReceiver, videoState } from './model.js';
 import { drawHistory, HISTORY_S } from './plots.js';
-import { alertLine, BLOCKS, blockHealth, blockNote, iqLabel, num, tracking } from './readouts.js';
+import { alertLine, BLOCKS, blockHealth, blockNote, IQ_RESERVE, iqLabel, num, tracking } from './readouts.js';
 import { createDecoder, drawSource } from './video.js';
 import { mountSuite, writeLesson } from '../../lib/suite.js';
 import { mountLearn } from '../../lib/learn.js';
@@ -69,7 +69,7 @@ const renderHistory = () => drawHistory($('history'), st().history, st().t);
 function renderStatus() {
   const L = st(), { p, rx } = L;
   const l = levels(p), iq = iqSamples(p, rx), m = monitor(p, rx, iq.merDb, L.merBase), decoded = isDecoding(rx), onOverlay = rx.source === 'overlay';
-  drawConstellation($('iq'), { samples: iq.samples, ideal: iq.ideal, color: decoded && onOverlay ? '#e27ab5' : '#4fe0c0', label: iqLabel(rx) });
+  drawConstellation($('iq'), { samples: iq.samples, ideal: iq.ideal, color: decoded && onOverlay ? '#e27ab5' : '#4fe0c0', label: iqLabel(rx), reserve: IQ_RESERVE });
   $('rxState').textContent = STATES[rx.state];
   $('rxState').dataset.health = rx.state === 'locked' ? (rx.source === 'overlay' ? 'taken' : 'ok') : rx.state === 'degraded' || rx.state === 'fecLock' ? 'warn' : 'bad';
   $('rxSource').textContent = tracking(rx);

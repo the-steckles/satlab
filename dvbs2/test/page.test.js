@@ -5,7 +5,7 @@ import { drawConstellation } from '../../lib/constellation.js';
 import { SLIDERS } from '../src/controls.js';
 import { DEFAULTS, settle } from '../src/model.js';
 import { drawHistory } from '../src/plots.js';
-import { alertLine, BLOCKS, blockHealth, blockNote, iqLabel, tracking } from '../src/readouts.js';
+import { alertLine, BLOCKS, blockHealth, blockNote, IQ_RESERVE, iqLabel, tracking } from '../src/readouts.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const html = read('../index.html'), main = read('../src/main.js');
@@ -121,13 +121,14 @@ test('the safety note stays word for word', () => {
 });
 // measureText approximated at 6.5 px a character, above the 11px monospace font's 6.05 px, as mixers/test/plots.test.js does. A letter spans 11 px above the baseline to 3 below.
 test('every IQ label fits the IQ canvas and keeps clear of the Q letter, from Learn\'s 170 px to a wide Simulator', () => {
-  const states = ['locked', 'fecFail', 'frameSync'].flatMap((state) => ['carrier', 'overlay'].map((source) => ({ state, source })));
+  const qAt = {}, states = ['locked', 'fecFail', 'frameSync'].flatMap((state) => ['carrier', 'overlay'].map((source) => ({ state, source })));
   for (const [w, h] of [[170, 220], [250, 220], [250, 300], [260, 300], [358, 300], [600, 300]]) for (const rx of states) {
     const texts = [], label = iqLabel(rx);
     const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === 'fillText' ? (s, x, y) => texts.push({ s, x, y }) : k === 'measureText' ? (s) => ({ width: 6.5 * s.length }) : () => {}), set: (t, k, v) => ((t[k] = v), true) });
-    drawConstellation({ clientWidth: w, clientHeight: h, width: 0, height: 0, getContext: () => ctx }, { samples: [], ideal: [], label });
+    drawConstellation({ clientWidth: w, clientHeight: h, width: 0, height: 0, getContext: () => ctx }, { samples: [], ideal: [], label, reserve: IQ_RESERVE });
     const box = (s) => { const t = texts.find((x) => x.s === s); return { l: t.x, r: t.x + 6.5 * s.length, top: t.y - 11, bottom: t.y + 3 }; };
     const a = box(label), q = box('Q'), at = `${w}x${h} ${label}`;
+    qAt[`${w}x${h}`] ??= q.top; assert.equal(q.top, qAt[`${w}x${h}`], `${at}: the plot stays put as the label changes`);
     assert.ok(a.l >= 0 && a.r <= w, `${at} fits`);
     assert.ok(a.r <= q.l || q.r <= a.l || a.bottom <= q.top || q.bottom <= a.top, `${at} overlaps Q`);
   }

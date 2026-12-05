@@ -39,6 +39,7 @@ export const tracking = (rx) => (!isTracking(rx) ? 'None' : !isDecoding(rx) ? 'U
 
 // The IQ label repeats the Tracking row, short enough for Learn's 170 px IQ canvas.
 export const iqLabel = (rx) => (isTracking(rx) ? tracking(rx) : 'No phase lock');
+export const IQ_RESERVE = 'Unexpected service'; // the longest IQ label
 
 export function alertLine(p, rx, merDb, merBase) {
   const l = levels(p), m = monitor(p, rx, merDb, merBase);
