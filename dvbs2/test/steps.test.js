@@ -224,11 +224,14 @@ test('the overlay slider is enabled wherever a step shows the slider', () => {
   STEPS.forEach((s, i) => { if (shownRows(STEPS, i).has('ratioDb')) assert.equal(fullSetup(s.setup).p.overlayOn, true, s.id); });
 });
 
-// The 1280×800 fit. UNMEASURED: candidate values from estimates (about 21 px per row, 17 px per text line), for the controller's browser measure.
-// Step 5 hides the transmit row and both sent videos, which its text never names, so the Es/(N+I) over time box can end above 785 px.
+// The 1280×800 fit, measured by the controller on 6b2f0cd with each step passed and the note trigger applied: named rows end at 709 px (steps 2, 3),
+// 741 (step 4), 735 or less (steps 6, 7). Step 6's history box reaches 960 px, but step 6 never names the box.
+// Step 5 hides the transmit row and both sent videos, which its text never names. With those three the Es/(N+I) over time box ended at 786 px,
+// 1 px past 785, so step 5 also hides the unnamed block note and the pink-uplink key line (whose Satellite block is hidden). Re-measure step 5.
 // Step 7 hides Link C/N, the spec's rule, so the MODCOD is the one way out.
-const HIDE = { cliff: ['chainTx', 'srcCarrier', 'srcOverlay'], harden: ['cnDb'] };
-// What's happening plus Do at arrival, at most this many characters. UNMEASURED: the Learn panel has its own column at 1280 px, so these are today's lengths.
+const HIDE = { cliff: ['chainTx', 'srcCarrier', 'srcOverlay', 'blockNote', 'key:overlayUp'], harden: ['cnDb'] };
+// What's happening plus Do at arrival, at most this many characters. The Learn panel has its own column at 1280 px, so text length moves no named row:
+// these are the lengths measured above (step 2's rows at 709 px, step 4's at 741).
 const FIT = { receive: 692, overlay: 695 };
 test('steps 2 to 7 show the rows and carry the tags from the plan table', () => {
   const TABLE = [

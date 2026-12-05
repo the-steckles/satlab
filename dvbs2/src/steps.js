@@ -163,7 +163,7 @@ export const STEPS = [
     done: cliffDone,
     setup: O(-10),
     show: ['history'],
-    hide: ['chainTx', 'srcCarrier', 'srcOverlay'],
+    hide: ['chainTx', 'srcCarrier', 'srcOverlay', 'blockNote', 'key:overlayUp'],
     introduces: [],
     uses: ['lock-state', 'link-margin', 'ldpc', 'mer', 'overlay', 'es-n-i'],
   },
