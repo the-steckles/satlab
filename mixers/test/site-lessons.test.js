@@ -109,7 +109,7 @@ test('step 2: the macro cell puts the LNA near P1dB, C and N fall together, dese
   assert.equal(fmt(L.smallGainDropDb + D.smallGainDropDb), fmt(cDrop));
   assert.ok(Math.abs(r.runs.clear.tsysK - clean.runs.clear.tsysK) < 1, `Tsys ${r.runs.clear.tsysK} against ${clean.runs.clear.tsysK}`);
   assert.ok(p.after.startsWith(`The LNA loses ${fmt(L.smallGainDropDb, 2)} dB of gain and the compressed downconverter ${fmt(D.smallGainDropDb, 2)} dB, so C and N both fall ${fmt(cDrop)} dB, and c2’s C/(N+I) stays at ${fmt(row(r, 'c2').esN0Db)} dB.`), p.after);
-  assert.ok(p.after.includes('The gain drop alone costs nothing, and the downconverter’s noise still counts for little. What does hurt c1 is the downconverter mixer’s spur.'), p.after);
+  assert.ok(p.after.includes('The gain drop alone costs nothing, because C and N fall together. What does hurt c1 is the downconverter mixer’s spur.'), p.after);
   assert.doesNotMatch(all(p), /desensitization/i);
   assert.ok(!SITE_LESSONS[1].introduces.includes('desensitization') && SITE_LESSONS[1].introduces.includes('spectral-regrowth'));
   // The c1 spur comes from the downconverter's mixer, and the Products table lists the whole spur, of which c1 takes a part.
@@ -158,15 +158,16 @@ test('step 3: the 4000 to 4200 MHz filter is in, the LNA drive drops, and Tsys r
   assert.equal(CONCEPTS.tsys.def, TERMS.Tsys);
   assert.equal(fmt(clean.runs.clear.tsysK, 0), '80');
   assert.equal(fmt(r.runs.clear.tsysK, 0), '120');
-  const rise = 10 * Math.log10(r.runs.clear.tsysK / clean.runs.clear.tsysK);
-  assert.equal(fmt(rise), '1.7');
-  assert.ok(Math.abs(row(clean, 'c2').marginDb - row(r, 'c2').marginDb - rise) < 0.05, 'c2 margin falls by the noise floor rise');
-  assert.ok(p.after.includes('The Feed box’s Tsys rises from 80 K to 120 K, so the noise floor rises 1.7 dB.'), p.after);
+  // The 1.7 dB is c2's C/(N+I) drop between the two readouts the Carriers table shows, 11.8 and 10.1 dB: the Tsys rise plus the filter's loss taken off C.
+  assert.deepEqual([fmt(row(clean, 'c2').esN0Db), fmt(row(r, 'c2').esN0Db)], ['11.8', '10.1']); assert.equal(fmt(s.preFilterEdit.band40.lossDb), '0.5');
+  assert.ok(Math.abs(row(clean, 'c2').marginDb - row(r, 'c2').marginDb - (row(clean, 'c2').esN0Db - row(r, 'c2').esN0Db)) < 1e-9, 'the margin falls by the C/(N+I) drop');
+  assert.ok(p.after.includes('The Feed box’s Tsys rises from 80 K to 120 K. With the filter’s 0.5 dB loss also taken off C, c2’s C/(N+I) falls 1.7 dB, and c2’s margin falls from 5.21 dB to 3.46 dB.'), p.after);
+  assert.doesNotMatch(p.after, /noise floor rises/);
   assert.equal(TERMS.Tsys, 'The system noise temperature: the whole chain’s noise stated in kelvin, another way to give a noise figure. A higher Tsys means a higher noise floor.');
   assert.ok(SITE_LESSONS[2].show.includes('siteChainBox'));
   assert.equal(row(r, 'c1').iBreakdown[0].kind, 'oobe', 'what is left on c1 is the 5G emission');
   assert.ok(p.what.includes(`falls from ${fmt(row(siteResults(lessonSite(1)), 'c1').iDbm)} dBm to ${fmt(row(r, 'c1').iDbm)} dBm. The ${fmt(row(r, 'c1').iDbm)} dBm left is the 5G cell’s emission inside the band, which step 4 covers.`), p.what);
-  assert.ok(p.after.includes(`${fmt(row(clean, 'c2').marginDb, 2)} dB on the clean site to ${fmt(row(r, 'c2').marginDb, 2)} dB`), p.after);
+  assert.ok(p.after.includes(`${fmt(row(clean, 'c2').marginDb, 2)} dB to ${fmt(row(r, 'c2').marginDb, 2)} dB`), p.after);
   assert.ok(p.what.includes(`c1’s margin is now ${fmt(row(r, 'c1').marginDb, 2)} dB`), p.what);
   assert.ok(SITE_LESSONS[2].show.includes('siteSpecBox'));
 });
@@ -222,7 +223,7 @@ test('step 5: an ASR-9 with the three states, the shares, every outage cell and 
   assert.ok(p.what.endsWith(`The main beam faces the dish for ${dwell} ms of each 4.8 s sweep, ${dwellShare} of the time, and the 0.10% duty cycle cuts that to 0.00039%.`), p.what);
   assert.ok(p.after.includes(`The Outage cells report the whole ${dwell} ms pass, because the model treats the pass as if the radar sent without stopping.`), p.after);
   assert.doesNotMatch(p.after, /0\.00039%/, 'the arithmetic sits in What’s happening');
-  assert.ok(p.do.startsWith('The radar’s antenna has a main beam and side lobes, like the Peaker dish. Click each Radar time state tab and watch the LNA box’s input and badge, the Feed box’s Tsys, and C and N in the Carriers table.'), p.do);
+  assert.ok(p.do.startsWith('The radar’s antenna has a main beam and side lobes, like the Peaker dish. With a radar present, the State column in the Carriers table splits into one column per Radar time state tab. Click each Radar time state tab and watch the LNA box’s input and badge, the Feed box’s Tsys, and C and N in the Carriers table.'), p.do);
   assert.ok(p.do.endsWith('Then scroll the Carriers table to the right to the Outage column, which reads “Marginal” for c1 and c2 and “Demod locked, FEC failing” for c3.'), p.do);
   assert.equal(pctText(stateShare(s, `main:${radar.id}`)), '0.00039%');
   assert.ok(p.what.includes('0.10%'), p.what);
@@ -302,12 +303,20 @@ test('step 7: an ASR-11 at 700 m and 15 m, the main beam leaves c3 Locked, and t
   assert.ok(Object.values(r.runs).every((run) => run.carriers.every((c) => c.state === 'locked')) && r.verdict.pass);
   const sideM = r.runs[`side:${long.id}`].carriers.map((c) => fmt(c.marginDb, 2));
   assert.deepEqual(sideM, ['5.59', '5.21', '4.04']);
-  assert.ok(p.after.endsWith(`This ASR-11 leaves every carrier Locked in every state, so the site passes. Here the 80 µs side-lobe pulse leaves c1, c2 and c3 at ${sideM.slice(0, 2).join(', ')} and ${sideM[2]} dB, the same as between pulses. A stronger long pulse would matter more than the steady model says, because one 80 µs pulse wipes out more symbols in a row than error correction can fix.`), p.after);
-  assert.ok(p.do.startsWith('Click the Main-beam pulse tab and read c3’s State column in the Carriers table. Then click the Side-lobe pulse tab, check the Radar shown list is on the 80 µs pulse, and compare'), p.do);
+  assert.ok(p.after.endsWith('Every carrier stays Locked in every state, so the site passes. Here the 80 µs side-lobe pulse leaves every margin the same as between pulses. A stronger long pulse would matter more, because one 80 µs pulse wipes out more symbols in a row than error correction can fix.'), p.after);
+  // With a radar the Carriers table has one state column per tab, named as the tabs are, and no State column.
+  assert.match(ui, /const KIND_NAMES = \{ clear: 'Between pulses', side: 'Side-lobe pulse', main: 'Main-beam pulse'/);
+  assert.match(ui, /kinds\.map\(\(k\) => \(kinds\.length > 1 \? KIND_NAMES\[k\] : 'State'\)\)/);
+  assert.ok(p.do.startsWith('Click the Main-beam pulse tab and read c3’s Margin and c3’s Main-beam pulse column in the Carriers table. Then click the Side-lobe pulse tab, check the Radar shown list is on the 80 µs pulse, and compare'), p.do);
   assert.match(p.what, /Once a pulse tab is chosen, a Radar shown list under the tabs offers each pulse\./);
   assert.match(p.do, /compare the percentage under the tab name with the ASR-9’s 0\.10% from step 5/);
   assert.doesNotMatch(all(p), /8\.1%/);
-  assert.ok(p.after.includes('−24.4 dBm') && p.after.includes('Locked with 3.90 dB'), p.after);
+  // The main beam: the LNA is past P1dB and c3's C falls 24 dB, but Tsys barely rises, so c3 stays Locked. The Main-beam tab opens on the long pulse.
+  const main = r.runs[`main:${long.id}`], c3 = main.carriers.find((c) => c.id === 'c3');
+  assert.ok(main.stages[0].pastP1dB);
+  assert.deepEqual([fmt(main.stages[0].inDbm), fmt(row(r, 'c3').cDbm), fmt(c3.cDbm), fmt(main.tsysK, 0), fmt(c3.marginDb, 2)], ['−24.4', '−32.1', '−56.0', '83', '3.90']);
+  assert.ok(p.after.startsWith('In the main beam the LNA input reaches −24.4 dBm, past P1dB, and c3’s C falls from −32.1 to −56.0 dBm. But the Feed box’s Tsys rises only to 83 K, so noise from later stages adds little and c3 stays Locked with 3.90 dB of margin. '), p.after);
+  assert.doesNotMatch(p.after, /because the ASR-11 is weaker/);
 });
 
 test('clarity site 3: margins read to two decimals on the page, and the state phrase puts the radar name last', () => {

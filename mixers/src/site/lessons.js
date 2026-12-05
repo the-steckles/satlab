@@ -102,7 +102,7 @@ export const SITE_LESSONS = [
     after: ({ site, results }) => {
       const clean = siteResults(decodeSite('')), [L, D] = results.runs.clear.stages, c1 = row(results, 'c1'), c2 = row(results, 'c2'), top = c1.iBreakdown[0];
       return `The LNA loses ${fmt(L.smallGainDropDb, 2)} dB of gain and the compressed downconverter ${fmt(D.smallGainDropDb, 2)} dB, so C and N both fall ${fmt(L.smallGainDropDb + D.smallGainDropDb)} dB, `
-        + `and c2’s C/(N+I) stays at ${fmt(c2.esN0Db)} dB. The gain drop alone costs nothing, and the downconverter’s noise still counts for little. `
+        + `and c2’s C/(N+I) stays at ${fmt(c2.esN0Db)} dB. The gain drop alone costs nothing, because C and N fall together. `
         + 'What does hurt c1 is the downconverter mixer’s spur. '
         + `Of the spur’s ${fmt(top.blockDbm)} dBm in the Products and spurs table, only the ${fmt(c1.iDbm)} dBm inside c1’s bandwidth, c1’s I column, counts, `
         + `so c1’s margin falls from ${mdb(row(clean, 'c1').marginDb)} dB to ${mdb(c1.marginDb)} dB.`;
@@ -125,12 +125,15 @@ export const SITE_LESSONS = [
     do: ({ site, results }) => `Set Point to LNA output, above the spectrum, and find the 5G block, now ${fiveGOverFloor(site, results) >= 0 ? 'above' : 'below'} the noise floor. Then read Tsys, the system noise temperature, in the Feed box in the C-band site chain box.`,
     after: ({ site, results }) => {
       const clean = siteResults(decodeSite('')), now = fiveGOverFloor(site, results), was = fiveGOverFloor(nextDoor(decodeSite('')), siteResults(nextDoor(decodeSite(''))));
+      // The drop between the two C/(N+I) readouts as the Carriers table rounds them, so the learner's own subtraction matches.
+      const esN0Drop = +row(clean, 'c2').esN0Db.toFixed(1) - +row(results, 'c2').esN0Db.toFixed(1);
       const side = (d) => `${fmt(Math.abs(d))} dB ${d >= 0 ? 'above' : 'below'} the noise floor`;
       return `At the LNA output the 5G block now sits ${side(now)}. In step 2 the 5G block stood ${side(was)}. `
         + `The filter is not free. The filter’s ${fmt(site.preFilterEdit.band40.lossDb)} dB insertion loss sits in front of the LNA, where every tenth of a dB adds noise. `
         + `Tsys is ${TERMS.Tsys[0].toLowerCase()}${TERMS.Tsys.slice(1)} `
-        + `The Feed box’s Tsys rises from ${fmt(clean.runs.clear.tsysK, 0)} K to ${fmt(results.runs.clear.tsysK, 0)} K, so the noise floor rises ${fmt(10 * Math.log10(results.runs.clear.tsysK / clean.runs.clear.tsysK))} dB. `
-        + `Carrier c2’s margin falls from ${mdb(row(clean, 'c2').marginDb)} dB on the clean site to ${mdb(row(results, 'c2').marginDb)} dB.`;
+        + `The Feed box’s Tsys rises from ${fmt(clean.runs.clear.tsysK, 0)} K to ${fmt(results.runs.clear.tsysK, 0)} K. `
+        + `With the filter’s ${fmt(site.preFilterEdit.band40.lossDb)} dB loss also taken off C, c2’s C/(N+I) falls ${fmt(esN0Drop)} dB, `
+        + `and c2’s margin falls from ${mdb(row(clean, 'c2').marginDb)} dB to ${mdb(row(results, 'c2').marginDb)} dB.`;
     },
   },
   {
@@ -180,6 +183,7 @@ export const SITE_LESSONS = [
     do: ({ results }) => {
       const quoted = outageCells(results);
       return 'The radar’s antenna has a main beam and side lobes, like the Peaker dish. '
+        + 'With a radar present, the State column in the Carriers table splits into one column per Radar time state tab. '
         + 'Click each Radar time state tab and watch the LNA box’s input and badge, the Feed box’s Tsys, and C and N in the Carriers table. '
         + `Then scroll the Carriers table to the right to the Outage column${quoted.length ? `, which reads ${list(quoted)}` : ''}.`;
     },
@@ -236,7 +240,7 @@ export const SITE_LESSONS = [
     },
     do: ({ site }) => {
       const r9 = radarAt('asr9')(decodeSite('')).interferers[0], long = channelsOf(site.interferers[0])[1];
-      return `Click the Main-beam pulse tab and read c3’s State column in the Carriers table. Then click the Side-lobe pulse tab, check the Radar shown list is on the ${long.pulseUs} µs pulse, `
+      return `Click the Main-beam pulse tab and read c3’s Margin and c3’s Main-beam pulse column in the Carriers table. Then click the Side-lobe pulse tab, check the Radar shown list is on the ${long.pulseUs} µs pulse, `
         + `and compare the percentage under the tab name with the ASR-9’s ${pctText(stateShare(radarAt('asr9')(decodeSite('')), `side:${r9.id}`))} from step 5.`;
     },
     after: ({ site, results }) => {
@@ -244,13 +248,14 @@ export const SITE_LESSONS = [
       // Carriers whose margin the long side-lobe pulse moves, against between pulses.
       const side = results.runs[`side:${long.id}`].carriers, hit = side.filter((c) => mdb(c.marginDb) !== mdb(row(results, c.id).marginDb));
       // The Main-beam pulse tab opens on the pulse with the lowest margin, so quote that one.
-      const main = ch.map((c) => `main:${c.id}`).reduce((p, q) => (worst(results, p).marginDb <= worst(results, q).marginDb ? p : q)), c3 = row(results, 'c3', main);
-      return `In the main beam the LNA input reaches ${fmt(results.runs[main].stages[0].inDbm)} dBm, and c3 is ${RECEIVER_NAMES[c3.state]} with ${mdb(c3.marginDb)} dB of margin, because the ASR-11 is weaker. `
+      const main = ch.map((c) => `main:${c.id}`).reduce((p, q) => (worst(results, p).marginDb <= worst(results, q).marginDb ? p : q)), c3 = row(results, 'c3', main), L = results.runs[main].stages[0];
+      return `In the main beam the LNA input reaches ${fmt(L.inDbm)} dBm, ${L.pastP1dB ? 'past' : 'below'} P1dB, and c3’s C falls from ${fmt(row(results, 'c3').cDbm)} to ${fmt(c3.cDbm)} dBm. `
+        + `But the Feed box’s Tsys rises only to ${fmt(results.runs[main].tsysK, 0)} K, so noise from later stages adds little and c3 stays ${RECEIVER_NAMES[c3.state]} with ${mdb(c3.marginDb)} dB of margin. `
         + `The Side-lobe pulse tab reads ${pctText(stateShare(site, `side:${long.id}`))} for the ${long.pulseUs} µs pulse, against ${pctText(stateShare(r9site, `side:${r9site.interferers[0].id}`))} for the ASR-9. `
-        + `${Object.values(results.runs).every((run) => run.carriers.every((c) => c.state === 'locked')) ? 'This ASR-11 leaves every carrier Locked in every state, so the site passes. ' : `This ASR-11 costs a carrier the lock in some state, and the site ${results.verdict.pass ? 'passes' : 'fails'}. `}`
+        + `${Object.values(results.runs).every((run) => run.carriers.every((c) => c.state === 'locked')) ? 'Every carrier stays Locked in every state, so the site passes. ' : `This ASR-11 costs a carrier the lock in some state, and the site ${results.verdict.pass ? 'passes' : 'fails'}. `}`
         + (hit.length ? hit.map((c) => `Carrier ${c.id}’s margin falls from ${mdb(row(results, c.id).marginDb)} dB to ${mdb(c.marginDb)} dB in the ${long.pulseUs} µs side-lobe pulse. `).join('')
-          : `Here the ${long.pulseUs} µs side-lobe pulse leaves ${list(side.map((c) => c.id))} at ${list(side.map((c) => mdb(c.marginDb)))} dB, the same as between pulses. `)
-        + `A stronger long pulse would matter more than the steady model says, because one ${long.pulseUs} µs pulse wipes out more symbols in a row than error correction can fix.`;
+          : `Here the ${long.pulseUs} µs side-lobe pulse leaves every margin the same as between pulses. `)
+        + `A stronger long pulse would matter more, because one ${long.pulseUs} µs pulse wipes out more symbols in a row than error correction can fix.`;
     },
   },
 ];
