@@ -95,7 +95,8 @@ const BRANCHES = {
   capture: [[{ p: { ratioDb: 7.5 } }, { frames: 0.16 }], [...PASS.capture, { p: { ratioDb: -4 } }, { frames: 0.16 }]],
   // Step 10's Do lines: the hold recorded, the receiver on the carrier with no release recorded, and stopped above −1.5 dB.
   hold: [holdAt(-2.5), holdAt(-1.5), [{ p: { ratioDb: -2 } }, { frames: 0.16 }], [{ p: { ratioDb: -3 } }, { frames: 3 }], [{ p: { ratioDb: -1 } }, { frames: 0.16 }]],
-  auth: [[{ p: { ratioDb: -15 } }, { frames: 3.2 }, { p: { authOn: true } }]],
+  // Lowered first, then ticked: verified on the carrier, FEC failing on the overlay at +5 dB, FEC failing on the carrier at −5 dB (review Important 1).
+  auth: [[{ p: { ratioDb: -15 } }, { frames: 3.2 }, { p: { authOn: true } }], [{ p: { ratioDb: 5 } }, { frames: 3 }, { p: { authOn: true } }], [{ p: { ratioDb: -5 } }, { frames: 4 }, { p: { authOn: true } }]],
   restore: [[{ p: { ratioDb: -8 } }, { frames: 4 }], [{ p: { authOn: false, ratioDb: -15 } }, { frames: 3.2 }]],
   receive: [[{ p: { cnDb: 7.5 } }, { frames: 0.08 }, { p: { cnDb: 16 } }, { frames: 0.08 }], [{ p: { cnDb: 7.5 } }, { frames: 0.08 }, { p: { cnDb: 6.5 } }, { frames: 0.08 }]],
   fec: [[{ p: { cnDb: 6.5 } }, { frames: 0.08 }, { p: { cnDb: 7 } }, { frames: 0.08 }]],
@@ -113,7 +114,7 @@ const PINNED = {
   cliff: ['−10 dB', '−8 dB', '0.7 dB', '−7 dB', '−0.2 dB'],
   level: ['6.5 dB', '+0.5 dB', '−0.4 dB', '16.0 dB', '+1.0 dB', '2.5 dB', '4.5 dB', '7 dB'],
   harden: ['2.7 dB', '−3 dB', '1.7 dB', '−1.3 dB'],
-  lost: ['−0.2 dB', '6.6 dB', '−3.0 dB', '+3 dB', '−3.1 dB', 'about 2.6 s', '−4.1 dB', '−8.6 dB'],
+  lost: ['−0.2 dB', '6.6 dB', '−3.0 dB', '+3 dB', '−3.1 dB', 'about 2.6 s', 'about 2.2 s', '−4.1 dB', '−8.6 dB'],
   capture: ['+3 dB', '+10 dB', '9.3 dB', '6.6 dB', '7.1 dB'],
   hold: ['+10 dB', '−3.0 dB', '−1.5 dB', '−2 dB', '−3 dB', '−2.1 dB', '1.8 dB', '−3.1 dB', '−2.5 dB', '−2.6 dB', '2.3 dB', '−1.6 dB', '1.3 dB'],
   auth: ['+10 dB'],
@@ -286,11 +287,11 @@ const LIVE_DO = {
   cliff: [[{ p: { ratioDb: 4 } }, { frames: 3 }], [{ p: { cnDb: 6 } }]],
   level: [[{ p: { cnDb: 6 } }]],
   harden: [[{ p: { ratioDb: -2.5 } }], [{ p: { modcod: 'QPSK 3/4' } }]],
-  lost: [[{ p: { ratioDb: 3 } }, { frames: 0.8 }], [{ p: { cnDb: 6 } }]],
+  lost: [[{ p: { ratioDb: 3 } }, { frames: 0.8 }], [{ p: { cnDb: 6 } }], [{ p: { modcod: 'QPSK 1/2' } }]],
   capture: [[{ p: { cnDb: 6 } }], [{ p: { modcod: 'QPSK 1/2' } }]],
   hold: [[{ p: { ratioDb: -2 } }], [{ p: { ratioDb: -3 } }, { frames: 3 }], [{ p: { ratioDb: -1 } }], [{ p: { cnDb: 6 } }]],
-  auth: [BRANCHES.auth[0], [{ p: { cnDb: 6 } }]],
-  restore: [BRANCHES.restore[0], [{ p: { cnDb: 6 } }]],
+  auth: [BRANCHES.auth[0], BRANCHES.auth[1], PASS.auth, [{ p: { cnDb: 6 } }]],
+  restore: [BRANCHES.restore[0], [{ p: { cnDb: 6 } }], [{ p: { modcod: '32APSK 3/4', ratioDb: -15 } }, { frames: 4 }]],
 };
 const liveDos = (s) => [part(s.do, arrive(s)), ...(LIVE_DO[s.id] ?? []).map((cs) => part(s.do, moved(s, cs)))];
 test('every step fits What\'s happening and Do in 700 characters, in every live Do', () => {
@@ -440,10 +441,10 @@ test('steps 8 and 9 read the live receiver', () => {
   assert.match(after('lost', PASS.lost), /Tracking row reads Unknown signal/);
   assert.match(after('lost', BRANCHES.lost[1]), /FEC now decodes the overlay, which step 9 explains\./); assert.doesNotMatch(after('lost', BRANCHES.lost[1]), /Tracking row reads Unknown/);
   assert.match(after('lost', BRANCHES.lost[3]), /no longer tracks the overlay/);
-  assert.match(part(by('lost').do, moved(by('lost'), BRANCHES.lost[2])), /Keep watching/);
-  assert.match(after('capture', PASS.capture), /overlay row reads 9\.3 dB.*every bar under the bottom row/);
+  assert.match(part(by('lost').do, moved(by('lost'), BRANCHES.lost[2])), /^The receiver is re-acquiring\. Keep watching/);
+  assert.match(after('capture', PASS.capture), /overlay row reads 9\.3 dB.*the bars from the Demodulator to the Video decoder turned pink/); // Dish + LNB keeps the plain bar
   const marginal = after('capture', BRANCHES.capture[0]);
-  assert.match(marginal, /overlay row reads 7\.1 dB.*reads Marginal.*FEC decoder’s bar amber/); assert.doesNotMatch(marginal, /every bar/);
+  assert.match(marginal, /overlay row reads 7\.1 dB.*reads Marginal.*FEC decoder’s bar amber/); assert.doesNotMatch(marginal, /Video decoder turned pink|every bar/);
   assert.match(after('capture', BRANCHES.capture[1]), /no longer decodes the overlay/);
   for (const t of [after('capture', PASS.capture), marginal]) assert.match(t, /Unexpected service.*UNEXPECTED.*alarm line.*escalate.*DVB-S2 alone does not prove who sent a valid signal.*matches the receiver’s settings/);
 });
@@ -464,6 +465,27 @@ test('the cross-step references point at the steps they name', () => {
     assert.deepEqual(found, Object.keys(REFS[s.id] ?? {}).sort(), s.id);
     for (const [n, target] of Object.entries(REFS[s.id] ?? {})) assert.equal(STEPS[n - 1].id, target, `${s.id} step ${n}`);
   }
+});
+test('step 11\'s Do has a true line for every state with the box ticked', () => {
+  const s = by('auth'), d = (cs) => part(s.do, moved(s, cs));
+  for (const cs of BRANCHES.auth.slice(1)) {
+    assert.equal(s.done(moved(s, cs), new Set()), false);
+    assert.match(d(cs), /^The Receiver row, in the Decoded video box, reads Demod locked, FEC failing, and the receiver no longer decodes the overlay\. Raise .* back to \+10 dB, or press Restart step\.$/);
+  }
+  assert.deepEqual([moved(s, BRANCHES.auth[1]).rx.source, moved(s, BRANCHES.auth[2]).rx.source, moved(s, BRANCHES.auth[1]).m.authResult], ['overlay', 'carrier', 'waiting']);
+  for (const cs of [...BRANCHES.auth, PASS.auth]) assert.doesNotMatch(d(cs), /^Tick/);
+  assert.match(d(PASS.auth), /^Content authentication is ticked\./);
+  assert.match(d([]), /^Tick Content authentication/);
+});
+test('steps 8 and 12 ask for the setup\'s MODCOD back, and step 8 does not pass on another MODCOD', () => {
+  const s = by('lost'), q = moved(s, [{ p: { modcod: 'QPSK 1/2', ratioDb: 2 } }, { frames: 3 }]);
+  assert.ok(q.rx.source === 'overlay' && q.rx.state !== 'lost'); assert.equal(s.done(q, new Set()), false); // QPSK 1/2 takes the overlay at +2 dB
+  assert.match(part(s.do, q), /^MODCOD now reads QPSK 1\/2\. Set MODCOD, .* back to 8PSK 2\/3/);
+  const r = by('restore'), w = moved(r, LIVE_DO.restore[2]);
+  assert.equal(r.done(w, new Set()), false); assert.match(part(r.do, w), /^MODCOD now reads 32APSK 3\/4\./);
+});
+test('step 8 quotes Carrier lock and the FEC verdict at the model\'s times', () => {
+  assert.match(part(by('lost').after, moved(by('lost'), PASS.lost)), /Carrier lock at about 2\.2 s, and the FEC decoder’s verdict at about 2\.6 s/);
 });
 test('steps 8 to 12 quote the model', () => {
   const ov = (r, x = {}) => ({ ...LEARN_BASE, overlayOn: true, ratioDb: r, ...x }), L = (r) => levels(ov(r));

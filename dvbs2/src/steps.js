@@ -106,18 +106,21 @@ function hardenAfter(v) {
 
 // Steps 8 to 12 show MODCOD, so a need is read live. After a pass, each What happened has a line for a receiver that has left the step's signal.
 const onOverlay = (v) => v.rx.source === 'overlay' && isTracking(v.rx);
+// Another MODCOD moves the levels at which the overlay decodes or takes the receiver, so steps 8 and 9 pin the setup's MODCOD.
+const SETUP_MODCOD = '8PSK 2/3';
+const modcodLine = (v) => `MODCOD now reads ${v.p.modcod}. Set MODCOD, in the Simulation box, back to 8PSK 2/3, the setup’s MODCOD.`;
 const leftLine = (v, what, r, again) => `The receiver no longer ${what}, and the Receiver row, in the Decoded video box, now reads ${STATE(v)}. ${r} ${OVERLAY} to ${again}, or press Restart step.`;
 
 // Step 8: the search is told as what the model always does, because a learner can reach the overlay by other paths.
 const LOST_DO = 'Raise Overlay relative to carrier, in the Simulation box, to +3 dB. Then watch the Receiver and Tracking rows, in the Decoded video box, and the Signal being tracked row, in the Simulator truth box. Press Pause, in the Simulation box, to hold a moment while you read the rows.';
-const SEARCHING = 'The receiver is searching for frames. Keep watching the Receiver and Tracking rows, in the Decoded video box, and the Signal being tracked row, in the Simulator truth box. Press Pause, in the Simulation box, to hold a moment.';
+const SEARCHING = 'The receiver is re-acquiring. Keep watching the Receiver and Tracking rows, in the Decoded video box, and the Signal being tracked row, in the Simulator truth box. Press Pause, in the Simulation box, to hold a moment.';
 function lostAfter(v) {
   if (!cn16(v)) return cnLine(v);
   if (!onOverlay(v)) return leftLine(v, 'tracks the overlay', 'Raise', '+3 dB to watch the search again');
   const fell = v.l.carrierEs < DEMOD_HOLD_DB ? `The Es/(N+I) carrier row now reads ${num(v.l.carrierEs)}, under the −3.0 dB the PLHEADER needs, so the demodulator lost the carrier’s frame headers and phase.`
     : 'Under the −3.0 dB the PLHEADER needs, as at +3 dB, where the Es/(N+I) carrier row reads −3.1 dB, a demodulator loses the carrier’s frame headers and phase.';
   const end = isDecoding(v.rx) ? 'Until FEC decoded, the Tracking row read Unknown signal. FEC now decodes the overlay, which step 9 explains.' : 'The Tracking row reads Unknown signal: nothing tells whose signal the receiver follows until FEC decodes.';
-  return `${fell} The Receiver row then reads Lost, and the dots in the Received IQ box smear into one large ring, with no phase lock, unlike the small ring a tone draws round each point. Then come Searching, Frame sync on the strongest headers, the overlay’s, and Carrier lock, about 2.6 s in all in this model. ${end}`;
+  return `${fell} The Receiver row then reads Lost, and the dots in the Received IQ box smear into one large ring, with no phase lock, unlike the small ring a tone draws round each point. Then come Searching, Frame sync on the strongest headers, the overlay’s, Carrier lock at about 2.2 s, and the FEC decoder’s verdict at about 2.6 s. ${end}`;
 }
 
 // Step 9 reads the overlay live, because the step passes anywhere from +7.5 dB. Marginal and FEC lock turn only the Demodulator's bar pink.
@@ -125,7 +128,7 @@ function captureAfter(v) {
   if (!cn16(v)) return cnLine(v);
   if (v.rx.source !== 'overlay' || !isDecoding(v.rx)) return leftLine(v, 'decodes the overlay', 'Raise', '+10 dB to see the capture again');
   const pic = v.video.mode === 'overlay' ? 'the Decoded video box shows the overlay’s picture' : 'the overlay’s picture follows in the Decoded video box a moment later';
-  const chain = v.rx.state === 'locked' ? `The Receiver row reads Locked, every bar under the bottom row of the Signal chain box turned pink, and ${pic}.`
+  const chain = v.rx.state === 'locked' ? `The Receiver row reads Locked, in the Signal chain box the bars from the Demodulator to the Video decoder turned pink, and ${pic}.`
     : `The Receiver row reads ${STATE(v)}. In the Signal chain box the Demodulator’s bar is pink and the FEC decoder’s bar amber, and ${pic}.`;
   return `The Es/(N+I) overlay row reads ${num(v.l.overlayEs)}, above the ${num(v.l.need)} needed, so FEC decodes the overlay. ${chain} The Tracking row reads Unexpected service, and the Service identity row reads UNEXPECTED, with the alarm line telling the operator to escalate. DVB-S2 alone does not prove who sent a valid signal. A receiver follows only a signal that matches the receiver’s settings, so most strong co-channel interference just denies service.`;
 }
@@ -164,6 +167,9 @@ const authFixed = fixed(['authOn'], 'The Content signature row, in the Monitorin
 function authDo(v) {
   if (!cn16(v)) return cnLine(v);
   if (v.m.authResult === 'verified') return `Content signature reads verified, because the overlay was lowered and the receiver decodes the carrier again. Raise ${OVERLAY} back to +10 dB, or press Restart step.`;
+  // A ticked box shows nothing to block until the receiver decodes the overlay again.
+  if (v.rx.source !== 'overlay' || !isDecoding(v.rx)) return `The Receiver row, in the Decoded video box, reads ${STATE(v)}, and the receiver no longer decodes the overlay. Raise ${OVERLAY} back to +10 dB, or press Restart step.`;
+  if (v.p.authOn) return 'Content authentication is ticked. Watch the Decoded video box and the Content signature row, in the Monitoring position box.';
   return 'Tick Content authentication, in the Simulation box, and watch the Decoded video box and the Content signature row.';
 }
 
@@ -172,6 +178,7 @@ const carrierBack = (v) => v.rx.source === 'carrier' && isDecoding(v.rx);
 const RESTORE_DO = 'Lower Overlay relative to carrier, in the Simulation box, to −15 dB or lower, as when the operator has the other uplink switched off. Watch the Service identity and Content signature rows, in the Monitoring position box.';
 function restoreDo(v) {
   if (!cn16(v)) return cnLine(v);
+  if (!carrierBack(v) && v.p.modcod !== SETUP_MODCOD) return modcodLine(v);
   return carrierBack(v) && v.p.ratioDb > -14.75 ? `The carrier decodes again, but the other uplink is still on air. ${RESTORE_DO}` : RESTORE_DO;
 }
 function restoreAfter(v) {
@@ -276,10 +283,10 @@ export const STEPS = [
     id: 'lost',
     title: 'Lost, and found again',
     what: 'The overlay and the carrier now arrive at equal power. The two Es/(N+I) rows, in the Simulator truth box, both read −0.2 dB, far under the 6.6 dB needed, so FEC decodes neither signal. Yet the Receiver row reads Demod locked, FEC failing, because in this model the PLHEADER holds the demodulator down to −3.0 dB. The new Tracking row shows what a real receiver knows, and the Signal being tracked row shows the truth.',
-    do: (v) => (!cn16(v) ? cnLine(v) : ['lost', 'searching', 'frameSync'].includes(v.rx.state) ? SEARCHING : LOST_DO),
+    do: (v) => (!cn16(v) ? cnLine(v) : v.p.modcod !== SETUP_MODCOD ? modcodLine(v) : ['lost', 'searching', 'frameSync'].includes(v.rx.state) ? SEARCHING : LOST_DO),
     after: lostAfter,
     setup: O(0),
-    done: (v) => v.rx.source === 'overlay' && isTracking(v.rx) && cn16(v),
+    done: (v) => v.rx.source === 'overlay' && isTracking(v.rx) && v.p.modcod === SETUP_MODCOD && cn16(v),
     show: ['esOverlay', 'rxSource', 'trueSource', 'pause'],
     introduces: ['acquisition'],
     uses: ['plheader', 'reacquisition', 'lock-state', 'iq', 'cw'],
@@ -288,10 +295,10 @@ export const STEPS = [
     id: 'capture',
     title: 'Capture',
     what: 'The receiver tracks the overlay, as step 8 ended, with Overlay relative to carrier at +3 dB. The Receiver row, in the Decoded video box, reads Demod locked, FEC failing, and the Tracking row reads Unknown signal. The new Service identity row, in the Monitoring position box, reads waiting for FEC, because the channel’s name and IDs travel inside the decoded stream.',
-    do: (v) => (!cn16(v) ? cnLine(v) : v.p.modcod !== '8PSK 2/3' ? `MODCOD now reads ${v.p.modcod}. Set MODCOD, in the Simulation box, back to 8PSK 2/3, the MODCOD this step’s readings are for.` : 'Raise Overlay relative to carrier, in the Simulation box, to +10 dB, and watch the Decoded video box and the Service identity row.'),
+    do: (v) => (!cn16(v) ? cnLine(v) : v.p.modcod !== SETUP_MODCOD ? modcodLine(v) : 'Raise Overlay relative to carrier, in the Simulation box, to +10 dB, and watch the Decoded video box and the Service identity row.'),
     after: captureAfter,
     setup: O(3),
-    done: (v) => v.rx.source === 'overlay' && isDecoding(v.rx) && v.p.modcod === '8PSK 2/3' && cn16(v),
+    done: (v) => v.rx.source === 'overlay' && isDecoding(v.rx) && v.p.modcod === SETUP_MODCOD && cn16(v),
     show: ['monId', 'key:taken'],
     introduces: ['capture', 'service-identity'],
     uses: ['acquisition', 'overlay', 'modcod', 'transport-stream'],
