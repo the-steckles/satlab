@@ -108,7 +108,7 @@ test('a control writes only the active tab\'s parameters', () => {
   assert.match(main, /params\(\)\[id\] = \+input\.value/); assert.match(main, /params\(\)\.modcod = select\.value/);
   assert.equal((main.match(/S\.calc = /g) ?? []).length, 2); // applyLesson and startup
 });
-test('Learn hides a section with nothing shown, and the Learn panel only in the Calculator', () => {
+test('Learn hides a section with nothing shown, and the Calculator hides the Learn panel', () => {
   assert.match(html, /body\[data-tab=learn\] \[data-row\]:not\(\.shown\) \{ display:none !important; \}/);
   assert.match(html, /body\[data-tab=learn\] section:not\(\.shown\):not\(:has\(\.shown\)\) \{ display:none !important; \}/);
   assert.match(html, /body:not\(\[data-tab=learn\]\) #learnBox \{ display:none; \}/); assert.match(html, /<h2>Guided experiment<\/h2>/);

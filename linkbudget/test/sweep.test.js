@@ -35,8 +35,7 @@ function clean(t, at) {
   assert.equal(typeof t, 'string', at);
   assert.deepEqual(learnerTextFaults(t), [], `${at}: ${t}`);
   assert.ok(t.length <= 600, `${at}: ${t.length} characters`);
-  assert.doesNotMatch(t, /NaN|undefined|Infinity|–/, at);
-}
+  assert.doesNotMatch(t, /NaN|undefined|Infinity|–/, at);}
 
 test('the page texts read clean in every state the Calculator reaches', () => {
   for (const p of grid(DEFAULTS, [...CONTROLS.map((c) => c[0]), 'modcod'], false)) {
@@ -56,14 +55,17 @@ test('the sweep helpers cover what they promise', () => {
   assert.ok(two.some((p) => p.rxTempK === 55 && p.satGtDb === -3));
   clean('A clean sentence.', 'sample');
   assert.throws(() => clean('A semicolon; here.', 'sample'));
-  assert.throws(() => clean('Margin –', 'sample'));
-});
+  assert.throws(() => clean('Margin –', 'sample'));});
 
 test('every Learn part reads clean in every state its shown controls reach', () => {
   STEPS.forEach((s, i) => {
     const ids = [...shownRows(STEPS, i)].filter((r) => r === 'modcod' || CONTROLS.some((c) => c[0] === r));
     const start = learnView(fullSetup(s.setup));
-    for (const p of grid(fullSetup(s.setup), ids)) for (const key of ['what', 'do', 'after']) clean(part(s, key, learnView(p, start)), `${s.id}.${key} ${JSON.stringify(p)}`);
+    for (const p of grid(fullSetup(s.setup), ids)) for (const key of ['what', 'do', 'after']) {
+      const t = part(s, key, learnView(p, start)), at = `${s.id}.${key} ${JSON.stringify(p)}`;
+      clean(t, at);
+      assert.doesNotMatch(t, /\b0\.00°/, at); // a Learn angle of zero is the peak or no tolerance, said in words
+    }
   });
 });
 

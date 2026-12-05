@@ -281,6 +281,42 @@ test('step 11 does not pass on a MODCOD made best by another control', () => {
   assert.equal(go({ modcod: '8PSK 3/4' }), true);
   assert.equal(go({ rxDishM: 0.7 }, { modcod: '8PSK 3/4' }, { modcod: '16APSK 3/4' }), true);
 });
+// A fixed What happened quotes the setup's readings. Once a control outside the step's own list has moved, the text says so.
+const SETUP_NOTE = 'These are the readings from the step’s setup. Restart step to see them.';
+const FIXED = ['arrive', 'eirp', 'path', 'transponder', 'downlink', 'noise', 'cn0', 'uplinknoise', 'esn0', 'quality'];
+const endsOf = (id) => (id === 'modcod' ? [Object.keys(MODCODS)[0], Object.keys(MODCODS).at(-1)] : CONTROLS.find((c) => c[0] === id).slice(2, 4));
+test('a fixed What happened says the readings are the setup\'s once another shown control has moved', () => {
+  assert.deepEqual(STEPS.filter((s) => s.own).map((s) => s.id), FIXED);
+  for (const id of FIXED) {
+    const s = by(id), start = fullSetup(s.setup), after = (v) => part(s, 'after', v);
+    assert.ok(!after(moved(s, PASS[id])).includes(SETUP_NOTE), id);
+    const others = [...shownRows(STEPS, STEPS.indexOf(s))].filter((r) => (r === 'modcod' || CONTROLS.some((c) => c[0] === r)) && !s.own.includes(r));
+    let passes = 0;
+    for (const o of others) for (const end of endsOf(o)) {
+      if (end === start[o]) continue;
+      const v = moved(s, { [o]: end, ...PASS[id] }), t = after(v), at = `${id} ${o}=${end}`;
+      if (!s.done(v, new Set())) continue;
+      passes++;
+      assert.ok(t.endsWith(SETUP_NOTE), `${at}: ${t}`);
+      assert.ok(t.length <= 600, at);
+      // The one live reading a fixed text names: step 10's Largest noise source.
+      if (/Largest noise source/.test(t)) assert.equal(v.b.limitedBy, 'Uplink', at);
+    }
+    assert.ok(passes > 0 || !others.length, id); // step 1 shows only Power at the HPA
+  }
+  // The review's case: 400 W, then the 2.4 m dish, leaves the downlink-overdriven tube as the largest source.
+  const v = moved(by('esn0'), { txPowerW: 400, rxDishM: 2.4 });
+  assert.notEqual(v.b.limitedBy, 'Uplink');
+  assert.doesNotMatch(part(by('esn0'), 'after', v), /Largest noise source/);
+});
+test('step 14 never names a 0.00° angle', () => {
+  const s = by('pointing'), after = (c) => part(s, 'after', moved(s, { rxPointDeg: 0.4, ...c }));
+  for (const c of [{ modcod: '32APSK 9/10' }, { downRainDb: 15 }]) {
+    assert.equal(pointingToleranceDeg(fullSetup(c)).closesDeg, 0, JSON.stringify(c));
+    assert.doesNotMatch(after(c), /0\.00°/); assert.match(after(c), /At these settings the link does not close even with the dish peaked\./);
+  }
+  assert.doesNotMatch(after({ rxPointDeg: 0 }), /0\.00°/);
+});
 test('step 12\'s MER cap is the model\'s', () => assert.equal(`${MODEM_MER_LIMIT_DB} dB`, '28 dB'));
 test('angles are written with no space before the degree sign, as the Result row writes them', () => {
   assert.equal(resultValues(budget(fullSetup({}))).rPoint, '0.38°');
