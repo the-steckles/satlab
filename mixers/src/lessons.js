@@ -22,6 +22,9 @@ const at = (r, id) => r.nodes.find((n) => n.id === id);
 const rowDbc = (r, s, label) => r.nodes.at(-1).products.find((x) => x.label === label)?.dbm - s.carrier?.dbm; // NaN when the row is missing
 // A sentence that reads a two-tone value renders only with two tones. Every experiment uses this one-tone branch.
 const ONE_TONE = 'With one tone there is no intermodulation to measure. Turn Two tones back on, in the Signal box.';
+// At a very low Level per tone the model draws no third-order product, and Third-order IM reads no number.
+const IM3_GONE = 'At this level the third-order products are too weak to show, so Third-order IM reads no value.';
+const im3Text = (s, text) => (Number.isFinite(s.im3Dbc) ? text : IM3_GONE);
 const IMAGE_OFF = 'With Signal at the image frequency cleared, no image signal lands on the carrier. Turn Signal at the image frequency back on, in the Options box.';
 
 export const LESSONS = {
@@ -54,7 +57,8 @@ export const LESSONS = {
     {
       title: 'Double-balanced mixer', show: ['mixerType', 'specBox', 'productsBox'], set: { mixerType: 'double' }, span: 'all',
       introduces: [], uses: ['balanced-mixer', 'spur', 'lo'],
-      text: ({ r, s }) => `A Double-balanced mixer balances both the LO input and the RF input${Number.isFinite(rowDbc(r, s, 'F1')) ? `, so the F1 row drops too, to ${db(rowDbc(r, s, 'F1'))} dBc` : ''}. The LO currents cancel, so the LO row of the Products at this point box reads ${db(s.loDbc)} dBc. Balance also weakens the products with even multiples of the LO, such as the 2·LO − F1 the Single-ended mixer showed${Number.isFinite(rowDbc(r, s, '2·LO − F1')) ? `, here ${db(rowDbc(r, s, '2·LO − F1'))} dBc` : ''}. A switching mixer acts as if the LO were a square wave, a signal that snaps between two levels, which carries only odd multiples of the LO. Balance cannot cancel those, so 3·LO − F1 remains, at ${mhz(Math.abs(3 * r.params.loMHz - r.params.rfMHz))}. Hover over the spurs in the Spectrum box to find 3·LO − F1.`,
+      // The drop is described only while the Double-balanced mixer is chosen. Another type reads that type's own rows.
+      text: ({ r, s }) => `${r.params.mixerType === 'double' ? `A Double-balanced mixer balances both the LO input and the RF input${Number.isFinite(rowDbc(r, s, 'F1')) ? `, so the F1 row drops too, to ${db(rowDbc(r, s, 'F1'))} dBc` : ''}. The LO currents cancel, so the LO row of the Products at this point box reads ${db(s.loDbc)} dBc.` : `A Double-balanced mixer balances both the LO input and the RF input. With the ${MIXER_TYPES[r.params.mixerType]} mixer chosen now, the LO row of the Products at this point box reads ${db(s.loDbc)} dBc.`} Balance also weakens the products with even multiples of the LO, such as the 2·LO − F1 the Single-ended mixer showed${r.params.mixerType === 'double' && Number.isFinite(rowDbc(r, s, '2·LO − F1')) ? `, here ${db(rowDbc(r, s, '2·LO − F1'))} dBc` : ''}. A switching mixer acts as if the LO were a square wave, a signal that snaps between two levels, which carries only odd multiples of the LO. Balance cannot cancel those, so 3·LO − F1 remains, at ${mhz(Math.abs(3 * r.params.loMHz - r.params.rfMHz))}. Hover over the spurs in the Spectrum box to find 3·LO − F1.`,
     },
     {
       title: 'Starve the LO', show: ['loDbm', 'mCarrier', 'mIip3', 'mGain', 'mGainActual'], set: { loDbm: -3 }, span: 'all',
@@ -66,12 +70,12 @@ export const LESSONS = {
     {
       title: 'Two tones reveal linearity', show: ['twoTone', 'spacingMHz', 'specBox', 'mIm3'], set: { loDbm: 7, twoTone: true, rfDbm: -20 }, span: 'near',
       introduces: [], uses: ['two-tone-test', 'intermodulation', 'dbc'],
-      text: ({ r, s }) => !r.params.twoTone ? `Learn step 9 on this scene’s numbers. ${ONE_TONE}` : `Learn step 9 on this scene’s numbers. In this two-tone test, two ${db(r.params.rfDbm)} dBm tones ${mhz(r.params.spacingMHz)} apart give third-order intermodulation products ${mhz(r.params.spacingMHz)} outside each tone. Third-order IM, in the Measured at this point box, reads ${db(s.im3Dbc)} dBc. Try this yourself: Tone spacing, in the Signal box, sets the gap between F1 and F2. Set Tone spacing to 5 MHz, then press Around carrier, in the Spectrum box, to see both products. How far from each tone do the third-order products sit now?`,
+      text: ({ r, s }) => !r.params.twoTone ? `Learn step 9 on this scene’s numbers. ${ONE_TONE}` : `Learn step 9 on this scene’s numbers. In this two-tone test, two ${db(r.params.rfDbm)} dBm tones ${mhz(r.params.spacingMHz)} apart give third-order intermodulation products ${mhz(r.params.spacingMHz)} outside each tone. ${im3Text(s, `Third-order IM, in the Measured at this point box, reads ${db(s.im3Dbc)} dBc.`)} Try this yourself: Tone spacing, in the Signal box, sets the gap between F1 and F2. Set Tone spacing to 5 MHz, then press Around carrier, in the Spectrum box, to see both products. How far from each tone do the third-order products sit now?`,
     },
     {
       title: 'The 3:1 rule', show: ['rfDbm', 'mIm3', 'mOip3', 'slope'], set: { rfDbm: -10 }, span: 'near',
       introduces: [], uses: ['ip3', 'two-tone-test', 'dbc', 'intermodulation'],
-      text: ({ r, s }) => `Learn step 10 on this scene’s numbers. ${r.params.twoTone ? `At ${db(r.params.rfDbm)} dBm per tone, the two-tone test gives Third-order IM ${db(s.im3Dbc)} dBc, and Output IP3 reads ${db(s.oip3)} dBm.` : ONE_TONE} The tones rise 1 dB for each 1 dB of input and the third-order intermodulation products rise 3 dB, so Third-order IM changes 2 dB for each 1 dB.${r.params.twoTone ? ' Try this yourself: what do you predict Third-order IM reads at −15 dBm per tone? Set Level per tone, in the Signal box, to −15 dBm to check.' : ''}`,
+      text: ({ r, s }) => `Learn step 10 on this scene’s numbers. ${r.params.twoTone ? im3Text(s, `At ${db(r.params.rfDbm)} dBm per tone, the two-tone test gives Third-order IM ${db(s.im3Dbc)} dBc, and Output IP3 reads ${db(s.oip3)} dBm.`) : ONE_TONE} The tones rise 1 dB for each 1 dB of input and the third-order intermodulation products rise 3 dB, so Third-order IM changes 2 dB for each 1 dB.${r.params.twoTone ? ' Try this yourself: what do you predict Third-order IM reads at −15 dBm per tone? Set Level per tone, in the Signal box, to −15 dBm to check.' : ''}`,
     },
     {
       title: 'Compression and saturation', show: ['rfDbm', 'mCarrier', 'mP1', 'slope'], set: { twoTone: false, rfDbm: 10 }, span: 'near',
@@ -87,7 +91,7 @@ export const LESSONS = {
       title: 'High-side LO flips the spectrum', show: ['loMHz', 'product', 'unevenTones', 'chain:input', 'chain:last', 'mSense'], set: { twoTone: true, unevenTones: true, loMHz: 2300, product: 'loMinusRf', rfDbm: -20, filtersOn: true }, span: 'near',
       see: { href: '/troubleshoot/?lesson=5', text: 'Practice this fault: Field Troubleshooter' },
       introduces: [], uses: ['high-side-lo', 'spectral-inversion', 'lo', 'two-tone-test'],
-      text: ({ r }) => `Learn step 13 on this scene’s numbers. The ${mhz(r.params.loMHz)} LO sits ${r.params.loMHz > r.params.rfMHz ? 'above F1, a high-side LO' : 'below F1, a low-side LO'}, so the wanted product is ${PRODUCTS[r.params.product]} at ${mhz(r.wantedMHz)}. ${r.params.twoTone && r.params.unevenTones ? `F2, the weaker tone of the two-tone test, sits above F1 at the RF in test point and ${r.inverted ? 'below' : 'above'} F1 at the Output filter test point.` : 'Turn Two tones and Make F2 6 dB weaker back on, in the Signal box, to tell F2 from F1.'} At the Output filter, Spectrum, in the Measured at this point box, reads ${r.inverted ? 'Inverted. That flip is spectral inversion' : 'Normal'}. Click RF in, then Output filter, in the Signal chain box, to compare. Try this yourself: set LO frequency, in the Mixer box, to 1700 MHz, a low-side LO. Does Spectrum still read Inverted?`,
+      text: ({ r }) => `Learn step 13 on this scene’s numbers. The ${mhz(r.params.loMHz)} LO sits ${r.params.loMHz > r.params.rfMHz ? 'above F1, a high-side LO' : 'below F1, a low-side LO'}, so the wanted product is ${PRODUCTS[r.params.product]} at ${mhz(r.wantedMHz)}. ${r.params.twoTone && r.params.unevenTones ? `F2, the weaker tone of the two-tone test, sits above F1 at the RF in test point and ${r.inverted ? 'below' : 'above'} F1 at the Output filter test point.` : `Turn ${[!r.params.twoTone && 'Two tones', !r.params.unevenTones && 'Make F2 6 dB weaker'].filter(Boolean).join(' and ')} back on, in the Signal box, to tell F2 from F1.`} At the Output filter, Spectrum, in the Measured at this point box, reads ${r.inverted ? 'Inverted. That flip is spectral inversion' : 'Normal'}. Click RF in, then Output filter, in the Signal chain box, to compare. Try this yourself: set LO frequency, in the Mixer box, to 1700 MHz, a low-side LO. Does Spectrum still read Inverted?`,
     },
   ],
   groundUp: [
@@ -106,7 +110,7 @@ export const LESSONS = {
       title: 'Overdrive the HPA', show: ['rfDbm', 'chain:hpa', 'mIm3', 'mGainActual', 'mGain'], set: { filtersOn: true, rfDbm: -15 }, span: 'near',
       introduces: [], uses: ['hpa', 'compression', 'intermodulation', 'dbc', 'buc', 'gain'],
       text: ({ r, s, node }) => { const from = SCENES.groundUp.defaults.rfDbm, to = lessonParams('groundUp', 2).rfDbm;
-        return `This experiment raises the drive, Level per tone in the Signal box, ${to - from} dB, to ${db(to)} dBm per tone, driving both the BUC mixer and the HPA into compression. Actual gain, in the Measured at this point box, reads ${db(s.carrier?.dbm - r.params.rfDbm)} dB against ${db(node.gainDb)} dB of Small-signal gain. ${r.params.twoTone ? `Third-order IM reads ${db(s.im3Dbc)} dBc. These products land next to the carrier, on frequencies other carriers may use, so the intermodulation, not the HPA’s maximum output, limits how hard the uplink can be driven.` : ONE_TONE} Try this yourself: lower Level per tone, in the Signal box, back to ${db(from)} dBm. Does Actual gain return to Small-signal gain?`; },
+        return `This experiment raises the drive, Level per tone in the Signal box, ${to - from} dB, to ${db(to)} dBm per tone, driving both the BUC mixer and the HPA into compression. Actual gain, in the Measured at this point box, reads ${db(s.carrier?.dbm - r.params.rfDbm)} dB against ${db(node.gainDb)} dB of Small-signal gain. ${r.params.twoTone ? im3Text(s, `Third-order IM reads ${db(s.im3Dbc)} dBc. These products land next to the carrier, on frequencies other carriers may use, so the intermodulation, not the HPA’s maximum output, limits how hard the uplink can be driven.`) : ONE_TONE} Try this yourself: lower Level per tone, in the Signal box, back to ${db(from)} dBm. Does Actual gain return to Small-signal gain?`; },
     },
     {
       title: 'A high-side upconverter', show: ['loMHz', 'product', 'unevenTones', 'mSense'], set: { rfDbm: -30, unevenTones: true, loMHz: 15450, product: 'loMinusRf' }, span: 'near',
@@ -144,7 +148,7 @@ export const LESSONS = {
       text: () => 'A traveling-wave tube amplifier, or TWTA, is the satellite’s HPA, the final power stage. An electron beam runs along a helix, and the RF wave on the helix takes energy from the beam. The beam’s power caps the RF the tube can give, and that cap is called saturation. Click the TWTA chip in the Signal chain box to probe the TWTA output. This scene starts at a higher level than Satellite receive ended, because driver stages between the two, not drawn here, add gain.',
     },
     {
-      title: 'Operating with backoff', show: ['mIbo', 'mObo', 'mIm3'], set: {}, span: 'near',
+      title: 'Operating with backoff', show: ['mIbo', 'mObo', 'mIm3', 'chain:twta'], set: {}, span: 'near',
       introduces: ['backoff'], uses: ['twta', 'saturation', 'intermodulation', 'dbc'],
       // OBO is taken at the TWTA chip, before the Output filter's loss, so the per-tone level is read there too.
       text: ({ r }) => { const b = amplifierBackoff(r, 'twta'), tw = summarize(at(r, 'twta')), gap = Math.round(b.iboDb - b.oboDb);

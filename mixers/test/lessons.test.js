@@ -109,7 +109,7 @@ test('the rewrite keeps every title, set, span and see, and adds only the show i
   assert.deepEqual(LESSONS.bench[7].show, ['twoTone', 'spacingMHz', 'specBox', 'mIm3']);
   assert.deepEqual(LESSONS.groundDown[0].show, ['chainBox', 'loMHz', 'mCarrier', 'mNf', 'productsBox']);
   for (const [scene, k, id] of [['bench', 3, 'mWorst'], ['bench', 5, 'productsBox'], ['groundUp', 1, 'productsBox'], ['groundUp', 2, 'mGainActual'], ['groundUp', 2, 'mGain'], ['satRx', 1, 'productsBox'], ['satRx', 3, 'unevenTones'], ['bench', 4, 'productsBox'], ['bench', 6, 'mGain'], ['bench', 6, 'mGainActual'], ['satRx', 2, 'chain:input'],
-    ['groundDown', 1, 'imageDbm'], ['groundDown', 1, 'productsBox'], ['groundDown', 2, 'chain:lna'], ['groundDown', 3, 'viewNear']]) assert.ok(LESSONS[scene][k].show.includes(id), `${scene} ${k + 1} shows ${id}`);
+    ['groundDown', 1, 'imageDbm'], ['groundDown', 1, 'productsBox'], ['groundDown', 2, 'chain:lna'], ['groundDown', 3, 'viewNear'], ['satTx', 1, 'chain:twta']]) assert.ok(LESSONS[scene][k].show.includes(id), `${scene} ${k + 1} shows ${id}`);
   assert.equal(lessonParams('satRx', 3).unevenTones, true); assert.ok(!LESSONS.satRx[2].show.includes('chain:imageFilter'));
   assert.deepEqual(lessonParams('satTx', 2), { ...SCENES.satTx.defaults, filters: {}, rfDbm: -35 });
   assert.equal(Object.values(LESSONS).flat().filter((l) => l.see).length, 2);
@@ -309,8 +309,12 @@ test('the clarity review pointers and wording stay', () => {
 test('every experiment reads clean with each option flipped', () => {
   for (const [scene, list] of Object.entries(LESSONS)) list.forEach((_, k) => {
     const p = lessonParams(scene, k);
-    for (const key of [null, 'twoTone', 'unevenTones', 'imageOn', 'filtersOn', 'holdOutput']) {
-      const t = renderTry(scene, k, key ? { [key]: !p[key] } : {}), at = `${scene} ${k + 1} ${key}`;
+    // Each yes/no option flipped, the slider near the bottom of Level per tone, every Mixer type, and every Wanted product the page offers.
+    const offered = Object.keys(PRODUCTS).filter((id) => !SCENES[scene].noLo && !p.holdOutput && (id === 'sum' ? p.rfMHz + p.loMHz : id === 'rfMinusLo' ? p.rfMHz - p.loMHz : p.loMHz - p.rfMHz) > 0);
+    const changes = [{}, ...['twoTone', 'unevenTones', 'imageOn', 'filtersOn', 'holdOutput'].map((key) => ({ [key]: !p[key] })), { rfDbm: -120 },
+      ...['single', 'balanced', 'double'].map((mixerType) => ({ mixerType })), ...offered.map((product) => ({ product }))];
+    for (const change of changes) {
+      const t = renderTry(scene, k, change), at = `${scene} ${k + 1} ${JSON.stringify(change)}`;
       assert.doesNotMatch(t, /undefined|NaN|[–—]/, at); assert.ok(t.length <= 600, `${at}: ${t.length}`); assert.deepEqual(learnerTextFaults(t), [], at);
     }
   });
@@ -328,4 +332,15 @@ test('stray states: no image row without an image, and no weaker-tone sentence w
     assert.doesNotMatch(renderAt(scene, i, { unevenTones: false }), /the weaker tone/, title);
     assert.doesNotMatch(renderAt(scene, i, { twoTone: false }), /the weaker tone/, title);
   }
+  // Bench 6 describes the Double-balanced mixer's drop only while that mixer is chosen, and reads the chosen mixer's rows otherwise.
+  assert.match(rendered('bench', 5), /so the F1 row drops too, to .* dBc\. The LO currents cancel/);
+  for (const mixerType of ['single', 'balanced']) {
+    const t = renderAt('bench', 5, { mixerType }), r = run('bench', 5, { mixerType }), s = summarize(r.nodes.at(-1));
+    assert.doesNotMatch(t, /drops too|The LO currents cancel|here −/, mixerType);
+    assert.ok(t.includes(`the LO row of the Products at this point box reads ${fmt(s.loDbc).replace(/^(?!−)/, '+')} dBc`), t);
+  }
+  // Bench 12 names only the options that are off.
+  assert.match(renderAt('bench', 11, { twoTone: false }), /Turn Two tones back on, in the Signal box, to tell F2 from F1\./);
+  assert.match(renderAt('bench', 11, { unevenTones: false }), /Turn Make F2 6 dB weaker back on, in the Signal box, to tell F2 from F1\./);
+  assert.match(renderAt('bench', 11, { twoTone: false, unevenTones: false }), /Turn Two tones and Make F2 6 dB weaker back on, in the Signal box/);
 });

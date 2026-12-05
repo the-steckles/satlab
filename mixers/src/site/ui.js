@@ -203,11 +203,11 @@ export function mountSite({ suite, onLessonChange }) {
   }
 
   const shareOf = (s) => stateShare(S.site, s);
-  // A phrase for a state that reads inside a sentence, such as "C is −60 dBm during the ASR-9 side-lobe pulse".
+  // A phrase for a state that reads inside a sentence, such as "C is −60 dBm during a side-lobe pulse from the ASR-9 airport radar 1". The radar name goes last, so a name ending in "pulse" reads cleanly.
   function statePhrase(s) {
     const [a, b] = stateRadars(s).map((id) => names.get(id));
     return {
-      clear: 'between pulses', side: `during the ${a} side-lobe pulse`, main: `during the ${a} main-beam pass`,
+      clear: 'between pulses', side: `during a side-lobe pulse from the ${a}`, main: `during a main-beam pass of the ${a}`,
       both: `while ${a} and ${b} side-lobe pulses overlap`, mainSide: `while a main-beam pulse from ${a} overlaps a side-lobe pulse from ${b}`,
       mainMain: `while ${a} and ${b} main-beam pulses overlap`,
     }[stateKind(s)];
@@ -336,13 +336,13 @@ export function mountSite({ suite, onLessonChange }) {
         wrap(numInput(c, 'fMHz', 'carrier.fMHz', `${k0}.fMHz`, `${x.id} frequency (MHz)`)), wrap(numInput(c, 'rsMsps', 'carrier.rsMsps', `${k0}.rsMsps`, `${x.id} symbol rate (Msps)`)), wrap(modcod), levelCell,
         cell(fmt(x.cDbm), `C = ${fmt(x.cDbm)} dBm at the IF. ${carrierFeedFormula(c, feed)} The chain then adds ${fmt(x.cDbm - feed)} dB.${where}`),
         cell(fmt(x.nDbm), `N = k × Tsys × Rs, carried to the IF = ${fmt(x.nDbm)} dBm. Tsys is ${fmt(r.tsysK)} K at the feed and Rs is ${fmt(c.rsMsps, 2)} Msps.`),
-        cell(fmt(x.iDbm), terms.length ? `I = ${fmt(x.iDbm)} dBm, the sum of ${terms.join(', ')}${x.iBreakdown.length > 3 ? `, and ${x.iBreakdown.length - 3} more` : ''}. Each term counts only the part of the block that overlaps the carrier, in the symbol-rate bandwidth.` : 'I: nothing overlaps this carrier.'),
+        cell(Number.isFinite(x.iDbm) ? fmt(x.iDbm) : 'None', terms.length ? `I = ${fmt(x.iDbm)} dBm, the sum of ${terms.join(', ')}${x.iBreakdown.length > 3 ? `, and ${x.iBreakdown.length - 3} more` : ''}. Each term counts only the part of the block that overlaps the carrier, in the symbol-rate bandwidth.` : 'I: nothing overlaps this carrier.'),
         cell(fmt(x.esN0Db), `C/(N+I) = C − (N + I) = ${fmt(x.cDbm)} − ${fmt(nPlusI)} = ${fmt(x.esN0Db)} dB, read as Es/(N+I) in the symbol-rate bandwidth.`),
         cell(fmt(x.needDb, 2), `Need = the Es/N0 a ${c.modcod} carrier needs for quasi-error-free DVB-S2 (ETSI EN 302 307-1): ${fmt(x.needDb, 2)} dB.`),
-        cell(fmt(x.marginDb), `Margin = C/(N+I) − need = ${fmt(x.esN0Db)} − ${fmt(x.needDb, 2)} = ${fmt(x.marginDb)} dB.`),
+        cell(fmt(x.marginDb, 2), `Margin = C/(N+I) − need = ${fmt(x.esN0Db, 2)} − ${fmt(x.needDb, 2)} = ${fmt(x.marginDb, 2)} dB.`),
         ...kinds.map((tab) => {
           const { key, row: w } = worstIn(k, tab);
-          return cell(RECEIVER_NAMES[w.state], `Worst ${statePhrase(key)}: margin ${fmt(w.marginDb)} dB, so ${RECEIVER_NAMES[w.state]}. ${STATE_RULE}`);
+          return cell(RECEIVER_NAMES[w.state], `Worst ${statePhrase(key)}: margin ${fmt(w.marginDb, 2)} dB, so ${RECEIVER_NAMES[w.state]}. ${STATE_RULE}`);
         }),
         outageCell(verdict.carriers[k].events),
         wrap(remove),

@@ -84,9 +84,9 @@ export const STEPS = [
   {
     id: 'loss',
     title: 'Conversion loss',
-    what: 'This mixer has no amplifier inside, so the wanted product, the product the modem needs, here the difference F1 − LO at 1150 MHz, comes out weaker than the input. The drop is called conversion loss. In the Signal box, Level per tone sets the input carrier, now at −10 dBm. Per tone matters from step 9, when a second tone joins. In the Measured at this point box, Wanted carrier reads the wanted product at the chosen test point. In the legend under the spectrum, Wanted marks the same product.',
+    what: 'The wanted product is the product the modem needs, here the difference F1 − LO at 1150 MHz. This mixer has no amplifier inside, so the wanted product comes out weaker than the input. The drop is called conversion loss. In the Signal box, Level per tone sets the input carrier, now at −10 dBm. Per tone matters from step 9, when a second tone joins. In the Measured at this point box, Wanted carrier reads the wanted product at the chosen test point. In the legend under the spectrum, Wanted marks the same product.',
     do: 'In the Signal box, move Level per tone down 10 dB, to −20 dBm. Drag the slider, or click the slider’s handle and press the left arrow key. Each press moves 0.5 dB. Watch Wanted carrier in the Measured at this point box.',
-    after: 'Wanted carrier followed the input dB for dB, so Wanted carrier fell by as many dB as Level per tone. At −20 dBm Wanted carrier reads −26.9 dBm. The gap between the input and the wanted product stays 6.9 dB at −20 dBm and below. That gap is the conversion loss of this mixer.',
+    after: 'Wanted carrier followed the input dB for dB, so Wanted carrier fell by as many dB as Level per tone. At −20 dBm Wanted carrier reads −26.9 dBm. The gap between the input and the wanted product stayed 6.9 dB at both levels. That gap is the conversion loss of this mixer.',
     setup: { node: 'mixer', span: 'all' },
     done: (v) => v.rfDbm <= v.start.rfDbm - 10,
     show: ['signalBox', 'rfDbm', 'measuredBox', 'mCarrier', 'legend:wanted'],
@@ -96,9 +96,9 @@ export const STEPS = [
   {
     id: 'filter',
     title: 'Keep one product',
-    what: 'Only one product is wanted. Every other product is a spur, an unwanted signal. The Output filter after the mixer follows the wanted product and blocks the rest. The Output filter chip in the Signal chain box reads bypassed while the filters are out. Wanted product, in the Mixer box, picks the product to keep, here F1 − LO. In the legend under the spectrum, Other spur marks the spurs. The orange LO line is the LO itself, and step 8 explains the LO line.',
+    what: 'Only one product is wanted. Every other product is a spur, an unwanted signal. The Output filter after the mixer follows the wanted product and blocks the rest. The Output filter chip in the Signal chain box reads bypassed while the filters are out. Wanted product, in the Mixer box, picks the product to keep, here F1 − LO. dBc means dB relative to the carrier, here the wanted product, so a product below the wanted product reads negative. In the legend under the spectrum, Other spur marks the spurs. The orange LO line is the LO itself, and step 8 explains the LO line.',
     do: 'Part 1: in the Options box, turn Filters in circuit on, and watch the sum in the Spectrum box. Part 2: read the Products at this point box, and Worst unwanted in the Measured at this point box. Keep Wanted product on F1 − LO.',
-    after: 'Part 1: the sum, F1 + LO, fell to −97.4 dBm, 80 dB below the wanted product, the most this filter can block. Part 2: the table’s four columns give each product’s name, frequency in MHz, level in dBm, and level in dBc. dBc means dB relative to the carrier, so a product below the wanted product reads negative. Worst unwanted reads the strongest spur left, 2·LO − F1 at −58.6 dBc.',
+    after: 'Part 1: the sum, F1 + LO, fell to −97.4 dBm, 80 dB below the wanted product, the most this filter can block. Part 2: the table’s four columns give each product’s name, frequency in MHz, level in dBm, and level in dBc. Worst unwanted reads the strongest spur left, 2·LO − F1 at −58.6 dBc.',
     setup: { node: 'ifFilter', span: 'all' },
     done: (v) => v.filtersOn && v.product === 'rfMinusLo',
     show: ['optionsBox', 'filtersOn', 'chain:ifFilter', 'product', 'productsBox', 'mWorst', 'legend:spur'],
@@ -192,7 +192,7 @@ export const STEPS = [
   {
     id: 'highside',
     title: 'High-side LO and spectral inversion',
-    what: 'An LO above F1 is called a high-side LO. With a high-side LO the wanted product is LO − F1, and the order of frequencies flips, so a tone at a higher frequency than F1 comes out at a lower frequency than F1’s product. The flip is called spectral inversion. In the Signal box, the setup turned on Make F2 6 dB weaker, so F2, the higher tone, is easy to tell apart. In the Measured at this point box, Spectrum reads Normal or Inverted.',
+    what: 'An LO above F1 is called a high-side LO. With a high-side LO the wanted product is LO − F1, and the order of frequencies flips, so a tone at a higher frequency than F1 comes out below the wanted product. The flip is called spectral inversion. In the Signal box, the setup turned on Make F2 6 dB weaker, so F2, the higher tone, is easy to tell apart. In the Measured at this point box, Spectrum reads Normal or Inverted.',
     do: 'In the Mixer box, set LO frequency to 5150 MHz. Wanted product switches to LO − F1 by itself, at 1200 MHz. In the Spectrum box, set Center to 1200 MHz. Then click the RF in chip and the Output filter chip in the Signal chain box, and compare the two tones.',
     after: 'At RF in the weaker tone, F2, sits above F1. At the Output filter the weaker tone sits below, and Spectrum reads Inverted. A modem has a setting for spectral inversion, so the modem can undo the flip.',
     setup: { node: 'mixer', params: { filtersOn: true, twoTone: true, unevenTones: true, rfDbm: -20 }, span: 'near' },
@@ -208,7 +208,7 @@ export const STEPS = [
   {
     id: 'lnb',
     title: 'Inside an LNB',
-    what: 'The setup switched to a new signal chain, a C-band LNB, the low-noise block downconverter at the dish. The Scenes tab’s Ground downlink scene has the same stages, set up for a Ku-band LNB. The carrier arrives at 3950 MHz, and a high-side LO at 5150 MHz moves the carrier to L-band. The C-band site tab, later, uses a C-band downconverter with a 2450 MHz LO. Noise figure, from lab 1, says how much a stage raises the noise floor. In the Measured at this point box, Noise figure reads the whole chain up to the chosen test point.',
+    what: 'The setup switched to a new signal chain, a C-band LNB, the low-noise block downconverter at the dish. The Scenes tab’s Ground downlink scene has the same stages, set up for a Ku-band LNB. The carrier arrives at 3950 MHz, and a high-side LO at 5150 MHz moves the carrier to L-band. The C-band site tab, later, uses a 2450 MHz low-side LO for the same band, and both LOs reach L-band. Noise figure, from lab 1, says how much a stage raises the noise floor. In the Measured at this point box, Noise figure reads the whole chain up to the chosen test point.',
     do: 'In the Signal chain box, click each chip in turn, from the Feed chip, the point where the dish focuses the signal, to the IF amp chip. Watch Wanted carrier, Small-signal gain and Noise figure in the Measured at this point box.',
     after: 'The carrier went from −95 dBm at the Feed to −40 dBm after the LNA, −48.4 dBm after the LNB mixer, and −23.9 dBm at 1200 MHz out of the IF amp. The whole LNB has 71.1 dB of gain and a noise figure of 0.8 dB, the same as the LNA alone. The LNA comes first, so the LNA’s gain makes every later stage add almost nothing to the noise figure.',
     setup: { scene: 'groundDown', node: 'input', span: 'near' },
@@ -220,7 +220,7 @@ export const STEPS = [
   {
     id: 'imagefilter',
     title: 'The image filter goes before the mixer',
-    what: 'The setup added a signal at the image frequency, 6350 MHz, at −85 dBm. The test point is the IF amp, the LNB output. In the LNB, the Image filter sits before the mixer, where the image is still at a different frequency from the carrier.',
+    what: 'The setup added a signal at the image frequency at −85 dBm. With the high-side LO at 5150 MHz, 1200 MHz above F1, the image sits 1200 MHz above the LO, at 6350 MHz. The Frequency plan and image box draws the image on the far side of the LO from F1. The test point is the IF amp, the LNB output. In the LNB, the Image filter sits before the mixer, where the image is still at a different frequency from the carrier.',
     do: 'In the Options box, turn Filters in circuit off. Look at the Image filter chip in the Signal chain box, at the IMG − LO row, the image product, in the Products at this point box, and at Noise figure in the Measured at this point box. Then turn Filters in circuit back on.',
     after: 'With the filters out, the Image filter chip read bypassed and the image reached +10.0 dBc, stronger than the carrier. Worst unwanted named the LO, at +14.4 dBc, because the Output filter went out too. Noise figure rose to 3.8 dB, because the LNA’s own noise at the image frequency also reached the mixer and landed on the carrier. With the filters back in, the IMG − LO row leaves the table, which lists only products near or above the noise floor. Worst unwanted still reports the image product’s level, −49.0 dBc. This is the fix step 7 promised.',
     setup: { scene: 'groundDown', node: 'ifAmp', params: { imageOn: true }, span: 'near' },
@@ -232,7 +232,7 @@ export const STEPS = [
   {
     id: 'buc',
     title: 'Up to the satellite: the BUC',
-    what: 'The setup switched to a new signal chain, a Ku-band uplink around 14 GHz. In the Scenes tab this chain is the Ground uplink scene. The same mixer idea runs the other way. A BUC, a block upconverter, moves the modem’s L-band IF up for the dish. Two tones at 1200 MHz meet an LO at 13050 MHz, and the sum, F1 + LO, at 14250 MHz is the wanted product. The Tx band filter, the transmit band filter, passes only F1 + LO. Wanted product, in the Mixer box, now reads F1 + LO (LO 13050), giving the LO instead of the output frequency. A BUC holds the output frequency fixed, so this chain shows the BUC’s LO.',
+    what: 'The setup switched to a new signal chain, a Ku-band uplink around 14 GHz, the Scenes tab’s Ground uplink scene. A BUC, a block upconverter, moves the modem’s L-band IF up for the dish. Two tones at 1200 MHz meet an LO at 13050 MHz, and the sum, F1 + LO, at 14250 MHz is the wanted product. The Tx band filter, the transmit band filter, passes only F1 + LO. A BUC’s LO is fixed, so the modem picks the uplink frequency by moving the modem’s IF, and the BUC output moves with the IF. Wanted product, in the Mixer box, reads F1 + LO (LO 13050), which names the BUC’s fixed LO.',
     do: 'In the Signal chain box, click the BUC mixer chip, then the HPA chip. Watch the tones move up in frequency and grow.',
     after: 'The BUC mixer put the tones at 14250 MHz, and the HPA, the high-power amplifier, raised each tone to +36.4 dBm for the antenna. Third-order IM reads −42.2 dBc at the HPA. That ends Learn. The Scenes tab holds every scene with all the controls, and the C-band site tab puts a receive site next to cell towers and radars.',
     setup: { scene: 'groundUp', node: 'input', span: 'near' },

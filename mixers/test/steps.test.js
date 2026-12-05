@@ -101,7 +101,7 @@ const PINNED = {
   lodrive: ['+7 dBm', '−3 dBm', '11.4 dB', '5.0 dBm', '15.0 dBm', '−11.1 dB', '0.3 dB', '−10 dBm', '−7.4 dB', '6.9 dB', '10.6 dB', '0.5 dB'],
   highside: ['5150 MHz', '1200 MHz', '6 dB'],
   lnb: ['2450 MHz', '3950 MHz', '5150 MHz', '−95 dBm', '−40 dBm', '−48.4 dBm', '−23.9 dBm', '1200 MHz', '71.1 dB', '0.8 dB'],
-  imagefilter: ['6350 MHz', '−85 dBm', '−49.0 dBc', '+10.0 dBc', '3.8 dB', '+14.4 dBc'],
+  imagefilter: ['6350 MHz', '5150 MHz', '1200 MHz', '−85 dBm', '−49.0 dBc', '+10.0 dBc', '3.8 dB', '+14.4 dBc'],
   buc: ['LO 13050', '1200 MHz', '13050 MHz', '14250 MHz', '+36.4 dBm', '−42.2 dBc', '14 GHz'],
 };
 test('every number a step states is pinned', () => {
@@ -186,7 +186,7 @@ test('steps 7, 10 and 12 tie each stated reading to its level', () => {
   assert.doesNotMatch(by('lodrive').after, /conversion loss rose [\d.]+ dB, to 11\.4 dB/);
   // Step 4 passes on any fall of 10 dB or more, so the text names no fixed fall.
   assert.doesNotMatch(by('loss').after, /a fall of 10 dB/);
-  assert.match(by('loss').after, /At −20 dBm Wanted carrier reads −26\.9 dBm\. The gap between the input and the wanted product stays 6\.9 dB at −20 dBm and below\./);
+  assert.match(by('loss').after, /At −20 dBm Wanted carrier reads −26\.9 dBm\. The gap between the input and the wanted product stayed 6\.9 dB at both levels\./);
   // A click on the track jumps the level, so the text sends the learner to the handle.
   assert.match(by('loss').do, /Drag the slider, or click the slider’s handle and press the left arrow key\. Each press moves 0\.5 dB\./);
   assert.match(by('compression').do, /drag the slider, or click the slider’s handle and press the right arrow key/);
@@ -300,7 +300,7 @@ test('steps point at what the screen shows: the dBm column and the scene buttons
   assert.match(by('ip3').do, /and watch the Spectrum box and the dBm column in the Products at this point box\./);
   // The Scenes tab buttons show each scene's name.
   assert.match(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), /b\.textContent = scene\.name;/);
-  assert.ok(by('lnb').what.includes(`tab’s ${SCENES.groundDown.name} scene`)); assert.ok(by('buc').what.includes(`the ${SCENES.groundUp.name} scene`));
+  assert.ok(by('lnb').what.includes(`tab’s ${SCENES.groundDown.name} scene`)); assert.ok(by('buc').what.includes(`tab’s ${SCENES.groundUp.name} scene`));
 });
 test('there are 16 steps in the spec order', () => assert.deepEqual(STEPS.map((s) => s.id),
   ['carrier', 'lo', 'sumdiff', 'loss', 'filter', 'if', 'image', 'leakage', 'twotone', 'ip3', 'compression', 'lodrive', 'highside', 'lnb', 'imagefilter', 'buc']));
@@ -546,12 +546,14 @@ test('clarity review 3: the readings the Do asks for, the LO the setup chose, an
   // Step 14: Ground downlink opens as a Ku-band LNB, and the site uses its own downconverter LO.
   assert.ok(SCENES.groundDown.defaults.rfMHz > 10000, 'Ground downlink opens at Ku-band');
   assert.match(by('lnb').what, /The Scenes tab’s Ground downlink scene has the same stages, set up for a Ku-band LNB\./);
-  assert.match(by('lnb').what, /The C-band site tab, later, uses a C-band downconverter with a 2450 MHz LO\./);
+  assert.match(by('lnb').what, /The C-band site tab, later, uses a 2450 MHz low-side LO for the same band, and both LOs reach L-band\./);
   assert.match(readFileSync(new URL('../src/site/cascade.js', import.meta.url), 'utf8'), /export const LO_HZ = 2450e6;/);
   // Step 16 quotes the Wanted product label as main.js writes it for a held output.
   const gu = run('buc');
   assert.equal(gu.params.loMHz, 13050); assert.equal(gu.params.holdOutput, true);
-  assert.match(by('buc').what, /Wanted product, in the Mixer box, now reads F1 \+ LO \(LO 13050\), giving the LO instead of the output frequency\./);
+  // A BUC's LO is fixed and the output follows the modem's IF. The label names that fixed LO.
+  assert.match(by('buc').what, /A BUC’s LO is fixed, so the modem picks the uplink frequency by moving the modem’s IF, and the BUC output moves with the IF\. Wanted product, in the Mixer box, reads F1 \+ LO \(LO 13050\), which names the BUC’s fixed LO\.$/);
+  assert.doesNotMatch(by('buc').what, /holds the output frequency/);
   assert.doesNotMatch(textOf('buc'), /Keep output frequency/);
   // Step 10 leaves the color key to the legend, and step 15 asks for Noise figure before After quotes it.
   assert.doesNotMatch(by('ip3').what, /Green|Orange|Blue/);
@@ -561,4 +563,18 @@ test('clarity review 3: the readings the Do asks for, the LO the setup chose, an
   assert.match(by('carrier').what, /A test point is a place in the chain where the analyzer looks\./);
   assert.match(by('loss').what, /Per tone matters from step 9, when a second tone joins\./);
   assert.equal(STEPS.findIndex((s) => s.id === 'twotone'), 8);
+});
+test('clarity review 4: the wanted product defined first, dBc before the table, and the high-side image derived', () => {
+  assert.ok(by('loss').what.startsWith('The wanted product is the product the modem needs, here the difference F1 − LO at 1150 MHz. This mixer has no amplifier inside, so the wanted product comes out weaker than the input.'), by('loss').what);
+  assert.match(by('loss').after, /The gap between the input and the wanted product stayed 6\.9 dB at both levels\./);
+  const dbc = 'dBc means dB relative to the carrier, here the wanted product, so a product below the wanted product reads negative.';
+  assert.ok(by('filter').what.includes(`Wanted product, in the Mixer box, picks the product to keep, here F1 − LO. ${dbc}`), by('filter').what);
+  assert.doesNotMatch(by('filter').after, /dBc means/);
+  assert.match(by('highside').what, /comes out below the wanted product\./);
+  // Step 15: the image of a high-side LO sits as far above the LO as F1 sits below, and the plan box is on screen to draw it.
+  const p = fullSetup(by('imagefilter').setup).params, gd = run('imagefilter');
+  assert.equal(gd.imageMHz, 2 * p.loMHz - p.rfMHz);
+  assert.ok(by('imagefilter').what.includes(`With the high-side LO at ${p.loMHz} MHz, ${p.loMHz - p.rfMHz} MHz above F1, the image sits ${gd.imageMHz - p.loMHz} MHz above the LO, at ${gd.imageMHz} MHz.`), by('imagefilter').what);
+  assert.match(by('imagefilter').what, /The Frequency plan and image box draws the image on the far side of the LO from F1\./);
+  assert.ok(shownRows(STEPS, STEPS.indexOf(by('imagefilter'))).has('planBox') && !SCENES.groundDown.noLo && !SCENES.groundDown.noImage, 'the plan box shows in step 15');
 });

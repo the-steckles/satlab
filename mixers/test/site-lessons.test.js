@@ -34,7 +34,7 @@ test('seven steps, each with a title, a site, three parts and spotlight ids that
 });
 
 test('steps 1 to 6 keep their titles, so shared ?scene=site&lesson=N links open the same step', () => {
-  assert.deepEqual(SITE_LESSONS.map((l) => l.title), ['A clean site', 'A 5G macro cell next door', 'Add the 4000 to 4200 MHz filter',
+  assert.deepEqual(SITE_LESSONS.map((l) => l.title), ['A clean site', 'A 5G macro cell next door', 'The 4000 to 4200 MHz filter in place',
     'Emission no site filter can remove', 'An airport radar sweeping past', 'Two cells make an in-band product', 'A weaker radar with longer pulses']);
 });
 
@@ -82,7 +82,12 @@ test('step 1: a clean site, the site LO, C/(N+I), every margin, the lock states 
   assert.match(p.what, /and the Need column, the C\/\(N\+I\) the carrier’s MODCOD \(modulation and coding setting\) needs/);
   assert.ok(p.after.includes('Below Need, the demodulator, the receiver stage that recovers the symbols, still holds the carrier, but the receiver’s forward error correction (FEC) fails: Demod locked, FEC failing.'), p.after);
   assert.match(p.do, /c1/);
-  for (const c of r.runs.clear.carriers) assert.ok(p.after.includes(`${fmt(c.marginDb)} dB`), `${c.id} margin in: ${p.after}`);
+  for (const c of r.runs.clear.carriers) assert.ok(p.after.includes(`${fmt(c.marginDb, 2)} dB`), `${c.id} margin in: ${p.after}`);
+  assert.ok(p.what.includes('a feed, an empty Pre-filter box, an LNA, a cable and a downconverter'), p.what);
+  // What's happening runs out of room, so the I column sentence sits in the Do, where the learner reads the Carriers table.
+  assert.ok(p.what.includes('Three satellite carriers arrive with no interferer.'), p.what);
+  assert.ok(p.do.includes('Margin and State. The I column shows only tiny products the carriers make with each other.'), p.do);
+  assert.doesNotMatch(all(p), /nothing else on the air/);
   for (const x of ['The Margin column is C/(N+I) minus Need', 'at the right end of the Carriers table', 'Locked at 1 dB or more', 'Marginal from 0 to 1 dB',
     'Demod locked, FEC failing', 'When C/(N+I) itself falls below −3 dB, the receiver loses the carrier: Lost', 'The site passes only when every carrier is Locked'])
     assert.ok(p.after.includes(x), `${x} in: ${p.after}`);
@@ -103,24 +108,35 @@ test('step 2: the macro cell puts the LNA near P1dB, C and N fall together, dese
   assert.ok(Math.abs(r.runs.clear.tsysK - clean.runs.clear.tsysK) < 1, `Tsys ${r.runs.clear.tsysK} against ${clean.runs.clear.tsysK}`);
   assert.ok(p.after.startsWith(`The LNA loses ${fmt(L.smallGainDropDb, 2)} dB of gain and the compressed downconverter ${fmt(D.smallGainDropDb, 2)} dB, so C and N both fall ${fmt(cDrop)} dB, and c2’s C/(N+I) stays at ${fmt(row(r, 'c2').esN0Db)} dB.`), p.after);
   assert.match(p.after, /the noise floor rises against the carrier, and C\/\(N\+I\) falls\. That loss of sensitivity is called desensitization, which step 5’s radar shows\./);
-  assert.match(p.after, /The cost here is the product on c1/);
-  assert.ok(p.what.includes(`peaks, ${fmt(s.interferers[0].crestDb, 0)} dB higher (Crest factor on the 5G card)`), p.what);
+  // The c1 spur comes from the downconverter's mixer, and the Products table lists the whole spur, of which c1 takes a part.
+  const spur = productList(r.runs.clear.nodes.ifOut).find((b) => b.origin === row(r, 'c1').iBreakdown[0].label);
+  assert.equal(spur.kind, 'spur', 'the Stage column reads Mixer, the mixer inside the downconverter');
+  assert.ok(p.after.includes(`The cost is the downconverter mixer’s spur on c1. Of the spur’s ${fmt(spur.avgDbm)} dBm in the Products and spurs table, only the ${fmt(row(r, 'c1').iDbm)} dBm in c1’s bandwidth counts, so c1’s margin falls`), p.after);
+  assert.equal(fmt(spur.avgDbm), '−33.7');
+  assert.ok(p.after.includes('The downconverter’s noise counts for little here, but when a strong signal takes enough LNA gain for that noise to count'), p.after);
+  // The downconverter's own average input is past P1dB, the "past P1dB" badge, and the weak carriers lose gain too.
+  assert.ok(D.inDbm > D.p1dbInDbm && D.pastP1dB, `${D.inDbm} ${D.p1dbInDbm}`);
+  assert.ok(p.what.includes('A strong signal near P1dB lowers the gain for every signal passing through, so the weak carriers lose gain too.'), p.what);
+  assert.ok(p.what.endsWith('After the LNA’s gain, the 5G average itself is past the downconverter’s P1dB: the Downconverter box’s “past P1dB” badge.'), p.what);
+  assert.match(p.do, /to see the LNA widen the 5G block near P1dB, which is called spectral regrowth, “Spectral regrowth” in the spectrum legend\./);
+  assert.ok(p.do.includes('read the Downconverter panel under the chain, and note that the downconverter’s own input is past P1dB.'), p.do);
+  assert.ok(p.what.includes(`peaks, ${fmt(s.interferers[0].crestDb, 0)} dB higher (Crest factor on the 5G macro cell 1 card in the Interferers section)`), p.what);
+  for (const id of ['siteInterfererBox', 'siteSpecBox']) assert.ok(SITE_LESSONS[1].show.includes(id), id);
   assert.match(p.what, /peaks past P1dB/);
   // The Do quotes step 1's c2 row, then sends the learner to the regrowth, the Downconverter panel and the product in that order.
   const c2 = row(clean, 'c2');
   assert.ok(p.do.includes(`with step 1’s ${fmt(c2.cDbm)} dBm, ${fmt(c2.nDbm)} dBm and ${fmt(c2.esN0Db)} dB.`), p.do);
   assert.deepEqual([c2.cDbm, c2.nDbm, c2.esN0Db].map((x) => fmt(x)), ['−28.5', '−40.4', '11.8']);
   assert.ok(p.do.indexOf('Set Point to LNA output') < p.do.indexOf('Click the Downconverter box') && p.do.indexOf('Click the Downconverter box') < p.do.indexOf('Find “'), p.do);
-  assert.match(p.do, /to see the 5G block widen, the regrowth \(blue\)\./);
-  assert.deepEqual([SITE_KINDS.self.name, SITE_KINDS.self.color], ['Spectral regrowth', '#4fa8e0'], 'the plot draws regrowth in blue');
+  assert.equal(SITE_KINDS.self.name, 'Spectral regrowth', 'the legend names regrowth');
   assert.ok(r.runs.clear.nodes.lnaOut.blocks.some((b) => b.kind === 'self'), 'regrowth shows at the LNA output');
-  assert.match(p.what, /spectral regrowth/);
+  assert.match(p.do, /spectral regrowth/);
   assert.match(p.do, /Downconverter box/);
   assert.ok(p.do.includes('4·LO − 3·5G macro cell 1'), p.do);
   assert.equal(row(r, 'c1').iBreakdown[0].label, '4·LO − 3·macro5g-1');
-  assert.ok(p.what.includes(fmt(L.inDbm)) && p.what.includes(fmt(L.smallGainDropDb, 2)), p.what);
+  assert.ok(p.what.includes(fmt(L.inDbm)) && p.after.includes(fmt(L.smallGainDropDb, 2)), p.what);
   assert.ok(p.after.includes(fmt(row(r, 'c1').iDbm)), p.after);
-  assert.ok(p.after.includes(`${fmt(row(clean, 'c1').marginDb)} dB to ${fmt(row(r, 'c1').marginDb)} dB`), p.after);
+  assert.ok(p.after.includes(`${fmt(row(clean, 'c1').marginDb, 2)} dB to ${fmt(row(r, 'c1').marginDb, 2)} dB`), p.after);
 });
 
 test('step 3: the 4000 to 4200 MHz filter is in, the LNA drive drops, and Tsys rises', () => {
@@ -139,7 +155,9 @@ test('step 3: the 4000 to 4200 MHz filter is in, the LNA drive drops, and Tsys r
   assert.equal(fmt(clean.runs.clear.tsysK, 0), '80');
   assert.equal(fmt(r.runs.clear.tsysK, 0), '120');
   assert.ok(p.after.includes('The Feed box’s Tsys rises from 80 K to 120 K, so the noise floor rises'), p.after);
-  assert.ok(p.after.includes(fmt(row(r, 'c2').marginDb)), p.after);
+  assert.ok(p.after.includes(`${fmt(row(clean, 'c2').marginDb, 2)} dB on the clean site to ${fmt(row(r, 'c2').marginDb, 2)} dB`), p.after);
+  assert.ok(p.what.includes(`c1’s margin is now ${fmt(row(r, 'c1').marginDb, 2)} dB`), p.what);
+  assert.ok(SITE_LESSONS[2].show.includes('siteSpecBox'));
 });
 
 test('step 4: out-of-band emission fails the site, and only distance helps', () => {
@@ -149,21 +167,22 @@ test('step 4: out-of-band emission fails the site, and only distance helps', () 
   const worst = [...r.runs.clear.carriers].sort((a, b) => a.marginDb - b.marginDb)[0];
   assert.equal(worst.iBreakdown[0].kind, 'oobe');
   assert.ok(rejectionNeeded(s, worst.id).every((x) => x.reason === 'oobe'));
-  assert.ok(p.what.includes(fmt(worst.iDbm)) && p.what.includes(fmt(worst.marginDb)) && p.what.includes(RECEIVER_NAMES[worst.state]), p.what);
+  assert.ok(p.what.includes(fmt(worst.iDbm)) && p.what.includes(`${fmt(worst.marginDb, 2)} dB of margin`) && p.what.includes(RECEIVER_NAMES[worst.state]), p.what);
   assert.deepEqual(r.runs.clear.carriers.filter((c) => c.state === 'marginal').map((c) => c.id), ['c1', 'c2']);
   assert.match(p.what, /Carriers c1 and c2 are only Marginal, so the site fails/);
   assert.match(p.do, /^Read the Rejection needed section\. Find “Out-of-band emission at the feed”/);
-  assert.match(p.after, /The 5G card gives the emission at the feed, and the Carriers table reads C, N and I at the IF output\./);
+  assert.match(p.after, /The 5G macro cell 1 card gives the emission at the feed, and the Carriers table reads C, N and I at the IF output\. Distance helped, and no filter can:/);
+  assert.match(p.do, /Find “Out-of-band emission at the feed” on the 5G macro cell 1 card in the Interferers section\./);
   assert.match(p.what, /The model assumes −13 dBm per MHz, a regulatory limit, across 4000 to 4200 MHz/);
   assert.doesNotMatch(all(p), /FCC|conducted/);
-  assert.match(p.do, /type 300 in the 5G card’s Distance/);
+  assert.match(p.do, /type 300 in the 5G macro cell 1 card’s Distance/);
   // The Do: at 300 m every carrier is Locked again, c3 with about 1.2 dB.
   const d = done(3);
   assert.equal(SITE_LESSONS[3].apply(lessonSite(3)).interferers[0].distanceM, 300);
   assert.ok(d.verdict.pass);
   for (const c of d.runs.clear.carriers) assert.equal(c.state, 'locked', c.id);
   assert.equal(fmt(row(d, 'c3').marginDb), '1.2');
-  assert.ok(p.after.includes(`${fmt(row(d, 'c3').marginDb)} dB`), p.after);
+  assert.ok(p.after.includes(`${fmt(row(d, 'c3').marginDb, 2)} dB of margin`), p.after);
   assert.match(p.after, /no filter/);
 });
 
@@ -187,7 +206,8 @@ test('step 5: an ASR-9 with the three states, the shares, every outage cell and 
   const dwell = Math.round(radarOutage(radar).dwellMs);
   assert.equal(dwell, 19);
   assert.ok(p.what.endsWith(`Each main-beam pass covers the dish for ${dwell} ms.`), p.what);
-  assert.ok(p.after.includes(`A main-beam pulse is present ${pctText(stateShare(s, `main:${radar.id}`))} of the time, yet the Outage cells report ${dwell} ms, because the model counts the whole pass as one steady state: “Marginal” for c1 and c2 and “Demod locked, FEC failing” for c3.`), p.after);
+  assert.ok(p.after.includes(`A main-beam pulse is present ${pctText(stateShare(s, `main:${radar.id}`))} of the time, yet the Outage cells report ${dwell} ms, because the model counts the pass as one steady state.`), p.after);
+  assert.ok(p.do.endsWith('Then scroll the Carriers table to the right to the Outage column, which reads “Marginal” for c1 and c2 and “Demod locked, FEC failing” for c3.'), p.do);
   assert.equal(pctText(stateShare(s, `main:${radar.id}`)), '0.00039%');
   assert.ok(p.what.includes('0.10%'), p.what);
   // The radar sends outside the receive band, so the harm is the LNA's gain, not I.
@@ -201,7 +221,10 @@ test('step 5: an ASR-9 with the three states, the shares, every outage cell and 
   assert.equal(fmt(main.tsysK, 0), '233');
   assert.ok(p.after.includes(`Error correction rides through most ${radar.pulseUs} µs hits, so the steady model is pessimistic.`), p.after);
   assert.ok(p.what.includes(`The ASR-9 sends a ${radar.pulseUs} µs pulse ${radar.prfHz} times a second`), p.what);
-  assert.match(p.after, /so the steady model is pessimistic\. The pass rule judges the steady states and lists the main beam as an outage\.$/);
+  assert.match(p.after, /so the steady model is pessimistic\. The pass rule judges only the between-pulses and side-lobe states, so the site still passes\. The main-beam pass shows up only in the Outage column\.$/);
+  // c1's main-beam margin is just under 1 dB: two decimals keep the Margin cell from reading 1.0 beside Marginal.
+  const c1m = main.carriers.find((c) => c.id === 'c1');
+  assert.deepEqual([fmt(c1m.marginDb, 2), c1m.state], ['0.96', 'marginal']);
   assert.equal(all(p).match(/pessimistic/g).length, 1, 'pessimistic appears once, with its reason');
   assert.deepEqual(SITE_LESSONS[4].uses.filter((x) => ['desensitization', 'tsys'].includes(x)), ['desensitization', 'tsys']);
   assert.doesNotMatch(all(p), /ASR-11|remove/i);
@@ -216,20 +239,24 @@ test('step 6: two interferers make an in-band product that the 4000 to 4200 MHz 
   for (const i of s.interferers) assert.ok(siteResults({ ...s, interferers: [i] }).verdict.pass, `${i.id} alone passes`);
   assert.ok(p.what.includes(fmt(row(r, 'c2').iDbm)) || p.what.includes(fmt(row(r, 'c2').marginDb)) || p.what.includes('Lost'), p.what);
   assert.match(p.what, /The site is back to no pre-filter/);
-  assert.match(p.what, /lands at 4100 MHz \(1650 MHz in the IF column of the Products and spurs table\)/);
+  assert.match(p.what, /lands at 4100 MHz \(1650 MHz in the IF column\), right on the carriers/);
   assert.equal(row(r, 'c1').state, 'lost');
   assert.match(p.what, /Carrier c1’s C\/\(N\+I\) is below −3 dB, so the receiver loses c1 completely: Lost\. Carriers c2 and c3 are Demod locked, FEC failing/);
   assert.ok(!SITE_LESSONS[5].show.includes('siteRejectionBox'));
-  assert.match(p.what, /step 2/);
   assert.ok(SITE_LESSONS[5].show.includes('sitePreFilter'));
   const origin = '2·macro5g-2 − macro5g-1';
+  // The product forms in both stages, more strongly in the overdriven downconverter.
+  const lvl = (pre) => productList(r.runs.clear.nodes.ifOut).find((b) => b.origin === origin && b.id.startsWith(pre)).avgDbm;
+  assert.ok(lvl('dc:') > lvl('lna:') && r.runs.clear.stages[1].pastP1dB, `${lvl('dc:')} ${lvl('lna:')}`);
+  assert.ok(p.what.includes('Together the two cells mix in the LNA and again, more strongly, in the overdriven downconverter, so the product appears twice in the Products and spurs table.'), p.what);
+  assert.ok(p.what.includes('The third-order product 2 × 3925 − 3750 (2·5G macro cell 2 − 5G macro cell 1 in the table) lands at 4100 MHz'), p.what);
   assert.ok(productList(r.runs.clear.nodes.ifOut).some((b) => b.origin === origin), 'the product is in the Products and spurs table');
   const d = done(5);
   assert.equal(SITE_LESSONS[5].apply(lessonSite(5)).preFilter, 'band40');
   assert.ok(!productList(d.runs.clear.nodes.ifOut).some((b) => b.origin === origin), 'the filter takes the product out of the table');
   assert.ok(d.verdict.pass);
   assert.deepEqual(d.runs.clear.carriers.map((c) => [c.state, fmt(c.marginDb)]), [['locked', '3.8'], ['locked', '3.5'], ['locked', '2.3']]);
-  for (const c of d.runs.clear.carriers) assert.ok(p.after.includes(`${fmt(c.marginDb)} dB`), p.after);
+  for (const c of d.runs.clear.carriers) assert.ok(p.after.includes(`${fmt(c.marginDb, 2)} dB for ${c.id}`), p.after);
   assert.match(p.after, /leaves the Products and spurs table/);
 });
 
@@ -251,13 +278,24 @@ test('step 7: an ASR-11 at 700 m and 15 m, the main beam leaves c3 Locked, and t
   assert.equal(share, '8.0%');
   assert.ok(p.after.includes(share) && p.after.includes('0.10%'), p.after);
   // The long side-lobe pulse leaves every margin as between pulses, so the text says the 8.0% costs nothing.
-  assert.deepEqual(r.runs[`side:${long.id}`].carriers.map((c) => fmt(c.marginDb)), r.runs.clear.carriers.map((c) => fmt(c.marginDb)));
-  assert.ok(p.after.includes(`Even so, the side-lobe pulse leaves every margin as between pulses, so the ${share} costs nothing here.`), p.after);
-  assert.match(p.after, /A steady model is pessimistic when each pulse is short enough for error correction to ride through, as with step 5’s 1 µs pulses\. A steady model is optimistic when one pulse wipes out more symbols in a row than error correction can fix, and an 80 µs pulse that cost margin would do that\.$/);
+  assert.deepEqual(r.runs[`side:${long.id}`].carriers.map((c) => fmt(c.marginDb, 2)), r.runs.clear.carriers.map((c) => fmt(c.marginDb, 2)));
+  // The ending says what the screen shows: every carrier Locked in every state, and the site passes.
+  assert.ok(Object.values(r.runs).every((run) => run.carriers.every((c) => c.state === 'locked')) && r.verdict.pass);
+  assert.match(p.after, /This ASR-11 leaves every carrier Locked in every state, so the site passes\. A steady model is pessimistic when each pulse is short enough for error correction to ride through, as with step 5’s 1 µs pulses\. A steady model is optimistic when one pulse wipes out more symbols in a row than error correction can fix\. Long pulses such as the 80 µs pulse are the ones to watch\.$/);
   assert.match(p.what, /Once a pulse tab is chosen, a Radar shown list under the tabs offers each pulse\./);
   assert.match(p.do, /compare the percentage under the tab name with the ASR-9’s 0\.10% from step 5/);
   assert.doesNotMatch(all(p), /8\.1%/);
-  assert.ok(p.after.includes('−24.4 dBm') && p.after.includes('Locked with 3.9 dB'), p.after);
+  assert.ok(p.after.includes('−24.4 dBm') && p.after.includes('Locked with 3.90 dB'), p.after);
+});
+
+test('clarity site 3: margins read to two decimals on the page, and the state phrase puts the radar name last', () => {
+  assert.match(ui, /cell\(fmt\(x\.marginDb, 2\), `Margin = C\/\(N\+I\) − need = \$\{fmt\(x\.esN0Db, 2\)\} − \$\{fmt\(x\.needDb, 2\)\} = \$\{fmt\(x\.marginDb, 2\)\} dB\.`\)/);
+  assert.match(ui, /`Worst \$\{statePhrase\(key\)\}: margin \$\{fmt\(w\.marginDb, 2\)\} dB/);
+  const strings = stringsOf(ui);
+  assert.ok(strings.includes('during a side-lobe pulse from the 0') && strings.includes('during a main-beam pass of the 0'), 'statePhrase');
+  assert.ok(!strings.some((s) => s.includes('during the 0 side-lobe pulse') || s.includes('during the 0 main-beam pass')), 'old statePhrase');
+  // A carrier nothing overlaps reads None in the I column, as the Outage column does.
+  assert.match(ui, /cell\(Number\.isFinite\(x\.iDbm\) \? fmt\(x\.iDbm\) : 'None'/);
 });
 
 test('steps 4 and 6: doing the Do keeps the step unchanged, and only a real change shows the changed note', () => {
