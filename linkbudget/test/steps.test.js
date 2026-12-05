@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MODCODS } from '../../lib/modcods.js';
 import { CONTROLS } from '../src/controls.js';
-import { budget, DEFAULTS } from '../src/model.js';
-import { ROW_KEYS } from '../src/readouts.js';
+import { backoffCurve, bestModcod, budget, DEFAULTS, pointingToleranceDeg, rainMarginDb } from '../src/model.js';
+import { linkState, resultValues, ROW_KEYS } from '../src/readouts.js';
 import { fullSetup, GT_COLD, learnView, near, NEVER_IN_LEARN, part, shownRows, STEPS, VIRTUAL } from '../src/steps.js';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -22,7 +22,7 @@ function seenAlong(step, changes) {
 // What's happening and Do at arrival, What happened once the learner made the change.
 const textOf = (step, change) => [part(step, 'what', arrive(step)), part(step, 'do', arrive(step)), part(step, 'after', moved(step, change))].join(' ');
 
-const SETUPS = [{}, {}, {}, {}, {}, {}, {}, {}, {}]; // grows with each task, from the table in Task 4
+const SETUPS = [{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { rxDishM: 0.6, rsMsps: 15 }, {}, {}, {}, {}, { otherCarriers: 1, txPowerW: 120 }, { otherCarriers: 1, downRainDb: 8 }];
 
 test('every setup is the base plus the step\'s own changes', () => {
   for (const s of STEPS) assert.deepEqual(fullSetup(s.setup), { ...DEFAULTS, otherCarriers: 0, ...s.setup }, s.id);
@@ -61,6 +61,8 @@ test('learnView reads the budget once and the rest only when asked', () => {
 const PASS = {
   arrive: { txPowerW: 10 }, eirp: { txDishM: 7.6 }, path: { txElDeg: 10 }, transponder: { txPowerW: 40 }, downlink: { rxDishM: 0.6 },
   noise: { rxTempK: 220 }, gt: { rxTempK: 110, rxDishM: 1.7 }, cn0: { rsMsps: 10 }, uplinknoise: { satGtDb: -3 },
+  esn0: { rxDishM: 2.4 }, modcod: { modcod: '8PSK 3/4' }, quality: { modcod: 'QPSK 1/2' }, rain: { downRainDb: 6.5 }, pointing: { rxPointDeg: 0.4 },
+  sharing: { otherCarriers: 1 }, backoff: { txPowerW: 28 }, close: { rxDishM: 1.8 },
 };
 const PINNED = {
   arrive: ['20 W', '13.0 dBW', '10 W', '10.0 dBW', '3 dB', '0 dBW', '1 W', '30 dBm'],
@@ -72,6 +74,15 @@ const PINNED = {
   gt: ['55 K', '110 K', '1.2 m', '21.8 dB/K', '24.8 dB/K', '1.7 m', '24.7 dB/K'],
   cn0: ['5.0 Msym/s', '10.0 Msym/s', '89.5 dB-Hz', '3.0 dB'],
   uplinknoise: ['3.0 dB/K', '−3.0 dB/K', '89.3 dB-Hz', '83.3 dB-Hz', '6.0 dB'],
+  // Slider settings as their readouts show them: 5.0 Msym/s, 15.0 Msym/s and 8.0 dB (the brief's 5, 15 and 8).
+  esn0: ['1.2 m', '2.4 m', '22.3 dB', '22.5 dB', '32.6 dB', '19.2 dB', '28.4 dB', '5.9 dB', '21.0 dB', '1.8 dB', '5.0 Msym/s'],
+  modcod: ['0.6 m', '15.0 Msym/s', '10.7 dB', '1 dB', '10.2 dB', '0.5 dB', '7.9 dB', '2.8 dB', '45.0 Mbit/s', '33.8 Mbit/s'],
+  quality: ['0.8 dB', '19.3 dB', '18.8 dB', '18.5 dB', '28 dB'],
+  rain: ['110 K', '323 K', '1 dB', '7.2 dB'],
+  pointing: ['0.40°', '1.1 dB', '1 dB', '0.38°', '1.19°'],
+  sharing: ['1', '20 W', '6.8 dB', '2.4 dB', '24.6 dB', '17.4 dB', '44.6 dBW'],
+  backoff: ['120 W', '1.3 dB', '12.6 dB', '6.0 dB', '17.7 dB'],
+  close: ['8.0 dB', '16APSK 3/4', '−1.8 dB', '1 dB'],
 };
 const NAMES = ['Es/N0', 'Eb/N0', 'C/N0', 'C/IM0', 'C/D0', 'N0', 'DVB-S2', 'SatLab-1', '3 dB bandwidth', ...Object.keys(MODCODS)].sort((a, b) => b.length - a.length);
 test('every number a step states is pinned to the model', () => {
@@ -159,4 +170,114 @@ test('steps 2 to 9 show the rows and carry the tags from the plan table', () => 
 test('the steps name the noise line by its legend name', () => {
   for (const s of STEPS) assert.doesNotMatch(textOf(s, PASS[s.id] ?? {}), /the noise line|the noise in\b/, s.id);
   assert.match(textOf(by('noise'), PASS.noise), /the pink dashed line, named Noise at the receiver in the legend/);
+});
+
+const rsDb = (b) => 10 * Math.log10(b.p.rsMsps * 1e6); // a per-hertz figure less this is the figure in the symbol bandwidth
+test('steps 10 to 17 state what the model gives', () => {
+  let [a, b] = ab('esn0');
+  assert.deepEqual([out('rxDishM', a.p.rxDishM), out('rxDishM', b.p.rxDishM), out('rsMsps', a.p.rsMsps), t(a.cn0UpDbHz - rsDb(a)), t(a.cn0DownDbHz - rsDb(a)), t(a.distortionDb), t(a.esN0Db), t(b.cn0DownDbHz - rsDb(b)), diff(b.cn0DownDbHz - rsDb(b), a.cn0DownDbHz - rsDb(a)), t(b.esN0Db), diff(b.esN0Db, a.esN0Db)],
+    ['1.2 m', '2.4 m', '5.0 Msym/s', '22.3', '22.5', '32.6', '19.2', '28.4', '5.9', '21.0', '1.8']);
+  assert.equal(b.limitedBy, 'Uplink'); // "the uplink now sets most of the noise"
+  [a, b] = ab('modcod');
+  assert.deepEqual([out('rxDishM', a.p.rxDishM), out('rsMsps', a.p.rsMsps), a.p.modcod, t(a.esN0Db), t(a.needDb), t(a.marginDb), linkState(a), t(b.needDb), t(b.marginDb), t(a.mbps), t(b.mbps), bestModcod(b.p)],
+    ['0.6 m', '15.0 Msym/s', '16APSK 3/4', '10.7', '10.2', '0.5', 'Marginal', '7.9', '2.8', '45.0', '33.8', '8PSK 3/4']);
+  [a, b] = ab('quality');
+  assert.deepEqual([diff(a.esN0Db, a.cnOccupiedDb), diff(b.esN0Db, b.cnOccupiedDb), t(b.esN0Db), t(b.ebN0Db), t(b.cnOccupiedDb), t(b.merDb)], ['0.8', '0.8', '19.3', '19.3', '18.5', '18.8']);
+  assert.ok(b.distortionDb > a.distortionDb); // QPSK 1/2 suffers less distortion than 16APSK 3/4
+  [a, b] = ab('rain');
+  assert.deepEqual([Math.round(a.tsysK), Math.round(b.tsysK), t(rainMarginDb(a.p)), linkState(b)], [110, 323, '7.2', 'Marginal']);
+  [a, b] = ab('pointing');
+  const pt = pointingToleranceDeg(b.p);
+  assert.deepEqual([b.p.rxPointDeg.toFixed(2), t(b.rxPointLossDb), resultValues(a).rPoint, pt.oneDbDeg.toFixed(2), pt.closesPastBeam, pt.closesDeg.toFixed(2)], ['0.40', '1.1', '0.38°', '0.38', false, '1.19']);
+  [a, b] = ab('sharing');
+  assert.deepEqual([a.p.txPowerW, t(b.iboDb), t(b.oboDb), t(b.cimDb), t(b.esN0Db), t(b.eirpDownDbw), t(b.neighborEirpDbw)], [20, '6.8', '2.4', '24.6', '17.4', '44.6', '44.6']);
+  [a, b] = ab('backoff');
+  const c = backoffCurve(a.p);
+  assert.deepEqual([a.p.txPowerW, t(a.iboDb), t(a.esN0Db), t(c.best.iboDb), t(c.best.esN0), t(b.iboDb), t(b.esN0Db), c.bestAtEdge, c.rows.at(-1).iboDb < 21.5], [120, '1.3', '12.6', '6.0', '17.7', '6.0', '17.7', false, true]);
+  [a, b] = ab('close');
+  assert.deepEqual([out('downRainDb', a.p.downRainDb), a.p.modcod, t(a.marginDb), linkState(a), linkState(b)], ['8.0 dB', '16APSK 3/4', '−1.8', 'Link does not close', 'Link closes']);
+});
+
+// One slider step short of the PASS value and one past (step 15's 0 is the arrival).
+const MISSES_2 = { esn0: [2.3, 2.5], pointing: [0.39, 0.41], sharing: [0, 2] };
+test('steps 10, 14 and 15 pass at the value the text names, and not one slider step short or past', () => {
+  for (const [id, misses] of Object.entries(MISSES_2)) {
+    const s = by(id), [key] = Object.keys(PASS[id]);
+    assert.equal(s.done(moved(s, PASS[id]), new Set()), true, id);
+    for (const m of misses) assert.equal(s.done(moved(s, { [key]: m }), new Set()), false, `${id} ${m}`);
+  }
+});
+test('step 12 passes on QPSK 1/2 and on no other MODCOD', () => {
+  for (const m of Object.keys(MODCODS)) assert.equal(by('quality').done(moved(by('quality'), { modcod: m }), new Set(['modcod'])), m === 'QPSK 1/2', m);
+});
+test('step 11 waits for a MODCOD change and checks the live best', () => {
+  const s = by('modcod'), on = (change, seen) => s.done(moved(s, change), new Set(seen));
+  assert.equal(on({ rxDishM: 0.7 }, []), false); // the setup's MODCOD becomes the best, but nothing was chosen
+  assert.equal(on({ modcod: '8PSK 3/4' }, ['modcod']), true); assert.equal(on({ modcod: '16APSK 3/4' }, ['modcod']), false);
+  assert.equal(on({ rxDishM: 0.7, modcod: '16APSK 3/4' }, ['modcod']), true);
+});
+test('step 13 passes on Marginal from rain only', () => {
+  for (const [r, ok] of [[6, false], [6.5, true], [7, true], [7.5, false]]) assert.equal(by('rain').done(moved(by('rain'), { downRainDb: r }), new Set()), ok, r);
+  assert.equal(by('rain').done(moved(by('rain'), { rxDishM: 0.6, rsMsps: 15 }), new Set()), false); // Marginal (0.5 dB) with no rain: Review Focus 5
+});
+test('step 16 passes from 25 to 31 W and not at 24 or 32 W', () => {
+  for (let w = 20; w <= 36; w++) assert.equal(by('backoff').done(moved(by('backoff'), { txPowerW: w }), new Set()), w >= 25 && w <= 31, w);
+});
+test('step 17 passes on the station\'s own fixes and on nothing else', () => {
+  const ok = (c) => by('close').done(moved(by('close'), c), new Set());
+  for (const c of [{ rxDishM: 1.8 }, { rsMsps: 2.5 }, { txPowerW: 40, rxDishM: 1.5 }]) assert.equal(ok(c), true, JSON.stringify(c));
+  for (const c of [{ rxDishM: 1.7 }, { rsMsps: 3 }, { downRainDb: 0 }, { rxDishM: 2.4, modcod: '8PSK 3/4' }, { rxDishM: 2.4, txPowerW: 400 }]) assert.equal(ok(c), false, JSON.stringify(c));
+  for (let w = 1; w <= 400; w++) assert.equal(ok({ txPowerW: w }), false, `${w} W`);
+});
+test('step 17 shows exactly the seven controls a station uses', () => {
+  const i = STEPS.findIndex((s) => s.id === 'close'), controls = [...shownRows(STEPS, i)].filter((r) => r === 'modcod' || CONTROLS.some((c) => c[0] === r));
+  assert.deepEqual(controls.sort(), ['downRainDb', 'modcod', 'rsMsps', 'rxDishM', 'rxTempK', 'txDishM', 'txPowerW']);
+});
+test('there are 17 steps in the spec order', () => assert.deepEqual(STEPS.map((s) => s.id),
+  ['arrive', 'eirp', 'path', 'transponder', 'downlink', 'noise', 'gt', 'cn0', 'uplinknoise', 'esn0', 'modcod', 'quality', 'rain', 'pointing', 'sharing', 'backoff', 'close']));
+test('the links and the closing button', () => {
+  assert.equal(by('pointing').see.href, '/peaker/'); assert.equal(by('backoff').see.href, '/mixers/?scene=satTx&lesson=3'); assert.equal(STEPS.at(-1).tab, 'calculator');
+  assert.deepEqual([by('pointing').see.text, by('backoff').see.text], ['Practice peaking: Peaker', 'See the tube saturate: Mixer Lab']);
+  assert.deepEqual(STEPS.filter((s) => s.tab).map((s) => s.id), ['close']);
+  for (const s of STEPS) assert.doesNotMatch(s.see?.href ?? '', /interference|dvbs2|troubleshoot/);
+});
+const PLAN_2 = {
+  esn0: [['rEs', 'rLimit', 'rCn0', 'row:dist0', 'row:cn0'], ['es-n0', 'nonlinear-distortion'], ['cn0', 'compression']],
+  modcod: [['modcod', 'rNeed', 'rMargin', 'rState', 'rRate'], ['modcod', 'fec', 'throughput'], ['link-margin', 'c-n-i', 'es-n0']],
+  quality: [['rCn', 'rEb', 'rMer'], ['eb-n0', 'mer'], ['roll-off', 'occupied-bandwidth', 'channel-power', 'es-n0', 'modcod']],
+  rain: [['downRainDb', 'rRain'], ['rain-fade'], ['tsys', 'link-margin', 'es-n0']],
+  pointing: [['rxPointDeg', 'row:rxPoint', 'row:txPoint', 'rPoint'], [], ['pointing-loss', 'beamwidth', 'peaking']],
+  sharing: [['otherCarriers', 'row:eirpOther', 'row:cim0'], ['shared-transponder'], ['intermodulation', 'backoff', 'transponder', 'es-n0']],
+  backoff: [['backoffBox', 'legend:bo-up', 'legend:bo-down', 'legend:bo-im', 'legend:bo-dist', 'legend:bo-total', 'legend:bo-dashed', 'backoffNote'], [], ['backoff', 'intermodulation', 'nonlinear-distortion', 'es-n0', 'shared-transponder']],
+  close: [[], [], ['link-margin', 'rain-fade', 'modcod', 'shared-transponder', 'hpa']],
+};
+test('steps 10 to 17 show the rows and carry the tags from the plan table', () => {
+  assert.deepEqual(STEPS.slice(9).map((s) => s.id), Object.keys(PLAN_2));
+  for (const [id, [show, introduces, uses]] of Object.entries(PLAN_2)) assert.deepEqual([by(id).show, by(id).introduces, by(id).uses], [show, introduces, uses], id);
+  assert.deepEqual(by('close').hide, ['txLossDb', 'txElDeg', 'satGtDb', 'otherCarriers', 'rxPointDeg']);
+  for (const s of STEPS.slice(0, -1)) assert.equal(s.hide, undefined, s.id);
+});
+test('steps 10 to 17 repeat the noun, and step 10 leaves the MODCOD to step 12', () => {
+  // "Downlink rain it survives" is a Result row's own name.
+  for (const s of STEPS.slice(9)) assert.doesNotMatch(textOf(s, PASS[s.id]).split('Downlink rain it survives').join(''), /\b(it|its)\b|;/i, s.id);
+  assert.doesNotMatch(textOf(by('esn0'), PASS.esn0), /MODCOD|16APSK/);
+  assert.match(textOf(by('quality'), PASS.quality), /depends on the MODCOD/);
+});
+test('step 11 names the live best, and says so when no MODCOD fits', () => {
+  const s = by('modcod'), after = (change) => part(s, 'after', moved(s, change));
+  assert.match(after({ modcod: '8PSK 3/4' }), /8PSK 3\/4/);
+  assert.match(after({ rxDishM: 0.7, modcod: '16APSK 3/4' }), /16APSK 3\/4 needs 10\.2 dB/);
+  assert.equal(bestModcod(fullSetup({ ...s.setup, txPowerW: 1 })), null);
+  assert.match(after({ txPowerW: 1 }), /No MODCOD/);
+});
+
+// The longest What's happening plus Do, in characters at arrival, that keeps every Result row a step names in view
+// below the Learn panel at 1280×800.
+// TODO(controller): replace each provisional value (the text's length when written) with the browser walk's measurement.
+const FIT = { esn0: 668, modcod: 621, quality: 627, rain: 417, pointing: 387, sharing: 595, backoff: 684, close: 596 };
+test('steps 10 to 17 fit What\'s happening and Do above the Result rows they name', () => {
+  for (const [id, most] of Object.entries(FIT)) {
+    const s = by(id), length = part(s, 'what', arrive(s)).length + part(s, 'do', arrive(s)).length;
+    assert.ok(length <= most, `${id}: ${length} characters, ${most} fit`);
+  }
 });

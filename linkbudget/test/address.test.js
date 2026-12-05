@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { startFromSearch, TABS } from '../src/address.js';
 
-// Learn cases past step 1 (?lesson=3, ?lesson=rain, ?lesson=17) are added in Task 4.
 const cases = [['', 'learn', 0], ['?lesson=arrive', 'learn', 0], ['?lesson=99', 'learn', 0], ['?lesson=nope', 'learn', 0], ['?tab=learn', 'learn', 0],
+  ['?lesson=3', 'learn', 2], ['?lesson=rain', 'learn', 12], ['?lesson=17', 'learn', 16], ['?tab=learn&lesson=17', 'learn', 16],
   ['?tab=calculator', 'calculator', 0], ['?tab=calculator&lesson=11', 'calculator', 10], ['?tab=calculator&lesson=13', 'calculator', 0], ['?tab=bogus&lesson=1', 'learn', 0]];
 test('every address opens the tab and step the plan names', () => {
   assert.deepEqual(TABS, ['learn', 'calculator']);

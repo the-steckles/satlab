@@ -1,7 +1,8 @@
 // The Learn tab's steps. Pure: no DOM, so the tests can arrive at every step.
 import { stepOf } from './controls.js';
 import { backoffCurve, bestModcod, budget, DEFAULTS, pointingToleranceDeg, rainMarginDb } from './model.js';
-import { linkState } from './readouts.js';
+import { sharing } from './lessons.js';
+import { linkState, num } from './readouts.js';
 
 // A lone carrier: no intermodulation term and no neighbour row until a step adds them.
 export const LEARN_BASE = { ...DEFAULTS, otherCarriers: 0 };
@@ -146,5 +147,124 @@ export const STEPS = [
     show: ['satGtDb', 'row:satGt', 'row:cn0Up'],
     introduces: [],
     uses: ['g-t', 'cn0'],
+  },
+  {
+    id: 'esn0',
+    title: 'Es/N0: every noise at once',
+    what: 'The carrier reaches the receiver with three kinds of noise. Alone in the 5.0 Msym/s symbol bandwidth, uplink noise gives a C/N of 22.3 dB, downlink noise 22.5 dB, and nonlinear distortion 32.6 dB. Nonlinear distortion is the satellite’s tube bending the carrier a little, a warp that acts like noise. Nonlinear distortion C/D0 in The budget box is per hertz, like N0 in step 8. Each noise power is a fraction of the carrier, and the fractions add. Es/N0 in the Result panel, the carrier against all three together, reads 19.2 dB, lower than any one C/N.',
+    do: 'In the Receive site box, set Dish diameter from 1.2 m to 2.4 m, twice as wide, and watch Es/N0 in the Result panel.',
+    after: 'The downlink C/N rose from 22.5 dB to 28.4 dB, 5.9 dB, but Es/N0 rose only from 19.2 dB to 21.0 dB, 1.8 dB. Before, the uplink and the downlink each added about the same noise power. Now the downlink adds about a quarter of the uplink’s, so the uplink sets most of the total, as Largest noise source in the Result panel says. Improving the part that already adds the least buys little, so an engineer improves the noisiest part first.',
+    setup: {},
+    done: (v) => near(v.p, 'rxDishM', 2.4),
+    show: ['rEs', 'rLimit', 'rCn0', 'row:dist0', 'row:cn0'],
+    introduces: ['es-n0', 'nonlinear-distortion'],
+    uses: ['cn0', 'compression'],
+  },
+  {
+    id: 'modcod',
+    title: 'Choosing a MODCOD',
+    what: 'The setup moved the receive dish to 0.6 m and the symbol rate to 15.0 Msym/s. A MODCOD is a modulation and a code rate, such as 16APSK 3/4, which needs Es/N0 of 10.2 dB. Es/N0 reads 10.7 dB, so the margin is 0.5 dB. The state line at the top of the Result panel reads Link closes with at least 1 dB of margin, Marginal from zero up to 1 dB, Link does not close below zero, and Overdriven when the carriers drive the satellite’s tube past saturation.',
+    do: 'Throughput in the Result panel reads 45.0 Mbit/s. In the Carrier box, choose the fastest MODCOD that shows Link closes, and watch Margin and Throughput in the Result panel.',
+    after: (v) => {
+      if (!v.best) return 'No MODCOD keeps 1 dB of margin at these settings. A bigger receive dish or a lower symbol rate would bring one back.';
+      const b = budget({ ...v.p, modcod: v.best });
+      return `${v.best} is the fastest MODCOD with 1 dB of margin to spare here. ${v.best} needs ${num(b.needDb)}, leaves ${num(b.marginDb)} of margin and carries ${num(b.mbps, 'Mbit/s')}. A slower MODCOD carries less data but needs less Es/N0. The code rate is the share of bits that carry data, and the rest are FEC bits that let the receiver correct errors. Throughput is symbol rate × bits per symbol × code rate, a little less in practice, since framing takes a few percent.`;
+    },
+    setup: { rxDishM: 0.6, rsMsps: 15 },
+    done: (v, seen) => seen.has('modcod') && v.p.modcod === v.best,
+    show: ['modcod', 'rNeed', 'rMargin', 'rState', 'rRate'],
+    introduces: ['modcod', 'fec', 'throughput'],
+    uses: ['link-margin', 'c-n-i', 'es-n0'],
+  },
+  {
+    id: 'quality',
+    title: 'Three more views of quality',
+    what: 'C/N, occupied bandwidth in the Result panel compares the carrier with the noise power across the whole bandwidth the carrier fills. Lab 1’s roll-off makes that bandwidth a fifth wider than the symbol rate, so C/N sits about 0.8 dB under Es/N0. Eb/N0 is the energy per data bit, which lets MODCODs be compared. Expected MER is what a demodulator measures from the received symbols. The modem’s own noise caps MER near 28 dB, however clean the link is.',
+    do: 'Part 1: in the Result panel, compare C/N, occupied bandwidth with Es/N0. Part 2: in the Carrier box, choose QPSK 1/2 and watch Es/N0, Eb/N0 and Expected MER in the Result panel.',
+    after: 'QPSK 1/2 carries one data bit per symbol, so Eb/N0 equals Es/N0, both 19.3 dB. C/N, occupied bandwidth reads 18.5 dB, still 0.8 dB under, and Expected MER reads 18.8 dB. Es/N0 rose a little because the nonlinear distortion depends on the MODCOD. Denser MODCODs such as 16APSK 3/4 pack the symbols closer together, so the warp from the tube hurts them more.',
+    setup: {},
+    done: (v) => v.p.modcod === 'QPSK 1/2',
+    show: ['rCn', 'rEb', 'rMer'],
+    introduces: ['eb-n0', 'mer'],
+    uses: ['roll-off', 'occupied-bandwidth', 'channel-power', 'es-n0', 'modcod'],
+  },
+  {
+    id: 'rain',
+    title: 'Rain fade',
+    what: 'Rain on the downlink absorbs part of the carrier, and the wet air radiates noise, which raises the system temperature Tsys at the receiver. In the Result panel, Downlink rain it survives reads 7.2 dB, the rain this link takes before the state line at the top of the Result panel reads Link does not close.',
+    do: 'In the Receive site box, raise Downlink rain until the state line at the top of the Result panel reads Marginal.',
+    after: (v) => (v.p.downRainDb > 0
+      ? `The rain absorbed part of the carrier, and the wet air raised Tsys from ${Math.round(v.p.rxTempK)} K to ${Math.round(v.b.tsysK)} K, so the carrier lost on both counts. Marginal means less than 1 dB of margin is left. A link budget keeps margin mostly for rain, and Downlink rain it survives says how much rain that margin buys.`
+      : `With no rain, Tsys stays at ${Math.round(v.b.tsysK)} K. A link budget keeps margin mostly for rain, and Downlink rain it survives says how much rain that margin buys.`),
+    setup: {},
+    done: (v) => v.state === 'Marginal' && v.p.downRainDb > 0,
+    show: ['downRainDb', 'rRain'],
+    introduces: ['rain-fade'],
+    uses: ['tsys', 'link-margin', 'es-n0'],
+  },
+  {
+    id: 'pointing',
+    title: 'How close to peak is good enough?',
+    what: 'A dish aimed a little off the satellite loses gain. In The budget box, Transmit pointing loss and Receive pointing loss show that cost at each end, both zero while each dish is peaked. In the Result panel, Pointing error for 1 dB loss reads 0.38°, a common target when peaking a dish.',
+    do: 'In the Receive site box, set Pointing error to 0.40° and watch Receive pointing loss in The budget box.',
+    after: (v) => {
+      const loss = v.b.rxPointLossDb, target = v.point.oneDbDeg.toFixed(2);
+      return `At ${v.p.rxPointDeg.toFixed(2)}° off, Receive pointing loss reads ${num(loss)}, ${loss >= 1 ? `past the common 1 dB target at ${target}°` : `within the common 1 dB target at ${target}°`}. The loss grows with the square of the error, so twice the error costs four times the loss. ${v.point.closesPastBeam ? 'The link still closes at a full beamwidth off, though other satellites would then matter.' : `The link stops closing at ${v.point.closesDeg.toFixed(2)}° off.`} A bigger dish has a narrower beam, so a bigger dish needs tighter pointing.`;
+    },
+    setup: {},
+    done: (v) => near(v.p, 'rxPointDeg', 0.4),
+    show: ['rxPointDeg', 'row:rxPoint', 'row:txPoint', 'rPoint'],
+    introduces: [],
+    uses: ['pointing-loss', 'beamwidth', 'peaking'],
+    see: { href: '/peaker/', text: 'Practice peaking: Peaker' },
+  },
+  {
+    id: 'sharing',
+    title: 'Sharing the transponder',
+    what: 'A transponder usually carries carriers from several stations. In the Satellite box, Other carriers adds carriers from other sites, each at the nominal 20 W of this station. All the carriers drive the same tube, so Input backoff counts them together. Carriers passing through one tube also mix, and the mixing products land on the carriers as intermodulation. The budget box reads the intermodulation per hertz as Intermodulation C/IM0.',
+    do: 'In the Satellite box, set Other carriers to 1 and watch Input backoff, Downlink EIRP and Intermodulation C/IM0 in The budget box, and Es/N0 in the Result panel.',
+    after: (v) => {
+      const n = v.p.otherCarriers, b = v.b;
+      if (!n) return 'With no other carriers, the tube amplifies this carrier alone, so no intermodulation lands on the carrier and Intermodulation C/IM0 in The budget box shows a dash.';
+      const same = num(b.eirpDownDbw, 'dBW') === num(b.neighborEirpDbw, 'dBW');
+      return `With ${n} other carrier${n > 1 ? 's' : ''}, Input backoff reads ${num(b.iboDb)} and Output backoff ${num(b.oboDb)}. Intermodulation alone gives a C/N of ${num(b.cimDb)} in the symbol bandwidth, and Es/N0 reads ${num(b.esN0Db)}. ${same ? `Each carrier gets ${num(b.eirpDownDbw, 'dBW')} of downlink. ` : ''}${sharing(b)}`;
+    },
+    setup: {},
+    done: (v) => v.p.otherCarriers === 1,
+    show: ['otherCarriers', 'row:eirpOther', 'row:cim0'],
+    introduces: ['shared-transponder'],
+    uses: ['intermodulation', 'backoff', 'transponder', 'es-n0'],
+  },
+  {
+    id: 'backoff',
+    title: 'What backoff should I run?',
+    what: 'The setup added one other carrier and set Power at the HPA to 120 W. Input backoff is 1.3 dB, and Es/N0 only 12.6 dB. In the Choosing a backoff plot, moving right along Input backoff means less uplink power. The Uplink and Downlink lines fall that way. The Intermodulation and Nonlinear distortion lines rise, as the tube runs further from saturation. The Total Es/N0 line adds all four as noise, and the dot marks the Total Es/N0 peak.',
+    do: 'The dashed line is this link. The shaded area is out of reach, because the other carrier alone already drives the tube that hard. In the Transmit site box, lower Power at the HPA until the dashed line in the Choosing a backoff plot sits on the dot.',
+    after: (v) => {
+      const c = v.curve;
+      if (!c.best) return 'The other carriers alone overdrive this transponder, so no backoff on the Choosing a backoff plot is reachable.';
+      if (c.bestAtEdge) return `The Total Es/N0 peak is at the edge of the Choosing a backoff plot, so these settings put the best backoff outside the plot. This link is at ${num(v.b.iboDb)} input backoff.`;
+      return `The dot sits at ${num(c.best.iboDb)} input backoff, where Total Es/N0 peaks at ${num(c.best.esN0)}. This link is at ${num(v.b.iboDb)}, and Es/N0 reads ${num(v.b.esN0Db)}. More power than the dot raises the uplink a little but costs more in intermodulation and distortion.`;
+    },
+    setup: { otherCarriers: 1, txPowerW: 120 },
+    done: (v) => !!v.curve.best && !v.curve.bestAtEdge && Math.abs(v.b.iboDb - v.curve.best.iboDb) <= 0.32,
+    show: ['backoffBox', 'legend:bo-up', 'legend:bo-down', 'legend:bo-im', 'legend:bo-dist', 'legend:bo-total', 'legend:bo-dashed', 'backoffNote'],
+    introduces: [],
+    uses: ['backoff', 'intermodulation', 'nonlinear-distortion', 'es-n0', 'shared-transponder'],
+    see: { href: '/mixers/?scene=satTx&lesson=3', text: 'See the tube saturate: Mixer Lab' },
+  },
+  {
+    id: 'close',
+    title: 'Close the link',
+    what: 'The setup added one other carrier and 8.0 dB of downlink rain. Margin in the Result panel reads −1.8 dB, and the state line reads Link does not close. The station must close the link with 1 dB to spare, keeping 16APSK 3/4 and the rain. More power alone cannot do that, as step 16 showed, and a power change needs the satellite operator’s agreement.',
+    do: 'Change the Transmit site, Receive site and Carrier boxes until the state line at the top of the Result panel reads Link closes. Try a bigger receive dish, a lower symbol rate at a lower throughput, or more power together with a bigger receive dish.',
+    after: 'The link closes in the rain with 16APSK 3/4. Every fix costs something: a bigger dish costs money, a lower symbol rate carries less data, and more power needs the operator’s agreement. A link budget lets an engineer weigh those costs before a station is built.',
+    setup: { otherCarriers: 1, downRainDb: 8 },
+    done: (v) => near(v.p, 'downRainDb', 8) && v.p.modcod === '16APSK 3/4' && v.state === 'Link closes',
+    show: [],
+    hide: ['txLossDb', 'txElDeg', 'satGtDb', 'otherCarriers', 'rxPointDeg'],
+    introduces: [],
+    uses: ['link-margin', 'rain-fade', 'modcod', 'shared-transponder', 'hpa'],
+    tab: 'calculator',
   },
 ];
