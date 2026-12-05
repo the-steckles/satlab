@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { part } from '../../lib/learn.js';
 import { throughputMbps } from '../../lib/modcods.js';
+import { DEMOD_HOLD_DB } from '../../lib/receiver.js';
 import { CHOICES, KIND_NAMES, SLIDERS } from '../src/controls.js';
 import { BEACON_MHZ, DEFAULTS, DOWN_CENTER_MHZ, evaluate, lockShare, spectrum, TP_HALF_MHZ, UP_CENTER_MHZ, usableShare } from '../src/model.js';
 import { stripNames, t1 } from '../pins.js';
@@ -32,7 +33,10 @@ function textOf(s, change) {
 // plus site:es at steps 8 and 11 and site:margin at step 11 after the controller's re-measure (step 11 no longer quotes a margin).
 // The controller's 1280×800 re-measure of clarity round 1 adds the unnamed rows at steps 4, 12, 14, 16 and 17 (Receiver at 17).
 // Steps 11, 15 and 17 also hide the Simulated interference box, which no text there uses while the interference is off (clarity round 1, item 14).
+// Clarity round 2 lengthened steps 5 and 13, so they hide unnamed rows above the rows they name.
 const HIDE = {
+  frequency: ['site:cnUp', 'site:cnDown', 'site:cim'],
+  pol: ['site:es', 'site:beacon'],
   tone: ['site:receiver', 'site:es', 'site:margin', 'site:cnUp', 'site:cnDown', 'site:cim'],
   spread: ['site:cnUp', 'site:cnDown', 'site:cim', 'site:es'],
   beacon: ['site:cnUp', 'site:cnDown', 'site:cim', 'site:ci', 'site:es', 'site:margin', 'interfererBox'],
@@ -132,8 +136,8 @@ const PINNED = {
   sites: ['36 MHz', '12500 MHz', '−8 MHz', '+8 MHz', '100 kHz', '150 K', '16.7 dB', '22.0 dB', '20.0 dB', '22.8 dB', '10.2 dB', '6.5 dB'],
   adds: ['30 dB', '−8 MHz', '30.0 dB', '15.0 dB', '16.5 to 12.7 dB', '6.3 to 2.5 dB', '−15 dB'],
   // −0.3 dB is the live margin at the PASS Level, read through marginText.
-  cliff: ['2.5 dB', '4 dB', '−12.5', '−11.5 dB', '+2 dB', '−0.3 dB'],
-  tone: ['0 MHz', 'about +7 dB', 'a tenth', '−17 dB', 'about 0 dB', '0.1 MHz', '5 MHz', 'about 50', 'about 17 dB'],
+  cliff: ['2.5 dB', '4 dB', '−12.5', '−11.5 dB', '−3 dB', '+2 dB', '−0.3 dB'],
+  tone: ['0 MHz', 'about +7 dB', 'a tenth', '−17 dB', 'about 0 dB', '0.1 MHz', '5 MHz', '50 slices', '50 times is 17 dB'],
   frequency: ['−3.8 dB', '+8 MHz', '6.1 dB'],
   rings: ['4.0 dB', '15.0 dB', '11.0 dB', '−9 dB', '8.2 dB', '4.2 dB'],
   cloud: ['3 MHz', '8.3 dB'],
@@ -144,9 +148,9 @@ const PINNED = {
   beacon: ['6 dB', '0 dB', '6.0 dB', '1.2 dB', '2.0 dB'],
   neighbour: ['9.0 dB', '−2.1 dB', '−2.0 dB', '9.0 to 17.0 dB', '2 dB', '+6.9 dB', '10 MHz', '0 dB', '6 dB', '3.6 dB'],
   pol: ['−6 MHz', '+8 MHz', '−5.1 dB', 'about 1', 'about 10 dB', 'about 0', 'about −14 dB', '+15.0 dB', '15 dB', '30 dB'],
-  robbing: ['31%', '37%', '1%', '1.0 dB', '1.6 dB', '+10 dB', '−10.8 dB', '−4.2 dB', '94%', 'about 0 dB'],
+  robbing: ['31%', '37%', '1.0 dB', '1.6 dB', '+10 dB', '−10.8 dB', '−4.2 dB', '10 times', '94%', 'about 0 dB'],
   // The same 5 dB is the setup's fade of the other carrier's uplink, which no Learn control shows.
-  alc: ['−5.0 dB', 'the same 5 dB', '−3.7', '13.6', '4.7 dB', '−0.3', '14.5', '22.0 to 17.0 dB', '17.0', '±15 dB'],
+  alc: ['−5.0 dB', 'the same 5 dB', '−3.7', '13.6', '4.7 dB', '−0.3', '14.5', '22.0 to 17.0 dB', '17.0'],
   alcrob: ['+10 dB', '−10.8 dB', '7.8 dB', '1.9 dB', '−9.0 dB', '9.0 dB', '9.0 to 23.0 dB', '6.0 to 10.4 dB'],
   // 0 dB is saturation, so −3 dB is 3 dB past saturation.
   overdrive: ['6 dB', '−3 dB', '0 dB', '3 dB past', '1.9 dB', '−1.6 dB', '22.8 to 9.0 dB', '8.6 dB'],
@@ -178,6 +182,9 @@ test('steps 2 and 3 quote the model', () => {
   assert.equal(levels.find((l) => icAt('cliff', l).margin < 0), -11); // 4 dB above the setup's −15
   assert.deepEqual(levels.filter((l) => icAt('cliff', l).state === 'Marginal'), [-12.5, -12, -11.5]);
   assert.equal(levels.find((l) => icAt('cliff', l).state === 'Lost'), 2);
+  // Lost is Es/N0 below −3 dB, which the cliff setup first reaches at a Level of +2 dB.
+  assert.equal(DEMOD_HOLD_DB, -3);
+  for (const l of levels) assert.equal(icAt('cliff', l).state === 'Lost', icAt('cliff', l).esn0 < DEMOD_HOLD_DB, l);
   assert.equal(marginText(icAt('cliff', -11).margin), '−0.3 dB');
 });
 test('step 4 quotes the trace and the density sum from the model', () => {
@@ -189,7 +196,7 @@ test('step 4 quotes the trace and the density sum from the model', () => {
   assert.ok(bin(at(-10), BEACON_MHZ) > bin(at(-10), 0), 'the tone stays below the Beacon line');
   assert.equal(moved(by('tone'), PASS.tone).A.iDb, Infinity); // the C/I row shows a dash
   const binMHz = 52 / 511;
-  assert.equal(Math.round(10 * Math.log10(5 / binMHz)), 17); assert.equal(Math.round(5 / binMHz / 10) * 10, 50); assert.equal(binMHz.toFixed(1), '0.1');
+  assert.equal(Math.round(10 * Math.log10(5 / binMHz)), 17); assert.equal(Math.round(5 / binMHz / 10) * 10, 50); assert.equal(Math.round(10 * Math.log10(50)), 17); assert.equal(binMHz.toFixed(1), '0.1');
 });
 test('steps 5 to 8 quote the model', () => {
   const off = (o) => siteA('frequency', { p: I({ offsetMHz: o }) });
@@ -231,14 +238,14 @@ test('step 5 passes with the tone on the other carrier and on nothing else', () 
 test('step 5 reads the live view in each of the four places the tone can be', () => {
   const after = (x) => part(by('frequency').after, moved(by('frequency'), { p: I(x) }));
   assert.match(after({ offsetMHz: -8 }), /The C\/I row reads 6\.8 dB/);
-  assert.match(after({ offsetMHz: 8 }), /Your carrier reads Locked, 6\.1 dB, and the Other carrier row reads Demod locked, FEC failing, −3\.8 dB\./);
+  assert.match(after({ offsetMHz: 8 }), /The Receiver row for Site A reads Locked, with a margin of 6\.1 dB, and the Other carrier row reads Demod locked, FEC failing, −3\.8 dB\./);
   assert.match(after({ offsetMHz: 0 }), /^No interference lands on either carrier/);
   assert.match(after({ offsetMHz: 0, icDb: 10 }), /^Every carrier fell, though no interference lands on either carrier.*step 14 explains/);
   // On the other carrier, a tone strong enough to rob: your carrier falls below the 6.1 dB the tone leaves at the setup's Level.
   const robbed = /The tone lands only on the other carrier, yet your carrier fell below 6\.1 dB too, because a tone this strong takes the satellite’s power from every carrier, which step 14 explains\./;
-  assert.match(after({ offsetMHz: 8, icDb: 10 }), /^Your carrier reads Demod locked, FEC failing, −4\.2 dB, and the Other carrier row reads Lost, −25\.2 dB\./);
-  assert.match(after({ offsetMHz: 8, icDb: 0 }), /^Your carrier reads Locked, 4\.7 dB, and the Other carrier row reads Demod locked, FEC failing, −11\.1 dB\./);
-  assert.match(after({ offsetMHz: 8, icDb: 6 }), /^Your carrier reads Marginal, 0\.2 dB,/);
+  assert.match(after({ offsetMHz: 8, icDb: 10 }), /^The Receiver row for Site A reads Demod locked, FEC failing, with a margin of −4\.2 dB, and the Other carrier row reads Lost, −25\.2 dB\./);
+  assert.match(after({ offsetMHz: 8, icDb: 0 }), /^The Receiver row for Site A reads Locked, with a margin of 4\.7 dB, and the Other carrier row reads Demod locked, FEC failing, −11\.1 dB\./);
+  assert.match(after({ offsetMHz: 8, icDb: 6 }), /^The Receiver row for Site A reads Marginal, with a margin of 0\.2 dB,/);
   for (const l of [-6, 0, 6, 10]) { assert.match(after({ offsetMHz: 8, icDb: l }), robbed, l); assert.doesNotMatch(after({ offsetMHz: 8, icDb: l }), /either carrier|hurts only/, l); }
   for (const l of [-7, -6.5]) assert.match(after({ offsetMHz: 8, icDb: l }), /A tone hurts only the carrier the tone lands on\./, l);
   assert.match(after({ offsetMHz: 8, icDb: -15 }), /^The tone lands on the other carrier, but the Other carrier row still reads Locked, 2\.5 dB\./);
@@ -268,7 +275,7 @@ test('steps 2 to 9 show the rows and carry the tags from the plan table', () => 
     ['adds', ['interfererBox', 'icDb', 'site:ci'], ['interference', 'c-i'], ['c-n-i', 'test-tone', 'es-n0', 'link-margin']],
     ['cliff', [], [], ['lock-state', 'fec', 'link-margin']],
     ['tone', ['offsetMHz', 'cwNote', 'waterfall', 'pause'], ['cw', 'waterfall'], ['test-tone', 'rbw', 'channel-power', 'spectrum'], HIDE.tone],
-    ['frequency', ['site:other'], [], ['carrier', 'c-i']],
+    ['frequency', ['site:other'], [], ['carrier', 'c-i'], HIDE.frequency],
     ['rings', ['iqBox', 'iqNote'], ['iq', 'constellation'], ['symbol-rate', 'modcod', 'mer', 'es-n0']],
     ['cloud', ['iKind', 'narrowMHz'], ['modulated-interference'], ['cw', 'iq', 'occupied-bandwidth', 'noise']],
     ['spread', ['wideMHz', 'site:floor', 'site:inCarrier'], [], ['noise-floor', 'c-i', 'modulated-interference'], HIDE.spread],
@@ -417,6 +424,7 @@ test('steps 10 to 19 quote the model', () => {
   assert.deepEqual([pct(r0.shares.carrier), pct(r0.shares.neighbor), pct(r0.shares.interference), pct(r0.shares.noise)], ['31%', '31%', '37%', '1%']);
   assert.deepEqual([t1(-r0.outputDb), t1(r0.robbedDb)], ['1.0', '1.6']); // the note under the Site comparison table at the setup
   assert.deepEqual([t1(r10.A.carrierDeltaDb), t1(r10.B.carrierDeltaDb), marginText(r10.A.margin), marginText(r10.A.neighborMargin), pct(r10.r.shares.interference), r10.A.iDb], ['−10.8', '−10.8', '−4.2 dB', '−4.2 dB', '94%', Infinity]);
+  assert.equal(10 ** (PASS.robbing.p.interferer.icDb / 10), 10); // +10 dB: the tone has 10 times each carrier's power
   const top = spectrum(r10.p, 'input', 0); assert.equal(Math.round(+top.db[Math.round(((-8 - top.lowMHz) / (top.highMHz - top.lowMHz)) * 511)].toFixed(1)) + 0, 0);
   assert.deepEqual([by('alc').setup.p.trimDb, by('alc').setup.p.neighborTrimDb], [-5, -5]); assert.doesNotMatch(part(by('alc').what, arrive(by('alc'))), /other carrier’s power/);
   const off = learnView(fullSetup(by('alc').setup)), on =learnView(mergeState(fullSetup(by('alc').setup), PASS.alc));
@@ -435,39 +443,56 @@ test('steps 10 to 19 quote the model', () => {
 // What's happening plus Do at arrival, at most this many characters: the lengths measured in the browser.
 // Step 15's grew by the QA round 1 rewording (F4), so the browser check re-measures step 15 at this length.
 // Steps 14 and 17 grew by clarity round 1 (items 7, 8 and 16), so the browser check re-measures them at these lengths.
-const FIT = { robbing: 565, alc: 362, alcrob: 237, overdrive: 301 };
-// Clarity round 1's wording, one phrase per pick.
+// Clarity round 2 shortened all four (items 5, 19 and 20), so the pins are the new lengths.
+const FIT = { robbing: 545, alc: 329, alcrob: 229, overdrive: 296 };
+// Clarity rounds 1 and 2's wording, one phrase per pick.
 const WORDING = {
   sites: ['Positions count from the transponder’s centre, 12500 MHz on the axis.', 'and Beacon is the satellite’s steady line, outside the transponder.'],
-  adds: ['The thin spike now above your carrier is the tone, which step 4 explains.'],
-  tone: ['midway between Yours and Other', 'but below the Beacon line.', 'The new Pause button, above the spectrum, freezes the trace, which helps since the trace is noisy.',
+  adds: ['The thin spike now above your carrier is the tone, which step 4 explains.', 'That sum is the N+I in the C-band site’s C/(N+I).',
+    'Nominal means your carrier’s normal clear-sky level, and the Level slider counts dB above or below nominal.', 'like the Spectrum Analyzer Lab’s test tone'],
+  cliff: ['Once Es/N0 falls below −3 dB, here from a Level of +2 dB, the Receiver row reads Lost, the C-band site’s word',
+    'So watch Es/N0 over time: a falling Es/N0 warns before service drops, and is often the first sign of interference.'],
+  tone: ['midway between Yours and Other', 'but below the Beacon line.', 'The Site comparison box shows only C/I here.', 'The new Pause button, above the spectrum, freezes the noisy trace.', '50 slices, and 50 times is 17 dB',
     'So judge power by a number, never by height: here the Level slider, and the C/I row once the interference lands on your carrier. The C/I row shows a dash now, because the tone lands on neither carrier.'],
-  rings: ['and the arrow keeps the same length but points a different way on every symbol, so each cluster spreads into a circle.'],
+  frequency: ['The Receiver row for Site A reads Locked, with a margin of 6.1 dB, and the Other carrier row reads Demod locked, FEC failing, −3.8 dB.'],
+  rings: ['and the arrow keeps the same length but points a different way on every symbol, so each cluster spreads into a circle.', 'a position the modulation may send. The white crosses together are the constellation.',
+    'The MER under the IQ plot reads about the same as Es/N0. On a poorer signal MER reads higher than Es/N0, and the note under the IQ plot then says why.'],
   cloud: ['set by the Occupied width slider, which appears once Type reads Narrowband (modulated).'],
   spread: ['Es/N0, the C/N rows and C/IM are hidden in this step, to make room.', 'Occupied width slider, here 36 MHz.'],
-  swept: ['The Center slider reads Sweep center, the middle of the sweep.', 'so the Receiver row reads Reacquiring after the tone has passed.', 'Worked out over a whole sweep, the link is above threshold 81% of each sweep,'],
-  path: ['Satellite input, centred on 14250 MHz, shows what arrives at the satellite.'],
-  neighbour: ['The Noise floor beside carrier row reads +6.9 dB because the 10 MHz block reaches past both edges of your carrier, not because of rain.'],
-  pol: ['The new On opposite pol row says how much stronger the block is on the opposite polarization than on yours. The row reads +15.0 dB now, and the Do shows why.'],
-  robbing: ['The new note under the Site comparison table says how far the tube’s output sits below saturation, now 1.0 dB, and how much output the interference takes from each carrier, now 1.6 dB.',
+  swept: ['The Center slider reads Sweep center, the middle of the sweep.', 'so the Receiver row reads Reacquiring after the tone has passed.', 'Worked out over a whole sweep, the link is above threshold, the Es/N0 the MODCOD needs, 81% of each sweep,'],
+  path: ['Satellite input, centred on 14250 MHz, shows what arrives at the satellite.', 'A signal seen at one site only entered that site’s downlink, from a local emitter or, as step 12 shows, a neighbouring satellite.'],
+  beacon: ['Mispointing lowered the same row 2.0 dB and kept Site A Locked, because the uplink noise the satellite relays falls with the carrier, while the receiving system’s own noise stays.'],
+  neighbour: ['The Noise floor beside carrier row reads +6.9 dB because the 10 MHz block reaches past both edges of your carrier, not because of rain.',
+    'The C/I row rose from 9.0 to 17.0 dB, but Carrier change rose only 2 dB, so the neighbouring satellite’s signal fell 6 dB. The dish turned away from the side of the beam that faced the neighbour.'],
+  pol: ['The new On opposite pol row says how much stronger the block is on the opposite polarization than on yours. The row reads +15.0 dB now, and the Do shows why.',
+    'Both sites fail, so the block is on the satellite, as step 10 showed, but the source is still unknown.'],
+  robbing: ['with the analyzer on Transponder output.', 'in the new Where the transponder’s power goes box under the spectrum,',
+    'The new note under the Site comparison table reads 1.0 dB below saturation, and 1.6 dB of output taken from each carrier.',
     'Part 1: raise Level relative to nominal carrier, in the Simulated interference box, to +10 dB. Part 2: press Satellite input, in the Spectrum box. Either order works.',
-    'so the tone takes 94% of the output, as the power bar shows.', 'so your carrier loses power inside the tube.'],
-  alc: ['The C/N uplink row fell from 22.0 to 17.0 dB with the fade and stays at 17.0 dB, because ALC amplifies the uplink noise along with the carrier, so the ratio cannot recover.'],
-  alcrob: ['because ALC holds the total input, tone included, so the tone still takes most of the output.'],
-  overdrive: ['Lower Tube input backoff, in the Your carrier box, to −3 dB. 0 dB is saturation, so −3 dB drives the tube 3 dB past saturation.'],
+    'The tone has 10 times each carrier’s power,', 'so the tone takes 94% of the output, as the power bar shows.', 'so the loss is inside the tube. A strong line between carriers, every carrier down, is the sign.'],
+  alc: ['ALC, automatic level control, holds the tube’s input, the drive, at one level.', 'Carrier change reads −3.7 dB',
+    'The C/N uplink row fell from 22.0 to 17.0 dB with the fade and stays at 17.0 dB, because ALC amplifies the uplink noise along with the carrier, so the ratio cannot recover.'],
+  alcrob: ['because ALC holds the total input, tone included, so the tone still takes most of the output.', 'reads 1.9 dB below saturation, the clear link’s reading.',
+    'But Carrier change still reads', 'Backing the tube off saturation', 'Carrier change reads −10.8 dB'],
+  overdrive: ['Lower Tube input backoff, in the Your carrier box, to −3 dB. 0 dB is saturation, so −3 dB drives the tube 3 dB past saturation.',
+    'The interference is off. The new Tube input backoff slider, in the Your carrier box, is set by the transponder’s gain and reads 6 dB, the input backoff from Link Budget.'],
   report: ['At a real station, save a capture'],
 };
-test('each step carries clarity round 1\'s wording', () => {
+test('each step carries clarity rounds 1 and 2\'s wording', () => {
   for (const [id, phrases] of Object.entries(WORDING)) for (const w of phrases) assert.ok(textOf(by(id), PASS[id]).includes(w), `${id}: ${w}`);
   assert.doesNotMatch(textOf(by('sites'), PASS.sites), /Link Budget followed|as in Link Budget/);
-  assert.doesNotMatch(textOf(by('robbing'), PASS.robbing), /83%/);
+  assert.doesNotMatch(textOf(by('robbing'), PASS.robbing), /83%|uplink noise 1%/);
+  // Round 2's cuts.
+  const gone = { adds: /An operator usually spots|lab 1/, tone: /newest at the top|which helps since/, alc: /±15 dB|The interference is off|the Carrier change row/, alcrob: /the Carrier change row|again\./,
+    overdrive: /as backoff did in Link Budget/, pol: /That says where/, path: /is local to that site/, rings: /as in Link Budget/ };
+  for (const [id, re] of Object.entries(gone)) assert.doesNotMatch(textOf(by(id), PASS[id]), re, id);
 });
 test('steps 10 to 19 show the rows and carry the tags from the plan table', () => {
   const TABLE = [
     ['path', ['iPath', 'view:input', 'view:output'], ['interference-path'], ['satellite-relay', 'transponder', 'interference']],
     ['beacon', ['conditionsBox', 'rainDb', 'mispointDb', 'site:beacon', 'site:carrier'], [], ['rain-fade', 'pointing-loss', 'beacon', 'noise-floor', 'tsys'], HIDE.beacon],
     ['neighbour', [], ['adjacent-satellite-interference'], ['beamwidth', 'main-lobe', 'pointing-loss', 'peaking', 'beacon', 'geostationary-orbit'], HIDE.neighbour],
-    ['pol', ['pol', 'site:opp'], ['polarization', 'cross-polarization'], ['interference-path']],
+    ['pol', ['pol', 'site:opp'], ['polarization', 'cross-polarization'], ['interference-path'], HIDE.pol],
     ['robbing', ['powerBox', 'tpNote'], ['power-robbing'], ['shared-transponder', 'saturation', 'twta', 'interference-path'], HIDE.robbing],
     ['alc', ['txBox', 'trimDb', 'alc'], ['alc'], ['twta', 'rain-fade', 'shared-transponder'], HIDE.alc],
     ['alcrob', [], [], ['power-robbing', 'alc', 'intermodulation', 'saturation'], HIDE.alcrob],
@@ -480,12 +505,15 @@ test('steps 10 to 19 show the rows and carry the tags from the plan table', () =
 });
 // A row is named when its name or short form stands alone, in any case, so C/IM does not name C/I but "the noise floor rose" names the Noise floor row.
 // C/N names both C/N rows, so a step that hid only one of them would fail on the other. "beacon" also matches the spectrum's Beacon line.
-const SHORT = { receiver: 'lock state', es: 'energy per symbol', carrier: 'carrier level', floor: 'noise floor', inCarrier: 'N+I', cnUp: 'C/N', cnDown: 'C/N',
+// The receiver's state words name the Receiver row too.
+const SHORT = { receiver: 'lock state|locked|marginal|reacquiring|lost', es: 'energy per symbol', carrier: 'carrier level', floor: 'noise floor', inCarrier: 'N+I', cnUp: 'C/N', cnDown: 'C/N',
   cim: 'intermodulation', ci: 'carrier-to-interference', margin: 'margin', beacon: 'beacon', opp: 'opposite pol' };
 const ROW_NAME = Object.fromEntries(SITE_ROWS.map((r) => [`site:${r.key}`, r.name])), esc = (n) => n.replace(/[/+]/g, '\\$&');
-const names = (t, r) => [ROW_NAME[r], SHORT[r.slice(5)]].filter(Boolean).some((n) => new RegExp(`${esc(n)}(?![\\w/])`, 'i').test(t));
+const names = (t, r) => [ROW_NAME[r], SHORT[r.slice(5)]].filter(Boolean).some((n) => new RegExp(`\\b(?:${esc(n)})(?![\\w/])`, 'i').test(t));
 // Changes that reach each What happened branch beyond PASS, so the hide check reads every text a step can show.
 const BRANCHES = {
+  frequency: [{ p: I({ offsetMHz: -8 }) }, { p: I({ offsetMHz: 0 }) }, { p: I({ offsetMHz: 0, icDb: 10 }) }, { p: I({ offsetMHz: 8, icDb: -15 }) }, { p: I({ offsetMHz: 8, icDb: 10 }) }],
+  pol: [{ p: I({ kind: 'cw' }) }],
   spread: [{ p: I({ kind: 'narrow' }) }, { p: I({ kind: 'barrage', icDb: -6 }) }],
   beacon: [[{ p: { rainDb: 6 } }, { p: { rainDb: 0, mispointDb: 6 } }, { p: I({ on: false, icDb: -9.5 }) }]],
   neighbour: [{ p: { mispointDb: 0.5 } }, { p: I({ kind: 'cw' }) }],
@@ -494,11 +522,13 @@ const BRANCHES = {
   respond: [{ p: { carrierMHz: 8 } }, { p: { modcod: '8PSK 2/3' } }, { p: { modcod: 'QPSK 3/4' } }, { p: { carrierMHz: 0 } }],
 };
 test('steps with a hide list hide only rows their texts never name', () => {
+  assert.ok(names('Site A reads Marginal.', 'site:receiver')); assert.ok(names('the link is Lost', 'site:receiver')); assert.ok(!names('almost every carrier', 'site:receiver'));
   assert.deepEqual(Object.keys(HIDE).sort(), STEPS.filter((s) => s.hide).map((s) => s.id).sort());
   for (const id of Object.keys(HIDE)) {
     const s = by(id), i = STEPS.indexOf(s);
     // A sentence that says which rows are hidden names them on purpose (step 8).
-    const t = [textOf(s, PASS[id]), ...liveDos(s), part(s.do, moved(s, PASS[id])), ...(BRANCHES[id] ?? []).map((c) => { const cs = [c].flat(); return part(s.after, moved(s, cs.at(-1), seenAlong(s, cs))); })].join(' ').replace(/[^.]* are hidden in this step[^.]*./g, '');
+    const all = [textOf(s, PASS[id]), ...liveDos(s), part(s.do, moved(s, PASS[id])), ...(BRANCHES[id] ?? []).map((c) => { const cs = [c].flat(); return part(s.after, moved(s, cs.at(-1), seenAlong(s, cs))); })].join(' ');
+    const t = id === 'spread' ? all.replace(/[^.]* are hidden in this step[^.]*./g, '') : all;
     assert.deepEqual(s.hide, HIDE[id], id);
     for (const r of s.hide.filter((x) => x.startsWith('site:'))) {
       assert.ok(!names(t, r), `${id} names ${ROW_NAME[r]}`);
