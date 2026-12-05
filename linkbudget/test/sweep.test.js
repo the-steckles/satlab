@@ -12,7 +12,7 @@ import { part } from '../../lib/learn.js';
 import { fullSetup, learnView, shownRows, STEPS } from '../src/steps.js';
 
 // Values the steps and experiments name, beyond each control's ends and default.
-const NAMED = { txPowerW: [10, 25, 31, 40, 68, 73, 74, 120], txDishM: [7.6], txElDeg: [10], txPointDeg: [0.1], upRainDb: [4], sfdDbWm2: [-91], rxDishM: [0.6, 0.7, 1.5, 1.7, 1.8, 2.4], rxTempK: [55, 220], rsMsps: [2.5, 3, 10, 15], satGtDb: [-3], downRainDb: [6, 6.5, 7, 7.5, 8], rxPointDeg: [0.38, 0.4], otherCarriers: [0, 1, 2, 3, 4, 5] };
+const NAMED = { txPowerW: [10, 25, 31, 40, 68, 73, 74, 120], txDishM: [7.6], txElDeg: [10], txPointDeg: [0.1], upRainDb: [4], sfdDbWm2: [-91], rxDishM: [0.6, 0.7, 1.5, 1.7, 1.8, 2.4], rxTempK: [55, 220], rsMsps: [2.5, 3, 10, 15, 21.5, 24], satGtDb: [-3], downRainDb: [6, 6.5, 7, 7.5, 8], rxPointDeg: [0.38, 0.4], otherCarriers: [0, 1, 2, 3, 4, 5] };
 
 function values(id) {
   if (id === 'modcod') return Object.keys(MODCODS);
@@ -102,4 +102,15 @@ test('every experiment reads clean in random states with any number of controls 
   assert.ok(ps.some((p) => moved(p) === 3) && ps.some((p) => moved(p) > 10), 'three controls at once, and most of them'); // the two-control sweep missed a 601 on three
   assert.deepEqual(randomStates(DEFAULTS, 40), ps, 'the same seed gives the same states');
   LESSONS.forEach((l, k) => { for (const p of randomStates({ ...DEFAULTS, ...l.set }, 1500, k + 1)) clean(l.text({ b: budget(p) }), `experiment ${k + 1} ${JSON.stringify(p)}`); });
+});
+
+// The longest experiment 7 states a hill-climb over every control found, with many controls moved, which the grids above do not reach.
+const LONGEST = [
+  { txPowerW: 60, txDishM: 11.4, txLossDb: 2.4, upRainDb: 11.5, satGtDb: -3.5, otherCarriers: 2, rxDishM: 5, rxTempK: 230, downRainDb: 13, rsMsps: 21.5, modcod: 'QPSK 1/2' },
+  { txPowerW: 161, txDishM: 10.4, txLossDb: 2.6, txPointDeg: 0.36, txElDeg: 73, upRainDb: 15, satGtDb: -5, sfdDbWm2: -87, satEirpDbw: 55, otherCarriers: 5, rxDishM: 6.6, rxTempK: 260, rxPointDeg: 0.2, rxElDeg: 82, downRainDb: 11.5, rsMsps: 6, modcod: 'QPSK 3/4' },
+  { txPowerW: 373, txDishM: 7.8, txPointDeg: 0.23, txElDeg: 15, upRainDb: 14.5, satGtDb: -4.5, sfdDbWm2: -89.5, satEirpDbw: 58, otherCarriers: 5, rxDishM: 1.5, rxTempK: 235, rxPointDeg: 0.87, rxElDeg: 27, downRainDb: 4, rsMsps: 30, modcod: 'QPSK 3/4' },
+];
+test('every experiment reads clean in the longest states a search found', () => {
+  LESSONS.forEach((l, k) => { for (const p of LONGEST) clean(l.text({ b: budget({ ...DEFAULTS, ...l.set, ...p }) }), `experiment ${k + 1} ${JSON.stringify(p)}`); });
+  assert.ok(LESSONS[6].text({ b: budget({ ...DEFAULTS, ...LESSONS[6].set, ...LONGEST[2] }) }).length <= 595, 'experiment 7 keeps headroom under 600');
 });

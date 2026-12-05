@@ -59,8 +59,8 @@ test('each Try ends in one question that the Calculator answers, frozen at the s
   for (const k of [1, 2, 3, 4, 8, 9, 10, 11]) { const t = rendered(k); assert.match(t, /Try this yourself: [^?]*\?/, `experiment ${k + 1}`); assert.equal(t.split('?').length, 2, `experiment ${k + 1}`); }
   for (const k of [1, 3, 4, 8, 9, 11]) assert.match(rendered(k), /\?$/, `experiment ${k + 1}`); // experiment 3 names the frequencies after the question
   // Experiment 2: some Power at the HPA on the 3.8 m dish reads the 7.6 m dish's Uplink EIRP.
-  const q2 = /at 3\.8 m and Waveguide loss at 1\.0 dB, about what Power at the HPA gives the 7\.6 m dish’s 70\.7 dBW of Uplink EIRP\?$/; // 73 W on screen, 74 W by the dB sum: both read 70.7 dBW
-  assert.match(rendered(1), q2); assert.match(rendered(1, { txPowerW: 74 }), q2);
+  const q2 = /at 3\.8 m, Waveguide loss at 1\.0 dB and Pointing error at 0\.00°, about what Power at the HPA gives the 7\.6 m dish’s 70\.7 dBW of Uplink EIRP\?$/; // 73 W on screen, 74 W by the dB sum: both read 70.7 dBW
+  assert.match(rendered(1), q2); assert.match(rendered(1, { txPowerW: 74 }), q2); assert.match(rendered(1, { txPointDeg: 0.2 }), q2);
   assert.equal(budget(setup(1, { txDishM: 7.6 })).eirpUpDbw.toFixed(1), '70.7');
   assert.deepEqual([72, 73, 74, 75].map((w) => budget(setup(1, { txPowerW: w })).eirpUpDbw.toFixed(1)), ['70.6', '70.7', '70.7', '70.8']);
   // Experiment 3: at the setup both paths are the same length. With both at 90° the gap stays, 1.1 dB, so frequency causes the gap.
@@ -103,7 +103,10 @@ test('each Try ends in one question that the Calculator answers, frozen at the s
 
 test('values the screen does not show are framed as the model’s, and the rest say where they show', () => {
   assert.match(rendered(9), /the model gives the/i);
-  assert.match(rendered(3), /the 1\.2 m dish in the Receive site box has 42\.2 dBi of antenna gain over a Tsys of 110 K, the System temperature\. Satellite G\/T, 3\.0 dB\/K in the Satellite box, rates the satellite’s own receiver and is low, as in Learn step 9\./);
+  assert.match(rendered(3), /the 1\.2 m dish in the Receive site box has 42\.2 dBi of antenna gain over a Tsys of 110 K, the System temperature\. Satellite G\/T, 3\.0 dB\/K in the Satellite box, rates the satellite’s own receiver, which Learn step 9 shows is usually low\./);
+  // Satellite G/T can read above Receive G/T, so the text does not call the satellite's G/T low outright.
+  const corner = { satGtDb: 10, rxDishM: 0.6, rxTempK: 300, downRainDb: 15 }; assert.ok(budget(setup(3, corner)).gtDbK < 10);
+  assert.match(rendered(3, corner), /Receive G\/T in The budget box reads 8\.7 dB\/K[^]*Satellite G\/T, 10\.0 dB\/K in the Satellite box, rates the satellite’s own receiver, which Learn step 9 shows is usually low\./); assert.doesNotMatch(rendered(3, corner), /and is low/);
   assert.match(rendered(3, { downRainDb: 4 }), /Tsys of 276 K\. /); // rain, not the slider, raised Tsys
   assert.doesNotMatch(rendered(5), /the model|In the model/); assert.match(rendered(5), /the 42\.2 dBi rise from the At dish point to the After antenna point is the 1\.2 m dish’s antenna gain/);
   assert.doesNotMatch(rendered(2), /km/);
@@ -111,7 +114,9 @@ test('values the screen does not show are framed as the model’s, and the rest 
   assert.match(rendered(10), /dot started at 6\.0 dB input backoff and Best Es\/N0 at 17\.7 dB\./);
   assert.match(rendered(6), /Take 67\.0 dB, the symbol rate in dB-Hz, off each highlighted row in The budget box, at the page bottom\. That gives each source’s C\/N: uplink 22\.3 dB, downlink 21\.7 dB, intermodulation 24\.6 dB and nonlinear distortion 26\.6 dB\./);
   assert.match(rendered(6, { otherCarriers: 0 }), /C\/N: uplink [\d.]+ dB, downlink [\d.]+ dB and nonlinear distortion/); assert.match(rendered(6), /^This is Learn step 10’s sum plus intermodulation from 1 other carrier\./);
-  assert.doesNotMatch(rendered(6), /spotlit|Uplink C\/N0 22/); assert.match(rendered(6), /are within 3 dB, so fixing only one buys little\.$/); assert.match(rendered(6, { txPowerW: 400 }), /Nonlinear distortion’s C\/N is more than 3 dB below the rest, so reducing nonlinear distortion helps most\.$/);
+  assert.doesNotMatch(rendered(6), /spotlit|Uplink C\/N0 22/); assert.match(rendered(6), /are within 3 dB, so fixing only one buys little\.$/); assert.match(rendered(6, { txPowerW: 400 }), /Nonlinear distortion’s C\/N is over 3 dB below the rest, so reducing nonlinear distortion helps most\.$/);
+  // At 291 W the two lowest read 8.7 and 11.7 dB, exactly 3.0 dB apart, so within 3 dB.
+  assert.match(rendered(6, { txPowerW: 291 }), /intermodulation 11\.7 dB and nonlinear distortion 8\.7 dB\.[^]*Nonlinear distortion and intermodulation are within 3 dB, so fixing only one buys little\.$/);
   // Why the downlink leads here: the other carriers share the tube's output, so this carrier's Downlink EIRP is lower than alone. Alone, the uplink leads, as in Learn.
   assert.match(rendered(6), /Largest noise source reads Downlink, as the other carrier shares the tube’s output, lowering this carrier’s Downlink EIRP\./);
   assert.match(rendered(6, { otherCarriers: 2 }), /reads Downlink, as the other carriers share the tube’s output, lowering this carrier’s Downlink EIRP\./);
@@ -167,9 +172,9 @@ const t = (v, d = 1) => v.toFixed(d).replace('-', '−'), r1 = (v) => +v.toFixed
 const PINS = [
   (b) => [`${['No', 'One', 'Two', 'Three', 'Four', 'Five'][b.p.otherCarriers]} other carrier shares`, `Es/N0 reads ${t(b.esN0Db)} dB`, `${b.p.modcod}, the Carrier box’s MODCOD`, `Needed reads ${t(b.needDb)} dB`, `the link margin, reads ${t(b.marginDb)} dB`, 'SatLab-1'],
   (b) => { const big = budget({ ...b.p, txDishM: 7.6 });
-    assert.equal(b.p.txDishM, 3.8); assert.equal(b.p.txPowerW, 20);
+    assert.equal(b.p.txDishM, 3.8); assert.equal(b.p.txPowerW, 20); assert.equal(b.p.txPointDeg, 0);
     return ['Learn step 2', `${b.p.txPowerW} W at the HPA is ${t(b.txPowerDbw)} dBW`, `reads −${t(b.p.txLossDb)} dB`, `the ${t(b.p.txDishM)} m dish adds ${t(b.txGainDbi)} dBi`, `reads ${t(b.eirpUpDbw)} dBW`,
-      `The 7.6 m dish gives ${t(big.txGainDbi)} dBi against the 3.8 m dish’s ${t(b.txGainDbi)} dBi, ${dt(big.txGainDbi, b.txGainDbi)} dB more`, '6 dB', `at 3.8 m and Waveguide loss at ${t(b.p.txLossDb)} dB`, `7.6 m dish’s ${t(big.eirpUpDbw)} dBW`]; },
+      `The 7.6 m dish gives ${t(big.txGainDbi)} dBi against the 3.8 m dish’s ${t(b.txGainDbi)} dBi, ${dt(big.txGainDbi, b.txGainDbi)} dB more`, '6 dB', `at 3.8 m, Waveguide loss at ${t(b.p.txLossDb)} dB and Pointing error at ${t(b.p.txPointDeg, 2)}°`, `7.6 m dish’s ${t(big.eirpUpDbw)} dBW`]; },
   (b) => { assert.equal(b.p.upMHz, 14250); assert.equal(b.p.downMHz, 12500);
     assert.equal(b.p.txElDeg, b.p.rxElDeg);
     return ['Learn step 3', `reads −${t(b.upPathDb)} dB at ${b.p.txElDeg}°`, `Atmosphere and rain −${t(b.upAtmDb)} dB`, `reads −${t(b.downPathDb)} dB at ${b.p.rxElDeg}°`, `at ${b.p.txElDeg}° on both`, `shows ${dt(b.upPathDb, b.downPathDb)} dB more loss`, '90°', '14.25 GHz', '12.5 GHz']; },

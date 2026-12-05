@@ -32,9 +32,10 @@ const cap = (s) => s[0].toUpperCase() + s.slice(1);
 function noiseAddsUp(b) {
   const terms = noiseTerms(b), [low, next] = [...terms].sort((x, y) => x.db - y.db), k = b.p.otherCarriers;
   const ratios = list(terms.map((t) => `${t.name.replace('the ', '')} ${n(t.db)} dB`));
-  const close = next.db - low.db < 3
+  // The gap as the two printed readings give it, so exactly 3.0 dB counts as within 3 dB.
+  const close = +(next.db - low.db).toFixed(1) <= 3
     ? `${cap(low.name)} and ${next.name} are within 3 dB, so fixing only one buys little.`
-    : `${cap(low.name)}’s C/N is more than 3 dB below the rest, so ${low.name.startsWith('the ') ? 'improving' : 'reducing'} ${low.name} helps most.`;
+    : `${cap(low.name)}’s C/N is over 3 dB below the rest, so ${low.name.startsWith('the ') ? 'improving' : 'reducing'} ${low.name} helps most.`;
   // Name the carriers as the cause only when, without them, another source would lead.
   const why = k && b.limitedBy === 'Downlink' && budget({ ...b.p, otherCarriers: 0 }).limitedBy !== 'Downlink' ? `, as the other carrier${k > 1 ? 's share' : ' shares'} the tube’s output, lowering this carrier’s Downlink EIRP` : '';
   return `This is Learn step 10’s sum ${k ? `plus intermodulation from ${others(k)}` : 'with no other carrier, so no intermodulation'}. Take ${n(10 * Math.log10(b.p.rsMsps * 1e6))} dB, the symbol rate in dB-Hz, off each highlighted row in The budget box, at the page bottom. That gives each source’s C/N: ${ratios}. The noise powers add, so Es/N0 in the Result panel reads ${n(b.esN0Db)} dB, below any one C/N. Largest noise source reads ${b.limitedBy}${why}. ${close}`;
@@ -54,7 +55,7 @@ export const LESSONS = [
   {
     title: 'Uplink EIRP', show: ['txPowerW', 'txLossDb', 'txDishM', 'stage:HPA', 'stage:Uplink EIRP', 'row:txPower', 'row:txLoss', 'row:txGain', 'row:eirpUp'], set: {},
     text: ({ b }) => { const s = atSetup({}), big = atSetup({ txDishM: 2 * s.p.txDishM });
-      return `This is Learn step 2 again, on the Calculator’s numbers. In The budget box, ${b.p.txPowerW} W at the HPA is ${n(b.txPowerDbw)} dBW of Transmit power, Waveguide loss reads ${n(-b.p.txLossDb)} dB, the ${n(b.p.txDishM)} m dish adds ${n(b.txGainDbi)} dBi of Transmit antenna gain, and Uplink EIRP reads ${n(b.eirpUpDbw)} dBW. The ${n(big.p.txDishM)} m dish gives ${n(big.txGainDbi)} dBi against the ${n(s.p.txDishM)} m dish’s ${n(s.txGainDbi)} dBi, ${diff(big.txGainDbi, s.txGainDbi)} dB more, a little short of the 6 dB that twice the diameter gives in theory. Try this yourself: with Dish diameter, in the Transmit site box, at ${n(s.p.txDishM)} m and Waveguide loss at ${n(s.p.txLossDb)} dB, about what Power at the HPA gives the ${n(big.p.txDishM)} m dish’s ${n(big.eirpUpDbw)} dBW of Uplink EIRP?`; },
+      return `This is Learn step 2 again, on the Calculator’s numbers. In The budget box, ${b.p.txPowerW} W at the HPA is ${n(b.txPowerDbw)} dBW of Transmit power, Waveguide loss reads ${n(-b.p.txLossDb)} dB, the ${n(b.p.txDishM)} m dish adds ${n(b.txGainDbi)} dBi of Transmit antenna gain, and Uplink EIRP reads ${n(b.eirpUpDbw)} dBW. The ${n(big.p.txDishM)} m dish gives ${n(big.txGainDbi)} dBi against the ${n(s.p.txDishM)} m dish’s ${n(s.txGainDbi)} dBi, ${diff(big.txGainDbi, s.txGainDbi)} dB more, a little short of the 6 dB that twice the diameter gives in theory. Try this yourself: with Dish diameter, in the Transmit site box, at ${n(s.p.txDishM)} m, Waveguide loss at ${n(s.p.txLossDb)} dB and Pointing error at ${n(s.p.txPointDeg, 2)}°, about what Power at the HPA gives the ${n(big.p.txDishM)} m dish’s ${n(big.eirpUpDbw)} dBW of Uplink EIRP?`; },
     introduces: [], uses: ['eirp', 'antenna-gain', 'hpa', 'dbw'],
   },
   {
@@ -65,7 +66,7 @@ export const LESSONS = [
   {
     title: 'G/T: how good a receiver is', show: ['rxDishM', 'rxTempK', 'satGtDb', 'row:satGt', 'row:rxGt', 'row:cn0Up', 'row:cn0Down'], set: {},
     text: ({ b }) => { const s = atSetup({});
-      return `G/T, gain over temperature, rates a receiver, as in Learn step 7. Receive G/T in The budget box reads ${n(b.gtDbK)} dB/K: the ${n(b.p.rxDishM)} m dish in the Receive site box has ${n(b.rxGainDbi)} dBi of antenna gain over a Tsys of ${Math.round(b.tsysK)} K${Math.round(b.tsysK) === b.p.rxTempK ? ', the System temperature' : ''}. Satellite G/T, ${n(b.p.satGtDb)} dB/K in the Satellite box, rates the satellite’s own receiver and is low, as in Learn step 9. Try this yourself: press Reset experiment, under the Carrier box. Uplink C/N0 then reads ${n(s.cn0UpDbHz)} dB-Hz, ${diff(s.cn0UpDbHz, s.cn0DownDbHz)} dB above Downlink C/N0’s ${n(s.cn0DownDbHz)}. Lower Satellite G/T in the Satellite box until the two C/N0 rows come closest. What will Satellite G/T read?`; },
+      return `G/T, gain over temperature, rates a receiver, as in Learn step 7. Receive G/T in The budget box reads ${n(b.gtDbK)} dB/K: the ${n(b.p.rxDishM)} m dish in the Receive site box has ${n(b.rxGainDbi)} dBi of antenna gain over a Tsys of ${Math.round(b.tsysK)} K${Math.round(b.tsysK) === b.p.rxTempK ? ', the System temperature' : ''}. Satellite G/T, ${n(b.p.satGtDb)} dB/K in the Satellite box, rates the satellite’s own receiver, which Learn step 9 shows is usually low. Try this yourself: press Reset experiment, under the Carrier box. Uplink C/N0 then reads ${n(s.cn0UpDbHz)} dB-Hz, ${diff(s.cn0UpDbHz, s.cn0DownDbHz)} dB above Downlink C/N0’s ${n(s.cn0DownDbHz)}. Lower Satellite G/T in the Satellite box until the two C/N0 rows come closest. What will Satellite G/T read?`; },
     introduces: [], uses: ['g-t', 'tsys', 'antenna-gain', 'cn0'],
   },
   {
