@@ -77,3 +77,25 @@ Peaker is now lab 2 in the part 3 shape: a Learn tab first, and today's page kep
 **Concept map:** Peaker's 13 concepts (beacon, geostationary orbit, look angles, antenna gain, beamwidth, main lobe, side lobe, pointing loss, peaking, Auto-peak, inclined orbit, program track, step-track) join the walk after the analyzer's, and every step's tags match its text.
 
 **Calls the stand-in made that you may want to check:** five experiments instead of the design's four; Pointing keeps no mount error, so the experiments say so; steps 11 to 14 preset their speed. See "For the owner" in `progress.md`.
+
+## Mixer Lab
+
+Branch `auto/mixer`, merged into `overnight/simulators-auto`. Preview: https://auto-mixer-qa-satlab.restless-rice-0a8b.workers.dev/mixers/
+
+The Mixer Lab is now lab 3 in the part 3 shape: a Learn tab first, the five tone scenes kept as a Scenes tab, and the C-band site as its own tab (Learn | Scenes | C-band site).
+
+**Learn** (`?lesson=1` to `?lesson=16`), on a fixed C-band scenario with a 3950 MHz carrier:
+- The steps: a 4 GHz carrier the modem can't take (1), the local oscillator (2), sum and difference (3), conversion loss (4), keep one product (5), the IF (6), the image (7), LO leakage and the balanced mixer (8), two tones (9), the 3:1 slope and the intercept point (10), compression, P1dB and saturation (11), LO drive (12), high-side LO and spectral inversion (13), inside an LNB (14), the image filter goes before the mixer (15) and up to the satellite: the BUC (16).
+- Each step shows only the rows it has explained. RBW, Ref level, Range, the scene picker, the Filter response box and the two-tone P1dB marker stay hidden all through Learn.
+- Pass checks pass only at what the text asks, wait for the Output against input plot to measure (steps 10 to 12), and accept any sensible order. Every number a step quotes is pinned to the model by a test.
+- Step 16's foot offers both "Open the Scenes tab" and "Open the C-band site tab", and the site link switches tabs in place.
+
+**Scenes** (`?tab=scenes`, or `?scene=<id>&lesson=N`): the 28 experiments were rewritten for a learner who has done Learn. Bench 1, 2, 4, 5, 7 to 10 and 12 and Ground down 1 to 4 became "Try this yourself" variants that name their Learn step and ask one new question. Bench 3 teaches the Filter response box. A test unticks every option, moves Level per tone to its ends and tries every Mixer type and Wanted product, and checks that no text prints "undefined", "NaN" or "–" as a reading.
+
+**C-band site** (`?tab=site`, or `?scene=site&lesson=N`): each step now has What's happening, Do and What you'll see, each at most 600 characters, built from the step's own setup so an edit cannot wipe it. Every step has something to do. A new step 7 (an ASR-11 radar) was added at the end so links to steps 1 to 6 keep their steps. Margins show two decimals, so 0.955 dB no longer reads "1.0" next to Marginal. Field notes explain Polarization loss, Crest factor, PRF and EIRP. Shared links (`&site=…`) still open with their carriers and interferers.
+
+**Shared code:** `lib/learn.js` can show a tab button and a link together in a step's foot (the analyzer and Peaker are unchanged). The glossary gains Tsys, and IP3, Compression, Saturation and Desensitization were reworded. The concept walk now covers all three Mixer tabs.
+
+**Bugs found and fixed on the way:** any address that opened Learn froze the page, because the spectrum drew on a hidden 0 px canvas. Step 12 could pass on the previous step's measurement. Steps 2 and 13 could pass with the signal off screen. Some readings showed "−0.0".
+
+**Calls the stand-in made that you may want to check:** the C-band site changed more than "tags and small text fixes" (three parts, a Do per step and a new step 7). Each tab's clarity loop ran to the 5-round cap, and the last round of fixes in each had no fresh review. See "For the owner" in `progress.md` for what was left.
