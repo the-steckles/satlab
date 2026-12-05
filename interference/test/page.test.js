@@ -7,6 +7,7 @@ import { CASES, evaluate } from '../src/model.js';
 import { drawTrace } from '../src/plots.js';
 import { marginText, num, sandboxText, sign, siteCell, SITE_ROWS } from '../src/readouts.js';
 import { TABS } from '../src/address.js';
+import { lessonParams } from '../src/lessons.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const html = read('../index.html'), main = read('../src/main.js');
@@ -253,6 +254,11 @@ test('the tool tabs keep their names, with the two renames', () => {
 test('the canvases draw nothing on a 0-size canvas', () => {
   const log = []; drawTrace(fake(0, 0, log), { db: new Float64Array(8), lowMHz: -26, highMHz: 26, centerMHz: 12500, topDb: 40, bottomDb: -40, carriers: [], hoverX: null });
   drawConstellation(fake(0, 300, log), { samples: [], ideal: [] }); assert.deepEqual(log.filter((c) => c !== 'setTransform' && c !== 'fillRect'), []);
+});
+// The power note prints the ALC amount with the text's minus sign, as experiments 12 and 13 quote it.
+test('the power note prints the ALC amount with sign()', () => {
+  assert.match(main, /ALC is on and applying \$\{sign\(r\.tp\.alcDb, 'dB'\)\} \(range ±15 dB\)\./);
+  assert.deepEqual([11, 12].map((k) => sign(evaluate(lessonParams(k)).tp.alcDb, 'dB')), ['−4.2 dB', '+7.4 dB']);
 });
 test('no code overwrites the class of a row element', () => {
   assert.deepEqual(main.match(/\w+\.className = /g), ['td.className = ']);

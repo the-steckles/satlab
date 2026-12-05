@@ -1,6 +1,6 @@
 // The Experiments tab. Each sets a scenario, then explains the scenario with the readings at the start, so the text stays true once the learner acts.
 // A Try question quotes the start too, and the answer shows on screen once the learner makes the change.
-import { ALC_RANGE_DB, DEFAULTS, evaluate, lockShare, SYSTEM_TEMP_K, usableShare } from './model.js';
+import { DEFAULTS, evaluate, lockShare, SYSTEM_TEMP_K, usableShare } from './model.js';
 import { SLIDERS } from './controls.js';
 import { marginText, num, sign } from './readouts.js';
 import { I, mergeState } from './steps.js';
@@ -21,7 +21,7 @@ const start = (k, change = {}) => evaluate(mergeState({ p: lessonParams(k) }, { 
 // Experiment 17 reads the live view: still failing, on the other carrier, or Locked.
 function respondNow(r) {
   const a = r.sites.A, on = r.params.interferer.on, hit = on && Number.isFinite(a.iDb); // an overlapping other carrier also gives a finite C/I
-  if (!['Locked', 'Off'].includes(a.neighborState)) return `The Other carrier row reads ${a.neighborState}, so this change hurts another station. A fix must leave the other carrier Locked.`;
+  if (!['Locked', 'Off'].includes(a.neighborState)) return `The Other carrier row reads ${a.neighborState}, so this change hurts another station. A fix must not cost the other carrier margin.`;
   if (a.state !== 'Locked' && !on) return `The Receiver row reads ${a.state}, with the interference off, so another change took the margin. Undo that change, or pick a more robust MODCOD.`;
   // A sweep crosses your carrier only now and then, so read the whole sweep. A move helps only if a Position slider end, with the other carrier where it is, holds Locked.
   if (on && r.params.interferer.kind === 'swept' && lockShare(r.params) < 1) {
@@ -30,6 +30,7 @@ function respondNow(r) {
   }
   if (a.state !== 'Locked' && !hit) return `The Receiver row reads ${a.state}, though the interference misses your carrier. Read the Margin row, then pick a more robust MODCOD.`;
   if (a.state !== 'Locked') return `The Receiver row reads ${a.state}. Move Position in transponder, in the Your carrier box, off the interference, or pick a more robust MODCOD.`;
+  if (r.params.trimDb > 0) return `Your carrier now reads Locked, ${marginText(a.margin)}, but Carrier power above 0 dB is more than the operator assigned your carrier, so set Carrier power back to 0 dB.`;
   return `Your carrier now reads Locked, ${marginText(a.margin)}, at about ${throughputMbps(r.params.modcod, r.params.rsMHz).toFixed(1)} Mbit/s${hit ? ', with the interference still on your carrier' : ''}.`;
 }
 
@@ -38,37 +39,37 @@ export const LESSONS = [
     title: 'A healthy link', show: ['siteBox', 'modcod'], set: {}, view: 'A',
     see: { href: '/linkbudget/', text: 'See where this Es/N0 comes from: Link Budget Lab' },
     text: () => { const s = start(0), A = s.sites.A;
-      return `SatLab-1 is a fictional satellite with one 36 MHz transponder. The Your carrier, Simulated interference and Site A conditions boxes hold the controls. The Spectrum box is the analyzer, the Site comparison box reads each receive site, the IQ constellation box plots the received symbols, and the Where the transponder’s power goes box splits the tube’s output. At the start, Es/N0 reads ${num(A.esn0)}, and ${s.params.modcod} needs ${num(s.need)}, so the Margin row reads ${marginText(A.margin)}. This lab uses simpler link constants, such as a ${SYSTEM_TEMP_K} K receive system, so the numbers here differ from Link Budget’s.`; },
-    introduces: [], uses: ['transponder', 'carrier', 'spectrum', 'es-n0', 'modcod', 'link-margin', 'lock-state', 'link-budget', 'iq', 'tsys'],
+      return `SatLab-1 is a fictional satellite with one 36 MHz transponder. The Your carrier, Simulated interference and Site A conditions boxes hold the controls. Enabled, in the Simulated interference box, turns the interference on and off. The Spectrum box is the analyzer, the Site comparison box reads each site, and the Where the transponder’s power goes box splits the tube’s output. The Field guide box lists each problem’s signs. At the start Es/N0 reads ${num(A.esn0)}, and ${s.params.modcod} needs ${num(s.need)}, so the Margin row reads ${marginText(A.margin)}. With a ${SYSTEM_TEMP_K} K receive system, the numbers differ from Link Budget’s.`; },
+    introduces: [], uses: ['transponder', 'carrier', 'spectrum', 'es-n0', 'modcod', 'link-margin', 'lock-state', 'link-budget', 'tsys'],
   },
   {
     title: 'Interference adds to noise', show: ['icDb', 'specBox', 'siteBox'], set: I({ kind: 'cw', icDb: -20, offsetMHz: -8 }), view: 'A',
     text: () => { const A = start(1).sites.A;
-      return `This is Learn step 2 again, at a new Level. At the start a CW tone sits on your carrier at −20 dB, set by ${LEVEL}. In the Site comparison box, the C/I row reads ${num(A.iDb)}, Es/N0 ${num(A.esn0)} and the Margin row ${marginText(A.margin)}. The interference power adds to the noise power. The tone’s line looks tall because the analyzer shows density in each RBW, as in Learn step 4, so compare power with the C/I row. ${TRY}raise the Level. What is the highest Level at which the Receiver row for Site A still reads Locked?`; },
+      return `This is Learn step 2 again, at a new Level. At the start a CW tone sits on your carrier at −20 dB, set by ${LEVEL}. In the Site comparison box, the C/I row reads ${num(A.iDb)}, Es/N0 ${num(A.esn0)} and the Margin row ${marginText(A.margin)}. The interference power adds to the noise power. The tone’s line looks stronger than −20 dB because the analyzer shows density in each RBW, as in Learn step 4, so compare power with the C/I row. ${TRY}raise the Level. What is the highest Level at which the Receiver row for Site A still reads Locked?`; },
     introduces: [], uses: ['interference', 'c-i', 'c-n-i', 'cw', 'rbw', 'es-n0', 'link-margin', 'lock-state', 'spectrum'],
   },
   {
     title: 'The cliff', show: ['icDb', 'siteBox'], set: I({ kind: 'cw', icDb: -11, offsetMHz: -8 }), view: 'A',
     text: () => { const A = start(2).sites.A;
-      return `This is Learn step 3 again, from the far side of the cliff. At the start the tone sits at −11 dB, and the Receiver row for Site A, in the Site comparison box, reads ${A.state}, with a margin of ${marginText(A.margin)}. Coded links barely degrade until the margin runs out, then fail abruptly, so trend Es/N0 to get a warning before service drops. ${TRY}lower ${LEVEL}, until the Receiver row reads Locked. How many dB of Level separate Locked and failing?`; },
+      return `This is Learn step 3 again, from the far side of the cliff. At the start the tone sits at −11 dB, and the Receiver row for Site A, in the Site comparison box, reads ${A.state}, with a margin of ${marginText(A.margin)}. Links with error correction barely degrade until the margin runs out, then fail abruptly, so trend Es/N0 to get a warning before service drops. ${TRY}lower ${LEVEL}, until the Receiver row reads Locked. How many dB of Level separate Locked and failing?`; },
     introduces: [], uses: ['lock-state', 'fec', 'link-margin', 'c-i', 'es-n0'],
   },
   {
     title: 'Frequency decides who is hit', show: ['offsetMHz', 'neighborModcod', 'siteBox'], tx: true, set: I({ kind: 'cw', icDb: -7, offsetMHz: 8 }), view: 'A',
     text: () => { const A = start(3).sites.A;
-      return `This is Learn step 5 again, with the other carrier’s MODCOD. At the start the tone sits at +8 MHz, on the other carrier. In the Site comparison box, your carrier reads ${A.state}, ${marginText(A.margin)}, and the Other carrier row reads ${A.neighborState}, ${marginText(A.neighborMargin)}. When one carrier fails and the neighbour is fine, suspect something narrow on that frequency. The other station could harden the other carrier. ${TRY}change MODCOD under Second carrier, in the Transmit site box. Which is the fastest MODCOD that brings the Other carrier row to Locked?`; },
+      return `This is Learn step 5 again, with the other carrier’s MODCOD. At the start the tone sits at +8 MHz, on the other carrier. In the Site comparison box, your carrier reads ${A.state}, ${marginText(A.margin)}, and the Other carrier row reads ${A.neighborState}, ${marginText(A.neighborMargin)}. When one carrier fails and the neighbour is fine, suspect something narrow on that frequency. The other station could harden the other carrier. ${TRY}change MODCOD under Second carrier, in the Transmit site box. Of the MODCODs that bring the Other carrier row to Locked, which carries the most data?`; },
     introduces: [], uses: ['carrier', 'c-i', 'modcod', 'lock-state', 'link-margin', 'cw'],
   },
   {
     title: 'Spreading the same power', show: ['wideMHz', 'specBox', 'siteBox'], set: I({ kind: 'barrage', icDb: -7, offsetMHz: -8, wideMHz: 36 }), view: 'A',
     text: () => { const A = start(4).sites.A;
-      return `This is Learn step 8 again, with the width shown. At the start a wideband signal is centred on your carrier. In the Site comparison box, the C/I row reads ${num(A.iDb)}, the Margin row ${marginText(A.margin)}, the Other carrier row ${marginText(A.neighborMargin)}, and the Noise floor beside carrier row ${sign(A.floorDeltaDb, 'dB')}. The same power over a wider band puts less power on your carrier. On the analyzer the wideband signal looks like a raised noise floor. ${TRY}at the start Occupied width, in the Simulated interference box, reads 36 MHz. Before you set Occupied width to 60 MHz, what do you predict the C/I row will read?`; },
+      return `This is Learn step 8 again, with the width shown. At the start a wideband signal covers both carriers. In the Site comparison box, the C/I row reads ${num(A.iDb)}, the Margin row ${marginText(A.margin)}, the Other carrier row ${marginText(A.neighborMargin)}, and the Noise floor beside carrier row ${sign(A.floorDeltaDb, 'dB')}. The same power spread wider puts less in each MHz, by the ratio of the widths in dB. On the analyzer the wideband signal looks like a raised noise floor. ${TRY}at the start Occupied width, in the Simulated interference box, reads 36 MHz. Before you set Occupied width to 60 MHz, what do you predict the C/I row will read?`; },
     introduces: [], uses: ['modulated-interference', 'c-i', 'noise-floor', 'link-margin'],
   },
   {
     title: 'Swept interference', show: ['sweepS', 'specBox', 'siteBox'], set: I({ kind: 'swept', icDb: 0, offsetMHz: 0, spanMHz: 32, sweepS: 8 }), view: 'A',
     see: { href: '/dvbs2/?lesson=8', text: 'See the steps a receiver takes to reacquire: DVB-S2 Overlay Lab' },
-    text: ({ r }) => `At the start, a swept tone as strong as your carrier crosses the transponder and back every 8 s, a diagonal track on the waterfall, in the Spectrum box. A swept tone hurts most while crossing a carrier, and a swept tone’s power also robs the tube the rest of the time. Your link is above threshold ${pct(lockShare(r.params))} of the time. After each hit a receiver needs time to find the carrier again, so the link is usable about ${pct(usableShare(r.params))} of the time. ${TRY}set Sweep period, in the Simulated interference box, to 16 s. What happens to each share?`,
+    text: ({ r }) => `At the start, a swept tone as strong as your carrier crosses the transponder and back every 8 s, a diagonal track on the waterfall, in the Spectrum box. The tone hurts most crossing a carrier, and takes power from the carriers the rest of the time, as the note under the Site comparison table shows. Your link is above threshold ${pct(lockShare(r.params))} of the time. After each hit a receiver must find the carrier again, so the link is usable about ${pct(usableShare(r.params))} of the time. ${TRY}set Sweep period, in the Simulated interference box, to 16 s, leaving the other sweep controls as set. What happens to each share?`,
     introduces: [], uses: ['swept-interference', 'reacquisition', 'waterfall', 'lock-state', 'power-robbing'],
   },
   {
@@ -80,7 +81,7 @@ export const LESSONS = [
   {
     title: 'Reading the IQ plot: a modulated signal', show: ['narrowMHz', 'iqBox', 'siteBox'], set: { modcod: 'QPSK 3/4', ...I({ kind: 'narrow', narrowMHz: 3, icDb: -12, offsetMHz: -8 }) }, view: 'A',
     text: () => { const s = start(7), A = s.sites.A;
-      return `This is Learn step 7 again, with the width shown. At the start a modulated signal 3 MHz wide sits on your ${s.params.modcod} carrier at −12 dB. In the Site comparison box, Es/N0 reads ${num(A.esn0)} and the Margin row ${marginText(A.margin)}. A modulated signal behaves like extra noise, so each cluster on the IQ plot becomes a round cloud instead of a ring. ${TRY}lower Occupied width, in the Simulated interference box, to 0.1 MHz. Do the clouds turn into rings?`; },
+      return `This is Learn step 7 again, with the width shown. At the start a modulated signal 3 MHz wide sits on your ${s.params.modcod} carrier at −12 dB. In the Site comparison box, Es/N0 reads ${num(A.esn0)} and the Margin row ${marginText(A.margin)}. Any modulated signal behaves like extra noise, so each cluster on the IQ plot becomes a round cloud instead of a ring. ${TRY}lower Occupied width, in the Simulated interference box, to 0.1 MHz. Do the clouds turn into rings?`; },
     introduces: [], uses: ['iq', 'modulated-interference', 'occupied-bandwidth', 'es-n0', 'noise'],
   },
   {
@@ -92,39 +93,39 @@ export const LESSONS = [
   {
     title: 'Why a transponder shares power', show: ['powerBox', 'neighborTrimDb'], tx: true, set: {}, view: 'output',
     text: () => { const sh = start(9).shares;
-      return `A transponder has one output tube for every signal in the transponder’s band. The tube turns only so much DC power into RF, so all signals draw from one fixed budget. The bar in the Where the transponder’s power goes box shows the split. At the start your carrier has ${pct(sh.carrier)}, the other carrier ${pct(sh.neighbor)} and uplink noise ${pct(sh.noise)}. The tube cannot tell signal from noise, so uplink noise uses power too. ${TRY}raise Power, under Second carrier in the Transmit site box, to +3 dB. What share does your carrier keep?`; },
+      return `A transponder has one output tube, shared by every signal in the transponder’s band. The tube turns only so much DC power into RF, so all signals draw from one fixed budget. The bar in the Where the transponder’s power goes box shows the split. At the start your carrier has ${pct(sh.carrier)}, the other carrier ${pct(sh.neighbor)} and uplink noise ${pct(sh.noise)}. The tube cannot tell signal from noise, so uplink noise uses power too. ${TRY}raise Power, under Second carrier in the Transmit site box, to +3 dB. What share does your carrier keep?`; },
     introduces: [], uses: ['shared-transponder', 'twta', 'transponder', 'saturation'],
   },
   {
     title: 'Power robbing', show: ['icDb', 'views', 'powerBox', 'siteBox'], tx: true, set: I({ kind: 'cw', icDb: 10, offsetMHz: 0 }), view: 'output',
     see: { href: '/mixers/?scene=satTx&lesson=3', text: 'Review compression in the TWTA: Mixer Lab' },
     text: () => { const s = start(10), A = s.sites.A;
-      return `This is the robbing tone of Learn step 14. At the start a strong uplink tone sat between the carriers and overlapped neither, yet took ${pct(s.inputShare)} of the input and ${pct(s.shares.interference)} of the output. Near saturation the tube’s output barely grows, so the fixed output is divided among more input. At the start the Carrier change row, in the Site comparison box, read ${num(A.carrierDeltaDb)} at both sites, and the Margin row ${marginText(A.margin)}. Compare Satellite input with Transponder output, in the Spectrum box, as you change the Level, in the Simulated interference box, or Carrier power, in the Transmit site box.`; },
+      return `This is the robbing tone of Learn step 14. At the start a strong uplink tone sits between the carriers and overlaps neither, yet takes ${pct(s.shares.interference)} of the output, as the power bar in the Where the transponder’s power goes box shows. Near saturation the tube’s output barely grows, so a strong tone’s share comes out of the carriers’ share. At the start the Carrier change row, in the Site comparison box, reads ${num(A.carrierDeltaDb)} at both sites, and the Margin row ${marginText(A.margin)}. ${TRY}raise Carrier power, in the Transmit site box, to +10 dB. What share of the output does your carrier get?`; },
     introduces: [], uses: ['power-robbing', 'saturation', 'twta', 'compression', 'intermodulation', 'interference-path'],
   },
   {
     title: 'Physics or protection?', show: ['alc', 'icDb', 'powerBox', 'siteBox'], tx: true, set: { alc: true, ...I({ kind: 'cw', icDb: 5, offsetMHz: 0 }) }, view: 'output',
     text: () => { const s = start(11), fixed = start(11, { alc: false });
-      return `This is Learn step 16 with a weaker tone, at +5 dB. In fixed gain, power robbing is pure physics: the tube runs out of power. At the start Transponder ALC, in the Transmit site box, was on and applied ${num(s.tp.alcDb)} to hold the tube’s drive, and the carriers were still ${num(s.robbedDb)} down, as ALC turns every signal down together. At the start, pulling the tube out of overdrive raised C/IM from ${fixed.sites.A.cim.toFixed(1)} to ${num(s.sites.A.cim)}, so the Margin row read ${marginText(s.sites.A.margin)} instead of ${marginText(fixed.sites.A.margin)} in fixed gain. ${TRY}raise ${LEVEL}, to +20 dB. What does ALC apply now?`; },
+      return `This is Learn step 16 at +5 dB. With ALC off, robbing is pure physics: the tube runs out of power. At the start Transponder ALC, in the Transmit site box, is on and applies ${num(s.tp.alcDb)} to hold the tube’s drive, as the Where the transponder’s power goes box notes. ALC turns every signal down together, so the Carrier change row reads ${num(s.sites.A.carrierDeltaDb)}. Pulling the tube back from saturation raises C/IM from ${fixed.sites.A.cim.toFixed(1)} to ${num(s.sites.A.cim)}, so the Margin row reads ${marginText(s.sites.A.margin)}, not ${marginText(fixed.sites.A.margin)} with ALC off. ${TRY}raise ${LEVEL}, to +20 dB. What does ALC apply now?`; },
     introduces: [], uses: ['alc', 'power-robbing', 'intermodulation', 'saturation'],
   },
   {
     title: 'When ALC helps', show: ['trimDb', 'alc', 'siteBox'], tx: true, set: { alc: true, trimDb: -8, neighborTrimDb: -8 }, view: 'output',
     text: () => { const s = start(12), A = s.sites.A;
-      return `This is Learn step 15 again, with a deeper fade. At the start both uplinks were 8 dB faded, as Carrier power in the Transmit site box shows, and ALC added ${sign(s.tp.alcDb, 'dB')} of gain. So at the start the Carrier change row, in the Site comparison box, read only ${num(A.carrierDeltaDb)}, Es/N0 ${num(A.esn0)} and C/N uplink ${num(A.cnUp)}, as uplink noise picked up on the faded uplink rises with the carrier. The tradeoff is experiment 12: ALC cannot tell a fade from a strong signal, and ALC’s range is ±${ALC_RANGE_DB} dB. ${TRY}turn Transponder ALC, in the Transmit site box, off. What does the Receiver row for Site A read?`; },
+      return `This is Learn step 15 with a deeper fade. At the start both uplinks are 8 dB faded, as Carrier power in the Transmit site box shows, and ALC adds ${sign(s.tp.alcDb, 'dB')} of gain, as the Where the transponder’s power goes box notes. In the Site comparison box, Carrier change reads only ${num(A.carrierDeltaDb)} and Es/N0 ${num(A.esn0)}. ALC cannot lift the C/N uplink row, ${num(A.cnUp)}, because ALC amplifies the uplink noise along with the carrier. The tradeoff is experiment 12: ALC cannot tell a fade from a strong signal. ${TRY}turn Transponder ALC, in the Transmit site box, off. What does the Receiver row for Site A read?`; },
     introduces: [], uses: ['alc', 'rain-fade', 'cn', 'es-n0'],
   },
   {
     title: 'Rain is not interference', show: ['rainDb', 'mispointDb', 'beaconRow', 'siteBox'], set: { rainDb: 10 }, view: 'A',
     see: { href: '/peaker/', text: 'See how a beacon is measured: Peaker' },
     text: () => { const A = start(13).sites.A;
-      return `This is Learn step 11 with a heavier fade. At the start Rain fade, in the Site A conditions box, read 10 dB. In the Site comparison box, Carrier change and Beacon level both read ${num(A.beaconDeltaDb)} at Site A, the Noise floor beside carrier row ${sign(A.floorDeltaDb, 'dB')}, and the Margin row ${marginText(A.margin)}. Site B is untouched. The beacon reaches the ground outside the transponder, so a beacon drop means propagation or pointing. ${TRY}set Rain fade to 0 dB and Antenna mispointing loss, also in the Site A conditions box, to 10 dB. Which row, read outside your carrier, rises with rain but falls with mispointing?`; },
+      return `This is Learn step 11 with a heavier fade. At the start Rain fade, in the Site A conditions box, reads 10 dB. In the Site comparison box, Carrier change and Beacon level both read ${num(A.beaconDeltaDb)} at Site A, the Noise floor beside carrier row ${sign(A.floorDeltaDb, 'dB')}, and the Margin row ${marginText(A.margin)}. Site B is untouched. The beacon is sent outside the transponder’s band, so only rain or pointing moves the beacon. ${TRY}set Rain fade to 0 dB and Antenna mispointing loss, also in the Site A conditions box, to 10 dB. Which row, read outside your carrier, rises with rain but falls with mispointing?`; },
     introduces: [], uses: ['rain-fade', 'pointing-loss', 'beacon', 'noise-floor', 'thermal-noise'],
   },
   {
-    title: 'Cross-pol or a co-pol signal?', show: ['pol', 'iPath', 'specBox', 'siteBox'], set: I({ source: 'xpol', kind: 'partial', icDb: -3, offsetMHz: -6, bwMHz: 8 }), view: 'A',
+    title: 'Uplink feed or receive feed?', show: ['pol', 'iPath', 'specBox', 'siteBox'], set: I({ source: 'xpol', kind: 'partial', icDb: -3, offsetMHz: -6, bwMHz: 8 }), view: 'A',
     text: () => { const A = start(14).sites.A;
-      return `This is Learn step 13 again, with the receive feed. At the start a block reaches both sites, so the block is on the satellite. In the Site comparison box, the Margin row reads ${marginText(A.margin)} and On opposite pol ${sign(A.oppositePolDb, 'dB')} at both sites, and Polarization, in the Spectrum box, set to Opposite shows the block stronger. The block is a carrier on the other polarization, leaking across. A leak can enter at the uplink feed or at a receive feed. ${TRY}set Enters on, in the Simulated interference box, to Downlink. Which sites still show the leak?`; },
+      return `This is Learn step 13, with the receive feed. At the start a block reaches both sites, so the block is on the satellite. In the Site comparison box, the Margin row reads ${marginText(A.margin)} and On opposite pol ${sign(A.oppositePolDb, 'dB')} at both sites, and Polarization, in the Spectrum box, set to Opposite shows the block stronger. The block is a carrier on the other polarization, leaking across. A leak can enter at the uplink feed or at a receive feed. Downlink here means a leak at Site A’s receive feed. ${TRY}set Enters on, in the Simulated interference box, to Downlink. Which sites still show the leak?`; },
     introduces: [], uses: ['polarization', 'cross-polarization', 'interference-path'],
   },
   {
@@ -136,13 +137,13 @@ export const LESSONS = [
   {
     title: 'Responding: move or harden', show: ['carrierMHz', 'modcod', 'trimDb', 'siteBox'], tx: true, set: I({ kind: 'cw', icDb: -7, offsetMHz: -8 }), view: 'A',
     text: ({ r }) => { const s = start(16), alc = start(16, { alc: true, trimDb: 10 }).sites.A;
-      return `This is Learn step 18, with Carrier power and Transponder ALC shown in the Transmit site box. At the start the Margin row, in the Site comparison box, reads ${marginText(s.sites.A.margin)}, with the tone on your carrier. ${respondNow(r)} ALC is no fix: with ALC on, Carrier power at +10 dB reads ${alc.state}, ${marginText(alc.margin)}, by taking power from the other carrier, which falls to ${marginText(alc.neighborMargin)}. ${TRY}with ALC off, can Carrier power alone bring your carrier to Locked?`; },
+      return `This is Learn step 18, plus the Transmit site box. At the start the Margin row, in the Site comparison box, reads ${marginText(s.sites.A.margin)}, with the tone on your carrier. ${respondNow(r)} More Carrier power is no fix: with ALC on, Carrier power at +10 dB reads ${alc.state}, ${marginText(alc.margin)}, by taking power the operator assigned to the other carrier, which falls from ${s.sites.A.neighborMargin.toFixed(1)} to ${marginText(alc.neighborMargin)}. ${TRY}with ALC off, can Carrier power alone bring your carrier to Locked?`; },
     introduces: [], uses: ['modcod', 'throughput', 'power-robbing', 'alc', 'link-margin', 'c-i'],
   },
   {
     title: 'Responding: report it', show: ['specBox', 'siteBox'],
     see: { href: '/troubleshoot/', text: 'Build a report: Field Troubleshooter' }, set: I({ kind: 'partial', icDb: 3, offsetMHz: -8, bwMHz: 6 }), view: 'input',
-    text: () => 'Note the time, the frequency and bandwidth the Spectrum box shows, and the affected sites the Site comparison box shows, then contact the satellite operator. Operators can compare the signal through two satellites to estimate where the signal came from, and most interference turns out to be accidental: misconfigured terminals, cross-polarization errors or faulty equipment. Intentional interference is illegal, and regulators handle the case from there.',
+    text: () => 'Note the time, the frequency and bandwidth the Spectrum box shows, and the affected sites the Site comparison box shows, then contact the satellite operator. The Spectrum box opens at Satellite input, on uplink frequencies. Hover over or tap each edge of the interference to read the frequency. Operators can compare the signal through two satellites to estimate where the signal came from, and most interference turns out to be accidental: misconfigured terminals, cross-polarization errors or faulty equipment. Intentional interference is illegal, and regulators handle the case from there.',
     introduces: [], uses: ['geolocation', 'interference-path', 'spectrum', 'cross-polarization'],
   },
 ];

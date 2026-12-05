@@ -115,7 +115,7 @@ function renderPower(r) {
     return span;
   }));
   $('powerNote').textContent = r.params.alc
-    ? `ALC is on and applying ${r.tp.alcDb > 0 ? '+' : ''}${r.tp.alcDb.toFixed(1)} dB (range ±15 dB). It holds the tube’s drive constant, so a stronger input turns every signal down together.`
+    ? `ALC is on and applying ${sign(r.tp.alcDb, 'dB')} (range ±15 dB). It holds the tube’s drive constant, so a stronger input turns every signal down together.`
     : 'Fixed gain: the tube has a physical output limit. As it nears that limit, a stronger signal leaves less output for the others.';
 }
 

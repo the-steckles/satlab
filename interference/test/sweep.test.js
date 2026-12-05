@@ -108,6 +108,10 @@ test('every experiment reads clean with each control at each of its values, and 
     for (const p of [...grid(base, ids, false), ...randomStates(base, ids, swept ? 30 : 150, 100 + k)]) cleanLearn(l.text({ r: evaluate(p) }), `experiment ${k + 1} ${JSON.stringify(p)}`);
   });
 });
+// Experiment 17's live line reaches its longest only when two of the controls it reads change together.
+test('experiment 17 reads clean with every pair of the controls its live line reads', () => {
+  for (const p of grid(lessonParams(16), ['trimDb', 'alc', 'carrierMHz', 'modcod', 'iOn', 'iKind', 'neighborOn', 'icDb'])) cleanLearn(LESSONS[16].text({ r: evaluate(p) }), `experiment 17 ${JSON.stringify(p)}`);
+});
 test('the Diagnose texts read clean', () => {
   for (const c of CASES) clean(c.why, c.id);
   for (const t of [...Object.values(EVIDENCE), ...Object.values(ANSWERS)]) clean(t, t);
