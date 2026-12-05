@@ -205,8 +205,9 @@ export function spectrum(params, view, tS, bins = 512, spanHalf = 26, dwellS = 0
   const shownMHz = instant ? (Math.max(bin(instant[0]), bin(instant[1])) - bin(instant[0]) + 1) * binMHz : 1;
   const iDensity = band ? (tp.iPower / shownMHz) / (isInput ? 1 : tp.weak) : 0; // The interferer itself is not suppressed.
   const xSource = p.interferer.source === 'xpol', opposite = pol === 'x';
-  // A bad feed leaks at 15 dB. Where the feeds are good, your signals are 30 dB down on the other polarization.
-  const own = opposite ? lin(-(xSource && (p.interferer.path === 'uplink' || view === 'A') ? XPOL_ISOLATION_DB : GOOD_ISOLATION_DB)) : 1;
+  // A bad feed leaks at 15 dB: another station's uplink feed leaks only that station's carrier, and a bad receive feed at Site A leaks everything Site A receives.
+  // Where the feeds are good, your signals are 30 dB down on the other polarization.
+  const own = opposite ? lin(-(xSource && p.interferer.path === 'downlink' && view === 'A' ? XPOL_ISOLATION_DB : GOOD_ISOLATION_DB)) : 1;
   // A cross-pol signal is a real carrier on the other polarization, so there it is stronger by the isolation, at every site.
   const onSatellite = p.interferer.path === 'uplink' || (opposite && xSource);
   const iScale = !opposite ? 1 : xSource ? lin(XPOL_ISOLATION_DB) : own;

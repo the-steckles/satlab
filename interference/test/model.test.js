@@ -267,6 +267,15 @@ test('the opposite polarization shows a cross-pol signal stronger and your carri
   assert.ok(at(x, 8) < at(co, 8) - 10, 'your carriers fade');
 });
 
+test('only a receive-feed leak at Site A brings your own carriers across at 15 dB', () => {
+  const at = (path, view, mhz) => spectrum(withI({ source: 'xpol', kind: 'partial', path, icDb: -3, offsetMHz: -6, bwMHz: 8 }), view, 0, 512, 26, 0, 'x').db[Math.round((mhz + 26) / 52 * 511)];
+  // Another station's bad uplink feed leaks only that station's carrier, so the other carrier sinks into the noise floor.
+  assert.ok(at('uplink', 'A', 8) < -17, `uplink ${at('uplink', 'A', 8)}`);
+  near(at('uplink', 'A', 8), at('uplink', 'A', 14), 1);
+  assert.ok(at('downlink', 'A', 8) > -15, `downlink ${at('downlink', 'A', 8)}`); // a bad receive feed at Site A leaks everything Site A receives
+  assert.ok(at('downlink', 'B', 8) < -17, 'Site B keeps good feeds');
+});
+
 test('cross-pol and adjacent-satellite tickets have their own signatures', () => {
   const run = (id) => evaluate(CASES.find((c) => c.id === id).set);
   assert.equal(A(run('xpolI')).oppositePolDb, XPOL_ISOLATION_DB);
