@@ -63,8 +63,8 @@ export const LESSONS = [
   {
     title: 'Through the transponder', show: ['sfdDbWm2', 'satEirpDbw', 'otherCarriers', 'txPowerW', 'stage:Downlink EIRP', 'row:ibo', 'row:obo', 'row:eirpDown', 'row:eirpOther'], set: {},
     text: ({ b }) => { const s = atSetup({}), k = b.p.otherCarriers;
-      const share = k ? `As in Learn step 15, the shared transponder carries ${others(k)}.` : 'With Other carriers at 0, this carrier drives the tube alone, as the shared transponder’s only carrier.';
-      return `As in Learn step 4, the transponder saturates when the arriving power per square meter reaches Saturated flux density (SFD), ${n(b.p.sfdDbWm2)} dBW/m² in the Satellite box, and gives Saturated EIRP, ${n(b.p.satEirpDbw)} dBW. ${share} In The budget box, Input backoff reads ${n(b.iboDb)} dB and Output backoff ${n(b.oboDb)} dB${b.overdriven ? ', past saturation' : ''}. Downlink EIRP reads ${n(b.eirpDownDbw)} dBW for this carrier${k ? ` and ${n(b.neighborEirpDbw)} dBW for each other carrier` : ''}. Try this yourself: at ${n(s.p.sfdDbWm2)} dBW/m², Input backoff reads ${n(s.iboDb)} dB. Lower Saturated flux density by 3 dB, to ${n(s.p.sfdDbWm2 - 3)} dBW/m². What will Input backoff read?`; },
+      const share = k ? `As in Learn step 15, this carrier is on a shared transponder with ${others(k)}.` : 'With Other carriers at 0, this carrier drives the tube alone on the transponder.';
+      return `As in Learn step 4, the tube saturates when the arriving power per square meter reaches Saturated flux density (SFD), ${n(b.p.sfdDbWm2)} dBW/m² in the Satellite box, and gives Saturated EIRP, ${n(b.p.satEirpDbw)} dBW. ${share} In The budget box, Input backoff reads ${n(b.iboDb)} dB and Output backoff ${n(b.oboDb)} dB${b.overdriven ? ', past saturation' : ''}. Downlink EIRP reads ${n(b.eirpDownDbw)} dBW for this carrier${k ? ` and ${n(b.neighborEirpDbw)} dBW for each other carrier` : ''}. Try this yourself: at ${n(s.p.sfdDbWm2)} dBW/m², Input backoff reads ${n(s.iboDb)} dB. Lower Saturated flux density by 3 dB, to ${n(s.p.sfdDbWm2 - 3)} dBW/m². What will Input backoff read?`; },
     introduces: [], uses: ['sfd', 'transponder', 'backoff', 'shared-transponder', 'eirp'],
   },
   {
@@ -102,7 +102,7 @@ export const LESSONS = [
       const plot = !c.best ? 'The other carriers alone overdrive this transponder, so the Choosing a backoff box has no reachable point.'
         : c.bestAtEdge ? 'The Total Es/N0 peak is at the edge of the Choosing a backoff box, so the best backoff lies outside the plot.'
           : `In the Choosing a backoff box, the dot marks the Total Es/N0 peak, and the note under the plot reads Best Es/N0 is ${n(c.best.esN0)} dB at ${n(c.best.iboDb)} dB input backoff. The dashed line is this link.${capped ? ' The shaded area is out of reach, as the other carriers alone drive the tube that hard.' : ''}`;
-      return `Learn step 16, with Power at the HPA at ${b.p.txPowerW} W and ${k ? others(k) : 'no other carrier'} on the shared transponder. Input backoff reads ${n(b.iboDb)} dB and Es/N0 ${n(b.esN0Db)} dB. ${plot} Toward saturation, intermodulation and nonlinear distortion outgrow the uplink’s gain. Signs of overdrive: more power stops raising the output, MER falls, and shoulders grow beside the carrier.`; },
+      return `Learn step 16, with Power at the HPA at ${b.p.txPowerW} W and ${k ? `${others(k)} on the shared transponder` : 'no other carrier'}. Input backoff reads ${n(b.iboDb)} dB and Es/N0 ${n(b.esN0Db)} dB. ${plot} Toward saturation, ${k ? 'intermodulation and nonlinear distortion outgrow' : 'nonlinear distortion outgrows'} the uplink’s gain. Signs of overdrive: more power stops raising the output, MER falls, and shoulders grow beside the carrier.`; },
     see: { href: '/mixers/?scene=satTx&lesson=3', text: 'See the tube saturate: Mixer Lab' },
     introduces: [], uses: ['backoff', 'intermodulation', 'nonlinear-distortion', 'es-n0', 'shared-transponder', 'saturation', 'mer'],
   },

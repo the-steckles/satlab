@@ -89,10 +89,14 @@ test('the live branches read right once the learner strays', () => {
 
 // The setup and each stray the live-branch test reads, plus the backoff peak at the plot's edge.
 const BRANCHES = [{}, { otherCarriers: 0 }, { txPowerW: 400 }, { downRainDb: 0 }, { upRainDb: 4 }, { otherCarriers: 5, sfdDbWm2: -100 }, { rxPointDeg: 1.5, downRainDb: 15 }, { downRainDb: 15 }, { txDishM: 0.6 }];
+// With no other carrier, nothing shares the transponder and nothing intermodulates, so the text need not name either.
+const ABSENT = (change) => (change.otherCarriers === 0 ? ['shared-transponder', 'intermodulation'] : []);
 test('every concept an experiment uses appears in the experiment text, in every branch', () => {
   assert.match(rendered(10, BRANCHES[6]), /at the edge of the Choosing a backoff box/);
+  for (const k of [4, 10]) assert.doesNotMatch(rendered(k, { otherCarriers: 0 }), /shared transponder|intermodulation/, `experiment ${k + 1} alone`);
+  assert.match(rendered(10, { otherCarriers: 0 }), /Toward saturation, nonlinear distortion outgrows the uplink’s gain./);
   const named = (name) => new RegExp(`(?<!\\w)${name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}s?(?!\\w)`, 'i'); // by CONCEPTS[id].name, case-insensitive
-  LESSONS.forEach((l, k) => { for (const change of BRANCHES) for (const id of l.uses) { assert.ok(CONCEPTS[id], `unknown concept ${id}`); assert.match(rendered(k, change), named(CONCEPTS[id].name), `experiment ${k + 1} ${JSON.stringify(change)} uses ${id}`); } });
+  LESSONS.forEach((l, k) => { for (const change of BRANCHES) for (const id of l.uses.filter((x) => !ABSENT(change).includes(x))) { assert.ok(CONCEPTS[id], `unknown concept ${id}`); assert.match(rendered(k, change), named(CONCEPTS[id].name), `experiment ${k + 1} ${JSON.stringify(change)} uses ${id}`); } });
 });
 
 // Every number an experiment states, each checked against the model under that experiment's own setup.
