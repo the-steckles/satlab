@@ -35,8 +35,8 @@ function textOf(s, change) {
 // Steps 11, 15 and 17 also hide the Simulated interference box, which no text there uses while the interference is off (clarity round 1, item 14).
 // Clarity round 2 lengthened steps 5 and 13, so they hide unnamed rows above the rows they name.
 const HIDE = {
-  // The 1280×800 re-measure of round 2 put step 2's C/I row at 802 px, so step 2 also hides C/IM, the unnamed row just above.
-  adds: ['site:cim'],
+  // The 1280×800 re-measures of round 2 put step 2's C/I row at 802, then 799 px, so step 2 hides the unnamed C/N rows and C/IM above C/I.
+  adds: ['site:cnUp', 'site:cnDown', 'site:cim'],
   frequency: ['site:cnUp', 'site:cnDown', 'site:cim'],
   pol: ['site:es', 'site:beacon'],
   tone: ['site:receiver', 'site:es', 'site:margin', 'site:cnUp', 'site:cnDown', 'site:cim'],

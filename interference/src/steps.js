@@ -141,7 +141,7 @@ export const STEPS = [
       (v) => near(v.p.interferer.icDb, -15)),
     setup: { p: I({ kind: 'cw', icDb: -30, offsetMHz: -8 }) },
     show: ['interfererBox', 'icDb', 'site:ci'],
-    hide: ['site:cim'],
+    hide: ['site:cnUp', 'site:cnDown', 'site:cim'],
     introduces: ['interference', 'c-i'],
     uses: ['c-n-i', 'test-tone', 'es-n0', 'link-margin'],
   },
