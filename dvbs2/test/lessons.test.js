@@ -30,7 +30,7 @@ test('the experiment count, order, sets and links stay', () => {
   assert.deepEqual([LESSONS[8].only, LESSONS[8].peakDb], [{ modcod: '8PSK 2/3', cnDb: 16 }, 12]);
   assert.equal(LESSONS[2].see.href, '/interference/?tab=experiments&lesson=2'); assert.equal(LESSONS[4].see.href, '/troubleshoot/?lesson=6'); assert.equal(LESSONS[8].see.href, '/interference/?tab=experiments&lesson=6');
   assert.deepEqual(LESSONS.map((l, k) => (l.see ? k : -1)).filter((k) => k >= 0), [2, 4, 8]);
-  assert.match(rendered(10), /Encryption alone does not prove origin/); assert.match(rendered(10), /Unauthorized transmission to a satellite is illegal\./); assert.match(rendered(6), /experiment 9/);
+  assert.match(rendered(10), /Encryption alone does not prove origin\. Authentication \(Learn step 11\) cannot/); assert.match(rendered(10), /Unauthorized transmission to a satellite is illegal\./); assert.match(rendered(6), /experiment 9/);
   assert.match(rendered(0), /This lab sets C\/N directly/);
   assert.deepEqual(LESSONS.map((l) => l.title), ['A healthy broadcast', 'Denser constellations', 'A second signal appears', 'Near the cliff', 'Demod locked, FEC failing',
     'Service died, but the level barely moved', 'Neither signal decodes', 'Capture', 'Why the demod stays on it', 'What monitoring sees', 'Defense: authenticate content']);

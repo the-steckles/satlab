@@ -147,7 +147,7 @@ export const LESSONS = [
         verified: 'Content signature, in the Monitoring position box, reads verified: the content passes.',
         waiting: 'Content signature, in the Monitoring position box, reads waiting, as no stream decodes.',
       }[monitor(p, rx).authResult];
-      return ask(`${now} Encryption alone does not prove origin (Learn step 11). Authentication cannot protect availability, the RF link, fail-open receivers or compromised keys. Geolocation finds uplinks. Unauthorized transmission to a satellite is illegal.`,
+      return ask(`${now} Encryption alone does not prove origin. Authentication (Learn step 11) cannot protect availability, the RF link, fail-open receivers or compromised keys. Geolocation finds uplinks. Unauthorized transmission to a satellite is illegal.`,
         `with Overlay signal present and Content authentication ticked, at Link C/N 16 dB on 8PSK 2/3, set ${OVERLAY} to −15 dB. Once Content signature verifies, what does Service identity, in the Monitoring position box, read?`);
     },
     introduces: [], uses: ['content-authentication', 'capture', 'service-identity', 'geolocation'],

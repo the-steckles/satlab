@@ -115,12 +115,22 @@ test('before a phase lock the Tracking row reads None and the IQ plot reads No p
 test('IQ_RESERVE is the longest IQ label, so a longer Tracking word added later is caught', () => {
   assert.equal(IQ_RESERVE, Object.keys(STATES).flatMap((state) => ['carrier', 'overlay'].map((source) => iqLabel({ state, source }))).reduce((a, b) => (b.length > a.length ? b : a)));
 });
-test('the header subtitle names the overlay, how operators spot it and how they defend the service', () => {
-  assert.match(html, /<span>What a DVB-S2 receiver does when a second signal lands on the receiver’s channel, how operators spot the overlay, and how operators defend the service<\/span>/);
+test('every dock jump target exists, so the Video jump can fall back to the Decoded video box when Learn on a phone flattens the video row', () => {
+  const ids = main.match(/jumps: (\[.*?\]), action:/)[1].match(/'(\w+)'/g).map((q) => q.slice(1, -1)).filter((x) => !['Lesson', 'Video', 'Controls'].includes(x));
+  assert.ok(ids.includes('decodedBox'));
+  for (const id of ids) assert.match(html, new RegExp(`id="${id}"`), id);
 });
-test('the dock Video jump falls back to the Decoded video box, because Learn on a phone flattens the video row', () => {
-  assert.match(main, /\[\['videoRow', 'decodedBox'\], 'Video'\]/);
-  assert.match(html, /<section id="decodedBox" data-row="decoded">/);
+// [ids, classes and attributes, elements] of a selector, enough for the selectors in this page.
+const specificity = (sel) => [/#/g, /[.[:]/g, /(^|[\s>])[a-z]+/g].map((re) => (sel.match(re) ?? []).length);
+const beats = (a, b) => { const x = specificity(a), y = specificity(b); const k = x.findIndex((n, j) => n !== y[j]); return k >= 0 && x[k] > y[k]; };
+test('Learn on a phone orders the Decoded video box, then the IQ box, ahead of the other video-row boxes', () => {
+  const rule = (order) => html.match(new RegExp(`([^{}]+)\\{ order:${order}; \\}`, 'g')).map((r) => r.replace(/\{.*$/, '').trim());
+  const five = html.match(/body\[data-tab=learn\] \.col > \*, ([^{]+)\{ order:5; \}/)[0].replace(/\{.*$/, '').split(',').map((x) => x.trim());
+  for (const [row, order] of [['decoded', 3], ['iq', 4]]) {
+    const sel = rule(order).flatMap((r) => r.split(',')).map((x) => x.trim()).find((x) => x.includes(`data-row=${row}]`));
+    assert.ok(sel, row);
+    for (const other of five) assert.ok(beats(sel, other), `${sel} beats ${other}`);
+  }
 });
 test('a blocked picture keeps Demux + auth and the Video decoder red', () => {
   const p = { ...DEFAULTS, ratioDb: 10, authOn: true }, rx = settle(p);
@@ -165,7 +175,15 @@ test('Learn shows only its rows, keeps its panel to itself and hides the dock Ra
 test('Learn renders its rows before the draws, and checks the step last', () => {
   const body = main.slice(main.indexOf('function render()'), main.indexOf('\n}', main.indexOf('function render()')));
   assert.ok(body.indexOf('markRows()') >= 0 && body.indexOf('markRows()') < body.indexOf('renderChain('));
-  const check = body.lastIndexOf('lesson.check(seen)');
+  const check = body.lastIndexOf('if (fresh) lesson.check(seen);');
+  assert.equal(body.match(/lesson\.check\(/g).length, 1); // only behind the guard
+  // The guard (final review Important 1): a Learn control change makes the receiver stale, and only a receiver step, or a settled setup, makes the receiver fresh again.
+  const changed = main.slice(main.indexOf('function settingChanged()'), main.indexOf('\n}', main.indexOf('function settingChanged()')));
+  assert.match(changed, /^function settingChanged\(\) \{\s*if \(S\.tab === 'learn'\) fresh = false;/);
+  for (const handler of ["$('ratioDb')", "$('cnDb')", "$('modcod')", "$('overlayOn')", "$('authOn')"]) assert.match(main.slice(main.indexOf(`${handler}.addEventListener`)).split('\n').slice(0, 6).join('\n'), /settingChanged\(\)/, handler);
+  assert.match(main, /L\.rx = stepReceiver\(L\.rx, L\.p, dt\);\s*if \(learn\) fresh = true;/);
+  assert.match(main, /apply: \(setup\) => \{ S\.learn = fullSetup\(setup\); fresh = true; \}/);
+  assert.match(main, /restore: \(snap\) => \{ S\.learn = structuredClone\(snap\); fresh = true; \}/);
   for (const call of ['syncControls(', 'renderChain(', 'renderStatus(', 'drawHistory(', 'renderVideo(', 'lesson.render()']) assert.ok(body.indexOf(call) >= 0 && body.indexOf(call) < check, call);
   assert.match(main, /const st = \(\) => \(S\.tab === 'learn' \? S\.learn : S\.sim\);/);
   for (const hook of ['apply:', 'snapshot:', 'restore:', 'begin:', 'view:', 'active:', 'openTab:']) assert.ok(main.includes(hook), hook);

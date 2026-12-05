@@ -287,7 +287,7 @@ export const STEPS = [
     do: (v) => (!cn16(v) ? cnLine(v) : v.p.modcod !== SETUP_MODCOD ? modcodLine(v) : ['lost', 'searching', 'frameSync'].includes(v.rx.state) ? SEARCHING : LOST_DO),
     after: lostAfter,
     setup: O(0),
-    done: (v) => v.rx.source === 'overlay' && isTracking(v.rx) && v.p.modcod === SETUP_MODCOD && cn16(v),
+    done: (v) => v.rx.source === 'overlay' && isTracking(v.rx) && v.p.modcod === SETUP_MODCOD && cn16(v) && v.p.ratioDb > 2.75, // +3 dB and up: the demodulator hold keeps a capture made at Link C/N 6 dB
     show: ['esOverlay', 'rxSource', 'trueSource', 'pause'],
     introduces: ['acquisition'],
     uses: ['plheader', 'reacquisition', 'lock-state', 'iq', 'cw'],

@@ -522,3 +522,34 @@ test('steps 8 to 12 quote the model', () => {
   assert.deepEqual([mb.serviceId, mb.authResult, t1(L(-15).carrierEs)], ['SATLAB-1 / CH 1', 'verified', '12.4']);
   assert.equal(settle(ov(-8)).state, 'degraded'); // the carrier decodes at −8 dB, but step 12 waits for −15 dB
 });
+// The page's rule (main.js `fresh`): every render records events, but the check runs only once the receiver has stepped at the current settings. A control change makes the receiver stale until the next frame. A block click does not. guard: false is the old page, which checked on every render.
+function pagePasses(s, changes, guard = true) {
+  const seen = new Set(), start = arrive(s); let L = fullSetup(s.setup), fresh = true, done = false;
+  const render = () => { for (const e of s.events?.(learnView(L, start, seen)) ?? []) seen.add(e); if (fresh || !guard) done ||= s.done(learnView(L, start, seen), seen); };
+  for (const x of changes) {
+    if ('frames' in x) for (let k = Math.round(x.frames / 0.08); k > 0; k--) { L = run(L, 0.08); fresh = true; render(); }
+    else { L = mergeState(L, x); if (x.p) fresh = false; render(); }
+  }
+  return done;
+}
+// A control jump checked against the receiver of the frame before (final review Important 1).
+const STALE = {
+  cliff: [{ p: { cnDb: 6.5 } }, { frames: 0.5 }, { p: { cnDb: 16 } }, { frames: 0.16 }],
+  harden: [{ p: { modcod: 'QPSK 3/4', ratioDb: -6 } }, { frames: 1 }, { p: { ratioDb: -3 } }, { frames: 0.16 }],
+  capture: [{ p: { cnDb: 16.5, ratioDb: 7 } }, { frames: 3 }, { p: { cnDb: 16 } }, { frames: 0.16 }],
+};
+test('a step checks only a receiver stepped at the current settings, so a control jump cannot pass steps 5, 7 and 9', () => {
+  for (const [id, cs] of Object.entries(STALE)) {
+    assert.equal(pagePasses(by(id), cs, false), true, `${id}: the hole is real on the old page`);
+    assert.equal(pagePasses(by(id), cs), false, id);
+  }
+});
+test('every step still passes on the page within one receiver frame of the Do', () => {
+  for (const s of STEPS) assert.equal(pagePasses(s, [...PASS[s.id], { frames: 0.08 }]), true, s.id);
+});
+test('step 8 does not pass with the overlay at +2 dB, taken through Link C/N and the demodulator hold', () => {
+  const s = by('lost'), path = [{ p: { cnDb: 6 } }, { frames: 1 }, { p: { ratioDb: 2 } }, { frames: 4 }, { p: { cnDb: 16 } }, { frames: 2 }], v = moved(s, path);
+  assert.deepEqual([v.rx.source, v.p.cnDb, v.p.ratioDb], ['overlay', 16, 2]); // the receiver stays on the overlay
+  assert.equal(s.done(v, new Set()), false);
+  assert.equal(pagePasses(s, path), false);
+});

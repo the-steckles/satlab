@@ -21,6 +21,7 @@ const S = {
 const st = () => (S.tab === 'learn' ? S.learn : S.sim);
 const seen = new Set(); // what the learner did in this Learn step
 let shown = new Set(), learnStart = null;
+let fresh = true; // false from a Learn control change until the receiver steps at the new settings, so no check pairs new settings with the old receiver
 
 // Small pictures of what each block does to the signal, drawn in a 32 by 20 box.
 const dots = (r, count) => Array.from({ length: count }, (_, k) => { const a = (2 * Math.PI * k) / count + Math.PI / count; return `<circle cx="${16 + r * Math.cos(a)}" cy="${10 + r * Math.sin(a)}" r="1.4" class="fill"/>`; }).join('');
@@ -146,7 +147,7 @@ function render() {
     const v = learnView(S.learn, learnStart, seen);
     for (const e of lesson.step.events?.(v) ?? []) seen.add(e);
     lesson.render();
-    lesson.check(seen);
+    if (fresh) lesson.check(seen);
   } else renderLesson();
 }
 
@@ -167,6 +168,7 @@ function applyLesson(index, write = true) {
 
 // In Learn every change renders, so the step's check runs. In the Simulator the loop redraws, so a change redraws itself only while paused.
 function settingChanged() {
+  if (S.tab === 'learn') fresh = false;
   if (S.tab === 'learn' || S.sim.paused) { render(); return; }
   syncControls();
   renderLesson();
@@ -256,6 +258,7 @@ function loop(now) {
         if (L.p.ratioDb >= RAMP_TOP_DB || L.p.ratioDb <= RAMP_BOTTOM_DB) L.ramping = false;
       }
       L.rx = stepReceiver(L.rx, L.p, dt);
+      if (learn) fresh = true;
       const l = levels(L.p);
       L.history.push({ t: L.t, carrier: l.carrierEs, overlay: l.overlayEs, mer: L.lastMer ?? null, need: l.need });
       while (L.history.length && L.history[0].t < L.t - HISTORY_S) L.history.shift();
@@ -277,9 +280,9 @@ function loop(now) {
 const lesson = mountLearn({
   steps: STEPS, text: suite.text,
   active: () => S.tab === 'learn',
-  apply: (setup) => { S.learn = fullSetup(setup); },
+  apply: (setup) => { S.learn = fullSetup(setup); fresh = true; },
   snapshot: () => structuredClone(S.learn),
-  restore: (snap) => { S.learn = structuredClone(snap); },
+  restore: (snap) => { S.learn = structuredClone(snap); fresh = true; }, // the snapshot is taken right after apply, so it is a settled setup
   begin: (l) => { seen.clear(); shown = shownRows(STEPS, STEPS.indexOf(l)); learnStart = learnView(S.learn); render(); },
   view: () => learnView(S.learn, learnStart, seen),
   openTab: show,
