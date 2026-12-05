@@ -37,8 +37,8 @@ export function blockHealth(id, zone, rx, p) {
 // Before FEC locks, a real receiver cannot tell whose signal it is tracking.
 export const tracking = (rx) => (!isTracking(rx) ? 'None' : !isDecoding(rx) ? 'Unknown signal' : rx.source === 'overlay' ? 'Unexpected service' : 'Expected service');
 
-const IQ_LABELS = { 'Expected service': 'Tracking the expected service', 'Unexpected service': 'Tracking an unexpected service', 'Unknown signal': 'Tracking an unknown signal' };
-export const iqLabel = (rx) => (isTracking(rx) ? IQ_LABELS[tracking(rx)] : 'No phase lock');
+// The IQ label repeats the Tracking row, short enough for Learn's 170 px IQ canvas.
+export const iqLabel = (rx) => (isTracking(rx) ? tracking(rx) : 'No phase lock');
 
 export function alertLine(p, rx, merDb, merBase) {
   const l = levels(p), m = monitor(p, rx, merDb, merBase);

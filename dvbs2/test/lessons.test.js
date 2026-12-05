@@ -179,8 +179,8 @@ test('the text experts see is the approved table', () => {
   const spans = [...html.match(/<div class="chainKey">(.*?)<\/div>/)[1].matchAll(/<span data-row="key:\w+">(?:<i [^>]*><\/i>)?([^<]*)<\/span>/g)].map((x) => x[1]);
   assert.deepEqual(spans, KEY);
   assert.deepEqual(['locked', 'fecLock', 'fecFail', 'carrierLock', 'frameSync', 'searching', 'lost'].map((state) => iqLabel({ state, source: state === 'searching' ? null : 'carrier' })),
-    ['Tracking the expected service', 'Tracking the expected service', 'Tracking an unknown signal', 'Tracking an unknown signal', 'No phase lock', 'No phase lock', 'No phase lock']);
-  assert.equal(iqLabel({ state: 'locked', source: 'overlay' }), 'Tracking an unexpected service');
+    ['Expected service', 'Expected service', 'Unknown signal', 'Unknown signal', 'No phase lock', 'No phase lock', 'No phase lock']);
+  assert.equal(iqLabel({ state: 'locked', source: 'overlay' }), 'Unexpected service');
   const rx = (state, source = 'carrier') => ({ state, source, timer: 0 });
   assert.deepEqual([rampCaption(rx('locked', 'overlay'), true), rampCaption(rx('degraded', 'overlay'), false), rampCaption(rx('locked'), false), rampCaption(rx('degraded'), true)],
     [RAMP.overlayAuth, RAMP.overlay, RAMP.locked, RAMP.degraded]);

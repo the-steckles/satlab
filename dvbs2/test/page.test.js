@@ -29,45 +29,45 @@ const ALERT = {
   id: 'Alarm: the decoded service identity does not match the expected channel. Escalate to the satellite operator.',
 };
 const GOLDEN = [
-  ['-25 dB, MER null', P({}), { state: 'locked', source: 'carrier', timer: 21 }, null, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'Tracking the expected service', ALERT.normal]],
-  ['-25 dB, MER 10', P({}), { state: 'locked', source: 'carrier', timer: 21 }, 10, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'Tracking the expected service', ALERT.mer('0.0')]],
-  ['-25 dB, MER 15.5', P({}), { state: 'locked', source: 'carrier', timer: 21 }, 15.5, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'Tracking the expected service', ALERT.normal]],
-  ['-25 dB, auth, MER null', P({ authOn: true }), { state: 'locked', source: 'carrier', timer: 21 }, null, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'Tracking the expected service', ALERT.normal]],
-  ['-25 dB, auth, MER 10', P({ authOn: true }), { state: 'locked', source: 'carrier', timer: 21 }, 10, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'Tracking the expected service', ALERT.mer('0.0')]],
-  ['-25 dB, auth, MER 15.5', P({ authOn: true }), { state: 'locked', source: 'carrier', timer: 21 }, 15.5, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'Tracking the expected service', ALERT.normal]],
-  ['-10 dB, MER null', P({ ratioDb: -10 }), { state: 'locked', source: 'carrier', timer: 36 }, null, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'Tracking the expected service', ALERT.normal]],
-  ['-10 dB, MER 10', P({ ratioDb: -10 }), { state: 'locked', source: 'carrier', timer: 36 }, 10, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'Tracking the expected service', ALERT.mer('0.2')]],
-  ['-10 dB, MER 15.5', P({ ratioDb: -10 }), { state: 'locked', source: 'carrier', timer: 36 }, 15.5, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'Tracking the expected service', ALERT.normal]],
-  ['-10 dB, auth, MER null', P({ ratioDb: -10, authOn: true }), { state: 'locked', source: 'carrier', timer: 36 }, null, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'Tracking the expected service', ALERT.normal]],
-  ['-10 dB, auth, MER 10', P({ ratioDb: -10, authOn: true }), { state: 'locked', source: 'carrier', timer: 36 }, 10, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'Tracking the expected service', ALERT.mer('0.2')]],
-  ['-10 dB, auth, MER 15.5', P({ ratioDb: -10, authOn: true }), { state: 'locked', source: 'carrier', timer: 36 }, 15.5, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'Tracking the expected service', ALERT.normal]],
-  ['-7 dB, MER null', P({ ratioDb: -7 }), { state: 'fecFail', source: 'carrier', timer: 15.5 }, null, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Tracking an unknown signal', ALERT.downQuiet('0.4')]],
-  ['-7 dB, MER 10', P({ ratioDb: -7 }), { state: 'fecFail', source: 'carrier', timer: 15.5 }, 10, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Tracking an unknown signal', ALERT.downQuiet('0.4')]],
-  ['-7 dB, MER 15.5', P({ ratioDb: -7 }), { state: 'fecFail', source: 'carrier', timer: 15.5 }, 15.5, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Tracking an unknown signal', ALERT.downQuiet('0.4')]],
-  ['-7 dB, auth, MER null', P({ ratioDb: -7, authOn: true }), { state: 'fecFail', source: 'carrier', timer: 15.5 }, null, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Tracking an unknown signal', ALERT.downQuiet('0.4')]],
-  ['-7 dB, auth, MER 10', P({ ratioDb: -7, authOn: true }), { state: 'fecFail', source: 'carrier', timer: 15.5 }, 10, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Tracking an unknown signal', ALERT.downQuiet('0.4')]],
-  ['-7 dB, auth, MER 15.5', P({ ratioDb: -7, authOn: true }), { state: 'fecFail', source: 'carrier', timer: 15.5 }, 15.5, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Tracking an unknown signal', ALERT.downQuiet('0.4')]],
-  ['0 dB, MER null', P({ ratioDb: 0 }), { state: 'fecFail', source: 'carrier', timer: 22.5 }, null, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Tracking an unknown signal', ALERT.down]],
-  ['0 dB, MER 10', P({ ratioDb: 0 }), { state: 'fecFail', source: 'carrier', timer: 22.5 }, 10, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Tracking an unknown signal', ALERT.down]],
-  ['0 dB, MER 15.5', P({ ratioDb: 0 }), { state: 'fecFail', source: 'carrier', timer: 22.5 }, 15.5, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Tracking an unknown signal', ALERT.down]],
-  ['0 dB, auth, MER null', P({ ratioDb: 0, authOn: true }), { state: 'fecFail', source: 'carrier', timer: 22.5 }, null, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Tracking an unknown signal', ALERT.down]],
-  ['0 dB, auth, MER 10', P({ ratioDb: 0, authOn: true }), { state: 'fecFail', source: 'carrier', timer: 22.5 }, 10, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Tracking an unknown signal', ALERT.down]],
-  ['0 dB, auth, MER 15.5', P({ ratioDb: 0, authOn: true }), { state: 'fecFail', source: 'carrier', timer: 22.5 }, 15.5, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Tracking an unknown signal', ALERT.down]],
-  ['3 dB, MER null', P({ ratioDb: 3 }), { state: 'fecFail', source: 'overlay', timer: 12.5 }, null, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Tracking an unknown signal', ALERT.down]],
-  ['3 dB, MER 10', P({ ratioDb: 3 }), { state: 'fecFail', source: 'overlay', timer: 12.5 }, 10, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Tracking an unknown signal', ALERT.down]],
-  ['3 dB, MER 15.5', P({ ratioDb: 3 }), { state: 'fecFail', source: 'overlay', timer: 12.5 }, 15.5, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Tracking an unknown signal', ALERT.down]],
-  ['3 dB, auth, MER null', P({ ratioDb: 3, authOn: true }), { state: 'fecFail', source: 'overlay', timer: 12.5 }, null, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Tracking an unknown signal', ALERT.down]],
-  ['3 dB, auth, MER 10', P({ ratioDb: 3, authOn: true }), { state: 'fecFail', source: 'overlay', timer: 12.5 }, 10, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Tracking an unknown signal', ALERT.down]],
-  ['3 dB, auth, MER 15.5', P({ ratioDb: 3, authOn: true }), { state: 'fecFail', source: 'overlay', timer: 12.5 }, 15.5, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Tracking an unknown signal', ALERT.down]],
-  ['10 dB, MER null', P({ ratioDb: 10 }), { state: 'locked', source: 'overlay', timer: 18 }, null, [H('taken', 'taken', 'taken', 'taken'), 'Unexpected service', 'Tracking an unexpected service', ALERT.id]],
-  ['10 dB, MER 10', P({ ratioDb: 10 }), { state: 'locked', source: 'overlay', timer: 18 }, 10, [H('taken', 'taken', 'taken', 'taken'), 'Unexpected service', 'Tracking an unexpected service', ALERT.id]],
-  ['10 dB, MER 15.5', P({ ratioDb: 10 }), { state: 'locked', source: 'overlay', timer: 18 }, 15.5, [H('taken', 'taken', 'taken', 'taken'), 'Unexpected service', 'Tracking an unexpected service', ALERT.id]],
-  ['10 dB, auth, MER null', P({ ratioDb: 10, authOn: true }), { state: 'locked', source: 'overlay', timer: 18 }, null, [H('taken', 'taken', 'bad', 'bad'), 'Unexpected service', 'Tracking an unexpected service', ALERT.id]],
-  ['10 dB, auth, MER 10', P({ ratioDb: 10, authOn: true }), { state: 'locked', source: 'overlay', timer: 18 }, 10, [H('taken', 'taken', 'bad', 'bad'), 'Unexpected service', 'Tracking an unexpected service', ALERT.id]],
-  ['10 dB, auth, MER 15.5', P({ ratioDb: 10, authOn: true }), { state: 'locked', source: 'overlay', timer: 18 }, 15.5, [H('taken', 'taken', 'bad', 'bad'), 'Unexpected service', 'Tracking an unexpected service', ALERT.id]],
-  ['Link C/N 6.5, no overlay, MER null', P({ cnDb: 6.5, overlayOn: false }), { state: 'fecFail', source: 'carrier', timer: 20.5 }, null, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Tracking an unknown signal', ALERT.downQuiet('0.0')]],
-  ['Link C/N 6.5, no overlay, MER 10', P({ cnDb: 6.5, overlayOn: false }), { state: 'fecFail', source: 'carrier', timer: 20.5 }, 10, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Tracking an unknown signal', ALERT.downQuiet('0.0')]],
-  ['Link C/N 6.5, no overlay, MER 15.5', P({ cnDb: 6.5, overlayOn: false }), { state: 'fecFail', source: 'carrier', timer: 20.5 }, 15.5, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Tracking an unknown signal', ALERT.downQuiet('0.0')]],
+  ['-25 dB, MER null', P({}), { state: 'locked', source: 'carrier', timer: 21 }, null, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'Expected service', ALERT.normal]],
+  ['-25 dB, MER 10', P({}), { state: 'locked', source: 'carrier', timer: 21 }, 10, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'Expected service', ALERT.mer('0.0')]],
+  ['-25 dB, MER 15.5', P({}), { state: 'locked', source: 'carrier', timer: 21 }, 15.5, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'Expected service', ALERT.normal]],
+  ['-25 dB, auth, MER null', P({ authOn: true }), { state: 'locked', source: 'carrier', timer: 21 }, null, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'Expected service', ALERT.normal]],
+  ['-25 dB, auth, MER 10', P({ authOn: true }), { state: 'locked', source: 'carrier', timer: 21 }, 10, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'Expected service', ALERT.mer('0.0')]],
+  ['-25 dB, auth, MER 15.5', P({ authOn: true }), { state: 'locked', source: 'carrier', timer: 21 }, 15.5, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'Expected service', ALERT.normal]],
+  ['-10 dB, MER null', P({ ratioDb: -10 }), { state: 'locked', source: 'carrier', timer: 36 }, null, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'Expected service', ALERT.normal]],
+  ['-10 dB, MER 10', P({ ratioDb: -10 }), { state: 'locked', source: 'carrier', timer: 36 }, 10, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'Expected service', ALERT.mer('0.2')]],
+  ['-10 dB, MER 15.5', P({ ratioDb: -10 }), { state: 'locked', source: 'carrier', timer: 36 }, 15.5, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'Expected service', ALERT.normal]],
+  ['-10 dB, auth, MER null', P({ ratioDb: -10, authOn: true }), { state: 'locked', source: 'carrier', timer: 36 }, null, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'Expected service', ALERT.normal]],
+  ['-10 dB, auth, MER 10', P({ ratioDb: -10, authOn: true }), { state: 'locked', source: 'carrier', timer: 36 }, 10, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'Expected service', ALERT.mer('0.2')]],
+  ['-10 dB, auth, MER 15.5', P({ ratioDb: -10, authOn: true }), { state: 'locked', source: 'carrier', timer: 36 }, 15.5, [H('ok', 'ok', 'ok', 'ok'), 'Expected service', 'Expected service', ALERT.normal]],
+  ['-7 dB, MER null', P({ ratioDb: -7 }), { state: 'fecFail', source: 'carrier', timer: 15.5 }, null, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Unknown signal', ALERT.downQuiet('0.4')]],
+  ['-7 dB, MER 10', P({ ratioDb: -7 }), { state: 'fecFail', source: 'carrier', timer: 15.5 }, 10, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Unknown signal', ALERT.downQuiet('0.4')]],
+  ['-7 dB, MER 15.5', P({ ratioDb: -7 }), { state: 'fecFail', source: 'carrier', timer: 15.5 }, 15.5, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Unknown signal', ALERT.downQuiet('0.4')]],
+  ['-7 dB, auth, MER null', P({ ratioDb: -7, authOn: true }), { state: 'fecFail', source: 'carrier', timer: 15.5 }, null, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Unknown signal', ALERT.downQuiet('0.4')]],
+  ['-7 dB, auth, MER 10', P({ ratioDb: -7, authOn: true }), { state: 'fecFail', source: 'carrier', timer: 15.5 }, 10, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Unknown signal', ALERT.downQuiet('0.4')]],
+  ['-7 dB, auth, MER 15.5', P({ ratioDb: -7, authOn: true }), { state: 'fecFail', source: 'carrier', timer: 15.5 }, 15.5, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Unknown signal', ALERT.downQuiet('0.4')]],
+  ['0 dB, MER null', P({ ratioDb: 0 }), { state: 'fecFail', source: 'carrier', timer: 22.5 }, null, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Unknown signal', ALERT.down]],
+  ['0 dB, MER 10', P({ ratioDb: 0 }), { state: 'fecFail', source: 'carrier', timer: 22.5 }, 10, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Unknown signal', ALERT.down]],
+  ['0 dB, MER 15.5', P({ ratioDb: 0 }), { state: 'fecFail', source: 'carrier', timer: 22.5 }, 15.5, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Unknown signal', ALERT.down]],
+  ['0 dB, auth, MER null', P({ ratioDb: 0, authOn: true }), { state: 'fecFail', source: 'carrier', timer: 22.5 }, null, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Unknown signal', ALERT.down]],
+  ['0 dB, auth, MER 10', P({ ratioDb: 0, authOn: true }), { state: 'fecFail', source: 'carrier', timer: 22.5 }, 10, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Unknown signal', ALERT.down]],
+  ['0 dB, auth, MER 15.5', P({ ratioDb: 0, authOn: true }), { state: 'fecFail', source: 'carrier', timer: 22.5 }, 15.5, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Unknown signal', ALERT.down]],
+  ['3 dB, MER null', P({ ratioDb: 3 }), { state: 'fecFail', source: 'overlay', timer: 12.5 }, null, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Unknown signal', ALERT.down]],
+  ['3 dB, MER 10', P({ ratioDb: 3 }), { state: 'fecFail', source: 'overlay', timer: 12.5 }, 10, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Unknown signal', ALERT.down]],
+  ['3 dB, MER 15.5', P({ ratioDb: 3 }), { state: 'fecFail', source: 'overlay', timer: 12.5 }, 15.5, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Unknown signal', ALERT.down]],
+  ['3 dB, auth, MER null', P({ ratioDb: 3, authOn: true }), { state: 'fecFail', source: 'overlay', timer: 12.5 }, null, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Unknown signal', ALERT.down]],
+  ['3 dB, auth, MER 10', P({ ratioDb: 3, authOn: true }), { state: 'fecFail', source: 'overlay', timer: 12.5 }, 10, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Unknown signal', ALERT.down]],
+  ['3 dB, auth, MER 15.5', P({ ratioDb: 3, authOn: true }), { state: 'fecFail', source: 'overlay', timer: 12.5 }, 15.5, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Unknown signal', ALERT.down]],
+  ['10 dB, MER null', P({ ratioDb: 10 }), { state: 'locked', source: 'overlay', timer: 18 }, null, [H('taken', 'taken', 'taken', 'taken'), 'Unexpected service', 'Unexpected service', ALERT.id]],
+  ['10 dB, MER 10', P({ ratioDb: 10 }), { state: 'locked', source: 'overlay', timer: 18 }, 10, [H('taken', 'taken', 'taken', 'taken'), 'Unexpected service', 'Unexpected service', ALERT.id]],
+  ['10 dB, MER 15.5', P({ ratioDb: 10 }), { state: 'locked', source: 'overlay', timer: 18 }, 15.5, [H('taken', 'taken', 'taken', 'taken'), 'Unexpected service', 'Unexpected service', ALERT.id]],
+  ['10 dB, auth, MER null', P({ ratioDb: 10, authOn: true }), { state: 'locked', source: 'overlay', timer: 18 }, null, [H('taken', 'taken', 'bad', 'bad'), 'Unexpected service', 'Unexpected service', ALERT.id]],
+  ['10 dB, auth, MER 10', P({ ratioDb: 10, authOn: true }), { state: 'locked', source: 'overlay', timer: 18 }, 10, [H('taken', 'taken', 'bad', 'bad'), 'Unexpected service', 'Unexpected service', ALERT.id]],
+  ['10 dB, auth, MER 15.5', P({ ratioDb: 10, authOn: true }), { state: 'locked', source: 'overlay', timer: 18 }, 15.5, [H('taken', 'taken', 'bad', 'bad'), 'Unexpected service', 'Unexpected service', ALERT.id]],
+  ['Link C/N 6.5, no overlay, MER null', P({ cnDb: 6.5, overlayOn: false }), { state: 'fecFail', source: 'carrier', timer: 20.5 }, null, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Unknown signal', ALERT.downQuiet('0.0')]],
+  ['Link C/N 6.5, no overlay, MER 10', P({ cnDb: 6.5, overlayOn: false }), { state: 'fecFail', source: 'carrier', timer: 20.5 }, 10, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Unknown signal', ALERT.downQuiet('0.0')]],
+  ['Link C/N 6.5, no overlay, MER 15.5', P({ cnDb: 6.5, overlayOn: false }), { state: 'fecFail', source: 'carrier', timer: 20.5 }, 15.5, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Unknown signal', ALERT.downQuiet('0.0')]],
 ];
 
 const ROWS_ON_PAGE = ['overlayOn', 'ratioDb', 'cnDb', 'modcod', 'authOn', 'ramp', 'rampDown', 'pause', 'restart',
@@ -93,11 +93,11 @@ test('the slider table matches the page', () => {
 // settle() ends only in Locked or FEC failing, so these hand-made receivers pin the acquiring and Marginal states: [name, params, receiver, [health, Tracking, IQ label]].
 const ACQUIRING = [
   ['frame sync', P({}), { state: 'frameSync', source: 'carrier', timer: 0 }, [H('warn', 'bad', 'bad', 'bad'), 'None', 'No phase lock']],
-  ['carrier lock', P({}), { state: 'carrierLock', source: 'carrier', timer: 0 }, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Tracking an unknown signal']],
-  ['FEC lock on the carrier', P({}), { state: 'fecLock', source: 'carrier', timer: 0 }, [H('ok', 'warn', 'bad', 'bad'), 'Expected service', 'Tracking the expected service']],
-  ['FEC lock on the overlay', P({ ratioDb: 10 }), { state: 'fecLock', source: 'overlay', timer: 0 }, [H('taken', 'warn', 'bad', 'bad'), 'Unexpected service', 'Tracking an unexpected service']],
-  ['Marginal on the carrier', P({ cnDb: 7 }), { state: 'degraded', source: 'carrier', timer: 0 }, [H('ok', 'warn', 'ok', 'ok'), 'Expected service', 'Tracking the expected service']],
-  ['Marginal on the overlay', P({ ratioDb: 10, cnDb: 7 }), { state: 'degraded', source: 'overlay', timer: 0 }, [H('taken', 'warn', 'warn', 'warn'), 'Unexpected service', 'Tracking an unexpected service']],
+  ['carrier lock', P({}), { state: 'carrierLock', source: 'carrier', timer: 0 }, [H('ok', 'bad', 'bad', 'bad'), 'Unknown signal', 'Unknown signal']],
+  ['FEC lock on the carrier', P({}), { state: 'fecLock', source: 'carrier', timer: 0 }, [H('ok', 'warn', 'bad', 'bad'), 'Expected service', 'Expected service']],
+  ['FEC lock on the overlay', P({ ratioDb: 10 }), { state: 'fecLock', source: 'overlay', timer: 0 }, [H('taken', 'warn', 'bad', 'bad'), 'Unexpected service', 'Unexpected service']],
+  ['Marginal on the carrier', P({ cnDb: 7 }), { state: 'degraded', source: 'carrier', timer: 0 }, [H('ok', 'warn', 'ok', 'ok'), 'Expected service', 'Expected service']],
+  ['Marginal on the overlay', P({ ratioDb: 10, cnDb: 7 }), { state: 'degraded', source: 'overlay', timer: 0 }, [H('taken', 'warn', 'warn', 'warn'), 'Unexpected service', 'Unexpected service']],
 ];
 test('the readouts keep today\'s texts', () => {
   for (const [name, p, rx, merDb, rows] of GOLDEN) {
@@ -118,6 +118,19 @@ test('a blocked picture keeps Demux + auth and the Video decoder red', () => {
 });
 test('the safety note stays word for word', () => {
   assert.match(html, /<p class="note" id="safetyNote" data-row="safetyNote">A simulator with a fictional satellite, random symbols and locally drawn pictures\. It generates no real DVB-S2 signal and has no transmit path\. Unauthorized transmission to a satellite is illegal\.<\/p>/);
+});
+// measureText approximated at 6.5 px a character, above the 11px monospace font's 6.05 px, as mixers/test/plots.test.js does. A letter spans 11 px above the baseline to 3 below.
+test('every IQ label fits the IQ canvas and keeps clear of the Q letter, from Learn\'s 170 px to a wide Simulator', () => {
+  const states = ['locked', 'fecFail', 'frameSync'].flatMap((state) => ['carrier', 'overlay'].map((source) => ({ state, source })));
+  for (const [w, h] of [[170, 220], [250, 220], [250, 300], [260, 300], [358, 300], [600, 300]]) for (const rx of states) {
+    const texts = [], label = iqLabel(rx);
+    const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === 'fillText' ? (s, x, y) => texts.push({ s, x, y }) : k === 'measureText' ? (s) => ({ width: 6.5 * s.length }) : () => {}), set: (t, k, v) => ((t[k] = v), true) });
+    drawConstellation({ clientWidth: w, clientHeight: h, width: 0, height: 0, getContext: () => ctx }, { samples: [], ideal: [], label });
+    const box = (s) => { const t = texts.find((x) => x.s === s); return { l: t.x, r: t.x + 6.5 * s.length, top: t.y - 11, bottom: t.y + 3 }; };
+    const a = box(label), q = box('Q'), at = `${w}x${h} ${label}`;
+    assert.ok(a.l >= 0 && a.r <= w, `${at} fits`);
+    assert.ok(a.r <= q.l || q.r <= a.l || a.bottom <= q.top || q.bottom <= a.top, `${at} overlaps Q`);
+  }
 });
 test('the history plot and the IQ plot draw nothing on a 0-size canvas', () => {
   const log = []; drawHistory(fake(0, 0, log), [{ t: 0, carrier: 16, overlay: -25, mer: 15, need: 6.6 }], 1);
