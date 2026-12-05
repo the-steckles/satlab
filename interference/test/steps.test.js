@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { part } from '../../lib/learn.js';
 import { throughputMbps } from '../../lib/modcods.js';
 import { CHOICES, KIND_NAMES, SLIDERS } from '../src/controls.js';
-import { DEFAULTS, evaluate, lockShare, MODCODS, spectrum, TP_HALF_MHZ, usableShare } from '../src/model.js';
+import { DEFAULTS, evaluate, lockShare, spectrum, TP_HALF_MHZ, usableShare } from '../src/model.js';
+import { stripNames, t1 } from '../pins.js';
 import { marginText, SITE_ROWS } from '../src/readouts.js';
 import { ALWAYS, fixed, fullSetup, I, learnView, mergeState, NEVER_IN_LEARN, shownRows, STEPS } from '../src/steps.js';
 
@@ -131,17 +132,13 @@ const PINNED = {
   respond: ['−3.8 dB', '6.1 dB', '15.0 Mbit/s', '2.4 dB', '7.5 Mbit/s'],
   report: [],
 };
-const NAMES = ['C/(N+I)', 'N+I', 'Es/N0', 'C/IM', 'C/N', 'C/I', 'SatLab-1', 'DVB-S2', ...Object.keys(MODCODS)].sort((a, b) => b.length - a.length);
-const t1 = (x) => x.toFixed(1).replace('-', '−');
 test('every number a step states is pinned to the model', () => {
   for (const s of STEPS) {
     let t = [textOf(s, PASS[s.id]), ...(ALSO[s.id] ?? []).map((c) => part(s.after, moved(s, c)))].join(' ');
     for (const n of PINNED[s.id]) assert.ok(t.includes(n), `${s.id} says ${n}`);
     // Longest first, so a short pin cannot eat the middle of a longer one.
     for (const n of [...PINNED[s.id]].sort((a, b) => b.length - a.length)) t = t.split(n).join('');
-    t = t.replace(/\b(step|steps|Part) \d+|\blab 1\b/g, '');
-    for (const n of NAMES) t = t.split(n).join('');
-    assert.doesNotMatch(t, /\d/, `${s.id}: ${t}`);
+    assert.doesNotMatch(stripNames(t), /\d/, `${s.id}: ${t}`);
   }
   const r = evaluate({}), { A, B } = r.sites;
   assert.deepEqual([t1(A.esn0), t1(A.cnUp), t1(A.cnDown), t1(A.cim), t1(r.need), t1(A.margin), t1(B.margin)], ['16.7', '22.0', '20.0', '22.8', '10.2', '6.5', '6.5']);

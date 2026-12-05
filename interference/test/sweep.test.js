@@ -1,15 +1,16 @@
-// The one shared sweep over the states the page can reach. Later tasks add Learn, the experiments and the tickets.
+// The one shared sweep over the states the page can reach: the Sandbox, every Learn part, every experiment and the Diagnose tickets.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { learnerTextFaults } from '../../lib/learner-text.js';
 import { CHOICES, SLIDERS, val, withVal } from '../src/controls.js';
-import { DEFAULTS, evaluate } from '../src/model.js';
+import { ANSWERS, CASES, DEFAULTS, evaluate, EVIDENCE } from '../src/model.js';
+import { LESSONS, lessonParams } from '../src/lessons.js';
 import { marginText, sandboxText, siteCell, SITE_ROWS } from '../src/readouts.js';
 import { part } from '../../lib/learn.js';
 import { fullSetup, learnView, shownRows, STEPS } from '../src/steps.js';
 
 // Values the experiments and tickets name, beyond each slider's ends and default.
-const NAMED = { icDb: [-30, -20, -17, -15, -13, -12.5, -12, -11.5, -11, -9, -7, -3, 0, 2, 3, 5, 10, 20], offsetMHz: [-8, -6, 0, 5, 5.5, 8, 10.5, 11], carrierMHz: [-11, -10.5, -5.5, -5, 0, 3, 3.5, 8, 12.5, 13], iboDb: [-3, -2.5, 0, 3], trimDb: [-5, 5.5, 6, 6.5, 8], neighborTrimDb: [-5, 3], rainDb: [3, 6, 10], mispointDb: [0.5, 2, 6, 10], wideMHz: [36, 60], narrowMHz: [3], sweepS: [8, 16] };
+const NAMED = { icDb: [-30, -20, -17, -15, -13, -12.5, -12, -11.5, -11, -9, -7, -3, 0, 2, 3, 5, 10, 20], offsetMHz: [-8, -6, 0, 5, 5.5, 8, 10.5, 11], carrierMHz: [-11, -10.5, -5.5, -5, 0, 3, 3.5, 8, 12.5, 13], iboDb: [-3, -2.5, 0, 3], trimDb: [-8, -5, 5.5, 6, 6.5, 8], neighborTrimDb: [-8, -5, 3], rainDb: [3, 6, 10], mispointDb: [0.5, 2, 6, 10], wideMHz: [36, 60], narrowMHz: [3], sweepS: [8, 16] };
 const SANDBOX = { ...DEFAULTS, interferer: { ...DEFAULTS.interferer, on: true } }; // today's applySandbox
 
 function values(id) {
@@ -97,6 +98,19 @@ test('the Sandbox text and the site table read clean in every state the Sandbox 
     assert.ok(t.endsWith(`so its margin is ${marginText(r.sites.A.margin)}.`), `${at}: ${t}`);
     for (const row of SITE_ROWS) for (const site of ['A', 'B']) assert.doesNotMatch(siteCell(row, r, site, 0, false), /NaN|undefined/, at);
   }
+});
+
+// The Experiments tab shows every control, so each experiment is swept over all of them. The swept experiment's live shares cost more, so it takes fewer random states.
+test('every experiment reads clean with each control at each of its values, and on random states', () => {
+  const ids = [...Object.keys(SLIDERS), ...Object.keys(CHOICES)];
+  LESSONS.forEach((l, k) => {
+    const base = lessonParams(k), swept = base.interferer.kind === 'swept';
+    for (const p of [...grid(base, ids, false), ...randomStates(base, ids, swept ? 30 : 150, 100 + k)]) cleanLearn(l.text({ r: evaluate(p) }), `experiment ${k + 1} ${JSON.stringify(p)}`);
+  });
+});
+test('the Diagnose texts read clean', () => {
+  for (const c of CASES) clean(c.why, c.id);
+  for (const t of [...Object.values(EVIDENCE), ...Object.values(ANSWERS)]) clean(t, t);
 });
 
 // Controls a step shows: the shown rows that are sliders or choices. Test point, polarization and pause join when shown.

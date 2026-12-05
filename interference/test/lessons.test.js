@@ -1,0 +1,176 @@
+// The 18 experiments rendered on their own setups, and the Diagnose tickets' tags. The 600-character and clean-text sweep lives in sweep.test.js.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { LESSONS, lessonParams as setOf } from '../src/lessons.js';
+import { CASES, DEFAULTS, evaluate, lockShare, spectrum, usableShare } from '../src/model.js';
+import { I, mergeState } from '../src/steps.js';
+import { stripNames, t1 } from '../pins.js';
+
+const at = (k, change = {}) => mergeState({ p: setOf(k) }, { p: change }).p;
+const rendered = (k, change = {}) => LESSONS[k].text({ r: evaluate(at(k, change)) });
+
+test('lessonParams is the setup over today\'s defaults, and copies', () => {
+  assert.deepEqual(setOf(0), DEFAULTS);
+  const p = setOf(1); assert.deepEqual([p.interferer.on, p.interferer.kind, p.interferer.icDb, p.interferer.narrowMHz, p.modcod], [true, 'cw', -20, DEFAULTS.interferer.narrowMHz, DEFAULTS.modcod]);
+  p.interferer.icDb = 5; assert.equal(setOf(1).interferer.icDb, -20); assert.equal(DEFAULTS.interferer.icDb, -10);
+});
+test('every experiment repeats the noun, names boxes, and introduces nothing', () => {
+  LESSONS.forEach((l, k) => { assert.doesNotMatch(rendered(k), /\b(it|its)\b|on the (left|right)/i, `experiment ${k + 1}`); assert.deepEqual(l.introduces, []); assert.ok(l.uses.length > 0); });
+});
+test('variants name their Learn step', () => {
+  for (const [k, n] of [[1, 2], [2, 3], [3, 5], [4, 8], [6, 6], [7, 7], [8, 10], [10, 14], [11, 16], [12, 15], [13, 11], [14, 13], [15, 12], [16, 18]]) assert.match(rendered(k), new RegExp(`Learn step ${n}\\b`), `experiment ${k + 1}`);
+});
+test('the experiment count, order and links stay', () => {
+  assert.equal(LESSONS.length, 18); assert.equal(LESSONS[0].see.href, '/linkbudget/'); assert.equal(LESSONS[5].see.href, '/dvbs2/?lesson=8');
+  assert.equal(LESSONS[10].see.href, '/mixers/?scene=satTx&lesson=3'); assert.equal(LESSONS[13].see.href, '/peaker/'); assert.equal(LESSONS[17].see.href, '/troubleshoot/');
+  assert.match(rendered(17), /illegal/); assert.match(rendered(12), /experiment 12/); assert.doesNotMatch(rendered(1), /combines with the noise/);
+  assert.match(rendered(0), /150 K receive system, so the numbers here differ from Link Budget’s\./);
+  assert.deepEqual(LESSONS.map((l) => l.title), ['A healthy link', 'Interference adds to noise', 'The cliff', 'Frequency decides who is hit', 'Spreading the same power', 'Swept interference',
+    'Reading the IQ plot: a tone', 'Reading the IQ plot: a modulated signal', 'Uplink or downlink?', 'Why a transponder shares power', 'Power robbing', 'Physics or protection?', 'When ALC helps',
+    'Rain is not interference', 'Cross-pol or a co-pol signal?', 'Adjacent satellite or local?', 'Responding: move or harden', 'Responding: report it']);
+});
+test('the experiments ring what they talk about, on the plan\'s test points', () => {
+  for (const [k, id] of [[3, 'neighborModcod'], [4, 'wideMHz'], [6, 'iqSite'], [7, 'narrowMHz'], [8, 'views'], [9, 'powerBox'], [9, 'neighborTrimDb'], [13, 'beaconRow'], [13, 'mispointDb'],
+    [14, 'pol'], [14, 'iPath'], [15, 'rainDb'], [16, 'carrierMHz'], [16, 'modcod'], [16, 'trimDb']]) assert.ok(LESSONS[k].show.includes(id), `experiment ${k + 1} rings ${id}`);
+  assert.deepEqual(LESSONS.map((l) => l.view), ['A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'output', 'output', 'output', 'output', 'A', 'A', 'A', 'A', 'input']);
+  assert.deepEqual(LESSONS.map((l, k) => (l.tx ? k + 1 : 0)).filter(Boolean), [4, 10, 11, 12, 13, 17]); // the controls they name sit in the Transmit site box
+});
+
+// The plan table's minimum tags.
+const MIN_USES = [
+  ['transponder', 'carrier', 'spectrum', 'es-n0', 'modcod', 'link-margin', 'lock-state', 'link-budget'], ['interference', 'c-i', 'c-n-i', 'cw', 'rbw', 'es-n0', 'link-margin', 'lock-state'],
+  ['lock-state', 'fec', 'link-margin', 'c-i'], ['carrier', 'c-i', 'modcod', 'lock-state', 'link-margin'], ['modulated-interference', 'c-i', 'noise-floor', 'link-margin'],
+  ['swept-interference', 'reacquisition', 'waterfall', 'lock-state', 'power-robbing'], ['iq', 'constellation', 'cw', 'mer', 'es-n0', 'interference-path'],
+  ['iq', 'modulated-interference', 'occupied-bandwidth', 'es-n0', 'noise'], ['interference-path', 'lock-state', 'cw'], ['shared-transponder', 'twta', 'transponder', 'saturation'],
+  ['power-robbing', 'saturation', 'twta', 'compression', 'intermodulation', 'interference-path'], ['alc', 'power-robbing', 'intermodulation', 'saturation'], ['alc', 'rain-fade', 'cn', 'es-n0'],
+  ['rain-fade', 'pointing-loss', 'beacon', 'noise-floor'], ['polarization', 'cross-polarization', 'interference-path'], ['adjacent-satellite-interference', 'rain-fade', 'c-i', 'beacon', 'pointing-loss'],
+  ['modcod', 'throughput', 'power-robbing', 'alc', 'link-margin'], ['geolocation', 'interference-path', 'spectrum'],
+];
+test('every experiment carries at least the plan table\'s tags', () => {
+  MIN_USES.forEach((ids, k) => { for (const id of ids) assert.ok(LESSONS[k].uses.includes(id), `experiment ${k + 1} uses ${id}`); });
+});
+
+// Every number string each experiment states at the start. Model values are checked below.
+const PINS = [
+  ['36 MHz', '16.7 dB', '10.2 dB', '6.5 dB', '150 K'],
+  ['−20 dB', '20.0 dB', '15.0 dB', '4.8 dB'],
+  ['−11 dB', '−0.3 dB'],
+  ['+8 MHz', '6.1 dB', '−3.8 dB'],
+  ['36 MHz', '15.5 dB', '2.8 dB', '3.0 dB', '+3.8 dB', '60 MHz'],
+  ['81%', '72%', '8 s', '16 s'],
+  ['−12 dB', '10.7 dB', '6.6 dB'],
+  ['3 MHz', '−12 dB', '10.7 dB', '6.7 dB', '0.1 MHz'],
+  ['−3.7 dB', '6.5 dB'],
+  ['49%', '2%', '+3 dB'],
+  ['83%', '94%', '−10.8 dB', '−4.2 dB'],
+  ['+5 dB', '−4.2 dB', '5.0 dB', '14.7 to 23.0 dB', '3.5 dB', '1.3 dB', '+20 dB'],
+  ['8 dB', '+7.4 dB', '−0.5 dB', '12.5 dB', '14.0 dB', '±15 dB'],
+  ['10 dB', '−10.0 dB', '+1.4 dB', '−4.6 dB', '0 dB'],
+  ['−5.1 dB', '+15.0 dB'],
+  ['2 dB', '9.0 dB', '−2.1 dB', '−2.0 dB', '6 dB'],
+  ['−3.8 dB', '+10 dB', '4.8 dB', '1.5 dB'],
+  [],
+];
+test('every number an experiment states is pinned to the model', () => {
+  LESSONS.forEach((l, k) => {
+    let t = rendered(k);
+    for (const s of [...PINS[k]].sort((a, b) => b.length - a.length)) { assert.ok(t.includes(s), `experiment ${k + 1}: ${s}`); t = t.replaceAll(s, ''); }
+    assert.doesNotMatch(stripNames(t), /\d/, `experiment ${k + 1} states an unpinned number: ${t}`);
+  });
+  const A = (k) => evaluate(setOf(k)).sites.A, m = (x) => t1(x);
+  assert.deepEqual([m(A(0).esn0), m(evaluate(setOf(0)).need), m(A(0).margin)], ['16.7', '10.2', '6.5']);
+  assert.deepEqual([m(A(1).iDb), m(A(1).esn0), m(A(1).margin)], ['20.0', '15.0', '4.8']);
+  assert.deepEqual([A(2).state, m(A(2).margin)], ['Demod locked, FEC failing', '−0.3']);
+  assert.deepEqual([A(3).state, m(A(3).margin), A(3).neighborState, m(A(3).neighborMargin)], ['Locked', '6.1', 'Demod locked, FEC failing', '−3.8']);
+  assert.deepEqual([m(A(4).iDb), m(A(4).margin), m(A(4).neighborMargin), m(A(4).floorDeltaDb)], ['15.5', '2.8', '3.0', '3.8']);
+  assert.deepEqual([Math.round(lockShare(setOf(5)) * 100), Math.round(usableShare(setOf(5)) * 100)], [81, 72]);
+  assert.deepEqual([m(A(6).esn0), m(A(6).margin), m(A(7).esn0), m(A(7).margin)], ['10.7', '6.6', '10.7', '6.7']);
+  const r8 = evaluate(setOf(8)); assert.deepEqual([r8.sites.A.state, m(r8.sites.A.margin), r8.sites.B.state, m(r8.sites.B.margin)], ['Demod locked, FEC failing', '−3.7', 'Locked', '6.5']);
+  const sh = evaluate(setOf(9)).shares; assert.deepEqual([sh.carrier, sh.neighbor, sh.noise].map((v) => Math.round(v * 100)), [49, 49, 2]);
+  const r10 = evaluate(setOf(10)); assert.deepEqual([Math.round(r10.inputShare * 100), Math.round(r10.shares.interference * 100), m(r10.sites.A.carrierDeltaDb), m(r10.sites.B.carrierDeltaDb), m(r10.sites.A.margin)], [83, 94, '−10.8', '−10.8', '−4.2']);
+  const r11 = evaluate(setOf(11)), f11 = evaluate({ ...setOf(11), alc: false });
+  assert.deepEqual([m(r11.tp.alcDb), m(r11.robbedDb), m(f11.sites.A.cim), m(r11.sites.A.cim), m(r11.sites.A.margin), m(f11.sites.A.margin)], ['−4.2', '5.0', '14.7', '23.0', '3.5', '1.3']);
+  const r12 = evaluate(setOf(12)); assert.deepEqual([m(r12.tp.alcDb), m(r12.sites.A.carrierDeltaDb), m(r12.sites.A.esn0), m(r12.sites.A.cnUp)], ['7.4', '−0.5', '12.5', '14.0']);
+  assert.deepEqual([m(A(13).carrierDeltaDb), m(A(13).beaconDeltaDb), m(A(13).floorDeltaDb), m(A(13).margin), evaluate(setOf(13)).sites.B.state], ['−10.0', '−10.0', '1.4', '−4.6', 'Locked']);
+  const r14 = evaluate(setOf(14)); assert.deepEqual(['A', 'B'].flatMap((s) => [m(r14.sites[s].margin), r14.sites[s].oppositePolDb]), ['−5.1', 15, '−5.1', 15]);
+  assert.deepEqual([m(A(15).iDb), m(A(15).margin), m(A(15).beaconDeltaDb)], ['9.0', '−2.1', '−2.0']);
+  assert.equal(m(A(16).margin), '−3.8');
+});
+test('experiment 17 quotes ALC on at +10 dB from the model', () => {
+  const r = evaluate(at(16, { alc: true, trimDb: 10 })).sites.A;
+  assert.deepEqual([r.state, t1(r.margin), r.neighborState, t1(r.neighborMargin)], ['Locked', '4.8', 'Locked', '1.5']);
+});
+
+// The change each Try asks for. A Try quotes the start, so the question reads the same once the learner acts.
+const TRY = { 1: I({ icDb: -13 }), 2: I({ icDb: -13 }), 3: { neighborModcod: 'QPSK 3/4' }, 4: I({ wideMHz: 60 }), 5: I({ sweepS: 16 }), 6: {}, 7: I({ narrowMHz: 0.1 }), 8: {},
+  9: { neighborTrimDb: 3 }, 11: I({ icDb: 20 }), 12: { alc: false }, 13: { rainDb: 0, mispointDb: 10 }, 14: I({ path: 'downlink' }), 15: { rainDb: 6 }, 16: { trimDb: 6 } };
+test('each Try ends the text in one question and reads the same once the learner acts', () => {
+  for (const [k, change] of Object.entries(TRY)) {
+    const t = rendered(+k), q = t.slice(t.indexOf('Try this yourself: '));
+    assert.match(t, /Try this yourself: [^?]*\?$/, `experiment ${+k + 1}`); assert.equal(t.split('?').length, 2, `experiment ${+k + 1}`);
+    assert.ok(rendered(+k, change).endsWith(q), `experiment ${+k + 1}`);
+    if (![5, 16].includes(+k)) assert.equal(rendered(+k, change), t, `experiment ${+k + 1} quotes the start only`);
+  }
+  for (const k of [0, 10, 17]) assert.doesNotMatch(rendered(k), /Try this yourself|\?/, `experiment ${k + 1}`);
+});
+
+test('every Try answer holds in the model', () => {
+  const m = (k, change) => evaluate(at(k, change)).sites.A;
+  // Experiment 2: −13 dB is the highest Level that reads Locked, with 1.2 dB of margin.
+  assert.equal(m(1, I({ icDb: -13 })).state, 'Locked'); assert.equal(m(1, I({ icDb: -12.5 })).state, 'Marginal'); assert.equal(t1(m(1, I({ icDb: -13 })).margin), '1.2');
+  // Experiment 3: Locked at −13 dB, failing at −11 dB, 2 dB apart.
+  assert.equal(m(2, I({ icDb: -13 })).state, 'Locked'); assert.ok(m(2, I({ icDb: -11 })).margin < 0); assert.notEqual(m(2, I({ icDb: -12.5 })).state, 'Locked'); assert.ok(m(2, I({ icDb: -11.5 })).margin >= 0);
+  // Experiment 4: QPSK 3/4 is the fastest MODCOD that locks the other carrier.
+  assert.equal(m(3, { neighborModcod: 'QPSK 3/4' }).neighborState, 'Locked'); assert.equal(m(3, { neighborModcod: 'QPSK 3/4' }).neighborMargin.toFixed(1), '2.4');
+  for (const mc of ['8PSK 2/3', '8PSK 3/4', '16APSK 3/4', '32APSK 3/4']) assert.ok(m(3, { neighborModcod: mc }).neighborMargin < 0, mc);
+  assert.equal(t1(m(3, { neighborModcod: '8PSK 2/3' }).neighborMargin), '−0.2');
+  // Experiment 5: 17.7 dB at 60 MHz, 2.2 dB more, as 10·log10(60 / 36) says.
+  assert.equal(m(4, I({ wideMHz: 60 })).iDb.toFixed(1), '17.7'); assert.equal((10 * Math.log10(60 / 36)).toFixed(1), '2.2'); assert.equal((17.7 - 15.5).toFixed(1), '2.2');
+  // Experiment 6: at 16 s the 81% stays and usable rises to 77%.
+  assert.equal(Math.round(lockShare(at(5, I({ sweepS: 16 }))) * 100), 81); assert.equal(Math.round(usableShare(at(5, I({ sweepS: 16 }))) * 100), 77);
+  // Experiment 7: the rings are at Site B too, because the tone entered on the uplink.
+  assert.equal(evaluate(setOf(6)).sites.B.esn0.toFixed(1), '10.7'); assert.equal(setOf(6).interferer.path, 'uplink');
+  // Experiment 8: still a cloud, same Es/N0.
+  assert.equal(m(7, I({ narrowMHz: 0.1 })).esn0.toFixed(1), '10.7'); assert.equal(at(7, I({ narrowMHz: 0.1 })).interferer.kind, 'narrow');
+  // Experiment 9: the tone stands 10.3 dB at Site A receiver and about 0 elsewhere.
+  const tone = (v) => spectrum(setOf(8), v, 0).db[Math.round((-8 + 26) / (52 / 511))];
+  assert.equal(tone('A').toFixed(1), '10.3'); for (const v of ['input', 'output', 'B']) assert.ok(tone(v) < 1, v);
+  // Experiment 10: at +3 dB your carrier keeps 33% and the other 66%, with 5.0 dB of margin.
+  const sh = evaluate(at(9, { neighborTrimDb: 3 })).shares; assert.deepEqual([Math.round(sh.carrier * 100), Math.round(sh.neighbor * 100)], [33, 66]);
+  assert.equal(m(9, { neighborTrimDb: 3 }).margin.toFixed(1), '5.0');
+  // Experiment 12: ALC at the end of the range, and both carriers fail.
+  const r12 = evaluate(at(11, I({ icDb: 20 }))); assert.equal(r12.tp.alcDb.toFixed(1), '-15.0'); assert.ok(r12.sites.A.margin < 0 && r12.sites.A.neighborMargin < 0);
+  // Experiment 13: Marginal, Es/N0 10.8 dB.
+  assert.equal(m(12, { alc: false }).state, 'Marginal'); assert.equal(m(12, { alc: false }).esn0.toFixed(1), '10.8');
+  // Experiment 14: the Noise floor beside carrier row reads −2.5 dB, margin −0.7 dB.
+  assert.equal(m(13, { rainDb: 0, mispointDb: 10 }).floorDeltaDb.toFixed(1), '-2.5'); assert.equal(t1(m(13, { rainDb: 0, mispointDb: 10 }).margin), '−0.7');
+  // Experiment 15: on the downlink the leak shows at Site A only, and Site B is Locked, 6.5 dB.
+  const r15 = evaluate(at(14, I({ path: 'downlink' }))); assert.equal(r15.sites.B.oppositePolDb, null); assert.equal(r15.sites.A.oppositePolDb, 15);
+  assert.deepEqual([r15.sites.B.state, t1(r15.sites.B.margin)], ['Locked', '6.5']);
+  // Experiment 16: rain leaves C/I at 9.0 dB, and margin falls to −4.8 dB.
+  assert.equal(m(15, { rainDb: 6 }).iDb.toFixed(1), '9.0'); assert.equal(t1(m(15, { rainDb: 6 }).margin), '−4.8');
+  // Experiment 17: with ALC off, power alone never locks. Marginal, 0.1 dB, from +5.5 to +6.5 dB, and from +8 dB the other carrier fails.
+  for (let t = -10; t <= 10; t += 0.5) assert.notEqual(m(16, { trimDb: t }).state, 'Locked', t);
+  for (const t of [5.5, 6, 6.5]) assert.deepEqual([m(16, { trimDb: t }).state, t1(m(16, { trimDb: t }).margin)], ['Marginal', '0.1'], t);
+  for (const t of [5, 7]) assert.notEqual(m(16, { trimDb: t }).state, 'Marginal', t);
+  assert.equal(m(16, { trimDb: 8 }).neighborMargin.toFixed(1), '-0.3'); assert.ok(m(16, { trimDb: 7.5 }).neighborMargin >= 0);
+});
+
+test('experiment 17 reads the live view once the learner moves or hardens', () => {
+  assert.match(rendered(16, { carrierMHz: 0 }), /Your carrier now reads Locked, 6\.1 dB, at about 15\.0 Mbit\/s\./);
+  assert.match(rendered(16, { modcod: 'QPSK 3/4' }), /Your carrier now reads Locked, 2\.4 dB, at about 7\.5 Mbit\/s, with the tone still on your carrier\./);
+  assert.match(rendered(16, { carrierMHz: 8 }), /The Other carrier row reads Demod locked, FEC failing, so this change hurts another station\./);
+  assert.match(rendered(16), / Site A reads Demod locked, FEC failing\. Move Position in transponder/);
+});
+
+test('every ticket is tagged and keeps the text', () => {
+  for (const c of CASES) { assert.deepEqual(c.introduces, []); assert.ok(c.uses.length > 0, c.id); }
+  assert.deepEqual(Object.fromEntries(CASES.map((c) => [c.id, c.uses])), {
+    rain: ['rain-fade', 'noise-floor', 'beacon', 'thermal-noise', 'pointing-loss'], mispoint: ['pointing-loss', 'peaking', 'beacon', 'noise-floor'],
+    uplinkI: ['interference-path', 'modulated-interference', 'link-margin', 'spectrum', 'geolocation'], uplinkTone: ['interference-path', 'cw', 'waterfall', 'spectrum'],
+    sweptI: ['swept-interference', 'waterfall', 'spectrum'], xpolI: ['cross-polarization', 'polarization', 'interference-path'], asiI: ['adjacent-satellite-interference', 'beacon', 'main-lobe', 'peaking'],
+    healthy: ['lock-state', 'link-margin', 'carrier', 'spectrum'], downlinkI: ['interference-path', 'carrier', 'lnb'], overdrive: ['saturation', 'intermodulation', 'backoff', 'spectral-regrowth', 'transponder'],
+    robbing: ['power-robbing', 'twta', 'carrier'],
+  });
+  assert.match(CASES.find((c) => c.id === 'rain').why, /^Only Site A dropped, and its noise floor rose\./);
+});

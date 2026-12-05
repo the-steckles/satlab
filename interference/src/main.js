@@ -1,7 +1,7 @@
 import { drawConstellation } from '../../lib/constellation.js';
 import { mountLearn } from '../../lib/learn.js';
 import { startFromSearch, TABS } from './address.js';
-import { LESSONS } from './lessons.js';
+import { lessonParams, LESSONS } from './lessons.js';
 import { ANSWERS, BEACON_MHZ, CASES, DEFAULTS, EVIDENCE, evaluate, iqSamples, lockShare, MODCODS, spectrum, ticketSet, usableShare, VIEWS } from './model.js';
 import { num, sandboxText, sign, siteCell, SITE_ROWS } from './readouts.js';
 import { throughputMbps } from '../../lib/modcods.js';
@@ -232,7 +232,7 @@ const toolState = (set, view) => {
 function applyLesson(i) {
   S.lesson = i;
   writeLesson(i, { tab: 'experiments' });
-  toolState(LESSONS[i].set, LESSONS[i].view);
+  toolState(lessonParams(i), LESSONS[i].view);
 }
 
 function applyCase(i) {
