@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { part } from '../../lib/learn.js';
 import { throughputMbps } from '../../lib/modcods.js';
-import { DEFAULTS, DEMOD_ACQUIRE_DB, DEMOD_HOLD_DB, levels, MODCODS, monitor, NORMAL_MER_DB, settle, videoState } from '../src/model.js';
+import { DEFAULTS, DEMOD_ACQUIRE_DB, DEMOD_HOLD_DB, iqSamples, isDecoding, levels, MODCODS, monitor, NORMAL_MER_DB, settle, videoState } from '../src/model.js';
 import { lessonParams, lessonRx, LESSONS } from '../src/lessons.js';
 import { alertLine, BLOCKS, tracking } from '../src/readouts.js';
 import { diff1, run, stripNames, t1 } from '../pins.js';
@@ -176,8 +176,14 @@ test('steps 5 to 7 fail with Link C/N moved off 16 dB, and say so', () => {
 });
 test('step 2 asks for one step back when overshot to FEC failing', () => {
   const s = by('receive'), over = part(s.do, moved(s, [{ p: { cnDb: 6.5 } }, { frames: 0.08 }])), fine = part(s.do, moved(s, [{ p: { cnDb: 7.5 } }, { frames: 0.08 }]));
-  assert.match(over, /step 3/); assert.match(over, /Raise Link C\/N/);
+  assert.equal(over, STEP2_OVER); assert.ok(part(s.what, arrive(s)).length + over.length <= 700); // QA 2 fix 3
   assert.doesNotMatch(fine, /step 3|Raise/);
+});
+// QA 2 fix 3, the 697-character text with What's happening.
+const STEP2_OVER = 'Too far. Raise Link C/N, in the Simulation box, one step at a time until the Receiver row, in the Decoded video box, reads Marginal.';
+test('steps 5 and 6 name the box of the MER row they mean (QA 2 fixes 4 and 5)', () => {
+  assert.ok(part(by('cliff').what, arrive(by('cliff'))).includes('Measured MER, in grey, follows the MER row, in the Decoded video box.'));
+  for (const cs of [PASS.level, [{ p: { ratioDb: 3 } }], BRANCHES.level[0]]) assert.ok(part(by('level').after, moved(by('level'), cs)).includes('The MER row, in the Monitoring position box, fell far below the normal 16.0 dB long before the level alarm.'));
 });
 test('steps 2 and 3 read the live margin and say when the learner moved past the pass', () => {
   const after = (id, cs) => part(by(id).after, moved(by(id), cs));
@@ -291,7 +297,7 @@ const LIVE_DO = {
   capture: [[{ p: { cnDb: 6 } }], [{ p: { modcod: 'QPSK 1/2' } }]],
   hold: [[{ p: { ratioDb: -2 } }], [{ p: { ratioDb: -3 } }, { frames: 3 }], [{ p: { ratioDb: -1 } }], [{ p: { cnDb: 6 } }]],
   auth: [BRANCHES.auth[0], BRANCHES.auth[1], PASS.auth, [{ p: { cnDb: 6 } }]],
-  restore: [BRANCHES.restore[0], [{ p: { cnDb: 6 } }], [{ p: { modcod: '32APSK 3/4', ratioDb: -15 } }, { frames: 4 }], PASS.restore],
+  restore: [BRANCHES.restore[0], [{ p: { cnDb: 6 } }], [{ p: { modcod: '32APSK 3/4', ratioDb: -15 } }, { frames: 4 }], PASS.restore, [...PASS.restore, { p: { ratioDb: -25 } }, { frames: 0.08 }]],
 };
 const liveDos = (s) => [part(s.do, arrive(s)), ...(LIVE_DO[s.id] ?? []).map((cs) => part(s.do, moved(s, cs)))];
 test('every step fits What\'s happening and Do in 700 characters, in every live Do', () => {
@@ -424,17 +430,41 @@ test('step 12 passes at −15 and −30 dB from FEC lock, not before, and not at
   assert.equal(at(-15, 2.64), false); assert.equal(at(-15, 2.72), true); assert.equal(at(-30, 2.72), true); assert.equal(at(-8, 4), false);
   assert.match(part(s.do, moved(s, BRANCHES.restore[0])), /carrier decodes again, but .*−15 dB or lower/);
 });
-const CHANNEL_BACK = 'The channel is back. While the overlay is on air, even 15 dB below the carrier, the overlay still lowers the MER row, so the alert line, in the Monitoring position box, can still warn. Lower Overlay relative to carrier, in the Simulation box, to −25 dB to see the alert line read Normal.';
-test('step 12 explains the alert line after the pass, and asks for −25 dB (QA 1 fix 3)', () => {
+const CHANNEL_BACK = 'The channel is back. While the overlay is on air, even 15 dB below the carrier, the overlay still lowers the MER row, in the Monitoring position box, so the alert line, at the bottom of the Monitoring position box, can still warn. Lower Overlay relative to carrier, in the Simulation box, to −25 dB to see the alert line read Normal.';
+const NORMAL_DO = (n) => `The channel is back, and the alert line, at the bottom of the Monitoring position box, reads Normal: no alarm, with the overlay ${n} below the carrier.`;
+test('step 12 explains the alert line after the pass, and asks for −25 dB (QA 1 fix 3, QA 2 fix 1)', () => {
   const s = by('restore'), back = moved(s, PASS.restore), low = moved(s, [...PASS.restore, { p: { ratioDb: -25 } }, { frames: 0.08 }]);
   assert.equal(s.done(back, new Set()), true); assert.equal(part(s.do, back), CHANNEL_BACK);
-  assert.equal(s.done(low, new Set()), true); assert.equal(part(s.do, low), part(s.do, arrive(s)));
+  assert.equal(s.done(low, new Set()), true); assert.equal(part(s.do, low), NORMAL_DO('25.0 dB'));
   assert.ok(part(s.what, arrive(s)).length + CHANNEL_BACK.length <= 700);
   // The MER row follows the Es/(N+I) carrier row: 12.4 dB at −15 dB warns against the 16.0 dB normal, 15.5 dB at −25 dB does not.
   const ov = (r) => ({ ...LEARN_BASE, overlayOn: true, authOn: true, ratioDb: r }), es = (r) => levels(ov(r)).carrierEs;
   assert.deepEqual([t1(es(-15)), t1(es(-25))], ['12.4', '15.5']);
   assert.match(alertLine(ov(-15), back.rx, es(-15), 16), /^Warning: MER is more than 3 dB below the normal MER\./);
   assert.equal(alertLine(ov(-25), low.rx, es(-25), 16), 'Normal: no alarm.');
+});
+// mulberry32, so the sampled MER readout is the same on every run.
+const seeded = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+test('step 12 switches to the Normal line where the model\'s alert line stops warning (QA 2 fix 2, ponytail 9 Should 1)', () => {
+  const s = by('restore'), at = (r) => moved(s, [...PASS.restore, { p: { ratioDb: r } }, { frames: 0.08 }]);
+  const ov = (r) => ({ ...LEARN_BASE, overlayOn: true, authOn: true, ratioDb: r });
+  // The Es/(N+I) carrier row, which the MER row follows, crosses the 13.0 dB alarm limit between −16 and −16.5 dB. The sampled readout scatters round that row.
+  assert.deepEqual([t1(levels(ov(-16)).carrierEs), t1(levels(ov(-16.5)).carrierEs), t1(levels(ov(-17)).carrierEs), NORMAL_MER_DB - 3], ['13.0', '13.2', '13.4', 13]);
+  // The page's readout, sampled for 300 frames (24 s) at each level: the alert line warns at −16 and −16.5 dB, and never from −17 dB down.
+  const rand = seeded(1), warns = (r) => { const p = ov(r), rx = at(r).rx; let n = 0; for (let k = 0; k < 300; k++) if (alertLine(p, rx, iqSamples(p, rx, 1100, rand).merDb, 16).startsWith('Warning: MER')) n++; return n; };
+  assert.deepEqual([warns(-16) > 0, warns(-16.5) > 0], [true, true]); for (const r of [-17, -17.5, -20, -25, -30]) assert.equal(warns(r), 0, `${r}`);
+  for (const r of [-15, -15.5, -16, -16.5]) assert.equal(part(s.do, at(r)), CHANNEL_BACK, `${r}`);
+  for (const [r, n] of [[-17, '17.0 dB'], [-20, '20.0 dB'], [-25, '25.0 dB'], [-30, '30.0 dB']]) {
+    const v = at(r); assert.equal(s.done(v, new Set()), true, `${r}`); assert.equal(part(s.do, v), NORMAL_DO(n), `${r}`);
+    assert.equal(alertLine(ov(r), v.rx, levels(ov(r)).carrierEs, 16), 'Normal: no alarm.', `${r}`);
+  }
+  // Another warning keeps the Normal line away: 32APSK 3/4 at −17 dB decodes the carrier with under 1 dB of margin.
+  const weak = moved(s, [...PASS.restore, { p: { modcod: '32APSK 3/4', ratioDb: -17 } }, { frames: 0.16 }]);
+  assert.equal(isDecoding(weak.rx) && weak.rx.source === 'carrier', true); assert.equal(part(s.do, weak), CHANNEL_BACK);
+  // Not yet back at −25 dB: still searching, so the first instruction stays.
+  const early = moved(s, [{ p: { ratioDb: -25 } }, { frames: 0.8 }]);
+  assert.equal(isDecoding(early.rx), false); assert.equal(part(s.do, early), part(s.do, arrive(s))); assert.match(part(s.do, early), /^Lower Overlay relative to carrier, in the Simulation box, to −15 dB or lower/);
+  assert.equal(part(s.what, arrive(s)).length + NORMAL_DO('25.0 dB').length, 458);
 });
 test('steps 8 to 12 fail with Link C/N moved off 16 dB, and say so at both ends of the slider', () => {
   for (const id of ['lost', 'capture', 'hold', 'auth', 'restore']) {

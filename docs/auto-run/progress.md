@@ -69,6 +69,7 @@ The owner's request (2026-12-04): finish the analyzer, then rework every remaini
 - Test time (build): `npm test` takes 192 to 218 s across the build's runs, at or over the 200 s budget. The DVB-S2 tests take about 2 s. The long pole is the existing Mixer test "every experiment reads clean with each option flipped", about 182 s alone. You might want that sweep trimmed.
 - DVB-S2 Overlay Lab, step 12 timing (QA 1): step 12 quotes "about 3 s" to the whole second. The pass comes at about 2.7 s and Locked at 3.1 s.
 - DVB-S2 Overlay Lab, experiment wording (QA 1): the box-naming rule trimmed filler from 10 experiments.
+- All reworked labs (DVB-S2 QA 1): Back clears the step's pass, so after Back the learner must do the step again before Next is enabled. The behaviour comes from the shared lib/learn.js. Keep it, or keep a passed step passed?
 
 **Interference Lab** (design review, `docs/superpowers/specs/2026-12-05-interference-rework-design.md`):
 

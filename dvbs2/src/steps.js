@@ -1,7 +1,7 @@
 // The Learn tab's steps. Pure: no DOM, so the tests can arrive at every step.
 import { IDS } from './controls.js';
 import { DEFAULTS, DEMOD_HOLD_DB, isDecoding, isTracking, levels, monitor, NORMAL_MER_DB, settle, STATES, videoState } from './model.js';
-import { num } from './readouts.js';
+import { alertLine, num } from './readouts.js';
 import { part } from '../../lib/learn.js';
 
 // Today's defaults (Link C/N 16 dB, 8PSK 2/3, authentication off), with the overlay off until a step turns the overlay on.
@@ -60,7 +60,7 @@ const OVERLAY = 'Overlay relative to carrier, in the Simulation box,';
 
 // Step 2: Marginal is the goal, Demod locked, FEC failing an overshoot, Locked a step raised back.
 function receiveDo(v) {
-  if (v.rx.state === 'fecFail') return 'Demod locked, FEC failing is step 3’s state. Raise Link C/N one step at a time until the Receiver row reads Marginal.';
+  if (v.rx.state === 'fecFail') return 'Too far. Raise Link C/N, in the Simulation box, one step at a time until the Receiver row, in the Decoded video box, reads Marginal.';
   return 'Lower Link C/N, in the Simulation box, until the Receiver row, in the Decoded video box, reads Marginal.';
 }
 function receiveAfter(v) {
@@ -91,7 +91,7 @@ function levelAfter(v) {
   if (!cn16(v)) return cnLine(v);
   const r = v.p.ratioDb, where = r < 0 ? `${num(-r)} below the carrier` : r > 0 ? `${num(r)} above the carrier` : 'at the carrier’s level';
   const first = v.m.levelAlarm ? `Total output vs normal reads +${v.l.totalDb.toFixed(1)} dB ⚠, with the overlay ${where}.` : 'Total output vs normal no longer shows the alarm sign.';
-  return `${first} The level alarm, set at +1.0 dB in this model, needed 4.5 dB more overlay than the 7 dB below the carrier that took the service down. Powers add, and the satellite’s tube near saturation compresses what is added, as in power robbing, so the total level hardly moves. The MER row fell far below the normal 16.0 dB long before the level alarm. So a monitoring position must watch MER and whether the service decodes, not only the level.`;
+  return `${first} The level alarm, set at +1.0 dB in this model, needed 4.5 dB more overlay than the 7 dB below the carrier that took the service down. Powers add, and the satellite’s tube near saturation compresses what is added, as in power robbing, so the total level hardly moves. The MER row, in the Monitoring position box, fell far below the normal 16.0 dB long before the level alarm. So a monitoring position must watch MER and whether the service decodes, not only the level.`;
 }
 
 const hardenDone = (v) => isDecoding(v.rx) && v.rx.source === 'carrier' && near(v.p.ratioDb, -3) && cn16(v);
@@ -183,8 +183,11 @@ function restoreDo(v) {
   if (!cn16(v)) return cnLine(v);
   if (!carrierBack(v) && v.p.modcod !== SETUP_MODCOD) return modcodLine(v);
   if (carrierBack(v) && v.p.ratioDb > -14.75) return `The carrier decodes again, but the other uplink is still on air. ${RESTORE_DO}`;
-  // Passed, but the overlay still lowers MER, so the alert line can still warn until the slider's −25 dB.
-  if (carrierBack(v) && v.p.ratioDb > -24.75) return 'The channel is back. While the overlay is on air, even 15 dB below the carrier, the overlay still lowers the MER row, so the alert line, in the Monitoring position box, can still warn. Lower Overlay relative to carrier, in the Simulation box, to −25 dB to see the alert line read Normal.';
+  // Passed. The MER row follows the Es/(N+I) carrier row, but the page samples MER, so the readout scatters round that row: the sampled alert line
+  // still warns now and then at −16.5 dB and never from −17 dB down (steps.test.js). The model's alert line at that MER catches any other warning.
+  if (carrierBack(v)) return v.p.ratioDb < -16.75 && alertLine(v.p, v.rx, v.l.carrierEs, v.merBase) === 'Normal: no alarm.'
+    ? `The channel is back, and the alert line, at the bottom of the Monitoring position box, reads Normal: no alarm, with the overlay ${num(-v.p.ratioDb)} below the carrier.`
+    : 'The channel is back. While the overlay is on air, even 15 dB below the carrier, the overlay still lowers the MER row, in the Monitoring position box, so the alert line, at the bottom of the Monitoring position box, can still warn. Lower Overlay relative to carrier, in the Simulation box, to −25 dB to see the alert line read Normal.';
   return RESTORE_DO;
 }
 function restoreAfter(v) {
@@ -249,7 +252,7 @@ export const STEPS = [
   {
     id: 'cliff',
     title: 'The overlay’s cliff',
-    what: 'The new Es/(N+I) over time box plots the last seconds. Carrier, in green, follows the Es/(N+I) carrier row, and Overlay, in pink, the overlay’s own Es/(N+I). Measured MER, in grey, follows the MER row. The dashed line is the FEC threshold, the Needed to decode value, and the dotted line is the level the demodulator needs to acquire a signal, which step 10 uses. Overlay relative to carrier reads −10 dB.',
+    what: 'The new Es/(N+I) over time box plots the last seconds. Carrier, in green, follows the Es/(N+I) carrier row, and Overlay, in pink, the overlay’s own Es/(N+I). Measured MER, in grey, follows the MER row, in the Decoded video box. The dashed line is the FEC threshold, the Needed to decode value, and the dotted line is the level the demodulator needs to acquire a signal, which step 10 uses. Overlay relative to carrier reads −10 dB.',
     do: (v) => (!cn16(v) ? cnLine(v) : leftCarrier(v) ? takenLine(v) : `Raise ${OVERLAY} one step at a time until the Receiver row, in the Decoded video box, no longer reads Locked or Marginal.`),
     after: (v) => (cn16(v) && leftCarrier(v) ? takenLine(v) : cliffFixed.after(v)),
     own: cliffFixed.own,

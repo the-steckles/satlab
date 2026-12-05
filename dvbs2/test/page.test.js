@@ -198,3 +198,15 @@ test('Learn renders its rows before the draws, and checks the step last', () => 
   for (const hook of ['apply:', 'snapshot:', 'restore:', 'begin:', 'view:', 'active:', 'openTab:']) assert.ok(main.includes(hook), hook);
   assert.match(main, /begin: \(l\) => \{ seen\.clear\(\);/);
 });
+const fn = (name) => main.slice(main.indexOf(`function ${name}(`), main.indexOf('\n}', main.indexOf(`function ${name}(`)));
+test('each experiment and Reset lab unpause the Simulator (QA 2 fix 6)', () => {
+  assert.match(fn('applyLesson'), /M\.ramping = false;\s*M\.paused = false;/);
+  assert.match(main, /\$\('restart'\)\.addEventListener[\s\S]{0,200}applyLesson\(0\);/);
+});
+test('Ramp down at the bottom changes nothing (QA 2 fix 7)', () => {
+  const body = fn('startRamp');
+  assert.match(body, /if \(S\.tab === 'learn'\) return;\s*const M = S\.sim;\s*if \(dir < 0 && M\.p\.ratioDb <= RAMP_BOTTOM_DB\) return;\s*M\.ramping = /);
+});
+test('a tab switch starts the opened tab\'s decoder afresh, so no other tab\'s picture shows (ponytail 9 Nice 2)', () => {
+  assert.match(fn('show'), /S\.tab = t;\s*decoders\[t === 'learn' \? 'learn' : 'sim'\] = createDecoder\(\$\('decoded'\)\);/);
+});

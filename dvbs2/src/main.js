@@ -158,6 +158,7 @@ function applyLesson(index, write = true) {
   M.lesson = index;
   if (write) writeLesson(index, { tab: 'simulator' });
   M.ramping = false;
+  M.paused = false;
   M.rampView = false;
   for (let i = 0; i <= index; i++) Object.assign(M.p, LESSONS[i].set);
   // A step that needs its own MODCOD borrows it, and the learner's choice comes back afterward.
@@ -179,6 +180,7 @@ function settingChanged() {
 function startRamp(dir) {
   if (S.tab === 'learn') return;
   const M = S.sim;
+  if (dir < 0 && M.p.ratioDb <= RAMP_BOTTOM_DB) return;
   M.ramping = !(M.ramping && M.rampDir === dir);
   M.rampDir = dir;
   if (M.ramping) {
@@ -186,7 +188,6 @@ function startRamp(dir) {
     M.p.overlayOn = true;
     M.paused = false;
     if (dir > 0 && M.p.ratioDb >= RAMP_TOP_DB) { M.p.ratioDb = RAMP_BOTTOM_DB; M.rx = createReceiver(); }
-    if (dir < 0 && M.p.ratioDb <= RAMP_BOTTOM_DB) M.ramping = false;
   }
   syncControls();
   renderLesson();
@@ -196,6 +197,7 @@ function startRamp(dir) {
 function show(t) {
   if (t === S.tab) return;
   S.tab = t;
+  decoders[t === 'learn' ? 'learn' : 'sim'] = createDecoder($('decoded')); // both decoders share one canvas, so a freeze must not land on the other tab's picture
   document.body.dataset.tab = t;
   for (const x of TABS) { $(`tab-${x}`).setAttribute('aria-pressed', String(x === t)); $(`tab-${x}`).classList.toggle('active', x === t); }
   if (t === 'learn') { suite.spotlight(); suite.related(null, false); writeLesson(lesson.i); } else writeLesson(S.sim.lesson, { tab: 'simulator' });
