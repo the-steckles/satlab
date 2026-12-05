@@ -171,6 +171,14 @@ test('experiment 17\'s live line holds with the interference off', () => {
   assert.match(overlap, /Your carrier now reads Locked, 5\.5 dB, at about 5\.0 Mbit\/s\. /);
   for (const t of [rendered(16, { ...off, trimDb: -10 }), overlap]) assert.doesNotMatch(t, /off the interference|interference still on/);
 });
+// The tone sits between the two carriers, so C/I is infinite, and low Carrier power is what fails your carrier.
+test('experiment 17\'s live line holds with the interference on but off your carrier', () => {
+  const r = evaluate(at(16, { trimDb: -10, ...I({ offsetMHz: 0 }) }));
+  assert.deepEqual([r.sites.A.state, r.sites.A.iDb, r.sites.A.neighborState], ['Demod locked, FEC failing', Infinity, 'Locked']);
+  const t = LESSONS[16].text({ r });
+  assert.match(t, / The Receiver row reads Demod locked, FEC failing, though the interference misses your carrier\. Read the Margin row, then pick a more robust MODCOD\. /);
+  assert.doesNotMatch(t, /off the interference/); assert.ok(t.length <= 600, t.length);
+});
 // The live lines read any Type of interference, so they never call a block or a wideband signal a tone.
 test('experiment 17\'s live line names the interference, whatever the Type', () => {
   assert.match(rendered(16, I({ kind: 'barrage' })), /Your carrier now reads Locked, 2\.8 dB, at about 15\.0 Mbit\/s, with the interference still on your carrier\./);
