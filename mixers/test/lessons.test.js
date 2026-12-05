@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as lessons from '../src/lessons.js';
 import { amplifierBackoff, filterSettings, fixProduct, loForProduct, noiseFloorDbm, PRODUCTS, runScene, SCENES, summarize, sweep } from '../src/model.js';
-import { fmt } from '../src/site/format.js';
+import { fmt, plus } from '../src/site/format.js';
 const { LESSONS, lessonParams } = lessons;
 import { carrierToImDb } from '../../lib/twta.js';
 import { learnerTextFaults } from '../../lib/learner-text.js';
@@ -293,8 +293,9 @@ test('one formatter rounds before choosing the sign, and shows a bad value as a 
   assert.equal('num' in lessons, false); // the page and the experiments use fmt
 });
 test('the page puts a + on a positive dBc in the Products table and in Worst unwanted', () => {
+  assert.deepEqual([0.04, 0.06, 12.3, 0, -0.06, -12.3, NaN, null].map(plus), ['', '+', '+', '', '', '', '', '']); // rounds before the sign, as fmt does
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.match(main, /const plus = \(v\) => \(Number\.isFinite\(v\) && \+v\.toFixed\(1\) > 0 \? '\+' : ''\);/);
+  assert.ok(main.includes("import { fmt, plus } from './site/format.js';"), 'the page uses the shared helper');
   assert.ok(main.includes("plus(x.dbm - ref) + fmt(x.dbm - ref)"), 'Products table'); assert.ok(main.includes('${plus(s.worstDbc)}${dbText(s.worstDbc'), 'Worst unwanted');
 });
 test('a changed LO picks the difference product that exists before the run', () => {

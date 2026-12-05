@@ -1,5 +1,5 @@
 import { LESSONS, lessonParams } from './lessons.js';
-import { fmt } from './site/format.js';
+import { fmt, plus } from './site/format.js';
 import { amplifierBackoff, filterEdges, filterLossAtDb, filterSettings, fixProduct, loForProduct, noiseFloorDbm, noiseProfile, PRODUCTS, runScene, SCENES, summarize, sweep, wantedMHz } from './model.js';
 import { drawFilter, drawPlan, drawSlope, drawSpectrum, KINDS, M } from './plots.js';
 import { mountSuite, writeLesson } from '../../lib/suite.js';
@@ -19,8 +19,6 @@ let shown = new Set(); // the rows this Learn step shows
 const hoverOn = () => tab !== 'learn' || shown.has('hover');
 const NUMBERS = ['rfMHz', 'loMHz', 'spacingMHz'], RANGES = ['rfDbm', 'loDbm', 'imageDbm'], CHECKS = ['twoTone', 'unevenTones', 'imageOn', 'filtersOn', 'holdOutput'];
 const dbText = (v, unit = 'dB') => (v === null || v === undefined || !Number.isFinite(v) ? '–' : `${fmt(v)} ${unit}`);
-// A product above the carrier is the unusual case, so a dBc that reads above 0.0 carries its +, as the experiment texts write it.
-const plus = (v) => (Number.isFinite(v) && +v.toFixed(1) > 0 ? '+' : '');
 
 function syncControls() {
   const scene = SCENES[S.sceneId], p = S.params;

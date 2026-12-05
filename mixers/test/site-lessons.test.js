@@ -158,10 +158,12 @@ test('step 3: the 4000 to 4200 MHz filter is in, the LNA drive drops, and Tsys r
   assert.equal(CONCEPTS.tsys.def, TERMS.Tsys);
   assert.equal(fmt(clean.runs.clear.tsysK, 0), '80');
   assert.equal(fmt(r.runs.clear.tsysK, 0), '120');
-  // The 1.7 dB is c2's C/(N+I) drop between the two readouts the Carriers table shows, 11.8 and 10.1 dB: the Tsys rise plus the filter's loss taken off C.
+  // The 1.7 dB is c2's C/(N+I) drop between the two readouts the Carriers table shows, 11.8 and 10.1 dB. That drop is the Tsys rise, which already holds the filter's loss.
   assert.deepEqual([fmt(row(clean, 'c2').esN0Db), fmt(row(r, 'c2').esN0Db)], ['11.8', '10.1']); assert.equal(fmt(s.preFilterEdit.band40.lossDb), '0.5');
   assert.ok(Math.abs(row(clean, 'c2').marginDb - row(r, 'c2').marginDb - (row(clean, 'c2').esN0Db - row(r, 'c2').esN0Db)) < 1e-9, 'the margin falls by the C/(N+I) drop');
-  assert.ok(p.after.includes('The Feed box’s Tsys rises from 80 K to 120 K. With the filter’s 0.5 dB loss also taken off C, c2’s C/(N+I) falls 1.7 dB, and c2’s margin falls from 5.21 dB to 3.46 dB.'), p.after);
+  assert.ok(Math.abs(10 * Math.log10(r.runs.clear.tsysK / clean.runs.clear.tsysK) - (row(clean, 'c2').esN0Db - row(r, 'c2').esN0Db)) < 0.05, 'the C/(N+I) drop is the Tsys rise');
+  assert.ok(p.after.includes('The Feed box’s Tsys rises from 80 K to 120 K, a rise that already includes the filter’s 0.5 dB loss, so c2’s C/(N+I) falls 1.7 dB and c2’s margin falls from 5.21 dB to 3.46 dB.'), p.after);
+  assert.doesNotMatch(p.after, /also taken off/);
   assert.doesNotMatch(p.after, /noise floor rises/);
   assert.equal(TERMS.Tsys, 'The system noise temperature: the whole chain’s noise stated in kelvin, another way to give a noise figure. A higher Tsys means a higher noise floor.');
   assert.ok(SITE_LESSONS[2].show.includes('siteChainBox'));
@@ -317,6 +319,11 @@ test('step 7: an ASR-11 at 700 m and 15 m, the main beam leaves c3 Locked, and t
   assert.deepEqual([fmt(main.stages[0].inDbm), fmt(row(r, 'c3').cDbm), fmt(c3.cDbm), fmt(main.tsysK, 0), fmt(c3.marginDb, 2)], ['−24.4', '−32.1', '−56.0', '83', '3.90']);
   assert.ok(p.after.startsWith('In the main beam the LNA input reaches −24.4 dBm, past P1dB, and c3’s C falls from −32.1 to −56.0 dBm. But the Feed box’s Tsys rises only to 83 K, so noise from later stages adds little and c3 stays Locked with 3.90 dB of margin. '), p.after);
   assert.doesNotMatch(p.after, /because the ASR-11 is weaker/);
+  // A c3 that loses lock in the main beam gets the plain sentence, never "adds little … stays".
+  const weak = lessonSite(6); weak.carriers[2].eirpDbw -= 5;
+  const w = stepText(6, weak).after;
+  assert.ok(w.includes('The Feed box’s Tsys rises to 83 K, and c3 is Demod locked, FEC failing with −1.10 dB of margin.'), w);
+  assert.doesNotMatch(w, /adds little|c3 stays/);
 });
 
 test('clarity site 3: margins read to two decimals on the page, and the state phrase puts the radar name last', () => {

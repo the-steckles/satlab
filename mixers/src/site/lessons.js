@@ -131,9 +131,8 @@ export const SITE_LESSONS = [
       return `At the LNA output the 5G block now sits ${side(now)}. In step 2 the 5G block stood ${side(was)}. `
         + `The filter is not free. The filter’s ${fmt(site.preFilterEdit.band40.lossDb)} dB insertion loss sits in front of the LNA, where every tenth of a dB adds noise. `
         + `Tsys is ${TERMS.Tsys[0].toLowerCase()}${TERMS.Tsys.slice(1)} `
-        + `The Feed box’s Tsys rises from ${fmt(clean.runs.clear.tsysK, 0)} K to ${fmt(results.runs.clear.tsysK, 0)} K. `
-        + `With the filter’s ${fmt(site.preFilterEdit.band40.lossDb)} dB loss also taken off C, c2’s C/(N+I) falls ${fmt(esN0Drop)} dB, `
-        + `and c2’s margin falls from ${mdb(row(clean, 'c2').marginDb)} dB to ${mdb(row(results, 'c2').marginDb)} dB.`;
+        + `The Feed box’s Tsys rises from ${fmt(clean.runs.clear.tsysK, 0)} K to ${fmt(results.runs.clear.tsysK, 0)} K, a rise that already includes the filter’s ${fmt(site.preFilterEdit.band40.lossDb)} dB loss, `
+        + `so c2’s C/(N+I) falls ${fmt(esN0Drop)} dB and c2’s margin falls from ${mdb(row(clean, 'c2').marginDb)} dB to ${mdb(row(results, 'c2').marginDb)} dB.`;
     },
   },
   {
@@ -250,7 +249,8 @@ export const SITE_LESSONS = [
       // The Main-beam pulse tab opens on the pulse with the lowest margin, so quote that one.
       const main = ch.map((c) => `main:${c.id}`).reduce((p, q) => (worst(results, p).marginDb <= worst(results, q).marginDb ? p : q)), c3 = row(results, 'c3', main), L = results.runs[main].stages[0];
       return `In the main beam the LNA input reaches ${fmt(L.inDbm)} dBm, ${L.pastP1dB ? 'past' : 'below'} P1dB, and c3’s C falls from ${fmt(row(results, 'c3').cDbm)} to ${fmt(c3.cDbm)} dBm. `
-        + `But the Feed box’s Tsys rises only to ${fmt(results.runs[main].tsysK, 0)} K, so noise from later stages adds little and c3 stays ${RECEIVER_NAMES[c3.state]} with ${mdb(c3.marginDb)} dB of margin. `
+        + (c3.state === 'locked' ? `But the Feed box’s Tsys rises only to ${fmt(results.runs[main].tsysK, 0)} K, so noise from later stages adds little and c3 stays Locked with ${mdb(c3.marginDb)} dB of margin. `
+          : `The Feed box’s Tsys rises to ${fmt(results.runs[main].tsysK, 0)} K, and c3 is ${RECEIVER_NAMES[c3.state]} with ${mdb(c3.marginDb)} dB of margin. `)
         + `The Side-lobe pulse tab reads ${pctText(stateShare(site, `side:${long.id}`))} for the ${long.pulseUs} µs pulse, against ${pctText(stateShare(r9site, `side:${r9site.interferers[0].id}`))} for the ASR-9. `
         + `${Object.values(results.runs).every((run) => run.carriers.every((c) => c.state === 'locked')) ? 'Every carrier stays Locked in every state, so the site passes. ' : `This ASR-11 costs a carrier the lock in some state, and the site ${results.verdict.pass ? 'passes' : 'fails'}. `}`
         + (hit.length ? hit.map((c) => `Carrier ${c.id}’s margin falls from ${mdb(row(results, c.id).marginDb)} dB to ${mdb(c.marginDb)} dB in the ${long.pulseUs} µs side-lobe pulse. `).join('')
