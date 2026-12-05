@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { mountLearn } from '../../lib/learn.js';
 import { backoffCurve, budget, DEFAULTS } from '../src/model.js';
 import { budgetRows, linkState, ROW_KEYS } from '../src/readouts.js';
 import { drawBackoff, drawLadder } from '../src/plots.js';
@@ -112,6 +113,29 @@ test('Learn hides a section with nothing shown, and the Calculator hides the Lea
   assert.match(html, /body\[data-tab=learn\] \[data-row\]:not\(\.shown\) \{ display:none !important; \}/);
   assert.match(html, /body\[data-tab=learn\] section:not\(\.shown\):not\(:has\(\.shown\)\) \{ display:none !important; \}/);
   assert.match(html, /body:not\(\[data-tab=learn\]\) #learnBox \{ display:none; \}/); assert.match(html, /<h2>Guided experiment<\/h2>/);
+});
+
+// The page's Learn path: mountLearn with main.js's hooks, and a slider that writes S.learn in place as main.js's input handler does.
+test('in the page, a fixed What happened notes a control moved before the step\'s own one', () => {
+  assert.match(main, /begin: \(l\) => \{ seen\.clear\(\); shown = shownRows\(STEPS, STEPS\.indexOf\(l\)\); learnStart = learnView\(S\.learn\); render\(\); \}/);
+  assert.match(main, /view: \(\) => learnView\(S\.learn, learnStart\)/);
+  const els = {}, $ = (id) => (els[id] ??= { textContent: '', hidden: false, disabled: false, classList: { toggle() {} }, replaceChildren() {}, append() {}, addEventListener() {} });
+  const S = { learn: null };
+  let learnStart = null;
+  const render = () => { lesson.render(); lesson.check(new Set()); };
+  const lesson = mountLearn({
+    steps: STEPS, text: (el, s) => { el.textContent = s; }, $, write: () => {}, active: () => true,
+    apply: (setup) => { S.learn = fullSetup(setup); }, snapshot: () => structuredClone(S.learn), restore: (snap) => { S.learn = structuredClone(snap); },
+    begin: () => { learnStart = learnView(S.learn); }, view: () => learnView(S.learn, learnStart), openTab: () => {},
+  });
+  const slide = (id, value) => { S.learn[id] = value; render(); };
+  lesson.open(STEPS.findIndex((s) => s.id === 'esn0'));
+  slide('txPowerW', 400); slide('rxDishM', 2.4);
+  assert.equal(lesson.done, true);
+  assert.match(els.lAfter.textContent, /These are the readings from the step’s setup\. Restart step to see them\.$/);
+  assert.doesNotMatch(els.lAfter.textContent, /Largest noise source/); // the panel reads Nonlinear distortion here
+  lesson.restart(); slide('rxDishM', 2.4);
+  assert.doesNotMatch(els.lAfter.textContent, /Restart step/); assert.match(els.lAfter.textContent, /as Largest noise source in the Result panel says/);
 });
 
 // A canvas whose context logs every fillText with the alignment in force.

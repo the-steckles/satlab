@@ -29,8 +29,9 @@ export const NEVER_IN_LEARN = ['reset', 'lessonBox', 'txPointDeg', 'upRainDb', '
 export const VIRTUAL = /^(stage|ladder):/;
 
 // What a step's texts and done() see. The slower readouts are computed only when a text reads them.
-export function learnView(p, start = null) {
-  const b = budget(p);
+export function learnView(params, start = null) {
+  // A copy: the page's sliders write S.learn in place, and a start view must keep the step's start.
+  const p = { ...params }, b = budget(p);
   return {
     p, b, state: linkState(b), start,
     get best() { return bestModcod(p); },
