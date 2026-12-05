@@ -2,7 +2,7 @@ import { drawConstellation } from '../../lib/constellation.js';
 import { mountLearn } from '../../lib/learn.js';
 import { startFromSearch, TABS } from './address.js';
 import { lessonParams, LESSONS } from './lessons.js';
-import { ANSWERS, BEACON_MHZ, CASES, DEFAULTS, EVIDENCE, evaluate, iqSamples, lockShare, MODCODS, spectrum, ticketSet, usableShare, VIEWS } from './model.js';
+import { ANSWERS, BEACON_MHZ, CASES, DEFAULTS, EVIDENCE, evaluate, iqSamples, liveState, lockShare, MODCODS, spectrum, ticketSet, usableShare, VIEWS } from './model.js';
 import { num, sandboxText, sign, siteCell, SITE_ROWS } from './readouts.js';
 import { throughputMbps } from '../../lib/modcods.js';
 import { createWaterfall, drawTrace } from './plots.js';
@@ -124,8 +124,10 @@ function renderIq(r) {
   const at = iqSite(), iq = iqSamples(r, at);
   drawConstellation($('iq'), { samples: iq.samples, ideal: iq.ideal, label: r.params.modcod });
   const site = r.sites[at];
+  // Learn's Receiver row reads Reacquiring after a swept hit, so Learn's note does too. The other tabs keep the note as it was.
+  const state = S.tab === 'learn' ? liveState(r.params, at, st().t) : site.state;
   const readsHigh = iq.merDb > site.esn0 + 1 ? ' MER reads high on a poor signal, because each symbol is scored against its nearest point.' : '';
-  $('iqNote').textContent = S.tab === 'diagnose' && !S.answered ? `Site ${at}: ${site.state}. White crosses are the ideal symbol positions.` : `Site ${at}: MER ${num(iq.merDb)}, Es/N0 ${num(site.esn0)}, ${site.state}. White crosses are the ideal symbol positions.${readsHigh}`;
+  $('iqNote').textContent = S.tab === 'diagnose' && !S.answered ? `Site ${at}: ${state}. White crosses are the ideal symbol positions.` : `Site ${at}: MER ${num(iq.merDb)}, Es/N0 ${num(site.esn0)}, ${state}. White crosses are the ideal symbol positions.${readsHigh}`;
 }
 
 function renderLesson(r) {

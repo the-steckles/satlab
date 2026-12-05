@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { drawConstellation } from '../../lib/constellation.js';
 import { CHOICES, KIND_NAMES, SLIDERS } from '../src/controls.js';
-import { CASES, evaluate } from '../src/model.js';
+import { CASES, evaluate, liveState } from '../src/model.js';
 import { drawTrace } from '../src/plots.js';
 import { marginText, num, sandboxText, sign, siteCell, SITE_ROWS } from '../src/readouts.js';
 import { TABS } from '../src/address.js';
@@ -326,6 +326,14 @@ test('render marks rows before drawing and checks last, and the setup hook never
 test('while Learn shows a swept interferer, each frame renders the step and checks the step', () => {
   const body = main.match(/\nfunction loop\(now\) \{([\s\S]*?)\n\}/)[1], swept = body.match(/if \([^)]*kind === 'swept'\) \{([\s\S]*?)\n {4}\}/)[1];
   assert.match(swept, /if \(S\.tab === 'learn'\) \{ lesson\.render\(\); lesson\.check\(seen\); \}/);
+});
+test('in Learn the note under the IQ plot reads the Receiver row\'s live state, and the other tabs keep the note as it was', () => {
+  const body = main.match(/\nfunction renderIq\(r\) \{([\s\S]*?)\n\}/)[1];
+  assert.match(body, /const state = S\.tab === 'learn' \? liveState\(r\.params, at, st\(\)\.t\) : site\.state;/);
+  assert.equal((body.match(/\$\{state\}/g) ?? []).length, 2); assert.doesNotMatch(body, /\$\{site\.state\}/);
+  // Step 9 paused at 1.5 s: the Receiver row reads Reacquiring while the evaluated state reads Locked, so the two used to disagree.
+  const p = fullSetup(STEPS.find((s) => s.id === 'swept').setup).p;
+  assert.deepEqual([liveState(p, 'A', 1.5), evaluate(p, 1.5).sites.A.state], ['Reacquiring', 'Locked']);
 });
 test('each experiment opens the IQ plot on Site A, while Diagnose and Sandbox keep the learner\'s Site', () => {
   const body = (name) => main.match(new RegExp(`\\n(?:function ${name}\\(|const ${name} = )[\\s\\S]*?\\n\\}`))[0];
