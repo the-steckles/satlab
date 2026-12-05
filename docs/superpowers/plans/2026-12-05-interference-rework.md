@@ -27,7 +27,7 @@
 - No code assigns `className` to an element that carries `data-row` (Learn's `shown` class lives there). Toggle classes instead.
 - Inbound links: `/interference/` opens Learn step 1, `?lesson=N` or `?lesson=<id>` opens Learn step N, `?tab=experiments&lesson=N` opens experiment N. `src/lessons.js` keeps its name, its `LESSONS` export, `'/linkbudget/'` and `/mixers/?scene=satTx&lesson=3`. Learn steps carry no `see` links.
 - Files have CRLF line endings in the working copy (`core.autocrlf=true`). Keep each file's endings, and write new files with CRLF.
-- `npm test` is the whole suite: 806 tests pass before this plan, in about 2 minutes. Give it a 6-minute timeout.
+- `npm test` is the whole suite: 806 tests pass before this plan, in 2 min 20 s (stand-in, measured 2026-12-05). Give it a 6-minute timeout. Budget (stand-in, plan review): the full `npm test` stays under 4 minutes, and `node --test interference/test/sweep.test.js` alone under 60 s. Every task's "Run `npm test`" step reports both times in its commit message. Over budget, cut the sweep's random-state counts first, never a `NAMED` value or the pairs grid. (For scale: one `evaluate` takes about 0.004 ms, one `spectrum` 0.09 ms, `lockShare` plus `usableShare` 1.7 ms.)
 - Commit messages end with these two lines:
   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`
   `Claude-Session: https://claude.ai/code/session_01WSfxwHokgJsYvHMGSZ6C6M`
@@ -372,7 +372,10 @@ test('step 9 passes only on a pause while Site A is not Locked, and asks again a
 test('the step after step 9 opens unpaused and does not pass', () => {
   const next = STEPS[STEPS.indexOf(by('swept')) + 1]; assert.equal(fullSetup(next.setup).paused, false); assert.equal(fullSetup(next.setup).t, 0);
 });
-test('steps 2 to 9 show the rows and carry the tags from the plan table', ...);
+test('steps 2 to 9 show the rows and carry the tags from the plan table', () => {
+  // TABLE: [id, show, introduces, uses] copied from the table above, one entry per step.
+  for (const [id, show, introduces, uses] of TABLE) assert.deepEqual([by(id).show, by(id).introduces, by(id).uses], [show, introduces, uses], id);
+});
 ```
 `page.test.js` gains: the Pause handler body matches `/st\(\)\.paused = !st\(\)\.paused;[\s\S]*render\(\)/`, and the loop body contains `lesson.check(seen)` inside a branch on the swept Type.
 
@@ -464,7 +467,10 @@ test('there are 19 steps in the spec order, and the last opens Diagnose', () => 
   assert.match(part(by('report').after, moved(by('report'), PASS.report)), /illegal/);
 });
 test('ALC at the end of the range reads true', () => assert.equal(evaluate({ alc: true, ...I({ kind: 'cw', icDb: 20, offsetMHz: 0 }) }).tp.alcDb.toFixed(1), '-15.0'));
-test('steps 10 to 19 show the rows and carry the tags from the plan table', ...);
+test('steps 10 to 19 show the rows and carry the tags from the plan table', () => {
+  // TABLE grows with steps 10 to 19 (hide lists included as a fifth field), copied from the table above.
+  for (const [id, show, introduces, uses, hide = undefined] of TABLE) assert.deepEqual([by(id).show, by(id).introduces, by(id).uses, by(id).hide], [show, introduces, uses, hide], id);
+});
 ```
 
 In `address.test.js` add `['?lesson=11', 'learn', 10]`, `['?lesson=report', 'learn', 18]`, `['?lesson=19', 'learn', 18]` and `['?tab=learn&lesson=19', 'learn', 18]`.
@@ -475,7 +481,7 @@ Extend `SETUPS`, `PINNED` and `PASS`.
 - [ ] **Step 3: Add steps 10 to 19.**
 - [ ] **Step 4: Run** `npm test`. Expected: PASS.
 - [ ] **Step 5: Commit** as "feat(interference): Learn steps 10 to 19".
-- [ ] **Step 6 (controller): Browser walk and measure** of steps 10 to 19 at 1280×800, as in Task 3. For each of steps 14 to 17, with the step's longest rendered text and What happened shown, measure the bottom of every Site comparison row and `tpNote` the step's text names, and the power bar at step 14.
+- [ ] **Step 6 (controller): Browser walk and measure** of steps 10 to 19 at 1280×800, as in Task 3. For each of steps 14 to 17, with the step's longest rendered text and What happened shown, measure (the longest text: have the Learn sweep record the longest rendered part per step and the state that gave it, and set that state with the step's shown controls), the bottom of every Site comparison row and `tpNote` the step's text names, and the power bar at step 14.
   - If a named row falls below 800 px, add a step-level `hide` of site rows the text does not name, taken in this order until the rows fit: `site:opp`, `site:beacon`, `site:inCarrier`, `site:cnDown`, `site:cnUp`, `site:floor`, `site:ci`, `site:es` (never a row the step names). If they still do not fit, cut the step's text. The right column and the page never scroll to reach a named row.
   - If the power box falls below the fold at step 14, give `body[data-tab=learn] #waterfall` a smaller height before anything else moves.
   - Record each hide list and the waterfall height in the commit message and in the step 18 test's neighbour, `test('steps 14 to 17 hide only rows their texts do not name', …)`, which asserts each hide list and that no hidden `site:` row's name appears in that step's rendered text.
@@ -549,12 +555,25 @@ test('the experiment count, order and links stay', () => {
   assert.equal(LESSONS[10].see.href, '/mixers/?scene=satTx&lesson=3'); assert.equal(LESSONS[13].see.href, '/peaker/'); assert.equal(LESSONS[17].see.href, '/troubleshoot/');
   assert.match(rendered(17), /illegal/); assert.match(rendered(12), /experiment 12/); assert.doesNotMatch(rendered(1), /combines with the noise/);
 });
-test('every number an experiment states is pinned to the model', ...); // PINS[k](r) => strings, from the table's "Text states" column
+test('every number an experiment states is pinned to the model', () => {
+  // PINS[k]: the "Text states" strings of the table, each built from the model with t1 as in steps.test.js.
+  LESSONS.forEach((l, k) => {
+    let t = rendered(k);
+    for (const s of [...PINS[k]].sort((a, b) => b.length - a.length)) { assert.ok(t.includes(s), `experiment ${k + 1}: ${s}`); t = t.replaceAll(s, ''); }
+    // strip(t): the steps numbers test's removal list, copied into this file, plus "Learn step N", "experiment N" and the `see` link text.
+    assert.doesNotMatch(strip(t), /\d/, `experiment ${k + 1} states an unpinned number`);
+  });
+});
 test('every Try answer holds in the model', () => {
   const m = (k, change) => evaluate(mergeState({ p: setOf(k) }, { p: change }).p).sites.A;
   assert.equal(m(1, I({ icDb: -13 })).state, 'Locked'); assert.equal(m(1, I({ icDb: -12.5 })).state, 'Marginal');
   assert.equal(m(2, I({ icDb: -13 })).state, 'Locked'); assert.ok(m(2, I({ icDb: -11 })).margin < 0);
-  assert.equal(m(3, { neighborModcod: 'QPSK 3/4' }).neighborState, 'Locked'); assert.ok(m(3, { neighborModcod: '8PSK 2/3' }).neighborMargin < 0);
+  assert.equal(m(3, { neighborModcod: 'QPSK 3/4' }).neighborState, 'Locked'); assert.equal(m(3, { neighborModcod: 'QPSK 3/4' }).neighborMargin.toFixed(1), '2.4');
+  for (const mc of ['8PSK 2/3', '8PSK 3/4', '16APSK 3/4', '32APSK 3/4']) assert.ok(m(3, { neighborModcod: mc }).neighborMargin < 0, mc); // QPSK 3/4 is the fastest that locks
+  assert.equal(evaluate(setOf(6)).sites.B.esn0.toFixed(1), '10.7'); // experiment 7: the rings are at Site B too
+  assert.equal(m(7, I({ narrowMHz: 0.1 })).esn0.toFixed(1), '10.7'); // experiment 8: still a cloud, same Es/N0
+  const tone = (v) => spectrum(setOf(8), v, 0).db[Math.round((-8 + 26) / (52 / 511))]; // experiment 9: 10.3 at Site A, about 0 elsewhere
+  assert.ok(tone('A') > 5); for (const v of ['input', 'output', 'B']) assert.ok(tone(v) < 1, v);
   assert.equal(m(4, I({ wideMHz: 60 })).iDb.toFixed(1), '17.7');
   assert.equal(Math.round(usableShare(mergeState({ p: setOf(5) }, { p: I({ sweepS: 16 }) }).p) * 100), 77);
   assert.equal(m(9, { neighborTrimDb: 3 }).margin.toFixed(1), '5.0');
@@ -564,6 +583,7 @@ test('every Try answer holds in the model', () => {
   assert.equal(evaluate(mergeState({ p: setOf(14) }, { p: I({ path: 'downlink' }) }).p).sites.B.oppositePolDb, null);
   assert.equal(m(15, { rainDb: 6 }).iDb.toFixed(1), '9.0');
   for (let t = -10; t <= 10; t += 0.5) assert.notEqual(m(16, { trimDb: t }).state, 'Locked', t); // ALC off: power alone never locks
+  assert.equal(m(16, { trimDb: 6 }).state, 'Marginal'); assert.equal(m(16, { trimDb: 6 }).margin.toFixed(1), '0.1'); assert.equal(m(16, { trimDb: 8 }).neighborMargin.toFixed(1), '-0.3');
 });
 test('every ticket is tagged and keeps the text', () => {
   for (const c of CASES) { assert.deepEqual(c.introduces, []); assert.ok(c.uses.length > 0, c.id); }
@@ -665,5 +685,7 @@ test('the Interference Lab introduces IQ, Constellation and polarization, and ev
 **Spec coverage.** Tabs and addresses: Task 2. Old links table: Task 2 (three in-repo links, Mixer test), Task 4 (`?lesson=N` past step 1). Files split (`steps.js`, `LESSONS` kept): Task 2. State (`S.learn`, nothing crosses, Restart, base, setup sets view, pol, pause): Task 2, with Task 3's pause tests. Scenario table and corrections 1 to 13: pinned in Tasks 2 to 5. Answers 1 (steps 10, 11): Task 4. Answer 2 (step 9 and retry line): Task 3. Answer 3 (fit, hide lists): Task 4, Steps 6 and 7. Answer 4 (nominal): Task 3's step 2 text. Answer 5 (Type guard): Task 2's `fixed` guard, Task 3's step 7 test, later steps in Tasks 3 and 4. Answer 6 (signed margin): Task 1. Answer 7 (experiment and ticket numbers and lists): Task 5's tables. Learn steps 1 to 19: Tasks 2 to 4. Show rules, hidden-for-Learn list, `data-row` names, `ALWAYS`, timing of `tpNote`: Tasks 1, 2 and 4. Learn panel and layout, phone order, jump list: Task 2, measured in Tasks 2 to 4, phone in Task 7. Experiments: Task 5. Tickets walked: Tasks 5 and 6. Concepts and glossary: Task 6. Text rules and the length sweep: Task 2's harness, extended in Tasks 3 to 5. Safety in Learn: Global Constraints, step 19's `illegal` test in Task 4. Open roadmap items: Reacquiring row in Task 1, the rest in Task 7. Risks 1 to 16: 1 and 3 in Task 2, 2 in Task 2's `txBox` rule, 4 in Task 1, 5 in Tasks 1 and 5, 6 by `tpNote` showing at step 14, 7 in `clean()`, 8 in Global Constraints, 9 in Task 3, 10 in Task 4's step 13 pins, 11 in Tasks 2 and 5, 12 in Task 2, 13 in Task 4, 14 in Task 2's `ALWAYS`, 15 in the sweep's smaller swept samples, 16 in Task 4's step 18 test. Header subtitle and docs: Task 7.
 
 **Plan calls the spec leaves open, listed for the stand-in:** the margin shown beside the Other carrier state (answer 6 and step 5's −3.8 need it on screen, and Diagnose hides it until answered), step 18's hide list naming the three emptied sections and the three rows left inside them, the `interference` definition reworded because the spec's version fails `learnerTextFaults`, step 5's check keeping the tone within 2.5 MHz of the other carrier so power robbing alone does not pass, the trace-height rounding rule (`Math.round(+x.toFixed(1))`, so 9.48 is "about 10"), and every experiment's numbers and Try in Task 5.
+
+**Stand-in rulings (plan review, 2026-12-05):** all five calls approved as written: the margin beside the Other carrier state, masked in Diagnose until answered; step 18's hide list with the three emptied sections and `cwNote`, `narrowMHz`, `wideMHz`; step 5's 2.5 MHz window; trace heights as `Math.round(+x.toFixed(1))`; and the `interference` text "…together with the receiver’s noise." Every experiment and step number in Tasks 3 to 5 was re-run against `model.js`. Added: the test-time budget in Global Constraints, the concrete show-and-tag tests, the experiments' no-unpinned-number test, and Try pins for experiments 4, 7, 8, 9 and 17.
 
 **Type consistency.** `fullSetup`, `mergeState`, `learnView(L, start, seen)`, `near(a, b)`, `I(x)`, `fixed(own, text, done, guard)`, `shownRows`, `ALWAYS`, `NEVER_IN_LEARN`, `SLIDERS`, `CHOICES`, `val`, `withVal`, `KIND_NAMES`, `marginText`, `siteCell`, `SITE_ROWS`, `liveState(…, which)`, `startFromSearch`, `TABS` and `st()` are named the same in every task that uses them.
