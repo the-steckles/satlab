@@ -16,7 +16,7 @@ export const SITE_ROWS = [
   { key: 'es', name: 'Es/N0', value: (s) => num(s.esn0), secret: true },
   { key: 'margin', name: 'Margin', value: (s) => marginText(s.margin), secret: true },
   { key: 'beacon', name: 'Beacon level', value: (s) => sign(s.beaconDeltaDb, 'dB') },
-  { key: 'opp', name: 'On opposite pol', value: (s) => (s.oppositePolDb === null ? 'not seen' : sign(s.oppositePolDb, 'dB')) },
+  { key: 'opp', name: 'On opposite pol', value: (s) => (s.oppositePolDb === null ? 'no leak' : sign(s.oppositePolDb, 'dB')) },
   { key: 'carrier', name: 'Carrier change', value: (s) => sign(s.carrierDeltaDb, 'dB'), secret: true },
   { key: 'floor', name: 'Noise floor beside carrier', value: (s) => sign(s.floorDeltaDb, 'dB'), secret: true },
   { key: 'inCarrier', name: 'In-carrier N+I', value: (s) => sign(s.inCarrierDeltaDb, 'dB'), secret: true },

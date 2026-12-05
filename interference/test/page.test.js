@@ -37,7 +37,7 @@ const GOLDEN = [
     ['Es/N0', '16.7 dB', '16.7 dB'],
     ['Margin', '6.5 dB', '6.5 dB'],
     ['Beacon level', '0.0 dB', '0.0 dB'],
-    ['On opposite pol', 'not seen', 'not seen'],
+    ['On opposite pol', 'no leak', 'no leak'],
     ['Carrier change', '0.0 dB', '0.0 dB'],
     ['Noise floor beside carrier', '0.0 dB', '0.0 dB'],
     ['In-carrier N+I', '0.0 dB', '0.0 dB'],
@@ -52,7 +52,7 @@ const GOLDEN = [
     ['Es/N0', '4.6 dB', '16.7 dB'],
     ['Margin', '−5.6 dB', '6.5 dB'],
     ['Beacon level', '−11.0 dB', '0.0 dB'],
-    ['On opposite pol', 'not seen', 'not seen'],
+    ['On opposite pol', 'no leak', 'no leak'],
     ['Carrier change', '−11.0 dB', '0.0 dB'],
     ['Noise floor beside carrier', '+1.5 dB', '0.0 dB'],
     ['In-carrier N+I', '+2.2 dB', '0.0 dB'],
@@ -67,7 +67,7 @@ const GOLDEN = [
     ['Es/N0', '8.6 dB', '16.7 dB'],
     ['Margin', '−1.6 dB', '6.5 dB'],
     ['Beacon level', '−11.0 dB', '0.0 dB'],
-    ['On opposite pol', 'not seen', 'not seen'],
+    ['On opposite pol', 'no leak', 'no leak'],
     ['Carrier change', '−11.0 dB', '0.0 dB'],
     ['Noise floor beside carrier', '−2.6 dB', '0.0 dB'],
     ['In-carrier N+I', '−1.9 dB', '0.0 dB'],
@@ -82,7 +82,7 @@ const GOLDEN = [
     ['Es/N0', '−3.6 dB', '−3.6 dB'],
     ['Margin', '−13.8 dB', '−13.8 dB'],
     ['Beacon level', '0.0 dB', '0.0 dB'],
-    ['On opposite pol', 'not seen', 'not seen'],
+    ['On opposite pol', 'no leak', 'no leak'],
     ['Carrier change', '−2.3 dB', '−2.3 dB'],
     ['Noise floor beside carrier', '+0.8 dB', '+0.8 dB'],
     ['In-carrier N+I', '+19.2 dB', '+19.2 dB'],
@@ -97,7 +97,7 @@ const GOLDEN = [
     ['Es/N0', '5.4 dB', '5.4 dB'],
     ['Margin', '−4.8 dB', '−4.8 dB'],
     ['Beacon level', '0.0 dB', '0.0 dB'],
-    ['On opposite pol', 'not seen', 'not seen'],
+    ['On opposite pol', 'no leak', 'no leak'],
     ['Carrier change', '−0.4 dB', '−0.4 dB'],
     ['Noise floor beside carrier', '0.0 dB', '0.0 dB'],
     ['In-carrier N+I', '+12.0 dB', '+12.0 dB'],
@@ -112,7 +112,7 @@ const GOLDEN = [
     ['Es/N0', '13.9 dB', '13.9 dB'],
     ['Margin', '3.7 dB', '3.7 dB'],
     ['Beacon level', '0.0 dB', '0.0 dB'],
-    ['On opposite pol', 'not seen', 'not seen'],
+    ['On opposite pol', 'no leak', 'no leak'],
     ['Carrier change', '−2.5 dB', '−2.5 dB'],
     ['Noise floor beside carrier', '0.0 dB', '0.0 dB'],
     ['In-carrier N+I', '−0.8 dB', '−0.8 dB'],
@@ -142,7 +142,7 @@ const GOLDEN = [
     ['Es/N0', '8.2 dB', '16.7 dB'],
     ['Margin', '−2.1 dB', '6.5 dB'],
     ['Beacon level', '−2.0 dB', '0.0 dB'],
-    ['On opposite pol', 'not seen', 'not seen'],
+    ['On opposite pol', 'no leak', 'no leak'],
     ['Carrier change', '−2.0 dB', '0.0 dB'],
     ['Noise floor beside carrier', '+6.9 dB', '0.0 dB'],
     ['In-carrier N+I', '+7.6 dB', '0.0 dB'],
@@ -157,7 +157,7 @@ const GOLDEN = [
     ['Es/N0', '16.7 dB', '16.7 dB'],
     ['Margin', '6.5 dB', '6.5 dB'],
     ['Beacon level', '0.0 dB', '0.0 dB'],
-    ['On opposite pol', 'not seen', 'not seen'],
+    ['On opposite pol', 'no leak', 'no leak'],
     ['Carrier change', '0.0 dB', '0.0 dB'],
     ['Noise floor beside carrier', '0.0 dB', '0.0 dB'],
     ['In-carrier N+I', '0.0 dB', '0.0 dB'],
@@ -172,7 +172,7 @@ const GOLDEN = [
     ['Es/N0', '5.6 dB', '16.7 dB'],
     ['Margin', '−4.6 dB', '6.5 dB'],
     ['Beacon level', '0.0 dB', '0.0 dB'],
-    ['On opposite pol', 'not seen', 'not seen'],
+    ['On opposite pol', 'no leak', 'no leak'],
     ['Carrier change', '0.0 dB', '0.0 dB'],
     ['Noise floor beside carrier', '0.0 dB', '0.0 dB'],
     ['In-carrier N+I', '+12.2 dB', '0.0 dB'],
@@ -187,7 +187,7 @@ const GOLDEN = [
     ['Es/N0', '8.6 dB', '8.6 dB'],
     ['Margin', '−1.6 dB', '−1.6 dB'],
     ['Beacon level', '0.0 dB', '0.0 dB'],
-    ['On opposite pol', 'not seen', 'not seen'],
+    ['On opposite pol', 'no leak', 'no leak'],
     ['Carrier change', '+1.9 dB', '+1.9 dB'],
     ['Noise floor beside carrier', '+8.6 dB', '+8.6 dB'],
     ['In-carrier N+I', '+0.8 dB', '+0.8 dB'],
@@ -202,7 +202,7 @@ const GOLDEN = [
     ['Es/N0', '6.0 dB', '6.0 dB'],
     ['Margin', '−4.2 dB', '−4.2 dB'],
     ['Beacon level', '0.0 dB', '0.0 dB'],
-    ['On opposite pol', 'not seen', 'not seen'],
+    ['On opposite pol', 'no leak', 'no leak'],
     ['Carrier change', '−10.8 dB', '−10.8 dB'],
     ['Noise floor beside carrier', '−0.6 dB', '−0.6 dB'],
     ['In-carrier N+I', '−1.9 dB', '−1.9 dB'],
@@ -242,6 +242,24 @@ test('a margin keeps the sign of the margin, and every other row keeps the zero 
   assert.equal(siteCell(SITE_ROWS.find((x) => x.key === 'margin'), r, 'A', 0, false), '−0.0 dB');
   assert.match(siteCell(SITE_ROWS.find((x) => x.key === 'other'), r, 'A', 0, false), /, −0\.0 dB$/); assert.match(sandboxText(r), /−0\.0 dB/);
   assert.equal(siteCell(SITE_ROWS.find((x) => x.key === 'other'), evaluate({ neighborOn: false }), 'A', 0, false), 'Off');
+});
+// Experiment 15's answer: with Enters on at Downlink, the leak is at Site A's receive feed only.
+test('the On opposite pol row reads no leak at Site B in experiment 15 with Downlink set', () => {
+  const p = lessonParams(14), r = evaluate({ ...p, interferer: { ...p.interferer, path: 'downlink' } }), opp = SITE_ROWS.find((x) => x.key === 'opp');
+  assert.deepEqual(['A', 'B'].map((s) => siteCell(opp, r, s, 0, false)), ['+15.0 dB', 'no leak']);
+});
+// At 1280×900 the right column is 370 px wide, leaving 348 px inside the Site comparison box. A 12 px monospace glyph is at most 7.2 px wide, and each cell pads 8 px.
+// Cells that cannot wrap held the table at about 413 px, so the page scrolled sideways and clipped Site B ("Locke").
+test('at 1280×900 the Site comparison table fits the right column in every experiment and ticket', () => {
+  const desktop = html.slice(0, html.indexOf('@media (max-width')), wraps = /#siteBox th, #siteBox td \{ white-space:normal; \}/.test(desktop);
+  const inside = +html.match(/grid-template-columns:280px minmax\(0,1fr\) (\d+)px/)[1] - 22;
+  const width = (text) => Math.max(...(wraps ? text.split(' ') : [text]).map((w) => w.length)) * 7.2 + 8;
+  const states = [...Array(18).keys()].map((k) => lessonParams(k)).concat(CASES.map((c) => c.set));
+  for (const p of states) for (const t of [0, 1, 2, 3, 4, 5, 6, 7]) for (const masked of [false, true]) {
+    const r = evaluate(p, t), rows = SITE_ROWS.map((row) => [row.name, siteCell(row, r, 'A', t, masked), siteCell(row, r, 'B', t, masked)]);
+    const scroll = [0, 1, 2].reduce((sum, c) => sum + Math.max(...rows.map((row) => width(row[c]))), 0);
+    assert.ok(scroll <= inside, `${JSON.stringify(p)} at ${t} s: ${scroll} px > ${inside} px`);
+  }
 });
 test('Diagnose keeps the other carrier\'s margin hidden until answered', () => {
   assert.equal(siteCell(SITE_ROWS.find((x) => x.key === 'other'), evaluate(CASES[0].set), 'A', 0, true), 'Demod locked, FEC failing');

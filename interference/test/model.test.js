@@ -274,6 +274,8 @@ test('only a receive-feed leak at Site A brings your own carriers across at 15 d
   near(at('uplink', 'A', 8), at('uplink', 'A', 14), 1);
   assert.ok(at('downlink', 'A', 8) > -15, `downlink ${at('downlink', 'A', 8)}`); // a bad receive feed at Site A leaks everything Site A receives
   assert.ok(at('downlink', 'B', 8) < -17, 'Site B keeps good feeds');
+  // The receive-feed leak enters at Site A, so on Opposite the block shows at Site A only, not at Site B or on the satellite.
+  for (const view of ['A', 'B', 'input', 'output']) assert.equal(at('downlink', view, -3) > 0, view === 'A', `${view} ${at('downlink', view, -3)}`);
 });
 
 test('cross-pol and adjacent-satellite tickets have their own signatures', () => {
