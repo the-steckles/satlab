@@ -23,9 +23,9 @@ function respondNow(r) {
   const a = r.sites.A, on = r.params.interferer.on, hit = on && Number.isFinite(a.iDb); // an overlapping other carrier also gives a finite C/I
   if (!['Locked', 'Off'].includes(a.neighborState)) return `The Other carrier row reads ${a.neighborState}, so this change hurts another station. A fix must leave the other carrier Locked.`;
   if (a.state !== 'Locked' && !on) return `The Receiver row reads ${a.state}, with the interference off, so another change took the margin. Undo that change, or pick a more robust MODCOD.`;
-  // A sweep crosses your carrier only now and then, so read the whole sweep. A move helps only if a Position slider end, with no other carrier, holds Locked.
+  // A sweep crosses your carrier only now and then, so read the whole sweep. A move helps only if a Position slider end, with the other carrier where it is, holds Locked.
   if (on && r.params.interferer.kind === 'swept' && lockShare(r.params) < 1) {
-    const clear = SLIDERS.carrierMHz.slice(0, 2).some((x) => lockShare({ ...r.params, carrierMHz: x, neighborOn: false }) === 1);
+    const clear = SLIDERS.carrierMHz.slice(0, 2).some((x) => lockShare({ ...r.params, carrierMHz: x }) === 1);
     return `The Receiver row does not hold Locked through the sweep. ${clear ? 'Move Position in transponder, in the Your carrier box, to a slot the sweep never reaches, or pick a more robust MODCOD.' : 'No Position in transponder, in the Your carrier box, holds Locked through the sweep, so pick a more robust MODCOD.'}`;
   }
   if (a.state !== 'Locked' && !hit) return `The Receiver row reads ${a.state}, though the interference misses your carrier. Read the Margin row, then pick a more robust MODCOD.`;
@@ -140,9 +140,9 @@ export const LESSONS = [
     introduces: [], uses: ['modcod', 'throughput', 'power-robbing', 'alc', 'link-margin', 'c-i'],
   },
   {
-    title: 'Responding: report it', show: ['specBox'],
+    title: 'Responding: report it', show: ['specBox', 'siteBox'],
     see: { href: '/troubleshoot/', text: 'Build a report: Field Troubleshooter' }, set: I({ kind: 'partial', icDb: 3, offsetMHz: -8, bwMHz: 6 }), view: 'input',
-    text: () => 'Save a spectrum capture, in the Spectrum box, with the time, frequency, bandwidth and affected sites, then contact the satellite operator. Operators can compare the signal through two satellites to estimate where the signal came from, and most interference turns out to be accidental: misconfigured terminals, cross-polarization errors or faulty equipment. Intentional interference is illegal, and regulators handle the case from there.',
+    text: () => 'Note the time, the frequency and bandwidth the Spectrum box shows, and the affected sites the Site comparison box shows, then contact the satellite operator. Operators can compare the signal through two satellites to estimate where the signal came from, and most interference turns out to be accidental: misconfigured terminals, cross-polarization errors or faulty equipment. Intentional interference is illegal, and regulators handle the case from there.',
     introduces: [], uses: ['geolocation', 'interference-path', 'spectrum', 'cross-polarization'],
   },
 ];

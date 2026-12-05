@@ -18,3 +18,9 @@ test('the in-repo links open experiments, and the links out of this lab stay', (
   assert.doesNotMatch(read('mixers/src/lessons.js') + read('dvbs2/src/lessons.js'), /\/interference\/\?lesson=/);
   for (const f of ['index.html', 'lib/suite.js']) assert.match(read(f), /["']\/interference\/["']/, f);
 });
+// Each DVB-S2 link opens the experiment its link text promises.
+test('the DVB-S2 links open the experiments they name', async () => {
+  const { LESSONS: DVB } = await import('../../dvbs2/src/lessons.js'), { LESSONS } = await import('../src/lessons.js');
+  const opened = DVB.filter((l) => l.see?.href.startsWith('/interference/')).map((l) => { const at = startFromSearch(l.see.href.slice(l.see.href.indexOf('?'))); return [l.see.href, at.tab, LESSONS[at.lesson].title]; });
+  assert.deepEqual(opened, [['/interference/?tab=experiments&lesson=2', 'experiments', 'Interference adds to noise'], ['/interference/?tab=experiments&lesson=6', 'experiments', 'Swept interference']]);
+});

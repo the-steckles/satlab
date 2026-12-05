@@ -218,7 +218,7 @@ export const STEPS = [
     // The shares do not depend on the pause, so the What happened holds whenever no control has moved.
     ...fixed([], 'The link is above threshold 81% of each sweep, but the time to find the carrier again after each hit leaves the link usable only about 72% of the time. On the waterfall the sweep is a diagonal track. Errors that repeat on a fixed period are a clue that a view over time, like the waterfall, catches and a single trace can miss.',
       () => true, typeGuard(['swept'])),
-    done: (v) => v.paused && v.liveA !== 'Locked',
+    done: (v) => v.paused && v.liveA !== 'Locked' && v.p.interferer.kind === 'swept',
     setup: { p: I({ kind: 'swept', icDb: 0, offsetMHz: 0, spanMHz: 32, sweepS: 8 }) },
     show: [],
     introduces: ['swept-interference', 'reacquisition'],

@@ -201,6 +201,10 @@ test('experiment 17\'s live line offers a move off a sweep only when one gets cl
     assert.match(t, drops); assert.match(t, /No Position in transponder, in the Your carrier box, holds Locked through the sweep, so pick a more robust MODCOD\./);
     assert.doesNotMatch(t, /Move Position|now reads Locked/); assert.ok(t.length <= 600, t.length);
   }
+  // The other carrier at +15 MHz: Position at +15 MHz lands on the other carrier, and at −15 MHz meets the sweep, so no move helps.
+  const blocked = line({ neighborMHz: 15, ...I({ kind: 'swept', offsetMHz: -10, spanMHz: 6 }) }, 0);
+  assert.match(blocked, /No Position in transponder, in the Your carrier box, holds Locked through the sweep, so pick a more robust MODCOD\./);
+  assert.ok(blocked.length <= 600, blocked.length);
   // Moved clear of the sweep, the line reads Locked as before.
   assert.match(line({ carrierMHz: 13, ...I({ kind: 'swept' }) }, 2), /Your carrier now reads Locked, /);
 });
@@ -212,6 +216,11 @@ test('experiment 6 describes the swept tone at the start, and the live shares fo
     for (const s of t.split('. ').filter((x) => /as strong as your carrier|diagonal track/.test(x))) assert.match(s, /^At the start/, s);
   }
   assert.match(rendered(5, { interferer: { on: false } }), /above threshold 100% of the time[^]*usable about 100% of the time/);
+});
+// The page has no capture control, so experiment 18 sends the learner to readings the page shows.
+test('experiment 18 names only readings the page shows', () => {
+  assert.match(rendered(17), /^Note the time, the frequency and bandwidth the Spectrum box shows, and the affected sites the Site comparison box shows, then contact the satellite operator\. /);
+  assert.doesNotMatch(rendered(17), /[Ss]ave|capture/); assert.deepEqual(LESSONS[17].show, ['specBox', 'siteBox']);
 });
 test('experiments 11 to 13 frame each quoted reading as the start', () => {
   assert.match(rendered(10), /At the start the Carrier change row, in the Site comparison box, read −10\.8 dB at both sites, and the Margin row −4\.2 dB\./);

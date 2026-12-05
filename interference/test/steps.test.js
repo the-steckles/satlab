@@ -127,7 +127,7 @@ const PINNED = {
   pol: ['−6 MHz', '+8 MHz', '−5.1 dB', 'about 1', 'about 10 dB', 'about 0', 'about −14 dB', '+15.0 dB', '15 dB', '30 dB'],
   robbing: ['31%', '37%', '1%', '+10 dB', '−10.8 dB', '−4.2 dB', '83%', '94%', 'about 0 dB'],
   alc: ['−5.0 dB', '−3.7', '13.6', '4.7 dB', '−0.3', '14.5', '17.0', '±15 dB'],
-  alcrob: ['+10 dB', '−10.8 dB', '7.8 dB', '1.9 dB', '9.0 dB', '9.0 to 23.0 dB', '6.0 to 10.4 dB'],
+  alcrob: ['+10 dB', '−10.8 dB', '7.8 dB', '1.9 dB', '−9.0 dB', '9.0 dB', '9.0 to 23.0 dB', '6.0 to 10.4 dB'],
   overdrive: ['6 dB', '−3 dB', '1.9 dB', '−1.6 dB', '22.8 to 9.0 dB', '8.6 dB'],
   respond: ['−3.8 dB', '6.1 dB', '15.0 Mbit/s', '2.4 dB', '7.5 Mbit/s'],
   report: [],
@@ -233,6 +233,8 @@ test('step 9 passes only on a pause while Site A is not Locked, and asks again a
   assert.equal(s.done(at({ paused: true, t: 1.5 }), new Set()), true); // Reacquiring
   assert.equal(at({ t: 1.5 }).liveA, 'Reacquiring');
   for (const x of [{ paused: true, t: 0 }, { t: 1 }]) assert.equal(s.done(at(x), new Set()), false, JSON.stringify(x));
+  // A CW tone on your carrier also fails Site A, but the step teaches the sweep.
+  const cw = at({ p: I({ kind: 'cw', offsetMHz: -8 }), paused: true }); assert.notEqual(cw.liveA, 'Locked'); assert.equal(s.done(cw, new Set()), false);
   const retry = 'Site A read Locked at the moment you paused.';
   assert.ok(part(s.do, at({ paused: true, t: 0 })).includes(retry)); for (const x of [{}, { paused: true, t: 1 }, { t: 0 }]) assert.ok(!part(s.do, at(x)).includes(retry), JSON.stringify(x));
 });
@@ -335,7 +337,10 @@ test('there are 19 steps in the spec order, and the last opens Diagnose', () => 
   assert.equal(STEPS.at(-1).tab, 'diagnose'); assert.ok(STEPS.every((s) => !s.see));
   assert.match(part(by('report').after, moved(by('report'), PASS.report)), /illegal/);
 });
-test('ALC at the end of the range reads true', () => assert.equal(evaluate({ alc: true, ...I({ kind: 'cw', icDb: 20, offsetMHz: 0 }) }).tp.alcDb.toFixed(1), '-15.0'));
+test('ALC at both ends of the range reads true', () => {
+  assert.equal(evaluate({ alc: true, ...I({ kind: 'cw', icDb: 20, offsetMHz: 0 }) }).tp.alcDb.toFixed(1), '-15.0');
+  assert.equal(evaluate({ alc: true, trimDb: -20, neighborOn: false }).tp.alcDb.toFixed(1), '15.0'); // past the sliders, to reach the top end
+});
 test('steps 10, 12, 13, 14, 16 and 19 guard a Type the setup did not choose', () => {
   for (const [id, back] of [['path', 'cw'], ['neighbour', 'partial'], ['pol', 'partial'], ['robbing', 'cw'], ['alcrob', 'cw'], ['report', 'partial']]) {
     for (const k of Object.keys(KIND_NAMES).filter((x) => x !== back)) assert.equal(part(by(id).after, moved(by(id), { p: I({ kind: k }) })), `Type now reads ${KIND_NAMES[k]}. Set Type back to ${KIND_NAMES[back]} to see the readings this step quotes.`, `${id} ${k}`);
@@ -349,7 +354,8 @@ test('steps 10 to 19 quote the model', () => {
   assert.deepEqual([t1(point.carrierDeltaDb), t1(point.beaconDeltaDb), t1(point.floorDeltaDb), marginText(point.margin), point.state], ['−6.0', '−6.0', '−2.0', '2.7 dB', 'Locked']);
   const n2 = siteA('neighbour'), n0 = siteA('neighbour', PASS.neighbour);
   assert.deepEqual([t1(n2.iDb), marginText(n2.margin), t1(n2.beaconDeltaDb), t1(n0.iDb), marginText(n0.margin), n0.state], ['9.0', '−2.1 dB', '−2.0', '17.0', '3.6 dB', 'Locked']);
-  assert.equal((17.0 - 9.0) - 2.0, 6); assert.equal(t1(n0.carrierDeltaDb - n2.carrierDeltaDb), '2.0');
+  // The C/I rise less the carrier's 2 dB return is the 6 dB fall of the neighbouring satellite's signal.
+  assert.equal(t1(n0.carrierDeltaDb - n2.carrierDeltaDb), '2.0'); assert.equal(t1(n0.iDb - n2.iDb - (n0.carrierDeltaDb - n2.carrierDeltaDb)), '6.0');
   const x = learnView(fullSetup(by('pol').setup)), trace = (pol, mhz) => { const s = spectrum(x.p, 'A', 0, 512, 26, 0, pol); return Math.round(+s.db[Math.round(((mhz - s.lowMHz) / (s.highMHz - s.lowMHz)) * 511)].toFixed(1)) + 0; };
   assert.deepEqual([marginText(x.A.margin), marginText(x.B.margin), x.A.oppositePolDb, x.B.oppositePolDb], ['−5.1 dB', '−5.1 dB', 15, 15]);
   assert.deepEqual([trace('co', -6), trace('x', -6), trace('co', 8), trace('x', 8)], [1, 10, 0, -14]);
@@ -360,15 +366,16 @@ test('steps 10 to 19 quote the model', () => {
   const off = learnView(fullSetup(by('alc').setup)), on = learnView(mergeState(fullSetup(by('alc').setup), PASS.alc));
   assert.deepEqual([t1(off.A.carrierDeltaDb), t1(off.A.esn0), t1(off.A.cnUp), t1(on.r.tp.alcDb), t1(on.A.carrierDeltaDb), t1(on.A.esn0), t1(on.A.cnUp)], ['−3.7', '13.6', '17.0', '4.7', '−0.3', '14.5', '17.0']);
   const roff = learnView(fullSetup(by('alcrob').setup)), ron = learnView(mergeState(fullSetup(by('alcrob').setup), PASS.alcrob));
+  assert.equal(roff.A.state, 'Demod locked, FEC failing'); // "your carrier fails"
   assert.deepEqual([t1(roff.A.carrierDeltaDb), t1(roff.A.cim), t1(roff.A.esn0), t1(ron.r.tp.alcDb), t1(-ron.r.outputDb), t1(ron.A.carrierDeltaDb), t1(ron.A.cim), t1(ron.A.esn0), ron.A.state], ['−10.8', '9.0', '6.0', '−7.8', '1.9', '−9.0', '23.0', '10.4', 'Marginal']);
   const base = learnView(fullSetup()), od = learnView(mergeState(fullSetup(), PASS.overdrive));
-  assert.deepEqual([base.p.iboDb, t1(base.A.cim), t1(od.A.carrierDeltaDb), marginText(od.A.margin), marginText(od.B.margin), marginText(od.A.neighborMargin), t1(od.A.cim), t1(od.A.floorDeltaDb)], [6, '22.8', '1.9', '−1.6 dB', '−1.6 dB', '−1.6 dB', '9.0', '8.6']);
+  assert.deepEqual([base.p.iboDb, t1(base.A.cim), t1(od.A.carrierDeltaDb), marginText(od.A.margin), marginText(od.B.margin), marginText(od.A.neighborMargin), marginText(od.B.neighborMargin), t1(od.A.cim), t1(od.A.floorDeltaDb)], [6, '22.8', '1.9', '−1.6 dB', '−1.6 dB', '−1.6 dB', '−1.6 dB', '9.0', '8.6']);
   assert.equal(marginText(siteA('overdrive', { p: { iboDb: 0 } }).margin), '−0.0 dB'); // shown signed, never quoted
   assert.equal(marginText(siteA('respond').margin), '−3.8 dB');
   assert.equal(t1(siteA('report').esn0), '−2.6'); assert.equal(siteA('report').state, 'Demod locked, FEC failing');
 });
 // The 1280×800 fit (answer 3), measured in the browser with each step's longest What happened. Only step 14 needs a list: its Other carrier row ends at 743 px with site:es back.
-// Steps 15 to 17 show every row: their last named rows end by about 712 px with nothing hidden.
+// Steps 15 to 17 show every row: their last named rows end by about 775 px (step 16's tpNote) with nothing hidden.
 const HIDE_ORDER = ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:floor', 'site:ci', 'site:es'];
 const HIDE = {
   robbing: ['site:opp', 'site:beacon', 'site:inCarrier', 'site:cnDown', 'site:cnUp', 'site:floor'],
