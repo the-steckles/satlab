@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { MODCODS } from '../../lib/modcods.js';
 import { LESSONS } from '../src/lessons.js';
 import { backoffCurve, bestModcod, budget, DEFAULTS, pointingToleranceDeg, rainMarginDb } from '../src/model.js';
+import { backoffNote } from '../src/plots.js';
 import { STEPS } from '../src/steps.js';
 
 const setup = (k, change = {}) => ({ ...DEFAULTS, ...LESSONS[k].set, ...change });
@@ -44,18 +45,35 @@ test('the texts name what the plan asks them to name', () => {
 
 // Each Try ends in one question, and the question keeps the setup's numbers once the learner makes the change.
 test('each Try ends in one question that the Calculator answers, frozen at the setup', () => {
-  for (const k of [1, 2, 4]) { const t = rendered(k); assert.match(t, /Try this yourself: [^?]*\?$/, `experiment ${k + 1}`); assert.equal(t.split('?').length, 2, `experiment ${k + 1}`); }
+  for (const k of [1, 2, 4]) { const t = rendered(k); assert.match(t, /Try this yourself: [^?]*\?/, `experiment ${k + 1}`); assert.equal(t.split('?').length, 2, `experiment ${k + 1}`); }
+  for (const k of [1, 4]) assert.match(rendered(k), /\?$/, `experiment ${k + 1}`); // experiment 3 names the frequencies after the question
   // Experiment 2: some Power at the HPA on the 3.8 m dish reads the 7.6 m dish's Uplink EIRP.
   const q2 = /what Power at the HPA gives the 7\.6 m dish’s 70\.7 dBW of Uplink EIRP\?$/;
   assert.match(rendered(1), q2); assert.match(rendered(1, { txPowerW: 74 }), q2);
   assert.equal(budget(setup(1, { txDishM: 7.6 })).eirpUpDbw.toFixed(1), '70.7');
   assert.deepEqual([72, 73, 74, 75].map((w) => budget(setup(1, { txPowerW: w })).eirpUpDbw.toFixed(1)), ['70.6', '70.7', '70.7', '70.8']);
-  // Experiment 3: at the same angle, the two paths are the same length and the uplink still loses more.
-  const same = budget(setup(2)); assert.equal(same.upRangeKm, same.downRangeKm); assert.ok(same.upPathDb - same.downPathDb > 1);
+  // Experiment 3: at the setup both paths are the same length, and even straight overhead the uplink loses more than the downlink did.
+  const same = budget(setup(2)); assert.equal(same.upRangeKm, same.downRangeKm);
+  const q3 = /at 35° on both Elevation sliders, the paths are the same length, yet Uplink path loss reads 1\.2 dB more\. Raise the Transmit site’s Elevation to 90°, the shortest path\. Will Uplink path loss come down to −206\.0 dB\? The reason is frequency: 14\.25 GHz up, 12\.5 GHz down\.$/;
+  assert.match(rendered(2), q3); assert.match(rendered(2, { txElDeg: 90 }), q3);
+  const top = budget(setup(2, { txElDeg: 90 })); assert.equal(top.upPathDb.toFixed(1), '206.6'); assert.match(rendered(2, { txElDeg: 90 }), /Uplink path loss in The budget box reads −206\.6 dB at 90°/);
   // Experiment 5: 3 dB less SFD is 3 dB less input backoff.
   const q5 = /at −88\.0 dBW\/m², Input backoff reads 6\.8 dB\. Lower Saturated flux density by 3 dB, to −91\.0 dBW\/m²\. What will Input backoff read\?$/;
   assert.match(rendered(4), q5); assert.match(rendered(4, { sfdDbWm2: -91 }), q5);
   assert.equal(budget(setup(4, { sfdDbWm2: -91 })).iboDb.toFixed(1), '3.8');
+});
+
+test('values the screen does not show are framed as the model’s, and the rest say where they show', () => {
+  for (const k of [3, 5, 9]) assert.match(rendered(k), /the model gives the/i, `experiment ${k + 1}`);
+  assert.match(rendered(5), /the model puts the pink dashed line/); assert.match(rendered(5), /In the model, that leaves a downlink C\/N of/);
+  assert.doesNotMatch(rendered(2), /km/);
+  const b = budget(setup(10)); assert.ok(backoffNote(b, backoffCurve(b.p)).startsWith('Best Es/N0 is 17.7 dB at 6.0 dB input backoff.'));
+  assert.match(rendered(10), /the note under the plot reads Best Es\/N0 is 17\.7 dB at 6\.0 dB input backoff\./);
+  assert.match(rendered(6), /Each spotlit C\/N0 row in The budget box, less 67\.0 dB for the 5\.0 Msym\/s symbol rate/);
+  for (const id of ['row:cn0Up', 'row:cn0Down', 'row:cim0', 'row:dist0']) assert.ok(LESSONS[6].show.includes(id), id);
+  // Concept words Task 6 will look for.
+  assert.match(rendered(0), /EIRP/); for (const k of [0, 8, 11]) assert.match(rendered(k), /link margin/i, `experiment ${k + 1}`);
+  assert.ok(!LESSONS[9].uses.includes('link-margin'), 'experiment 10 no longer talks about margin');
 });
 
 test('the live branches read right once the learner strays', () => {
@@ -71,36 +89,37 @@ test('the live branches read right once the learner strays', () => {
 // Every number an experiment states, each checked against the model under that experiment's own setup.
 const t = (v, d = 1) => v.toFixed(d).replace('-', '−'), r1 = (v) => +v.toFixed(1), dt = (a, b) => t(r1(a) - r1(b)), dbm = (v) => t(r1(v) + 30);
 const PINS = [
-  (b) => [`with ${b.p.otherCarriers} other carrier`, `Es/N0 reads ${t(b.esN0Db)} dB`, `${b.p.modcod}, the MODCOD`, `needs ${t(b.needDb)} dB`, `Margin reads ${t(b.marginDb)} dB`, 'SatLab-1'],
+  (b) => [`${b.p.otherCarriers} other carrier shares`, `Es/N0 reads ${t(b.esN0Db)} dB`, `${b.p.modcod}, the Carrier box’s MODCOD`, `needs ${t(b.needDb)} dB`, `the link margin, reads ${t(b.marginDb)} dB`, 'SatLab-1'],
   (b) => { const big = budget({ ...b.p, txDishM: 7.6 });
     assert.equal(b.p.txDishM, 3.8); assert.equal(b.p.txPowerW, 20);
     return ['Learn step 2', `${b.p.txPowerW} W at the HPA is ${t(b.txPowerDbw)} dBW`, `reads −${t(b.p.txLossDb)} dB`, `the ${t(b.p.txDishM)} m dish adds ${t(b.txGainDbi)} dBi`, `reads ${t(b.eirpUpDbw)} dBW`,
-      `At ${b.p.txPowerW} W, the 7.6 m dish gives ${t(big.txGainDbi)} dBi against the 3.8 m dish’s ${t(b.txGainDbi)} dBi, ${dt(big.txGainDbi, b.txGainDbi)} dB more`, '6 dB', 'at 3.8 m', `7.6 m dish’s ${t(big.eirpUpDbw)} dBW`]; },
+      `The 7.6 m dish gives ${t(big.txGainDbi)} dBi against the 3.8 m dish’s ${t(b.txGainDbi)} dBi, ${dt(big.txGainDbi, b.txGainDbi)} dB more`, '6 dB', 'at 3.8 m', `7.6 m dish’s ${t(big.eirpUpDbw)} dBW`]; },
   (b) => { assert.equal(b.p.upMHz, 14250); assert.equal(b.p.downMHz, 12500);
-    return ['Learn step 3', `At ${b.p.txElDeg}°`, `${Math.round(b.upRangeKm).toLocaleString('en-US')} km`, `reads −${t(b.upPathDb)} dB`, `Atmosphere and rain −${t(b.upAtmDb)} dB`, `At ${b.p.rxElDeg}°`, `reads −${t(b.downPathDb)} dB`, '14.25 GHz', '12.5 GHz']; },
-  (b) => ['Learn step 7', `reads ${t(b.gtDbK)} dB/K`, `the ${t(b.p.rxDishM)} m dish`, `${t(b.rxGainDbi)} dBi`, `${Math.round(b.tsysK)} K`, `Satellite box, reads ${t(b.p.satGtDb)} dB/K, ${dt(b.gtDbK, b.p.satGtDb)} dB below`, 'Learn step 9',
+    assert.equal(b.p.txElDeg, b.p.rxElDeg);
+    return ['Learn step 3', `reads −${t(b.upPathDb)} dB at ${b.p.txElDeg}°`, `Atmosphere and rain −${t(b.upAtmDb)} dB`, `reads −${t(b.downPathDb)} dB at ${b.p.rxElDeg}°`, `at ${b.p.txElDeg}° on both`, `reads ${dt(b.upPathDb, b.downPathDb)} dB more`, '90°', `down to −${t(b.downPathDb)} dB`, '14.25 GHz', '12.5 GHz']; },
+  (b) => ['Learn step 7', `reads ${t(b.gtDbK)} dB/K`, `the model gives the ${t(b.p.rxDishM)} m dish`, `${t(b.rxGainDbi)} dBi`, `${Math.round(b.tsysK)} K`, `Satellite box, reads ${t(b.p.satGtDb)} dB/K, ${dt(b.gtDbK, b.p.satGtDb)} dB below`, 'Learn step 9',
     `Uplink C/N0 reads ${t(b.cn0UpDbHz)} dB-Hz`, `Downlink C/N0 ${t(b.cn0DownDbHz)} dB-Hz`],
   (b) => { const low = budget({ ...b.p, sfdDbWm2: b.p.sfdDbWm2 - 3 });
     assert.equal(dt(b.iboDb, low.iboDb), '3.0');
     return ['Learn step 4', `${t(b.p.sfdDbWm2)} dBW/m² in the Satellite box`, `Saturated EIRP, ${t(b.p.satEirpDbw)} dBW`, 'Learn step 15', `${b.p.otherCarriers} other carrier`, `${t(b.neighborEirpDbw)} dBW for each other carrier`,
       `Input backoff reads ${t(b.iboDb)} dB and Output backoff ${t(b.oboDb)} dB`, `reads ${t(b.eirpDownDbw)} dBW for this carrier`, `at ${t(b.p.sfdDbWm2)} dBW/m², Input backoff reads ${t(b.iboDb)} dB`, 'by 3 dB', `to ${t(low.p.sfdDbWm2)} dBW/m²`]; },
-  (b) => ['Learn step 5', 'Learn step 6', `${t(b.eirpDownDbw)} dBW of Downlink EIRP`, `${t(b.downPathDb)} dB of free-space path loss`, `${t(b.downAtmDb)} dB to Atmosphere and rain`, `${t(b.p.rxDishM)} m dish adds ${t(b.rxGainDbi)} dBi`,
-    `reads ${t(b.rxCarrierDbw)} dBW, about ${dbm(b.rxCarrierDbw)} dBm`, `at ${t(b.noiseInRsDbw)} dBW, about ${dbm(b.noiseInRsDbw)} dBm`, `Tsys ${Math.round(b.tsysK)} K`, `${t(b.p.rsMsps)} Msym/s`, `${dt(b.rxCarrierDbw, b.noiseInRsDbw)} dB, is the downlink C/N`],
-  (b) => { const rs = 10 * Math.log10(b.p.rsMsps * 1e6), [up, down, im, dist] = [b.cn0UpDbHz, b.cn0DownDbHz, b.cim0DbHz, b.distortion0DbHz].map((v) => v - rs);
+  (b) => ['Learn step 5', 'Learn step 6', `${t(b.eirpDownDbw)} dBW of Downlink EIRP`, `Downlink path loss in The budget box reads −${t(b.downPathDb)} dB`, `Atmosphere and rain −${t(b.downAtmDb)} dB`, `The model gives the ${t(b.p.rxDishM)} m dish ${t(b.rxGainDbi)} dBi`,
+    `reads ${t(b.rxCarrierDbw)} dBW, about ${dbm(b.rxCarrierDbw)} dBm`, `at ${t(b.noiseInRsDbw)} dBW, about ${dbm(b.noiseInRsDbw)} dBm`, `Tsys ${Math.round(b.tsysK)} K`, `${t(b.p.rsMsps)} Msym/s`, `downlink C/N of ${t(b.cn0DownDbHz - 10 * Math.log10(b.p.rsMsps * 1e6))} dB`],
+  (b) => { const rs = 10 * Math.log10(b.p.rsMsps * 1e6), [up, down, im, dist] = [b.cn0UpDbHz, b.cn0DownDbHz, b.cim0DbHz, b.distortion0DbHz].map((v) => r1(v) - r1(rs)); // the C/N0 row reading less the symbol rate's dB
     assert.equal(b.limitedBy, 'Downlink'); assert.ok(r1(up) - r1(down) < 3, 'the uplink and downlink are within 3 dB');
-    return ['Learn step 10', `${b.p.otherCarriers} other carrier`, `${t(b.p.rsMsps)} Msym/s`, `C/N of ${t(up)} dB`, `downlink ${t(down)} dB`, `intermodulation ${t(im)} dB`, `nonlinear distortion ${t(dist)} dB`, `reads ${t(b.esN0Db)} dB`, '3 dB']; },
+    return ['Learn step 10', `${b.p.otherCarriers} other carrier`, `less ${t(rs)} dB`, `${t(b.p.rsMsps)} Msym/s`, `the uplink ${t(up)} dB`, `downlink ${t(down)} dB`, `intermodulation ${t(im)} dB`, `nonlinear distortion ${t(dist)} dB`, `reads ${t(b.esN0Db)} dB`, '3 dB']; },
   (b) => ['Learn step 12', `C/N0 reads ${t(b.cn0DbHz)} dB-Hz`, `occupied bandwidth reads ${t(b.cnOccupiedDb)} dB`, `about ${t(b.analyzerDeltaDb)} dB`, '10·log10(10^(reading/10) − 1)', `gives ${t(b.analyzerCnDb)} dB`,
     `Es/N0 reads ${t(b.esN0Db)} dB`, `Eb/N0 ${t(b.ebN0Db)} dB`, `Expected MER ${t(b.merDb)} dB`],
   (b) => ['Learn step 13', `${t(b.p.downRainDb)} dB of Downlink rain`, `from ${b.p.rxTempK} K to ${Math.round(b.tsysK)} K`, `Margin in the Result panel reads ${t(b.marginDb)} dB`, `survives reads ${t(rainMarginDb(b.p))} dB`],
   (b) => { const pt = pointingToleranceDeg(b.p), tx = budget({ ...b.p, txPointDeg: 0.1 });
     assert.ok(tx.txPointLossDb > 0.05);
-    return ['Learn step 14', `${t(b.p.rxDishM)} m receive dish`, `${t(b.rxBeamDeg, 2)}° beamwidth`, `At ${t(b.p.rxPointDeg, 2)}°`, `reads −${t(b.rxPointLossDb)} dB`, '1 dB loss', `reads ${t(pt.oneDbDeg, 2)}°`, `${t(b.p.txDishM)} m transmit dish`, `${t(b.txBeamDeg, 2)}° beamwidth`, 'to 0.10°']; },
+    return ['Learn step 14', `the model gives the ${t(b.p.rxDishM)} m receive dish`, `${t(b.rxBeamDeg, 2)}° beamwidth`, `At ${t(b.p.rxPointDeg, 2)}°`, `reads −${t(b.rxPointLossDb)} dB`, '1 dB loss', `reads ${t(pt.oneDbDeg, 2)}°`, `The model gives the ${t(b.p.txDishM)} m transmit dish`, `${t(b.txBeamDeg, 2)}° beamwidth`, 'to 0.10°']; },
   (b) => { const c = backoffCurve(b.p);
     assert.ok(c.best && !c.bestAtEdge); assert.ok(c.rows.at(-1).iboDb < 21.5, 'the other carrier alone caps the plot, so the shaded area shows');
-    return ['Learn step 16', `${b.p.txPowerW} W`, `${b.p.otherCarriers} other carrier`, `Input backoff reads ${t(b.iboDb)} dB`, `Es/N0 ${t(b.esN0Db)} dB`, `peak, ${t(c.best.esN0)} dB at ${t(c.best.iboDb)} dB of input backoff`]; },
+    return ['Learn step 16', `${b.p.txPowerW} W`, `${b.p.otherCarriers} other carrier`, `Input backoff reads ${t(b.iboDb)} dB`, `Es/N0 ${t(b.esN0Db)} dB`, `reads Best Es/N0 is ${t(c.best.esN0)} dB at ${t(c.best.iboDb)} dB input backoff`]; },
   (b) => { const pick = bestModcod(b.p);
     assert.equal(pick, '32APSK 3/4'); assert.ok(MODCODS[pick] > MODCODS[b.p.modcod]);
-    return ['Learn step 11', `${b.p.modcod} in the Carrier box`, `needs ${t(b.needDb)} dB`, `leaves ${t(b.marginDb)} dB`, `carries ${t(b.mbps)} Mbit/s`, '1 dB spare', `reads ${pick}`, `carry ${t(budget({ ...b.p, modcod: pick }).mbps)} Mbit/s`, 'only 1 dB']; },
+    return ['Learn step 11', `${b.p.modcod} in the Carrier box`, `needs ${t(b.needDb)} dB`, `leaves a link margin of ${t(b.marginDb)} dB`, `carries ${t(b.mbps)} Mbit/s`, '1 dB spare', `reads ${pick}`, `carry ${t(budget({ ...b.p, modcod: pick }).mbps)} Mbit/s`, 'only 1 dB']; },
 ];
 test('every number an experiment states is pinned to the model', () => {
   LESSONS.forEach((_, k) => {

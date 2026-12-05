@@ -70,3 +70,13 @@ test('every Learn part reads clean in every state its shown controls reach', () 
 test('every experiment reads clean with each control at each of its values', () => {
   LESSONS.forEach((l, k) => { for (const p of grid({ ...DEFAULTS, ...l.set }, [...CONTROLS.map((c) => c[0]), 'modcod'], false)) clean(l.text({ b: budget(p) }), `experiment ${k + 1} ${JSON.stringify(p)}`); });
 });
+
+// Any two controls at once, each at its ends or default (every MODCOD), on each experiment's own setup.
+test('every experiment reads clean with any two controls at their ends or default', () => {
+  const ends = (id) => { if (id === 'modcod') return Object.keys(MODCODS); const [, , min, max] = CONTROLS.find((c) => c[0] === id); return [...new Set([min, max, DEFAULTS[id]])]; };
+  const ids = [...CONTROLS.map((c) => c[0]), 'modcod'];
+  LESSONS.forEach((l, k) => {
+    const base = { ...DEFAULTS, ...l.set };
+    ids.forEach((a, i) => { for (const c of ids.slice(i + 1)) for (const va of ends(a)) for (const vc of ends(c)) clean(l.text({ b: budget({ ...base, [a]: va, [c]: vc }) }), `experiment ${k + 1} ${a}=${va} ${c}=${vc}`); });
+  });
+});
