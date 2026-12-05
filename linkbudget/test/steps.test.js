@@ -200,12 +200,14 @@ test('steps 1 and 14 say how to land on the slider\'s exact value, and steps 2, 
 const rsDb = (b) => 10 * Math.log10(b.p.rsMsps * 1e6); // a per-hertz figure less this is the figure in the symbol bandwidth
 test('steps 10 to 17 state what the model gives', () => {
   let [a, b] = ab('esn0');
-  assert.deepEqual([out('rxDishM', b.p.rxDishM), t(rsDb(a)), a.p.rsMsps, t(a.cn0UpDbHz - rsDb(a)), t(a.cn0DownDbHz - rsDb(a)), t(a.distortionDb), t(a.esN0Db), t(b.cn0DownDbHz - rsDb(b)), diff(b.cn0DownDbHz - rsDb(b), a.cn0DownDbHz - rsDb(a)), t(b.esN0Db), diff(b.esN0Db, a.esN0Db)],
-    ['2.4 m', '67.0', 5, '22.3', '22.5', '32.6', '19.2', '28.4', '5.9', '21.0', '1.8']);
+  assert.deepEqual([out('rxDishM', b.p.rxDishM), t(rsDb(a)), a.p.rsMsps, t(a.cn0UpDbHz - rsDb(a)), t(a.cn0DownDbHz - rsDb(a)), t(a.esN0Db), t(b.cn0DownDbHz - rsDb(b)), diff(b.cn0DownDbHz - rsDb(b), a.cn0DownDbHz - rsDb(a)), t(b.esN0Db), diff(b.esN0Db, a.esN0Db)],
+    ['2.4 m', '67.0', 5, '22.3', '22.5', '19.2', '28.4', '5.9', '21.0', '1.8']);
   // "A row minus 67.0 dB gives that noise's C/N", each per-hertz row as the budget box shows it
-  assert.deepEqual([a.cn0UpDbHz, a.cn0DownDbHz, a.distortion0DbHz].map((x) => t(+t(x) - 67)), ['22.3', '22.5', '32.6']);
+  assert.deepEqual([a.cn0UpDbHz, a.cn0DownDbHz].map((x) => t(+t(x) - 67)), ['22.3', '22.5']);
   // "However big the dish, Es/N0 cannot pass the uplink's 22.3 dB"
   assert.ok(budget({ ...a.p, rxDishM: 1000 }).esN0Db < a.cn0UpDbHz - rsDb(a));
+  // "Largest noise source in the Result panel reads Uplink, by a hair" at arrival: 22.3 against 22.5 dB
+  assert.equal(a.limitedBy, 'Uplink'); assert.equal(diff(a.cn0DownDbHz, a.cn0UpDbHz), '0.2');
   assert.equal(b.limitedBy, 'Uplink'); // "the uplink now sets most of the noise"
   // "Total C/N0 in The budget box, 86.2 dB-Hz, is lower than any one row"
   assert.equal(t(a.cn0DbHz), '86.2');
@@ -274,6 +276,7 @@ test('step 13 names the clear-sky slider and the live Receive G/T, and no step n
   }
   for (const s of STEPS) assert.doesNotMatch(textOf(s, PASS[s.id]), /Overdriven/, s.id);
   assert.match(part(by('backoff').what, arrive(by('backoff'))), /The Total Es\/N0 line combines all four noises and sits lowest, with a dot at the peak\./);
+  assert.ok(backoffCurve(arrive(by('backoff')).p).rows.every((r) => r.esN0 <= Math.min(r.up, r.down, r.im, r.dist) + 1e-9)); // "sits lowest"
 });
 test('step 13 passes on Marginal from rain only', () => {
   for (const [r, ok] of [[6, false], [6.5, true], [7, true], [7.5, false]]) assert.equal(by('rain').done(moved(by('rain'), { downRainDb: r }), new Set()), ok, r);

@@ -5,7 +5,7 @@ import { mountLearn, part } from '../../lib/learn.js';
 import { backoffCurve, budget, DEFAULTS } from '../src/model.js';
 import { budgetRows, linkState, ROW_KEYS } from '../src/readouts.js';
 import { drawBackoff, drawLadder } from '../src/plots.js';
-import { LESSONS } from '../src/lessons.js';
+import { hidesRinged, LESSONS } from '../src/lessons.js';
 import { fullSetup, learnView, shownRows, STEPS } from '../src/steps.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -229,5 +229,6 @@ test('every Result row a step names is shown, label and value together', () => {
 test('the Ringed legend fits both tabs, and the Calculator hides it on an experiment that rings no point', () => {
   assert.match(html, /<span id="legendRinged" data-row="legend:ringed">Ringed: points the text talks about<\/span>/);
   assert.doesNotMatch(html, /align-items:baseline/); assert.equal(html.match(/\n {2}header \{/g).length, 1); // one header rule
-  assert.deepEqual(LESSONS.map((l, k) => (l.show.some((r) => r.startsWith('stage:')) ? 0 : k + 1)).filter(Boolean), [1, 4, 7, 8, 10, 11, 12]);
+  assert.deepEqual(LESSONS.map((l, k) => (hidesRinged(l.show) ? k + 1 : 0)).filter(Boolean), [1, 4, 7, 8, 10, 11, 12]);
+  assert.match(main, /\$\('legendRinged'\)\.hidden = !learn && hidesRinged\(show\)/); // the page wires the rule to the legend
 });
