@@ -45,6 +45,19 @@ The owner's request (2026-12-04): finish the analyzer, then rework every remaini
 
 ## For the owner
 
+**DVB-S2 Overlay Lab** (design review, `docs/superpowers/specs/2026-12-05-dvbs2-rework-design.md`):
+
+- DVB-S2 Overlay Lab, bookmarks: an old `?lesson=N` link now opens Learn step N, not walkthrough step N. The walkthrough lives on at `?tab=simulator&lesson=N`, in the same order. Interference experiment 6's link is rewritten to that form, with its test, which changes a finished lab's file.
+- DVB-S2 Overlay Lab, crest factor and PRF: still not concepts, because this lab has no pulsed or peaky signal either. They stay as the C-band site's field notes and glossary entries. Making them concepts means tagging a C-band site step in the finished Mixer Lab. Decide whether that is worth doing.
+- DVB-S2 Overlay Lab, glossary: `PLHEADER` ("its MODCOD" becomes "the frame’s MODCOD") and `CID` ("a low-level identifier" becomes "a weak identifying signal sent with a cooperating carrier"). Both change the Terms dialog in every lab.
+- DVB-S2 Overlay Lab, content authentication: it is not part of DVB-S2. Learn step 11 says so and points to ATSC 3.0, as the Sources box does. Check that the step does not read as a DVB-S2 feature.
+- DVB-S2 Overlay Lab, safety framing: Learn now teaches capture to beginners, with the overlay moved by the learner on the slider only. Each effect is framed by how it is recognized and answered, no step lists what an overlay must match to capture a receiver, and the Ramp buttons stay out of Learn. Check that this reads as defence, not technique.
+- DVB-S2 Overlay Lab, Learn layout: three columns in Learn only, a shorter IQ plot and history plot, and per-step hide lists. Where hiding and cutting text cannot fit a step at 1280×800, that step scrolls, and the controller will add a note here naming it. You might prefer every panel shown, with the learner scrolling.
+- DVB-S2 Overlay Lab, text experts see: the 14 block notes become sentences, and the alert lines, chain key, IQ canvas labels and ramp captions are rewritten to the standard. The guided box is headed "Guided experiment". Every old and new string will be listed in the plan's "Text experts see" table.
+- DVB-S2 Overlay Lab, Simulator setup: it keeps today's cumulative experiment setup (each experiment applies every earlier `set`), where the other reworked labs apply each setup fresh, so an expert tool does not change. Every Try therefore names the C/N and MODCOD its answer assumes. You might prefer fresh setups.
+- DVB-S2 Overlay Lab, random drawing: the IQ dots, the measured MER and the broken picture blocks stay random each frame in Learn, as today. No text or check reads them.
+- DVB-S2 Overlay Lab, illustrative thresholds: the demodulator's −3.0 dB hold and −1.5 dB acquire, the +1.0 dB level alarm and the 3 dB MER alarm are this lab's settings, not a real modem's, and the steps say "in this model". You might want a real modem's figures instead.
+
 **Interference Lab** (design review, `docs/superpowers/specs/2026-12-05-interference-rework-design.md`):
 
 - Interference Lab, bookmarks: an old `?lesson=N` link now opens Learn step N, not guided experiment N. The experiments live on at `?tab=experiments&lesson=N`, in the same order. The three in-repo links are rewritten to that form: the Mixer Lab's Sat downlink experiment 3 (with its test, a finished lab's file) and DVB-S2's two "see" links.
