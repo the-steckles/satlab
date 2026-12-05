@@ -66,6 +66,7 @@ const GOLDEN_NONE = [
 
 const STATIC = ['ladderBox', 'backoffBox', 'backoffNote', 'lessonBox', 'reset', 'rState', 'rEs', 'rNeed', 'rMargin', 'rCn0', 'rCn', 'rEb', 'rMer', 'rRate', 'rLimit', 'rBest', 'rRain', 'rPoint',
   'legend:carrier', 'legend:noise', 'legend:ringed', 'legend:bo-up', 'legend:bo-down', 'legend:bo-im', 'legend:bo-dist', 'legend:bo-total', 'legend:bo-dashed'];
+test('the header subtitle names the question the lab answers', () => { assert.match(html, /<span>How much of the carrier reaches the receiver above the receiver’s noise, and how to choose backoff and MODCOD<\/span>/); });
 test('every planned row is on the page', () => { for (const r of STATIC) assert.match(html, new RegExp(`data-row="${r}"`), r); });
 test('each Result row names both halves', () => {
   for (const id of STATIC.filter((r) => /^r[A-Z]/.test(r) && r !== 'rState')) assert.match(html, new RegExp(`<dt data-row="${id}">[^<]+</dt><dd id="${id}" data-row="${id}">`), id);
