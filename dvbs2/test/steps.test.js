@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { part } from '../../lib/learn.js';
-import { DEFAULTS, NORMAL_MER_DB, settle } from '../src/model.js';
+import { throughputMbps } from '../../lib/modcods.js';
+import { DEFAULTS, levels, MODCODS, monitor, NORMAL_MER_DB, settle, videoState } from '../src/model.js';
 import { lessonParams, lessonRx, LESSONS } from '../src/lessons.js';
 import { BLOCKS } from '../src/readouts.js';
-import { run, stripNames } from '../pins.js';
+import { diff1, run, stripNames, t1 } from '../pins.js';
 import { ALWAYS, cnLine, fixed, fullSetup, LEARN_BASE, learnView, mergeState, NEVER_IN_LEARN, O, shownRows, STEPS } from '../src/steps.js';
 
 const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
@@ -27,7 +28,7 @@ const moved = (s, changes) => { const { L, seen } = play(s, changes); return lea
 // What's happening and Do at arrival, What happened after the changes.
 const textOf = (s, changes) => [part(s.what, arrive(s)), part(s.do, arrive(s)), part(s.after, moved(s, changes))].join(' ');
 
-const SETUPS = [{ block: 'source' }];
+const SETUPS = [{ block: 'source' }, {}, { p: { cnDb: 7 } }, O(-15), O(-10), O(-6.5), O(-3)];
 
 test('every setup is the base plus the step\'s own changes, settled, unpaused, at t = 0', () => {
   for (const s of STEPS) { const L = fullSetup(s.setup); assert.deepEqual([L.paused, L.t, L.history, L.merBase], [false, 0, [], 16], s.id); assert.deepEqual(L.rx, settle(L.p), s.id); }
@@ -80,10 +81,27 @@ test('fixed notes a moved control, a Do undone, and a moved Link C/N', () => {
 });
 
 // The change each step's Do asks for, and every number string the step states. Model values are checked below.
-const PASS = { channel: [{ block: 'framing' }] };
-// Steps whose What happened has more branches than PASS reaches: each change list adds that branch's What happened.
-const BRANCHES = {};
-const PINNED = { channel: ['20%'] };
+const PASS = {
+  channel: [{ block: 'framing' }], receive: [{ p: { cnDb: 7.5 } }, { frames: 0.08 }], fec: [{ p: { cnDb: 6.5 } }, { frames: 0.08 }], overlay: [{ p: { ratioDb: -10 } }],
+  cliff: [{ p: { ratioDb: -7 } }, { frames: 0.08 }], level: [{ p: { ratioDb: -2.5 } }], harden: [{ p: { modcod: 'QPSK 1/2' } }, { frames: 0.16 }],
+};
+// Steps whose What happened has more branches than PASS reaches: each change list adds that branch's What happened (ruling F17: steps 2 and 3 pinned).
+const BRANCHES = {
+  receive: [[{ p: { cnDb: 7.5 } }, { frames: 0.08 }, { p: { cnDb: 16 } }, { frames: 0.08 }], [{ p: { cnDb: 7.5 } }, { frames: 0.08 }, { p: { cnDb: 6.5 } }, { frames: 0.08 }]],
+  fec: [[{ p: { cnDb: 6.5 } }, { frames: 0.08 }, { p: { cnDb: 7 } }, { frames: 0.08 }]],
+  cliff: [[{ p: { ratioDb: 4 } }, { frames: 3 }], [{ p: { ratioDb: 4 } }, { frames: 3 }, { p: { ratioDb: -10 } }, { frames: 0.4 }]],
+  level: [[{ p: { ratioDb: -2.5 } }, { p: { ratioDb: -3 } }]],
+  harden: [[{ p: { modcod: 'QPSK 1/2' } }, { frames: 0.16 }, { p: { modcod: '8PSK 2/3' } }, { frames: 0.08 }]],
+};
+const PINNED = {
+  channel: ['20%'],
+  receive: ['16 dB', '6.6 dB', '0.9 dB'],
+  fec: ['7.0 dB', '0.4 dB', '6.5 dB', '−0.1 dB'],
+  overlay: ['15 dB', '12.4 dB', '−10 dB', '9.0 dB', '2.4 dB', '6.6 dB', 'about 0.2 dB'],
+  cliff: ['−10 dB', '−8 dB', '0.7 dB', '−7 dB', '−0.2 dB'],
+  level: ['6.5 dB', '+0.5 dB', '−0.4 dB', '16.0 dB', '+1.0 dB', '2.5 dB', '4.5 dB', '7 dB'],
+  harden: ['2.7 dB', '−3 dB', '1.7 dB', '−1.3 dB'],
+};
 test('every number a step states is pinned to the model', () => {
   for (const s of STEPS) {
     let t = [textOf(s, PASS[s.id]), ...(BRANCHES[s.id] ?? []).map((c) => part(s.after, moved(s, c)))].join(' ');
@@ -103,4 +121,164 @@ test('lessonParams and lessonRx are what applyLesson reaches with no learner inp
   assert.deepEqual(lessonParams(10).authOn, true);
   assert.deepEqual(lessonRx(8), settle(lessonParams(8), LESSONS[8].peakDb));
   assert.equal(lessonRx(8).source, 'overlay'); assert.equal(lessonRx(7).source, 'overlay');
+});
+
+// Steps 2 to 7.
+const ok = (id, cs) => by(id).done(moved(by(id), cs), new Set());
+test('step 2 passes at Link C/N 7.5 and 7.0 dB, and not at 8.0 or 6.5 dB', () => {
+  for (const [cn, pass] of [[7.5, true], [7, true], [8, false], [6.5, false]]) assert.equal(ok('receive', [{ p: { cnDb: cn } }, { frames: 0.16 }]), pass, cn);
+});
+test('step 3 passes at 6.5 and 6.0 dB, and not at 7.0 dB', () => {
+  for (const [cn, pass] of [[6.5, true], [6, true], [7, false]]) assert.equal(ok('fec', [{ p: { cnDb: cn } }, { frames: 0.16 }]), pass, cn);
+});
+test('step 4 passes at −10 dB, and not at −10.5 or −9.5 dB', () => {
+  for (const [r, pass] of [[-10, true], [-10.5, false], [-9.5, false]]) assert.equal(ok('overlay', [{ p: { ratioDb: r } }]), pass, r);
+});
+test('step 5 passes on the carrier failing at Link C/N 16 dB only', () => {
+  for (const r of [-7, -3, 2.5]) assert.equal(ok('cliff', [{ p: { ratioDb: r } }, { frames: 0.16 }]), true, r);
+  assert.equal(ok('cliff', [{ p: { ratioDb: -7.5 } }, { frames: 0.16 }]), false);
+  assert.equal(ok('cliff', [{ p: { ratioDb: 3 } }, { frames: 3 }]), false); // the receiver tracks the overlay
+  assert.equal(ok('cliff', [{ p: { cnDb: 6.5 } }, { frames: 0.16 }]), false); // Correction 5
+});
+test('step 6 passes from −2.5 dB, and not at −3 dB', () => {
+  for (const [r, pass] of [[-2.5, true], [-2, true], [3, true], [-3, false]]) assert.equal(ok('level', [{ p: { ratioDb: r } }]), pass, r);
+  assert.equal(ok('level', [{ p: { ratioDb: -2.5, cnDb: 16.5 } }]), false);
+});
+test('step 7 passes on QPSK 1/2 at −3 dB only', () => {
+  const go = (cs) => ok('harden', [...cs, { frames: 0.16 }]);
+  for (const m of Object.keys(MODCODS)) assert.equal(go([{ p: { modcod: m } }]), m === 'QPSK 1/2', m);
+  assert.equal(go([{ p: { modcod: 'QPSK 1/2', ratioDb: -2.5 } }]), false);
+});
+test('steps 5 to 7 fail with Link C/N moved off 16 dB, and say so', () => {
+  for (const id of ['cliff', 'level', 'harden']) { const v = moved(by(id), [...PASS[id], { p: { cnDb: 15.5 } }]); assert.equal(by(id).done(v, new Set()), false, id); }
+  for (const id of ['cliff', 'level']) for (const cn of [6, 24]) {
+    const v = moved(by(id), [{ p: { cnDb: cn } }]);
+    assert.equal(part(by(id).do, v), cnLine(v), id); assert.equal(part(by(id).after, v), cnLine(v), id);
+  }
+});
+test('step 2 asks for one step back when overshot to FEC failing', () => {
+  const s = by('receive'), over = part(s.do, moved(s, [{ p: { cnDb: 6.5 } }, { frames: 0.08 }])), fine = part(s.do, moved(s, [{ p: { cnDb: 7.5 } }, { frames: 0.08 }]));
+  assert.match(over, /step 3/); assert.match(over, /Raise Link C\/N/);
+  assert.doesNotMatch(fine, /step 3|Raise/);
+});
+test('steps 2 and 3 read the live margin and say when the learner moved past the pass', () => {
+  const after = (id, cs) => part(by(id).after, moved(by(id), cs));
+  assert.match(after('receive', PASS.receive), /^The margin is now 0\.9 dB,/);
+  assert.match(after('receive', [{ p: { cnDb: 7 } }, { frames: 0.08 }]), /^The margin is now 0\.4 dB,/);
+  assert.match(after('receive', BRANCHES.receive[0]), /^The Receiver row reads Locked again/);
+  assert.match(after('receive', BRANCHES.receive[1]), /^The Receiver row reads Demod locked, FEC failing, which step 3 explains/);
+  assert.match(after('fec', PASS.fec), /^Half a dB took the margin from 0\.4 dB to −0\.1 dB\./);
+  assert.match(after('fec', [{ p: { cnDb: 6 } }, { frames: 0.08 }]), /^Lowering Link C\/N to 6\.0 dB took the margin from 0\.4 dB to −0\.6 dB\./);
+  assert.match(after('fec', BRANCHES.fec[0]), /^The margin is above zero again/);
+});
+const TAKEN = 'The overlay is now stronger than the carrier, and the receiver has let go of the carrier, which step 8 explains. Press Restart step to bring back the setup’s overlay at −10 dB.';
+test('step 5 says when the overlay has taken the receiver', () => {
+  const s = by('cliff'), v = moved(s, [{ p: { ratioDb: 4 } }, { frames: 3 }]);
+  assert.equal(TAKEN.length, 176); assert.equal(part(s.do, v), TAKEN); assert.equal(part(s.after, v), TAKEN);
+  // Lowered again while the receiver still searches, the overlay is no longer stronger, so the line says the overlay was.
+  const back = moved(s, BRANCHES.cliff[1]);
+  assert.equal(back.rx.source === 'carrier', false); assert.match(part(s.after, back), /^The receiver let go of the carrier while the overlay was stronger/);
+  assert.doesNotMatch(part(s.after, moved(s, PASS.cliff)), /Restart step/);
+});
+test('step 6 reads the alarm sign and where the overlay sits', () => {
+  const after = (cs) => part(by('level').after, moved(by('level'), cs));
+  assert.match(after(PASS.level), /^Total output vs normal reads \+1\.0 dB ⚠, with the overlay 2\.5 dB below the carrier\. /);
+  assert.match(after([{ p: { ratioDb: 0 } }]), /^Total output vs normal reads \+1\.4 dB ⚠, with the overlay at the carrier’s level\. /);
+  assert.match(after([{ p: { ratioDb: 3 } }]), /^Total output vs normal reads \+1\.8 dB ⚠, with the overlay 3\.0 dB above the carrier\. /);
+  assert.match(after(BRANCHES.level[0]), /^Total output vs normal no longer shows the alarm sign\. /);
+});
+test('step 7 reads the live state, a moved overlay and a MODCOD that fails', () => {
+  const s = by('harden'), at = (cs) => moved(s, cs);
+  assert.match(part(s.after, at([{ p: { modcod: 'QPSK 1/2' } }, { frames: 0.08 }])), /^The Receiver row, in the Decoded video box, reads Marginal, then Locked a moment later\./); // Correction 3
+  assert.match(part(s.after, at(PASS.harden)), /^The Receiver row, in the Decoded video box, reads Locked\. QPSK 1\/2 decodes your channel with 1\.7 dB of margin\./);
+  assert.match(part(s.after, at(BRANCHES.harden[0])), /now reads Demod locked, FEC failing\. .*Restart step/);
+  assert.match(part(s.do, at([{ p: { ratioDb: -2.5 } }])), /^Overlay relative to carrier now reads −2\.5 dB\. Set .* back to −3 dB/);
+  assert.match(part(s.do, at([{ p: { ratioDb: 4 } }])), /reads \+4\.0 dB\./);
+  for (const m of ['QPSK 3/4', '8PSK 3/4', '16APSK 3/4', '32APSK 3/4']) assert.match(part(s.do, at([{ p: { modcod: m } }])), new RegExp(`^${m.replace('/', '\\/')} needs more than the 2\\.7 dB`), m);
+  assert.doesNotMatch(part(s.do, arrive(s)), /needs more/); assert.doesNotMatch(part(s.do, at([{ p: { modcod: 'QPSK 1/2' } }])), /needs more/);
+});
+test('steps 2 to 7 quote the model', () => {
+  const at = (p) => ({ ...LEARN_BASE, ...p }), lv = (p) => levels(at(p)), ov = (r, x = {}) => at({ overlayOn: true, ratioDb: r, ...x });
+  assert.deepEqual([t1(lv({}).carrierEs), t1(lv({}).need)], ['16.0', '6.6']);
+  for (const [cn, m, state] of [[7.5, 0.9, 'degraded'], [7, 0.4, 'degraded'], [6.5, -0.1, 'fecFail'], [6, -0.6, 'fecFail']]) {
+    const p = at({ cnDb: cn }); assert.deepEqual([diff1(levels(p).carrierEs, levels(p).need), settle(p).state], [m, state], cn);
+  }
+  assert.equal(videoState(settle(at({ cnDb: 6.5 })), at({ cnDb: 6.5 })).mode, 'frozen');
+  assert.equal(videoState(settle(at({ cnDb: 7 })), at({ cnDb: 7 })).errors, 0); // the picture still clean at 0.4 dB
+  assert.deepEqual([t1(levels(ov(-15)).carrierEs), t1(levels(ov(-10)).carrierEs), diff1(levels(ov(-10)).carrierEs, levels(ov(-10)).need), levels(ov(-10)).totalDb.toFixed(2)], ['12.4', '9.0', 2.4, '0.24']);
+  const cliff = (r) => { const p = ov(r), l = levels(p); return [settle(p).state, t1(l.carrierEs), diff1(l.carrierEs, l.need)]; };
+  assert.deepEqual([-8.5, -8, -7.5, -7].map(cliff), [['locked', '7.8', 1.2], ['degraded', '7.3', 0.7], ['degraded', '6.9', 0.3], ['fecFail', '6.4', -0.2]]);
+  const lvl = (r) => { const p = ov(r), l = levels(p); return [t1(l.totalDb), t1(l.carrierDb), monitor(p, settle(p)).levelAlarm]; };
+  assert.deepEqual([lvl(-6.5), lvl(-3), lvl(-2.5)], [['0.5', '−0.4', false], ['0.9', '−0.8', false], ['1.0', '−0.9', true]]);
+  assert.equal(-2.5 - -7, 4.5); assert.equal(settle(ov(-6.5)).state, 'fecFail');
+  const hard = (m) => diff1(levels(ov(-3, { modcod: m })).carrierEs, levels(ov(-3, { modcod: m })).need);
+  assert.deepEqual([t1(levels(ov(-3)).carrierEs), hard('QPSK 1/2'), hard('QPSK 3/4')], ['2.7', 1.7, -1.3]);
+  for (const m of Object.keys(MODCODS).filter((x) => x !== 'QPSK 1/2')) assert.ok(hard(m) < 0, m);
+  assert.deepEqual([throughputMbps('QPSK 1/2', 1), throughputMbps('8PSK 2/3', 1)], [1, 2]); // data bits per symbol
+});
+test('step 7 shows MODCOD and hides Link C/N', () => {
+  const i = STEPS.indexOf(by('harden'));
+  assert.ok(shownRows(STEPS, i).has('modcod')); assert.ok(!shownRows(STEPS, i).has('cnDb')); assert.ok(shownRows(STEPS, i - 1).has('cnDb'));
+});
+test('the overlay slider is enabled wherever a step shows the slider', () => {
+  STEPS.forEach((s, i) => { if (shownRows(STEPS, i).has('ratioDb')) assert.equal(fullSetup(s.setup).p.overlayOn, true, s.id); });
+});
+
+// The 1280×800 fit. UNMEASURED: candidate values from estimates (about 21 px per row, 17 px per text line), for the controller's browser measure.
+// Step 5 hides the transmit row and both sent videos, which its text never names, so the Es/(N+I) over time box can end above 785 px.
+// Step 7 hides Link C/N, the spec's rule, so the MODCOD is the one way out.
+const HIDE = { cliff: ['chainTx', 'srcCarrier', 'srcOverlay'], harden: ['cnDb'] };
+// What's happening plus Do at arrival, at most this many characters. UNMEASURED: the Learn panel has its own column at 1280 px, so these are today's lengths.
+const FIT = { receive: 692, overlay: 695 };
+test('steps 2 to 7 show the rows and carry the tags from the plan table', () => {
+  const TABLE = [
+    ['receive', ['chainRx', 'key:ok', 'key:warn', 'key:bad', 'decoded', 'rxState', 'iq', 'mer', 'cnDb', 'esNeed'], ['ldpc', 'bch'], ['lnb', 'iq', 'constellation', 'es-n0', 'cn', 'link-margin', 'lock-state', 'mer', 'transport-stream', 'plheader'], HIDE.receive],
+    ['fec', [], [], ['lock-state', 'plheader', 'ldpc', 'fec', 'link-margin'], HIDE.fec],
+    ['overlay', ['ratioDb', 'srcOverlay', 'key:overlayUp', 'esCarrier'], ['overlay', 'es-n-i'], ['interference', 'c-n-i', 'es-n0', 'modulated-interference', 'iq'], HIDE.overlay],
+    ['cliff', ['history'], [], ['lock-state', 'link-margin', 'ldpc', 'mer', 'overlay', 'es-n-i'], HIDE.cliff],
+    ['level', ['monLevel', 'monMer', 'monAlert', 'monCarrier'], ['service-monitoring'], ['compression', 'saturation', 'twta', 'power-robbing', 'mer'], HIDE.level],
+    ['harden', ['modcod'], [], ['modcod', 'throughput', 'link-margin', 'es-n-i'], HIDE.harden],
+  ];
+  assert.deepEqual(STEPS.slice(1, 7).map((s) => s.id), TABLE.map((r) => r[0]));
+  for (const [id, show, introduces, uses, hide] of TABLE) assert.deepEqual([by(id).show, by(id).introduces, by(id).uses, by(id).hide], [show, introduces, uses, hide], id);
+});
+// Every live Do variant beyond arrival.
+const LIVE_DO = {
+  receive: [[{ p: { cnDb: 6.5 } }, { frames: 0.08 }]],
+  cliff: [[{ p: { ratioDb: 4 } }, { frames: 3 }], [{ p: { cnDb: 6 } }]],
+  level: [[{ p: { cnDb: 6 } }]],
+  harden: [[{ p: { ratioDb: -2.5 } }], [{ p: { modcod: 'QPSK 3/4' } }]],
+};
+const liveDos = (s) => [part(s.do, arrive(s)), ...(LIVE_DO[s.id] ?? []).map((cs) => part(s.do, moved(s, cs)))];
+test('every step fits What\'s happening and Do in 700 characters, in every live Do', () => {
+  for (const s of STEPS) for (const d of liveDos(s)) { const n = part(s.what, arrive(s)).length + d.length; assert.ok(n <= 700, `${s.id}: ${n} characters: ${d}`); }
+  for (const id of Object.keys(LIVE_DO)) assert.equal(new Set(liveDos(by(id))).size, LIVE_DO[id].length + 1, id);
+});
+// A row is named when its name or short form stands alone, in any case. The receiver's state words name the Receiver row too.
+const NAMES_OF = { rxState: 'Receiver|locked|marginal|lost|searching|frame sync|carrier lock|FEC lock|FEC failing', rxSource: 'Tracking|unknown signal|unexpected service|expected service',
+  mer: 'MER', monMer: 'MER', esNeed: 'Needed to decode|needed', monLevel: 'Total output|level alarm|total level', monId: 'Service identity|identity|SATLAB-1 / CH 1|UNEXPECTED|waiting for FEC',
+  monAuth: 'Content signature|signature|FAILED|verified', trueSource: 'Signal being tracked', esCarrier: 'Es/\\(N\\+I\\) carrier|two Es/\\(N\\+I\\) rows', esOverlay: 'Es/\\(N\\+I\\) overlay|two Es/\\(N\\+I\\) rows',
+  monCarrier: 'Real carrier', monAlert: 'alert line|alarm line', blockNote: 'note under the chain|block’s note', chainTx: 'top row|Video encoder|Transport stream|BCH \\+ LDPC|Symbol mapper|PL framing|Pulse shaping|Upconvert|Satellite block',
+  chainRx: 'bottom row|Dish \\+ LNB|Demodulator|FEC decoder|Demux|Video decoder', srcCarrier: 'Carrier video', srcOverlay: 'Overlay video', decoded: 'Decoded video|NO DECODED STREAM|BLOCKED',
+  iq: 'IQ plot|Received IQ|dots|crosses|clouds', history: 'over time|dashed|dotted', cnDb: 'Link C/N|C/N', ratioDb: 'Overlay relative to carrier', modcod: 'MODCOD', authOn: 'Content authentication', pause: 'Pause',
+  'key:ok': 'Working', 'key:warn': 'amber', 'key:bad': 'red', 'key:taken': 'pink', 'key:overlayUp': 'pink line' };
+const names = (t, r) => new RegExp(`\\b(?:${NAMES_OF[r]})(?![\\w/])`, 'i').test(t);
+test('steps with a hide list hide only rows their texts never name', () => {
+  // "BLOCKED" holds "locked", so this fails if the word boundary is dropped.
+  assert.ok(names('the Receiver row reads Marginal', 'rxState')); assert.ok(names('Demod locked, FEC failing', 'rxState')); assert.ok(!names('BLOCKED: NOT AUTHENTIC', 'rxState'));
+  assert.ok(!names('Es/(N+I) and C/(N+I)', 'cnDb')); assert.ok(names('Link C/N reads 16 dB', 'cnDb'));
+  assert.deepEqual(Object.keys(HIDE).sort(), STEPS.filter((s) => s.hide).map((s) => s.id).sort());
+  for (const [id, hide] of Object.entries(HIDE)) {
+    const s = by(id), i = STEPS.indexOf(s);
+    const all = [textOf(s, PASS[id]), ...liveDos(s), part(s.do, moved(s, PASS[id])), ...(BRANCHES[id] ?? []).map((c) => part(s.after, moved(s, c)))].join(' ');
+    assert.deepEqual(s.hide, hide, id);
+    for (const r of hide) {
+      assert.ok(r in NAMES_OF, r); assert.ok(!names(all, r), `${id} names ${r}`);
+      assert.ok(STEPS.slice(0, i).some((x) => x.show.includes(r)), `${id} hides ${r}, which no earlier step shows`);
+    }
+  }
+});
+test('steps on the fit list fit What\'s happening and Do above the rows they name', () => {
+  for (const [id, n] of Object.entries(FIT)) { const s = by(id), len = part(s.what, arrive(s)).length + part(s.do, arrive(s)).length; assert.ok(len <= n, `${id}: ${len} > ${n}`); }
+  assert.ok(part(by('overlay').what, arrive(by('overlay'))).length <= 588);
 });

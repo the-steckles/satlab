@@ -16,9 +16,9 @@
   header span { color:var(--muted); font-size:12px; }
   .home { font-size:13px; text-decoration:none; }
   a { color:var(--accent); }
-  nav { display:flex; gap:6px; padding:8px 16px; overflow-x:auto; border-bottom:1px solid var(--line); }
-  nav button { width:auto; flex:none; margin:0; }
-  nav button.active { background:var(--accent); color:#06231d; border-color:var(--accent); font-weight:600; }
+  nav[aria-label=Tabs] { display:flex; gap:6px; padding:8px 16px; overflow-x:auto; border-bottom:1px solid var(--line); }
+  nav[aria-label=Tabs] button { width:auto; flex:none; margin:0; }
+  nav[aria-label=Tabs] button.active { background:var(--accent); color:#06231d; border-color:var(--accent); font-weight:600; }
   main { display:grid; grid-template-columns:minmax(0,1fr) 370px; gap:10px; padding:10px; align-items:start; }
   .col { display:flex; flex-direction:column; gap:10px; min-width:0; }
   section { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px; }
@@ -108,7 +108,7 @@
     body[data-tab=learn] section[data-row=srcCarrier], body[data-tab=learn] section[data-row=srcOverlay] { order:7; }
     body[data-tab=learn] #safetyNote, body[data-tab=learn] #sourcesBox { order:8; }
   }
-  @media (max-width:720px) { .row { grid-template-columns:minmax(0,1fr); } nav { flex-wrap:wrap; overflow-x:visible; } }
+  @media (max-width:720px) { .row { grid-template-columns:minmax(0,1fr); } nav[aria-label=Tabs] { flex-wrap:wrap; overflow-x:visible; } }
 </style>
 </head>
 <body data-tab="learn">
