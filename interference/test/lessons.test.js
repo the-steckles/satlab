@@ -118,7 +118,7 @@ test('each Try ends the text in one question and reads the same once the learner
 test('every Try answer holds in the model', () => {
   const m = (k, change) => evaluate(at(k, change)).sites.A;
   // Experiment 2: −13 dB is the last Level that reads Locked, and there the C/I row reads 13.0 dB.
-  // The tone's bin at −8 MHz hides on the flat top at the start, then climbs far above the Level.
+  // The tone's bin at −8 MHz hides on the flat top at the start, then climbs far above the Level on the analyzer.
   const bin = (f) => Math.round((f + 26) / (52 / 511));
   assert.ok(spectrum(setOf(1), 'A', 0).db[bin(-8)] < 2); assert.ok(spectrum(at(1, I({ icDb: -13 })), 'A', 0).db[bin(-8)] > 5);
   assert.equal(m(1, I({ icDb: -13 })).state, 'Locked'); assert.equal(m(1, I({ icDb: -12.5 })).state, 'Marginal'); assert.equal(t1(m(1, I({ icDb: -13 })).iDb), '13.0');
@@ -166,7 +166,7 @@ test('every Try answer holds in the model', () => {
   for (const t of [5.5, 6, 6.5]) assert.deepEqual([m(16, { trimDb: t }).state, t1(m(16, { trimDb: t }).margin)], ['Marginal', '0.1'], t);
   for (const t of [5, 7]) assert.notEqual(m(16, { trimDb: t }).state, 'Marginal', t);
   assert.equal(m(16, { trimDb: 8 }).neighborMargin.toFixed(1), '-0.3'); assert.ok(m(16, { trimDb: 7.5 }).neighborMargin >= 0);
-  // Experiment 18: the block is 10 MHz wide, centred at −8 MHz, wider than your carrier, so both edges stand 2.5 MHz clear of your carrier at Satellite input.
+  // Experiment 18: the block is 10 MHz wide, centred at −8 MHz, wider than your carrier, so both edges stand 2 MHz clear of your carrier at Satellite input.
   assert.equal(setOf(17).interferer.bwMHz, 10); assert.equal(setOf(17).interferer.offsetMHz, -8);
   const input = (f) => spectrum(setOf(17), 'input', 0).db[Math.round((f + 26) / (52 / 511))];
   for (const f of [-12, -4]) assert.ok(input(f) > -1, f); for (const f of [-13.5, -2.5]) assert.ok(input(f) < -20, f);
@@ -180,6 +180,9 @@ test('experiment 17 reads the live view once the learner moves or hardens', () =
   assert.match(rendered(16, { carrierMHz: 8 }), /The Other carrier row reads Demod locked, FEC failing, so this change hurts another station\./);
   assert.match(rendered(16, { trimDb: 8 }), /so this change hurts another station\. A fix must not cost the other carrier margin\./);
   assert.match(rendered(16), / The Receiver row reads Demod locked, FEC failing\. Move Position in transponder, in the Your carrier box, off the interference,/);
+  assert.match(rendered(16, { trimDb: 6 }), / The Receiver row reads Marginal\. Carrier power lifts your carrier but drives the tube toward saturation, so the C\/IM row falls\. Set Carrier power to 0 dB\. Part 2/);
+  assert.match(rendered(16, { trimDb: 3 }), / The Receiver row reads Demod locked, FEC failing\. Carrier power lifts your carrier but drives the tube toward saturation, so the C\/IM row falls\. Set Carrier power to 0 dB\. Part 2/);
+  assert.ok(evaluate(at(16, { trimDb: 6 })).sites.A.cim < evaluate(at(16)).sites.A.cim);
 });
 // With the interference switched off, the live line claims no interference: not as the cause, and not as still on the carrier.
 test('experiment 17\'s live line holds with the interference off', () => {
@@ -244,13 +247,15 @@ test('experiment 18 names only readings the page shows', () => {
 test('experiments 11 to 14 frame each quoted reading as the start, in the present tense', () => {
   assert.match(rendered(10), /At the start a strong uplink tone sits between the carriers and overlaps neither, yet takes 94% of the output, as the bar in the Where the transponder’s power goes box shows\./);
   assert.match(rendered(10), /At the start the Carrier change row, in the Site comparison box, reads −10\.8 dB at both sites, and the Margin row −4\.2 dB\./);
-  assert.match(rendered(11), /is on and applies −4\.2 dB, as the Where the transponder’s power goes box notes\. So Carrier change reads −5\.0 dB\./);
+  assert.match(rendered(11), /Transponder ALC, in the Transmit site box, applies −4\.2 dB, as the Where the transponder’s power goes box notes\. Carrier change reads −5\.0 dB, as the tone also takes a share\. Backing off saturation lifts C\/IM/);
   assert.match(rendered(11), /lifts C\/IM to 23\.0 dB, from 14\.7 dB with ALC off, and the margin to 3\.5 dB, from 1\.3 dB\./);
   assert.match(rendered(11), /^This is Learn step 16\. ALC protects the tube from overdrive by turning the drive down\. Without ALC, robbing is pure physics: the tube runs out of power\./);
   assert.match(rendered(12), /ALC adds \+7\.4 dB of gain, as the Where the transponder’s power goes box notes\. In the Site comparison box, Carrier change reads only −0\.5 dB/);
   assert.match(rendered(12), /ALC cannot lift the C\/N uplink row, 14\.0 dB, because ALC amplifies the uplink noise along with the carrier\./);
   assert.match(rendered(13), /At the start Rain fade, in the Site A conditions box, reads 10 dB\./);
-  for (const k of [10, 11, 12, 13]) assert.doesNotMatch(rendered(k), /\b(was|were|sat|took|read only|applied|added)\b|83%|out of overdrive|in fixed gain/, `experiment ${k + 1}`);
+  for (const k of [10, 11, 12, 13]) assert.doesNotMatch(rendered(k), /\b(was|were|sat|took|read only|applied|added)\b|83%|in fixed gain/, `experiment ${k + 1}`);
+  for (const k of [10, 12, 13]) assert.doesNotMatch(rendered(k), /overdrive/i, `experiment ${k + 1}`);
+  assert.equal(rendered(11).match(/overdrive/gi).length, 1); // only experiment 12's pinned opening, line 249
 });
 // Rain and mispointing both lift or lower two rows, but only the Noise floor beside carrier row is measured outside the carrier.
 test('experiment 14\'s Try has exactly one answer, and experiment 15 does not give away its answer', () => {
@@ -265,7 +270,7 @@ test('experiment 14\'s Try has exactly one answer, and experiment 15 does not gi
 // Clarity round 1: the wording each pick set.
 test('the experiments keep the clarity round 1 wording', () => {
   assert.match(rendered(0), /Enabled, in the Simulated interference box, turns the interference on and off\./); assert.match(rendered(0), /Open the Field guide for each problem’s signs\./);
-  assert.match(rendered(1), /The tone’s line hides among the noisy peaks of your carrier’s flat top, then climbs far above the Level as the Level rises, because the analyzer shows density in each RBW\./);
+  assert.match(rendered(1), /The tone’s line hides among the noisy peaks of your carrier’s flat top, then climbs far above the Level on the analyzer, because the analyzer shows density in each RBW\./);
   assert.match(rendered(2), /Links with error correction barely degrade/); assert.doesNotMatch(rendered(2), /Coded|trend/);
   assert.match(rendered(4), /At the start a wideband signal covers both carriers\./);
   assert.doesNotMatch(rendered(5), /robs the tube/);
@@ -273,14 +278,14 @@ test('the experiments keep the clarity round 1 wording', () => {
   assert.match(rendered(9), /^A transponder has one output tube, shared by every signal in the transponder’s band\./);
   assert.match(rendered(10), /Try this yourself: raise Carrier power, in the Transmit site box, to \+10 dB\. What share does your carrier get, and does the Margin row reach zero\?$/);
   assert.match(rendered(13), /The beacon is sent outside the transponder’s band, so only rain or pointing moves the beacon\./);
-  assert.match(rendered(14), /^This is Learn step 13 again\./); assert.match(rendered(14), /which Enters on calls Downlink\. Try this yourself:/);
+  assert.match(rendered(14), /^This is Learn step 13\./); assert.match(rendered(14), /Enters on calls a receive-feed leak Downlink\. Try this yourself:/);
   assert.match(rendered(16), /Part 2, more power: with ALC on, Carrier power at \+10 dB brings your carrier to Locked, 4\.8 dB, but robs the other carrier, whose margin falls from 6\.1 to 1\.5 dB\. /);
 });
 // Clarity round 2: the wording each pick set.
 test('the experiments keep the clarity round 2 wording', () => {
   assert.match(rendered(1), /Try this yourself: raise the Level\. What does the C\/I row read at the last Level where the Receiver row for Site A reads Locked\?$/);
   assert.match(rendered(2), /so watch Es\/N0 over time to get a warning before service drops\./);
-  assert.match(rendered(2), /The start Level, −11 dB, is the lowest that reads FEC failing\. Try this yourself: lower Level relative to nominal carrier, in the Simulated interference box\. How many dB lower is the highest Level that reads Locked\?$/); assert.match(rendered(2), /^This is Learn step 3, from the far side of the cliff\./);
+  assert.match(rendered(2), /The start Level, −11 dB, is the lowest that reads FEC failing\. Try this yourself: lower Level relative to nominal carrier, in the Simulated interference box\. How many dB below −11 dB is the highest Level that reads Locked\?$/); assert.match(rendered(2), /^This is Learn step 3, from the far side of the cliff\./);
   assert.match(rendered(3), /Which MODCODs bring the Other carrier row to Locked, and with what margin\?$/);
   assert.match(rendered(4), /^This is Learn step 8 again\. At the start/); assert.match(rendered(4), /The same power spread wider puts less in each MHz: 3 dB less for each doubling of the width\./);
   assert.match(rendered(5), /Sweep span, in the Simulated interference box, sets how far the tone travels, and Sweep period the time for one round trip\. Try this yourself:/);
@@ -289,14 +294,14 @@ test('the experiments keep the clarity round 2 wording', () => {
   assert.match(rendered(6), /A tone adds a fixed-size arrow that points a different way on every symbol, so each cluster/);
   assert.match(rendered(7), /Any modulated signal behaves like extra noise, because the modulation gives the added arrow a new length and direction on every symbol, so each cluster/);
   assert.match(rendered(7), /to 0\.1 MHz, where the signal looks almost like a tone in the Spectrum box\. Do the clouds turn into rings\?$/);
-  assert.match(rendered(9), /The tube has a fixed maximum output, so all signals draw from one fixed budget\./); assert.doesNotMatch(rendered(9), /DC power/);
+  assert.match(rendered(9), /The tube has a fixed maximum output, so near that maximum all signals draw from one fixed budget\./); assert.doesNotMatch(rendered(9), /DC power/);
   assert.match(rendered(9), /uses power too\. The controls under Second carrier set the other station’s carrier\. Try this yourself:/);
   assert.match(rendered(14), /Set Polarization, in the Spectrum box, to Opposite, and at every site the block rises while the other carrier sinks into the noise floor\. /);
   assert.match(rendered(15), /At the start only Site A is hit, and in the Site A conditions box Rain fade reads 0 dB and Antenna mispointing loss 2 dB\./);
-  assert.match(rendered(15), /With no rain, a beacon drop says this antenna is off peak/); assert.match(rendered(15), /whose signal comes down through the same sky as your carrier\. A local emitter would leave the beacon alone\. Try this yourself: raise Rain fade to 6 dB\. Does the C\/I row change, and does the Margin row\?$/);
+  assert.match(rendered(15), /With no rain, a beacon drop says this antenna is off peak/); assert.match(rendered(15), /Off peak, the dish’s beam also reaches a neighbouring satellite\. That satellite’s signal comes down through the same sky as your carrier\. A local emitter would leave the beacon alone\. Try this yourself: raise Rain fade to 6 dB\. Does the C\/I row change, and does the Margin row\?$/);
   assert.match(rendered(16), /^This is Learn step 18\. At the start Transponder ALC, in the Transmit site box, is off and the Margin row/); assert.match(rendered(16), /Try this yourself: with ALC off, can Carrier power alone bring your carrier to Locked\?$/);
   assert.match(rendered(17), /misconfigured ground stations/); assert.match(rendered(17), /to locate the source\. Most interference is accidental:/);
-  assert.match(rendered(17), /Satellite input, where a block covers your carrier\. Hover over or tap each block edge to read the frequency\. Try this yourself: what centre frequency and bandwidth would you report, and does Occupied width, in the Simulated interference box, agree\?$/);
+  assert.match(rendered(17), /Satellite input, where a block covers your carrier\. Try this yourself: hover over or tap each block edge\. From the edges, what centre frequency and bandwidth would you report, and does Occupied width, in the Simulated interference box, agree\?$/);
 });
 // Clarity round 3: the wording each pick set.
 test('the experiments keep the clarity round 3 wording', () => {
@@ -308,7 +313,7 @@ test('the experiments keep the clarity round 3 wording', () => {
   assert.match(rendered(14), /The block is a carrier on the other polarization leaking into yours\./);
   assert.match(rendered(14), /to Downlink \(Site A only\)\. What does the On opposite pol row read at each site\?$/);
   assert.match(rendered(16), /Try this yourself: with ALC off, can Carrier power alone bring your carrier to Locked\?$/);
-  assert.match(rendered(17), / Operators compare the signal through two satellites to locate the source\. Most interference is accidental: misconfigured ground stations, cross-pol errors or faulty equipment\./);
+  assert.match(rendered(17), / Operators compare the signal through two satellites to locate the source\. Most interference is accidental: misconfigured ground stations, polarization errors or faulty equipment\./);
   assert.match(rendered(11), /Try this yourself: raise Level relative to nominal carrier, in the Simulated interference box, to \+20 dB\. What does ALC apply now, and why no more\?$/);
   for (const [k, from] of [[4, 'with the width shown'], [5, 'power-robbing'], [7, 'with the width shown']]) assert.ok(!rendered(k).includes(from) && !LESSONS[k].uses.includes(from), `experiment ${k + 1}: ${from}`);
 });
@@ -321,11 +326,11 @@ test('the experiments keep the clarity round 4 wording', () => {
   // No experiment uses Symbol rate, so main.js hides those sliders on the Experiments tab.
   LESSONS.forEach((l, k) => assert.doesNotMatch(rendered(k), /Symbol rate/, `experiment ${k + 1}`));
 });
-// Raising Carrier power wins margin with power the operator assigned to another station, so the live line never praises it.
+// Raising Carrier power robs the other carriers, so the live line never praises it.
 test('experiment 17\'s live line rejects Carrier power above 0 dB, even when Locked', () => {
   for (const change of [{ alc: true, trimDb: 10 }, { carrierMHz: 0, trimDb: 3 }]) {
     const t = rendered(16, change);
-    assert.match(t, /Your carrier now reads Locked, [\d.]+ dB, but Carrier power above 0 dB is more than the operator assigned your carrier, so set Carrier power back to 0 dB\./, JSON.stringify(change));
+    assert.match(t, /Your carrier now reads Locked, [\d.]+ dB, but Carrier power above 0 dB robs the other carriers, as Learn step 14 showed, so set Carrier power back to 0 dB\./, JSON.stringify(change));
     assert.doesNotMatch(t, /Mbit\/s/); assert.ok(t.length <= 600, t.length);
   }
   assert.match(rendered(16, { alc: true, trimDb: 10 }), /Your carrier now reads Locked, 4\.8 dB, but/);
