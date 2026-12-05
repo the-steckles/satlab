@@ -1,0 +1,247 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { drawConstellation } from '../../lib/constellation.js';
+import { CHOICES, KIND_NAMES, SLIDERS } from '../src/controls.js';
+import { CASES, evaluate } from '../src/model.js';
+import { drawTrace } from '../src/plots.js';
+import { marginText, num, sandboxText, sign, siteCell, SITE_ROWS } from '../src/readouts.js';
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const html = read('../index.html'), main = read('../src/main.js');
+globalThis.window = { devicePixelRatio: 1 };
+
+// A canvas whose context logs the name of every call.
+const fake = (w, h, log) => {
+  const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : (...a) => { log.push(k); }) });
+  return { clientWidth: w, clientHeight: h, width: 0, height: 0, getContext: () => ctx };
+};
+
+// Today's site table, captured from main.js before the rows moved to readouts.js, at t = 0.
+// The two planned changes: "Noise floor beside carrier", and the Other carrier cell gains its margin.
+const GOLDEN = [
+  ['clear', {}, [
+    ['Receiver', 'Locked', 'Locked'],
+    ['Es/N0', '16.7 dB', '16.7 dB'],
+    ['Margin', '6.5 dB', '6.5 dB'],
+    ['Beacon level', '0.0 dB', '0.0 dB'],
+    ['On opposite pol', 'not seen', 'not seen'],
+    ['Carrier change', '0.0 dB', '0.0 dB'],
+    ['Noise floor beside carrier', '0.0 dB', '0.0 dB'],
+    ['In-carrier N+I', '0.0 dB', '0.0 dB'],
+    ['C/N uplink', '22.0 dB', '22.0 dB'],
+    ['C/N downlink', '20.0 dB', '20.0 dB'],
+    ['C/IM', '22.8 dB', '22.8 dB'],
+    ['C/I', '–', '–'],
+    ['Other carrier', 'Locked, 6.5 dB', 'Locked, 6.5 dB'],
+  ]],
+  ['rain', CASES[0].set, [
+    ['Receiver', 'Demod locked, FEC failing', 'Locked'],
+    ['Es/N0', '4.6 dB', '16.7 dB'],
+    ['Margin', '−5.6 dB', '6.5 dB'],
+    ['Beacon level', '−11.0 dB', '0.0 dB'],
+    ['On opposite pol', 'not seen', 'not seen'],
+    ['Carrier change', '−11.0 dB', '0.0 dB'],
+    ['Noise floor beside carrier', '+1.5 dB', '0.0 dB'],
+    ['In-carrier N+I', '+2.2 dB', '0.0 dB'],
+    ['C/N uplink', '22.0 dB', '22.0 dB'],
+    ['C/N downlink', '4.7 dB', '20.0 dB'],
+    ['C/IM', '22.8 dB', '22.8 dB'],
+    ['C/I', '–', '–'],
+    ['Other carrier', 'Demod locked, FEC failing, −5.6 dB', 'Locked, 6.5 dB'],
+  ]],
+  ['mispoint', CASES[1].set, [
+    ['Receiver', 'Demod locked, FEC failing', 'Locked'],
+    ['Es/N0', '8.6 dB', '16.7 dB'],
+    ['Margin', '−1.6 dB', '6.5 dB'],
+    ['Beacon level', '−11.0 dB', '0.0 dB'],
+    ['On opposite pol', 'not seen', 'not seen'],
+    ['Carrier change', '−11.0 dB', '0.0 dB'],
+    ['Noise floor beside carrier', '−2.6 dB', '0.0 dB'],
+    ['In-carrier N+I', '−1.9 dB', '0.0 dB'],
+    ['C/N uplink', '22.0 dB', '22.0 dB'],
+    ['C/N downlink', '9.0 dB', '20.0 dB'],
+    ['C/IM', '22.8 dB', '22.8 dB'],
+    ['C/I', '–', '–'],
+    ['Other carrier', 'Demod locked, FEC failing, −1.6 dB', 'Locked, 6.5 dB'],
+  ]],
+  ['uplinkI', CASES[2].set, [
+    ['Receiver', 'Lost', 'Lost'],
+    ['Es/N0', '−3.6 dB', '−3.6 dB'],
+    ['Margin', '−13.8 dB', '−13.8 dB'],
+    ['Beacon level', '0.0 dB', '0.0 dB'],
+    ['On opposite pol', 'not seen', 'not seen'],
+    ['Carrier change', '−2.3 dB', '−2.3 dB'],
+    ['Noise floor beside carrier', '+0.8 dB', '+0.8 dB'],
+    ['In-carrier N+I', '+19.2 dB', '+19.2 dB'],
+    ['C/N uplink', '22.0 dB', '22.0 dB'],
+    ['C/N downlink', '17.8 dB', '17.8 dB'],
+    ['C/IM', '15.8 dB', '15.8 dB'],
+    ['C/I', '−3.5 dB', '−3.5 dB'],
+    ['Other carrier', 'Locked, 2.9 dB', 'Locked, 2.9 dB'],
+  ]],
+  ['uplinkTone', CASES[3].set, [
+    ['Receiver', 'Demod locked, FEC failing', 'Demod locked, FEC failing'],
+    ['Es/N0', '5.4 dB', '5.4 dB'],
+    ['Margin', '−4.8 dB', '−4.8 dB'],
+    ['Beacon level', '0.0 dB', '0.0 dB'],
+    ['On opposite pol', 'not seen', 'not seen'],
+    ['Carrier change', '−0.4 dB', '−0.4 dB'],
+    ['Noise floor beside carrier', '0.0 dB', '0.0 dB'],
+    ['In-carrier N+I', '+12.0 dB', '+12.0 dB'],
+    ['C/N uplink', '22.0 dB', '22.0 dB'],
+    ['C/N downlink', '19.6 dB', '19.6 dB'],
+    ['C/IM', '21.8 dB', '21.8 dB'],
+    ['C/I', '5.8 dB', '5.8 dB'],
+    ['Other carrier', 'Locked, 6.0 dB', 'Locked, 6.0 dB'],
+  ]],
+  ['sweptI', CASES[4].set, [
+    ['Receiver', 'Reacquiring', 'Reacquiring'],
+    ['Es/N0', '13.9 dB', '13.9 dB'],
+    ['Margin', '3.7 dB', '3.7 dB'],
+    ['Beacon level', '0.0 dB', '0.0 dB'],
+    ['On opposite pol', 'not seen', 'not seen'],
+    ['Carrier change', '−2.5 dB', '−2.5 dB'],
+    ['Noise floor beside carrier', '0.0 dB', '0.0 dB'],
+    ['In-carrier N+I', '−0.8 dB', '−0.8 dB'],
+    ['C/N uplink', '22.0 dB', '22.0 dB'],
+    ['C/N downlink', '17.6 dB', '17.6 dB'],
+    ['C/IM', '17.8 dB', '17.8 dB'],
+    ['C/I', '–', '–'],
+    ['Other carrier', 'Locked, 3.7 dB', 'Locked, 3.7 dB'],
+  ]],
+  ['xpolI', CASES[5].set, [
+    ['Receiver', 'Demod locked, FEC failing', 'Demod locked, FEC failing'],
+    ['Es/N0', '5.1 dB', '5.1 dB'],
+    ['Margin', '−5.1 dB', '−5.1 dB'],
+    ['Beacon level', '0.0 dB', '0.0 dB'],
+    ['On opposite pol', '+15.0 dB', '+15.0 dB'],
+    ['Carrier change', '−0.5 dB', '−0.5 dB'],
+    ['Noise floor beside carrier', '+9.2 dB', '+9.2 dB'],
+    ['In-carrier N+I', '+12.2 dB', '+12.2 dB'],
+    ['C/N uplink', '22.0 dB', '22.0 dB'],
+    ['C/N downlink', '19.5 dB', '19.5 dB'],
+    ['C/IM', '20.9 dB', '20.9 dB'],
+    ['C/I', '5.4 dB', '5.4 dB'],
+    ['Other carrier', 'Locked, 5.7 dB', 'Locked, 5.7 dB'],
+  ]],
+  ['asiI', CASES[6].set, [
+    ['Receiver', 'Demod locked, FEC failing', 'Locked'],
+    ['Es/N0', '8.2 dB', '16.7 dB'],
+    ['Margin', '−2.1 dB', '6.5 dB'],
+    ['Beacon level', '−2.0 dB', '0.0 dB'],
+    ['On opposite pol', 'not seen', 'not seen'],
+    ['Carrier change', '−2.0 dB', '0.0 dB'],
+    ['Noise floor beside carrier', '+6.9 dB', '0.0 dB'],
+    ['In-carrier N+I', '+7.6 dB', '0.0 dB'],
+    ['C/N uplink', '22.0 dB', '22.0 dB'],
+    ['C/N downlink', '18.0 dB', '20.0 dB'],
+    ['C/IM', '22.8 dB', '22.8 dB'],
+    ['C/I', '9.0 dB', '–'],
+    ['Other carrier', 'Locked, 5.4 dB', 'Locked, 6.5 dB'],
+  ]],
+  ['healthy', CASES[7].set, [
+    ['Receiver', 'Locked', 'Locked'],
+    ['Es/N0', '16.7 dB', '16.7 dB'],
+    ['Margin', '6.5 dB', '6.5 dB'],
+    ['Beacon level', '0.0 dB', '0.0 dB'],
+    ['On opposite pol', 'not seen', 'not seen'],
+    ['Carrier change', '0.0 dB', '0.0 dB'],
+    ['Noise floor beside carrier', '0.0 dB', '0.0 dB'],
+    ['In-carrier N+I', '0.0 dB', '0.0 dB'],
+    ['C/N uplink', '22.0 dB', '22.0 dB'],
+    ['C/N downlink', '20.0 dB', '20.0 dB'],
+    ['C/IM', '22.8 dB', '22.8 dB'],
+    ['C/I', '–', '–'],
+    ['Other carrier', 'Locked, 6.5 dB', 'Locked, 6.5 dB'],
+  ]],
+  ['downlinkI', CASES[8].set, [
+    ['Receiver', 'Demod locked, FEC failing', 'Locked'],
+    ['Es/N0', '5.6 dB', '16.7 dB'],
+    ['Margin', '−4.6 dB', '6.5 dB'],
+    ['Beacon level', '0.0 dB', '0.0 dB'],
+    ['On opposite pol', 'not seen', 'not seen'],
+    ['Carrier change', '0.0 dB', '0.0 dB'],
+    ['Noise floor beside carrier', '0.0 dB', '0.0 dB'],
+    ['In-carrier N+I', '+12.2 dB', '0.0 dB'],
+    ['C/N uplink', '22.0 dB', '22.0 dB'],
+    ['C/N downlink', '20.0 dB', '20.0 dB'],
+    ['C/IM', '22.8 dB', '22.8 dB'],
+    ['C/I', '6.0 dB', '–'],
+    ['Other carrier', 'Locked, 6.5 dB', 'Locked, 6.5 dB'],
+  ]],
+  ['overdrive', CASES[9].set, [
+    ['Receiver', 'Demod locked, FEC failing', 'Demod locked, FEC failing'],
+    ['Es/N0', '8.6 dB', '8.6 dB'],
+    ['Margin', '−1.6 dB', '−1.6 dB'],
+    ['Beacon level', '0.0 dB', '0.0 dB'],
+    ['On opposite pol', 'not seen', 'not seen'],
+    ['Carrier change', '+1.9 dB', '+1.9 dB'],
+    ['Noise floor beside carrier', '+8.6 dB', '+8.6 dB'],
+    ['In-carrier N+I', '+0.8 dB', '+0.8 dB'],
+    ['C/N uplink', '22.0 dB', '22.0 dB'],
+    ['C/N downlink', '21.9 dB', '21.9 dB'],
+    ['C/IM', '9.0 dB', '9.0 dB'],
+    ['C/I', '–', '–'],
+    ['Other carrier', 'Demod locked, FEC failing, −1.6 dB', 'Demod locked, FEC failing, −1.6 dB'],
+  ]],
+  ['robbing', CASES[10].set, [
+    ['Receiver', 'Demod locked, FEC failing', 'Demod locked, FEC failing'],
+    ['Es/N0', '6.0 dB', '6.0 dB'],
+    ['Margin', '−4.2 dB', '−4.2 dB'],
+    ['Beacon level', '0.0 dB', '0.0 dB'],
+    ['On opposite pol', 'not seen', 'not seen'],
+    ['Carrier change', '−10.8 dB', '−10.8 dB'],
+    ['Noise floor beside carrier', '−0.6 dB', '−0.6 dB'],
+    ['In-carrier N+I', '−1.9 dB', '−1.9 dB'],
+    ['C/N uplink', '22.0 dB', '22.0 dB'],
+    ['C/N downlink', '9.2 dB', '9.2 dB'],
+    ['C/IM', '9.0 dB', '9.0 dB'],
+    ['C/I', '–', '–'],
+    ['Other carrier', 'Demod locked, FEC failing, −4.2 dB', 'Demod locked, FEC failing, −4.2 dB'],
+  ]],
+];
+
+const ROWS_ON_PAGE = ['carrierBox', 'txBox', 'interfererBox', 'conditionsBox', 'specBox', 'lessonBox', 'signatureBox', 'iqBox', 'siteBox', 'powerBox', 'sourcesBox',
+  'carrierMHz', 'modcod', 'iboDb', 'rsMHz', 'trimDb', 'neighborOn', 'alc', 'iOn', 'iKind', 'iPath', 'iSource', 'icDb', 'offsetMHz', 'narrowMHz', 'bwMHz', 'wideMHz',
+  'rainDb', 'mispointDb', 'pol', 'iqSite', 'neighborWrap', 'sweep', 'sandboxReset', 'rateNote', 'cwNote', 'pause', 'waterfall', 'iqNote', 'tpNote', 'answers', 'evidence', 'safetyNote'];
+test('every planned row is on the page', () => {
+  for (const r of ROWS_ON_PAGE) assert.match(html, new RegExp(`data-row="${r}"`), r);
+  assert.equal((html.match(/data-row="waterfall"/g) ?? []).length, 2); // the canvas and its label
+  for (const id of ['colLeft', 'colCentre', 'colRight']) assert.match(html, new RegExp(`<div class="col" id="${id}">`), id);
+});
+test('site rows and test-point buttons carry their row names', () => {
+  assert.match(main, /\.dataset\.row = .*site:/); assert.match(main, /\.dataset\.row = .*view:/);
+  assert.deepEqual(SITE_ROWS.map((r) => r.key), ['receiver', 'es', 'margin', 'beacon', 'opp', 'carrier', 'floor', 'inCarrier', 'cnUp', 'cnDown', 'cim', 'ci', 'other']);
+});
+test('the slider table matches the page', () => {
+  for (const [id, [min, max, step]] of Object.entries(SLIDERS)) assert.match(html, new RegExp(`id="${id}" type="range" min="${min}" max="${max}" step="${step}"`), id);
+  assert.equal((html.match(/type="range"/g) ?? []).length, Object.keys(SLIDERS).length);
+  const kinds = [...html.match(/<select id="iKind">(.*?)<\/select>/)[1].matchAll(/<option value="(\w+)">(.*?)<\/option>/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(kinds, Object.entries(KIND_NAMES)); assert.deepEqual(CHOICES.iKind, Object.keys(KIND_NAMES));
+});
+test('the site table keeps today\'s readings, with the two planned changes', () => {
+  for (const [name, set, rows] of GOLDEN) { const r = evaluate(set); assert.deepEqual(SITE_ROWS.map((row) => [row.name, siteCell(row, r, 'A', 0, false), siteCell(row, r, 'B', 0, false)]), rows, name); }
+});
+test('a margin keeps the sign of the margin, and every other row keeps the zero rule', () => {
+  assert.equal(marginText(-0.03), '−0.0 dB'); assert.equal(marginText(0.02), '0.0 dB'); assert.equal(marginText(-3.83), '−3.8 dB'); assert.equal(marginText(6.47), '6.5 dB');
+  assert.equal(num(-0.03), '0.0 dB'); assert.equal(sign(-0.03, 'dB'), '0.0 dB');
+  const r = evaluate({ iboDb: 0 }); // margin −0.026
+  assert.equal(siteCell(SITE_ROWS.find((x) => x.key === 'margin'), r, 'A', 0, false), '−0.0 dB');
+  assert.match(siteCell(SITE_ROWS.find((x) => x.key === 'other'), r, 'A', 0, false), /, −0\.0 dB$/); assert.match(sandboxText(r), /−0\.0 dB/);
+  assert.equal(siteCell(SITE_ROWS.find((x) => x.key === 'other'), evaluate({ neighborOn: false }), 'A', 0, false), 'Off');
+});
+test('Diagnose keeps the other carrier\'s margin hidden until answered', () => {
+  assert.equal(siteCell(SITE_ROWS.find((x) => x.key === 'other'), evaluate(CASES[0].set), 'A', 0, true), 'Demod locked, FEC failing');
+});
+test('the tool tabs keep their names, with the two renames', () => {
+  assert.match(html, />Experiments</); assert.match(html, />Diagnose</); assert.doesNotMatch(html, /Guided experiments|Diagnose it</);
+  assert.match(html, /<p class="note" id="safetyNote" data-row="safetyNote">SatLab-1 is fictional, and levels are relative to the carrier\. Interfering with satellite communications is illegal\. This simulator is for learning to recognize and resolve it\.<\/p>/);
+});
+test('the canvases draw nothing on a 0-size canvas', () => {
+  const log = []; drawTrace(fake(0, 0, log), { db: new Float64Array(8), lowMHz: -26, highMHz: 26, centerMHz: 12500, topDb: 40, bottomDb: -40, carriers: [], hoverX: null });
+  drawConstellation(fake(0, 300, log), { samples: [], ideal: [] }); assert.deepEqual(log.filter((c) => c !== 'setTransform' && c !== 'fillRect'), []);
+});
+test('no code overwrites the class of a row element', () => {
+  assert.deepEqual(main.match(/\w+\.className = /g), ['td.className = ']);
+});

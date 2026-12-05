@@ -5,6 +5,7 @@ const WANTED = '#0f9c7e', OTHER = '#5f7df0';
 
 export function drawTrace(canvas, { db, lowMHz, highMHz, centerMHz, topDb, bottomDb, carriers, beaconMHz = null, hoverX }) {
   const { ctx, w, h } = prepare(canvas);
+  if (!w || !h) return; // A hidden canvas has no size.
   const pw = w - M.l - M.r, ph = h - M.t - M.b;
   const X = (mhz) => M.l + ((mhz - lowMHz) / (highMHz - lowMHz)) * pw;
   const Y = (v) => M.t + ((topDb - v) / (topDb - bottomDb)) * ph;

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { learnerTextFaults } from '../../lib/learner-text.js';
 import { BEACON_MHZ, CASES, DEFAULTS, EVIDENCE, evaluate, interfererBand, iqSamples, liveState, lockShare, MODCODS, spectrum, ANSWERS, carrierToImDb, ticketSet, twtaOutput, usableShare, XPOL_ISOLATION_DB } from '../src/model.js';
 
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} expected ${b} ± ${tol}, got ${a}`);
@@ -338,3 +339,12 @@ test('rain and mispointing tickets show the same table state at every varied fad
   const states = (id) => new Set([0, 0.25, 0.5, 0.75, 0.999].map((x) => A(evaluate(ticketSet(CASES.find((c) => c.id === id), () => x))).state));
   assert.deepEqual([...states('rain')], [...states('mispoint')]);
 });
+
+test('the Other carrier row reads Reacquiring after a sweep crosses the other carrier', () => {
+  const p = withI({ kind: 'swept', icDb: 0, offsetMHz: 0, spanMHz: 32, sweepS: 8 }), at = (t) => liveState(p, 'A', t, 'other');
+  const states = Array.from({ length: 160 }, (_, k) => at(k * 0.05));
+  assert.ok(states.includes('Reacquiring')); assert.ok(states.includes('Locked'));
+  assert.equal(liveState({}, 'A', 0, 'other'), 'Locked'); assert.equal(liveState({ neighborOn: false }, 'A', 0, 'other'), 'Off');
+});
+
+test('the evidence strings pass the text rules', () => { for (const t of [...Object.values(EVIDENCE), ...Object.values(ANSWERS)]) assert.deepEqual(learnerTextFaults(t), [], t); });

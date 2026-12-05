@@ -232,12 +232,15 @@ export function spectrum(params, view, tS, bins = 512, spanHalf = 26, dwellS = 0
 const recoveryS = (site) => (site.esn0 < DEMOD_HOLD_DB ? RELOCK_S : RELOCK_STEPS.fecLock);
 
 // The state to display during a sweep, including the wait to recover after a hit.
-export function liveState(params, siteName, tS) {
-  const now = evaluate(params, tS).sites[siteName], i = params.interferer;
+// which 'other' judges the other carrier the same way, and reads 'Off' when there is none.
+export function liveState(params, siteName, tS, which = 'own') {
+  const pick = (s) => (which === 'other' ? { margin: s.neighborMargin, state: s.neighborState, esn0: s.neighborEsn0 } : s);
+  const now = pick(evaluate(params, tS).sites[siteName]), i = params.interferer;
+  if (now.margin === null) return 'Off';
   if (!i?.on || i.kind !== 'swept' || now.margin < 0) return now.state;
   const period = i.sweepS, step = 0.05;
   for (let back = step; back <= RELOCK_S; back += step) {
-    const then = evaluate(params, (((tS - back) % period) + period) % period).sites[siteName];
+    const then = pick(evaluate(params, (((tS - back) % period) + period) % period).sites[siteName]);
     if (then.margin < 0 && back < recoveryS(then)) return 'Reacquiring';
   }
   return now.state;
@@ -333,7 +336,7 @@ export const CASES = [
 
 export const EVIDENCE = {
   line: 'Thin steady line on my carrier, at both sites', block: 'Raised block with width on my carrier, at both sites', moving: 'Line moving across the waterfall',
-  opposite: 'Same signal stronger on the opposite polarization', floorUp: 'Beacon down, floor beside the carrier up', floorFlat: 'Beacon down, floor beside the carrier flat',
+  opposite: 'Same signal stronger on the opposite polarization', floorUp: 'Beacon down, noise floor beside the carrier up', floorFlat: 'Beacon down, noise floor beside the carrier flat',
   beaconBlock: 'One site, beacon down, block with width', localLine: 'One site, beacon normal, new signal', shoulders: 'Shoulders beside the carriers, no new signal',
   between: 'Strong line between the carriers', clean: 'Only the two expected carriers',
 };

@@ -1,6 +1,7 @@
 import { drawConstellation } from '../../lib/constellation.js';
 import { LESSONS } from './lessons.js';
-import { ANSWERS, BEACON_MHZ, CASES, DEFAULTS, EVIDENCE, evaluate, iqSamples, liveState, lockShare, MODCODS, spectrum, ticketSet, usableShare, VIEWS } from './model.js';
+import { ANSWERS, BEACON_MHZ, CASES, DEFAULTS, EVIDENCE, evaluate, iqSamples, lockShare, MODCODS, spectrum, ticketSet, usableShare, VIEWS } from './model.js';
+import { num, sandboxText, sign, siteCell, SITE_ROWS } from './readouts.js';
 import { throughputMbps } from '../../lib/modcods.js';
 import { createWaterfall, drawTrace } from './plots.js';
 import { mountSuite, parseLesson, writeLesson } from '../../lib/suite.js';
@@ -10,47 +11,28 @@ const $ = (id) => document.getElementById(id);
 const BINS = 512, TOP_DB = 40, BOTTOM_DB = -40, FRAME_MS = 90;
 const fresh = () => ({ ...DEFAULTS, interferer: { ...DEFAULTS.interferer } });
 const S = { mode: 'learn', params: fresh(), view: 'A', pol: 'co', iqSite: 'A', lesson: 0, caseOrder: [], caseIndex: 0, picked: null, answered: null, scores: new Map(), ticketSets: new Map(), answers: new Map(), t: 0, paused: false, hoverX: null, last: 0, db: null, meta: null };
-const sign = (v, unit) => (Math.abs(v) < 0.05 ? `0.0 ${unit}` : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)} ${unit}`);
-const num = (v, unit = 'dB') => (Number.isFinite(v) ? `${(Math.abs(v) < 0.05 ? 0 : v).toFixed(1).replace('-', '−')} ${unit}` : '–');
 let waterfall;
 
-const stateClass = (state) => state.split(' ')[0]; // 'Demod locked, FEC failing' styles as Demod.
-
-const ROWS = [
-  ['Receiver', (s, name, r) => liveState(r.params, name, S.t), (s, name, r) => stateClass(liveState(r.params, name, S.t))],
-  // The fourth field marks rows that would give away a Diagnose ticket.
-  ['Es/N0', (s) => num(s.esn0), null, true],
-  ['Margin', (s) => num(s.margin), null, true],
-  ['Beacon level', (s) => sign(s.beaconDeltaDb, 'dB')],
-  ['On opposite pol', (s) => (s.oppositePolDb === null ? 'not seen' : sign(s.oppositePolDb, 'dB'))],
-  ['Carrier change', (s) => sign(s.carrierDeltaDb, 'dB'), null, true],
-  ['Floor beside carrier', (s) => sign(s.floorDeltaDb, 'dB'), null, true],
-  ['In-carrier N+I', (s) => sign(s.inCarrierDeltaDb, 'dB'), null, true],
-  ['C/N uplink', (s) => num(s.cnUp), null, true],
-  ['C/N downlink', (s) => num(s.cnDown), null, true],
-  ['C/IM', (s) => num(s.cim), null, true],
-  ['C/I', (s) => num(s.iDb), null, true],
-  ['Other carrier', (s) => s.neighborState, (s) => stateClass(s.neighborState)],
-];
-
 function buildSites() {
-  $('sites').replaceChildren(...ROWS.map((row) => {
+  $('sites').replaceChildren(...SITE_ROWS.map((row) => {
     const tr = document.createElement('tr'), th = document.createElement('td');
-    th.textContent = row[0];
-    if (row[0] === 'Beacon level') tr.id = 'beaconRow'; // Lessons highlight it.
+    th.textContent = row.name;
+    tr.dataset.row = `site:${row.key}`;
+    if (row.key === 'beacon') tr.id = 'beaconRow'; // Lessons highlight it.
     tr.append(th, document.createElement('td'), document.createElement('td'));
     return tr;
   }));
 }
 
 function renderSites(r) {
-  ROWS.forEach((row, i) => {
+  const masked = S.mode === 'diagnose' && !S.answered; // Tickets are read from the analyzer until answered.
+  SITE_ROWS.forEach((row, i) => {
     const tr = $('sites').children[i];
-    tr.hidden = S.mode === 'diagnose' && !!row[3] && !S.answered; // Tickets are read from the analyzer until answered.
+    tr.hidden = masked && !!row.secret;
     ['A', 'B'].forEach((site, n) => {
       const td = tr.children[n + 1];
-      td.textContent = row[1](r.sites[site], site, r);
-      td.className = row[2] ? row[2](r.sites[site], site, r) : '';
+      td.textContent = siteCell(row, r, site, S.t, masked);
+      td.className = row.cls ? row.cls(r.sites[site], site, r, S.t) : '';
     });
   });
   const robbing = r.params.interferer.on && r.params.interferer.path === 'uplink' && r.robbedDb > 0.05 ? ` Interference is taking ${r.robbedDb.toFixed(1)} dB of output from each carrier.` : '';
@@ -143,10 +125,9 @@ function renderLesson(r) {
   $('lessonText').setAttribute('aria-live', S.mode === 'sandbox' ? 'off' : 'polite'); // Sandbox text changes with every sweep frame.
   suite.spotlight(S.mode === 'learn' ? LESSONS[S.lesson].show : []); // Diagnose must not point at the answer.
   if (S.mode === 'sandbox') {
-    const a = r.sites.A;
     $('lessonHead').textContent = 'Sandbox';
     $('lessonTitle').textContent = 'Build your own scenario';
-    suite.text($('lessonText'), `Set up the transmit site, the second carrier and the interference, then watch the spectrum, IQ plot and site table respond. Your carrier needs ${num(r.need)} and has ${num(a.esn0)} at Site A, so its margin is ${num(a.margin)}.`);
+    suite.text($('lessonText'), sandboxText(r));
     $('lessonPos').textContent = '';
     $('lessonBack').hidden = true;
     $('lessonNext').hidden = true;
@@ -285,6 +266,7 @@ function wire() {
   $('views').append(...Object.entries(VIEWS).map(([id, v]) => {
     const b = document.createElement('button');
     b.dataset.view = id;
+    b.dataset.row = `view:${id}`;
     b.textContent = v.name;
     b.addEventListener('click', () => { S.view = id; waterfall.clear(); syncControls(); drawFrame(false); });
     return b;
