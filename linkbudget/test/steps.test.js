@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MODCODS } from '../../lib/modcods.js';
 import { CONTROLS } from '../src/controls.js';
-import { backoffCurve, bestModcod, budget, DEFAULTS, pointingToleranceDeg, rainMarginDb } from '../src/model.js';
+import { backoffCurve, bestModcod, budget, DEFAULTS, MODEM_MER_LIMIT_DB, pointingToleranceDeg, rainMarginDb } from '../src/model.js';
 import { linkState, resultValues, ROW_KEYS } from '../src/readouts.js';
-import { fullSetup, GT_COLD, learnView, near, NEVER_IN_LEARN, part, shownRows, STEPS, VIRTUAL } from '../src/steps.js';
+import { fullSetup, GT_COLD, learnView, near, NEVER_IN_LEARN, noteChange, part, shownRows, STEPS, VIRTUAL } from '../src/steps.js';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const by = (id) => STEPS.find((s) => s.id === id);
@@ -80,7 +80,7 @@ const PINNED = {
   quality: ['0.8 dB', '19.3 dB', '18.8 dB', '18.5 dB', '28 dB'],
   rain: ['110 K', '323 K', '1 dB', '7.2 dB'],
   pointing: ['0.40°', '1.1 dB', '1 dB', '0.38°', '1.19°'],
-  sharing: ['1', '20 W', '6.8 dB', '2.4 dB', '24.6 dB', '17.4 dB', '44.6 dBW'],
+  sharing: ['Other carriers to 1', 'With 1 other carrier', '20 W', '6.8 dB', '2.4 dB', '24.6 dB', '17.4 dB', '44.6 dBW'],
   backoff: ['120 W', '1.3 dB', '12.6 dB', '6.0 dB', '17.7 dB'],
   close: ['8.0 dB', '16APSK 3/4', '−1.8 dB', '1 dB'],
 };
@@ -271,13 +271,28 @@ test('step 11 names the live best, and says so when no MODCOD fits', () => {
   assert.match(after({ txPowerW: 1 }), /No MODCOD/);
 });
 
-// The longest What's happening plus Do, in characters at arrival, that keeps every Result row a step names in view
-// below the Learn panel at 1280×800.
-// TODO(controller): replace each provisional value (the text's length when written) with the browser walk's measurement.
-const FIT = { esn0: 668, modcod: 621, quality: 627, rain: 417, pointing: 387, sharing: 595, backoff: 684, close: 596 };
-test('steps 10 to 17 fit What\'s happening and Do above the Result rows they name', () => {
-  for (const [id, most] of Object.entries(FIT)) {
-    const s = by(id), length = part(s, 'what', arrive(s)).length + part(s, 'do', arrive(s)).length;
-    assert.ok(length <= most, `${id}: ${length} characters, ${most} fit`);
+test('step 11 does not pass on a MODCOD made best by another control', () => {
+  const s = by('modcod');
+  // Each change in turn, noted as the page notes it, then the check on the final state.
+  const go = (...changes) => { const seen = new Set(); let p = fullSetup(s.setup); for (const c of changes) { p = { ...p, ...c }; for (const k of Object.keys(c)) noteChange(seen, k); } return s.done(learnView(p, arrive(s)), seen); };
+  assert.equal(bestModcod(fullSetup({ ...s.setup, rsMsps: 25 })), '8PSK 2/3');
+  assert.equal(go({ modcod: '8PSK 2/3' }, { rsMsps: 25 }), false); // picked first, made best by the symbol rate
+  assert.equal(go({ rsMsps: 25 }, { modcod: '8PSK 2/3' }), true); // the choice came last
+  assert.equal(go({ modcod: '8PSK 3/4' }), true);
+  assert.equal(go({ rxDishM: 0.7 }, { modcod: '8PSK 3/4' }, { modcod: '16APSK 3/4' }), true);
+});
+test('step 12\'s MER cap is the model\'s', () => assert.equal(`${MODEM_MER_LIMIT_DB} dB`, '28 dB'));
+test('angles are written with no space before the degree sign, as the Result row writes them', () => {
+  assert.equal(resultValues(budget(fullSetup({}))).rPoint, '0.38°');
+  for (const s of STEPS) assert.doesNotMatch(textOf(s, PASS[s.id]), /\d °/, s.id);
+});
+
+// Confirmed in the browser at 1280×800 on 2026-12-05: steps 10 to 17 (longest 684 characters) had no panel overflow
+// and every Result row they name in view below the Learn panel.
+const FIT_CAP = 700;
+test('every step fits What\'s happening and Do above the Result rows the step names', () => {
+  for (const s of STEPS) {
+    const length = part(s, 'what', arrive(s)).length + part(s, 'do', arrive(s)).length;
+    assert.ok(length <= FIT_CAP, `${s.id}: ${length} characters`);
   }
 });

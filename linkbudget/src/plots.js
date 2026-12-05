@@ -15,7 +15,8 @@ export const ladderPoints = (b) => [
 // Set from every stage, drawn or not, so the axis holds still as stages appear.
 export function ladderScale(b) {
   const values = [...ladderPoints(b).map((s) => s[1]), b.noiseInRsDbw];
-  return { hi: Math.ceil(Math.max(...values) / 20 + 0.2) * 20, lo: Math.floor(Math.min(...values) / 20 - 0.2) * 20 };
+  // A floor 24 dB or more under the lowest point leaves room for that point's value under the point.
+  return { hi: Math.ceil(Math.max(...values) / 20 + 0.2) * 20, lo: Math.floor(Math.min(...values) / 20 - 1.2) * 20 };
 }
 
 export function drawLadder(canvas, b, { stages = null, noise = true, ring = [] } = {}) {
@@ -60,9 +61,10 @@ export function drawLadder(canvas, b, { stages = null, noise = true, ring = [] }
     ctx.lineWidth = 1;
     ctx.fillStyle = named ? ACCENT : C.text;
     ctx.textAlign = 'center';
-    // Valley labels go under the point, clear of the two lines meeting there.
-    const valley = i > 0 && i < points.length - 1 && s[1] < points[i - 1][1] && s[1] < points[i + 1][1];
-    ctx.fillText(s[1].toFixed(1).replace('-', '−'), X(i), Y(s[1]) + (valley ? 17 : -9) + (named ? (valley ? 5 : -5) : 0));
+    // Valley labels go under the point, clear of the two lines meeting there, unless that reaches the stage names.
+    const under = Y(s[1]) + 17 + (named ? 5 : 0);
+    const valley = i > 0 && i < points.length - 1 && s[1] < points[i - 1][1] && s[1] < points[i + 1][1] && under <= h - m.b;
+    ctx.fillText(s[1].toFixed(1).replace('-', '−'), X(i), valley ? under : Y(s[1]) - 9 - (named ? 5 : 0));
     ctx.fillStyle = named ? ACCENT : C.axis;
     const words = narrow ? s[0].split(' ') : [s[0]];
     words.forEach((word, row) => ctx.fillText(word, X(i), h - 25 + row * 13));
@@ -109,8 +111,9 @@ export function drawBackoff(canvas, b, curve) {
     ctx.fillStyle = 'rgba(255,255,255,0.04)';
     ctx.fillRect(X(last), m.t, m.l + pw - X(last), ph);
     ctx.fillStyle = C.axis;
-    ctx.textAlign = 'left';
-    ['The other carriers alone', `already drive it to ${num(last)} backoff,`, 'so you cannot back off further'].forEach((t, i) => ctx.fillText(t, X(last) + 8, m.t + 16 + i * 14));
+    // Right-aligned to the plot's edge, so the words stay inside the plot however narrow the shaded area is.
+    ctx.textAlign = 'right';
+    ['The other carriers alone', 'already drive the tube', `to ${num(last)} backoff,`, 'so you cannot back off', 'further'].forEach((t, i) => ctx.fillText(t, m.l + pw - 6, m.t + 16 + i * 14));
   }
   const series = [['up', '#5f7df0', 2], ['down', '#c9780f', 2], ['im', '#d0559a', 2], ['dist', '#8a8f2a', 2], ['esN0', '#dbe5ea', 3]];
   for (const [key, color, width] of series) {

@@ -13,6 +13,11 @@ export const GT_COLD = budget({ ...LEARN_BASE, rxTempK: 55 }).gtDbK;
 // Within half a slider step of value, so a check waits for the one value the text names.
 export const near = (p, key, value) => Math.abs(p[key] - value) < stepOf(key) / 2;
 
+// What a Learn control change leaves in the step's seen set. A MODCOD choice counts only while no other control has moved since.
+export function noteChange(seen, id) {
+  if (id === 'modcod') seen.add('modcod'); else seen.delete('modcod');
+}
+
 export function shownRows(steps, i) {
   const shown = new Set(steps.slice(0, i + 1).flatMap((s) => s.show));
   for (const r of steps[i].hide ?? []) shown.delete(r);

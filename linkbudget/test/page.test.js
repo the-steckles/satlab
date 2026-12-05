@@ -5,6 +5,7 @@ import { backoffCurve, budget, DEFAULTS } from '../src/model.js';
 import { budgetRows, linkState, ROW_KEYS } from '../src/readouts.js';
 import { drawBackoff, drawLadder } from '../src/plots.js';
 import { LESSONS } from '../src/lessons.js';
+import { fullSetup, learnView, part, shownRows, STEPS } from '../src/steps.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const html = read('../index.html'), main = read('../src/main.js');
@@ -110,4 +111,52 @@ test('Learn hides a section with nothing shown, and the Learn panel only in the 
   assert.match(html, /body\[data-tab=learn\] \[data-row\]:not\(\.shown\) \{ display:none !important; \}/);
   assert.match(html, /body\[data-tab=learn\] section:not\(\.shown\):not\(:has\(\.shown\)\) \{ display:none !important; \}/);
   assert.match(html, /body:not\(\[data-tab=learn\]\) #learnBox \{ display:none; \}/); assert.match(html, /<h2>Guided experiment<\/h2>/);
+});
+
+// A canvas whose context logs every fillText with the alignment in force.
+const texts = (w, h) => {
+  const log = [], state = {};
+  const ctx = new Proxy(state, { get: (t, k) => (k === 'fillText' ? (s, x, y) => log.push({ s, x, y, align: t.textAlign }) : k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
+  return { canvas: { clientWidth: w, clientHeight: h, width: 0, height: 0, getContext: () => ctx }, log };
+};
+const CHAR_PX = 6.7; // 11px monospace
+const rightEdge = ({ s, x, align }) => (align === 'right' ? x : align === 'center' ? x + (s.length * CHAR_PX) / 2 : x + s.length * CHAR_PX);
+test('the backoff plot keeps the out-of-reach words inside the plot, in Learn and the Calculator', () => {
+  for (const p of [{ ...DEFAULTS, downRainDb: 8 }, DEFAULTS, { ...DEFAULTS, otherCarriers: 5 }, { ...DEFAULTS, otherCarriers: 1, txPowerW: 120 }]) {
+    for (const w of [560, 480, 360]) {
+      const { canvas, log } = texts(w, 270), b = budget(p);
+      drawBackoff(canvas, b, backoffCurve(p));
+      const words = log.filter((l) => /carriers alone|back off further|backoff,/.test(l.s));
+      assert.ok(words.length > 0, `${w}`);
+      for (const l of words) assert.ok(rightEdge(l) <= w - 14, `${w} px: "${l.s}" ends at ${rightEdge(l)}`);
+      for (const l of words) assert.doesNotMatch(l.s, /\b(it|its)\b/);
+    }
+  }
+});
+test('the level diagram keeps each value clear of the stage names', () => {
+  for (const p of [{ ...DEFAULTS, downRainDb: 8 }, { ...DEFAULTS, otherCarriers: 1, downRainDb: 8 }, { ...DEFAULTS, downRainDb: 15, rxDishM: 0.6 }, DEFAULTS]) {
+    for (const ring of [[], ['At dish']]) {
+      const { canvas, log } = texts(560, 320);
+      drawLadder(canvas, budget(p), { ring });
+      // Values are the numeric labels drawn at the points, stage names sit from h - 25 down.
+      for (const l of log.filter((x) => /^−?\d+\.\d$/.test(x.s))) assert.ok(l.y <= 320 - 40, `${JSON.stringify(p)} ${l.s} at ${l.y}`);
+    }
+  }
+});
+
+// How a step's text names each Result row.
+const RESULT_NAMES = [[/state line/, 'rState'], [/\bMargin\b/, 'rMargin'], [/Throughput/, 'rRate'], [/Largest noise source/, 'rLimit'], [/Downlink rain it survives/, 'rRain'],
+  [/Pointing error for 1 dB loss/, 'rPoint'], [/Expected MER/, 'rMer'], [/C\/N, occupied bandwidth/, 'rCn'], [/Eb\/N0/, 'rEb'], [/Es\/N0 in the Result panel|Es\/N0 reads/, 'rEs']];
+test('every Result row a step names is shown, label and value together', () => {
+  STEPS.forEach((s, i) => {
+    const v = learnView(fullSetup(s.setup)), t = ['what', 'do', 'after'].map((k) => part(s, k, v)).join(' '), shown = shownRows(STEPS, i);
+    for (const [name, row] of RESULT_NAMES) if (name.test(t)) assert.ok(shown.has(row), `${s.id} names ${row}`);
+  });
+  // Each label and value share one row name, so Learn shows or hides them together.
+  const pairs = [...html.matchAll(/<dt data-row="(\w+)">[^<]+<\/dt><dd id="(\w+)" data-row="(\w+)">/g)];
+  assert.equal(pairs.length, 12);
+  for (const [, dt, id, dd] of pairs) assert.deepEqual([dt, dd], [id, id]);
+  // Learn marks rows with the class "shown", so nothing may overwrite a whole class list (the Result once lost rState and rMargin that way).
+  assert.deepEqual(main.match(/\.className = /g), ['.className = ']); // the new table row's 'strong' only
+  assert.match(main, /tr\.className = 'strong'/);
 });

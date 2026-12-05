@@ -7,7 +7,7 @@ import { LESSONS } from './lessons.js';
 import { backoffCurve, budget, DEFAULTS } from './model.js';
 import { backoffNote, drawBackoff, drawLadder } from './plots.js';
 import { budgetRows, linkState, marginClass, resultValues, stateClass } from './readouts.js';
-import { fullSetup, LEARN_BASE, learnView, shownRows, STEPS } from './steps.js';
+import { fullSetup, LEARN_BASE, learnView, noteChange, shownRows, STEPS } from './steps.js';
 
 const start = startFromSearch(location.search); // read before anything rewrites the address
 const suite = mountSuite('linkbudget', { jumps: [[['learnBox', 'lessonBox'], 'Lesson'], ['ladderBox', 'Levels'], ['resultBox', 'Result'], ['controlsStart', 'Controls']] });
@@ -28,7 +28,7 @@ function buildControls() {
       const label = document.createElement('label'), out = document.createElement('output'), input = document.createElement('input');
       out.id = `${id}Out`;
       Object.assign(input, { id, type: 'range', min, max, step });
-      input.addEventListener('input', () => { params()[id] = +input.value; render(); });
+      input.addEventListener('input', () => { params()[id] = +input.value; if (S.tab === 'learn') noteChange(seen, id); render(); });
       label.dataset.row = id;
       label.append(name, ' ', out, input);
       section.append(label);
@@ -37,7 +37,7 @@ function buildControls() {
       const label = document.createElement('label'), select = document.createElement('select');
       select.id = 'modcod';
       select.append(...Object.entries(MODCODS).map(([name, v]) => new Option(`${name} (${v.toFixed(1)} dB)`, name)));
-      select.addEventListener('change', () => { params().modcod = select.value; if (S.tab === 'learn') seen.add('modcod'); render(); });
+      select.addEventListener('change', () => { params().modcod = select.value; if (S.tab === 'learn') noteChange(seen, 'modcod'); render(); });
       label.dataset.row = 'modcod';
       label.append('MODCOD', select);
       section.append(label);
@@ -60,9 +60,9 @@ function renderTable(b) {
 
 function renderResult(b) {
   for (const [id, text] of Object.entries(resultValues(b))) $(id).textContent = text;
-  $('rMargin').className = marginClass(b);
+  // Toggled, not assigned: Learn's "shown" class lives on the same elements.
+  for (const [id, tone] of [['rMargin', marginClass(b)], ['rState', stateClass(b)]]) for (const c of ['good', 'warn', 'bad']) $(id).classList.toggle(c, c === tone);
   $('rState').textContent = linkState(b);
-  $('rState').className = stateClass(b);
 }
 
 function syncControls(p) {
