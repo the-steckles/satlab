@@ -8,7 +8,7 @@ The change of audience is a three-part effort:
 
 1. **Part 1, done:** the Peaker analyzer controls, so Peaker's analyzer behaves like the real one the new lab teaches: Auto RBW, click to center, drag to zoom and azimuth labels. Deployed on 2026-12-02 in PR #1.
 2. **Part 2, done:** the Spectrum Analyzer Lab, the first lab written for the new audience, now lab 1. Deployed on 2026-12-02 in PR #1.
-3. **Part 3, in progress:** reworking the other labs, which were written for working RF and satcom technicians, so each builds on the one before with no gaps. Its design is `superpowers/specs/2026-12-03-part3-audience-rework-design.md`. Piece 1 is done: the concept map in `lib/concepts.js`, with the Spectrum Analyzer Lab tagged, and a test that walks the learning path and fails when a step uses a concept no earlier step introduced. Piece 2 is done: the Learn engine moved to `lib/learn.js`, Peaker's Learn tab and Experiments, and Peaker in the concept walk. Its design is `superpowers/specs/2026-12-04-peaker-rework-design.md`. Piece 3 is done: the Mixer Lab's Learn tab, Scenes and C-band site tabs, rewritten experiments, and the Mixer Lab in the concept walk. Its design is `superpowers/specs/2026-12-04-mixer-rework-design.md`. The Link Budget Lab is next.
+3. **Part 3, in progress:** reworking the other labs, which were written for working RF and satcom technicians, so each builds on the one before with no gaps. Its design is `superpowers/specs/2026-12-03-part3-audience-rework-design.md`. Piece 1 is done: the concept map in `lib/concepts.js`, with the Spectrum Analyzer Lab tagged, and a test that walks the learning path and fails when a step uses a concept no earlier step introduced. Piece 2 is done: the Learn engine moved to `lib/learn.js`, Peaker's Learn tab and Experiments, and Peaker in the concept walk. Its design is `superpowers/specs/2026-12-04-peaker-rework-design.md`. Piece 3 is done: the Mixer Lab's Learn tab, Scenes and C-band site tabs, rewritten experiments, and the Mixer Lab in the concept walk. Its design is `superpowers/specs/2026-12-04-mixer-rework-design.md`. Piece 4 is done: the Link Budget Lab’s Learn and Calculator tabs, rewritten experiments, and the lab in the concept walk. Its design is `superpowers/specs/2026-12-05-linkbudget-rework-design.md`. The Interference Lab is next.
 
 Between parts 2 and 3, the Mixer Lab gained a C-band receive site with 5G and radar interference (PRs #3 to #5). That scene is written in the new style.
 
@@ -23,7 +23,7 @@ Each lab sets up the next. Part 3, the audience rework described above, is under
 | 1 | Spectrum Analyzer Lab | Live | What every analyzer setting does: RBW, VBW, detectors, attenuation, preamp, swept and FFT, with a bench, a station to troubleshoot and a transponder to watch |
 | 2 | Peaker | Live | Learn tab, pointing, peaking, side lobes, auto-peak, step-track, daily satellite motion |
 | 3 | Mixer Lab | Live | Mixing products, images, spurs, compression and intermodulation through a full link, a Learn tab, and a C-band receive site with 5G and radar interference |
-| 4 | Link Budget Lab | Live | Where Es/N0 comes from before anything disturbs it, and choosing backoff and MODCOD |
+| 4 | Link Budget Lab | Live | A Learn tab, then where Es/N0 comes from before anything disturbs it, and choosing backoff and MODCOD |
 | 5 | Interference Lab | Live | Interference types, power robbing, ALC, rain, mispointing, cross-pol, adjacent satellites and the operator's response |
 | 6 | DVB-S2 Overlay Lab | Live | Receiver lock states, capture by a stronger signal, monitoring and content authentication |
 | 7 | Field Troubleshooter | Live, still in work | Applies every earlier lab to a modem that will not lock and to an interference report |
@@ -51,6 +51,7 @@ Still open, from the [second review round](reviews/2026-11-22-round-2/README.md)
   - The Station never warns to mute the HPA before its output is opened.
   - In Watch, a report on the wrong carrier long after a drop still counts as "right event, wrong carrier", not as an extra.
 - Mixer C-band site: carrier labels on the spectrum can overlap when carriers sit close together, and the radar elevation curve is read by eye from a chart (about ±2 dB). Its full list of modeling limits is in the main README.
+- All labs, from the Link Budget Lab QA of 2026-12-05: on a phone, a wide slider such as Power at the HPA (1 to 400 W) is too coarse to land on an exact value with a finger, and phones have no arrow keys. A finer touch control, shared by every lab, is still to come.
 - SatLab-1 and the TWTA are not unified across labs. Their differences are stated on screen.
 - Not tested on real hardware, real phones or screen readers.
 

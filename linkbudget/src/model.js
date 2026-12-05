@@ -5,7 +5,7 @@ import { beamwidthDeg, gainDbi, peakGainDbi } from '../../peaker/src/antenna.js'
 import { atmosphericLossDb, fsplDb, slantRangeKm } from '../../lib/path.js';
 
 const BOLTZMANN_DBW = -228.6, RAIN_TEMP_K = 275;
-const MODEM_MER_LIMIT_DB = 28; // A real modem's own noise caps measured MER however clean the link is.
+export const MODEM_MER_LIMIT_DB = 28; // A real modem's own noise caps measured MER however clean the link is.
 const OCCUPIED_FACTOR = 1.2; // DVB-S2 with 20% roll-off.
 
 export const DEFAULTS = {
