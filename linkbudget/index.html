@@ -14,6 +14,9 @@
   header { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; padding:10px 16px; border-bottom:1px solid var(--line); }
   h1 { font-size:18px; margin:0; }
   header span { color:var(--muted); font-size:12px; }
+  /* The long subtitle wraps inside its own column, so the tabs and the suite bar stay on the first row. */
+  header { align-items:center; }
+  header > span { flex:1 1 0; min-width:12em; line-height:1.25; }
   .home { font-size:13px; text-decoration:none; }
   a { color:var(--accent); }
   main { display:grid; grid-template-columns:280px minmax(0,1fr) 370px; gap:10px; padding:10px; align-items:start; }
