@@ -261,11 +261,13 @@ test('the overlay slider is enabled wherever a step shows the slider', () => {
 // Step 5 hides the transmit row and both sent videos, which its text never names. With those three the Es/(N+I) over time box ended at 786 px,
 // 1 px past 785, so step 5 also hides the unnamed block note and the pink-uplink key line (whose Satellite block is hidden). Re-measured on 88f9999: 747 px.
 // Step 7 hides Link C/N, the spec's rule, so the MODCOD is the one way out.
-// Step 10 names the history plot's dotted line, so step 10 takes step 5's list (unmeasured: estimated about 750 px, as step 5's 747).
+// Step 10 names the history plot's dotted line, so step 10 takes step 5's list. Measured on 4e04ae0: the history row ends at 747 px.
 const HIDE = { cliff: ['chainTx', 'srcCarrier', 'srcOverlay', 'blockNote', 'key:overlayUp'], harden: ['cnDb'], hold: ['chainTx', 'srcCarrier', 'srcOverlay', 'blockNote', 'key:overlayUp'] };
 // What's happening plus Do at arrival, at most this many characters. The Learn panel has its own column at 1280 px, so text length moves no named row:
-// these are the lengths measured above (step 2's rows at 709 px, step 4's at 741). Steps 8 to 12 are unmeasured: today's lengths.
-const FIT = { receive: 692, overlay: 695, lost: 693, capture: 496, hold: 587, auth: 516, restore: 524 };
+// these are the lengths measured above (step 2's rows at 709 px, step 4's at 741). Measured on 4e04ae0 with each step passed and the note applied:
+// step 8's named rows fit (history 960 and Sources 795, both unnamed), step 9's end at 753, step 10's at 747, step 12's at 754.
+// Step 11 named the Sources box, which ends at 880 px, so step 11 no longer names the box. Its other named rows end at 753 or less.
+const FIT = { receive: 692, overlay: 695, lost: 693, capture: 496, hold: 587, auth: 491, restore: 524 };
 test('steps 2 to 7 show the rows and carry the tags from the plan table', () => {
   const TABLE = [
     ['receive', ['chainRx', 'key:ok', 'key:warn', 'key:bad', 'decoded', 'rxState', 'iq', 'mer', 'cnDb', 'esNeed'], ['ldpc', 'bch'], ['lnb', 'iq', 'constellation', 'es-n0', 'cn', 'link-margin', 'lock-state', 'mer', 'transport-stream', 'plheader'], HIDE.receive],
@@ -285,7 +287,7 @@ const LIVE_DO = {
   level: [[{ p: { cnDb: 6 } }]],
   harden: [[{ p: { ratioDb: -2.5 } }], [{ p: { modcod: 'QPSK 3/4' } }]],
   lost: [[{ p: { ratioDb: 3 } }, { frames: 0.8 }], [{ p: { cnDb: 6 } }]],
-  capture: [[{ p: { cnDb: 6 } }]],
+  capture: [[{ p: { cnDb: 6 } }], [{ p: { modcod: 'QPSK 1/2' } }]],
   hold: [[{ p: { ratioDb: -2 } }], [{ p: { ratioDb: -3 } }, { frames: 3 }], [{ p: { ratioDb: -1 } }], [{ p: { cnDb: 6 } }]],
   auth: [BRANCHES.auth[0], [{ p: { cnDb: 6 } }]],
   restore: [BRANCHES.restore[0], [{ p: { cnDb: 6 } }]],
@@ -323,6 +325,8 @@ test('steps on the fit list fit What\'s happening and Do above the rows they nam
   for (const [id, n] of Object.entries(FIT)) { const s = by(id), len = part(s.what, arrive(s)).length + part(s.do, arrive(s)).length; assert.ok(len <= n, `${id}: ${len} > ${n}`); }
   assert.ok(part(by('overlay').what, arrive(by('overlay'))).length <= 588);
   assert.ok(part(by('lost').what, arrive(by('lost'))).length <= 424); // so the spec's 276-character Do fits under 700
+  // The Sources box sits low in the left column (880 px at step 11), so no step from 8 on names the box.
+  for (const s of STEPS.slice(7)) assert.doesNotMatch([textOf(s, PASS[s.id]), ...liveDos(s)].join(' '), /Sources box/, s.id);
 });
 
 // Steps 8 to 12.
@@ -353,6 +357,10 @@ test('step 9 passes from +7.5 dB, not at +7 dB, and not at +7 dB with Link C/N 2
   for (const [r, pass] of [[7, false], [7.5, true], [8, true], [10, true]]) assert.equal(go({ ratioDb: r }), pass, r);
   assert.equal(go({ ratioDb: 7, cnDb: 24 }), false);
   assert.equal(moved(s, [{ p: { ratioDb: 7, cnDb: 24 } }, { frames: 0.16 }]).rx.state, 'degraded'); // the overlay decodes there
+  // QPSK 1/2 decodes the overlay at the +3 dB setup, so the check also pins the setup's MODCOD, and the Do asks for 8PSK 2/3 back.
+  const q = moved(s, [{ p: { modcod: 'QPSK 1/2' } }, { frames: 0.16 }]);
+  assert.equal(q.rx.state === 'degraded' || q.rx.state === 'locked', true); assert.equal(s.done(q, new Set()), false);
+  assert.equal(go({ ratioDb: 10, modcod: 'QPSK 1/2' }), false); assert.match(part(s.do, q), /^MODCOD now reads QPSK 1\/2\. Set MODCOD, .* back to 8PSK 2\/3/);
 });
 test('step 10 records the hold, then the release, and nothing else passes', () => {
   const s = by('hold'), go = (cs) => { const v = moved(s, cs); return s.done(v, v.seen); };
