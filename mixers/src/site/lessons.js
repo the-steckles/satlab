@@ -2,6 +2,7 @@
 // that setup, never the live site, so the text stays whole whatever the learner changes. `after` also gets the model
 // run with the step's Do applied (`apply`), so What you'll see quotes real numbers.
 import { DEMOD_HOLD_DB, MARGINAL_DB, RECEIVER_NAMES } from '../../../lib/receiver.js';
+import { TERMS } from '../../../lib/suite.js';
 import { LO_HZ, runSite } from './cascade.js';
 import { PRE_FILTERS, preFilterOf, productList } from './blocks.js';
 import { channelsOf, dutyOf, oobeBlock, radarOutage, stateNames, stateShare } from './sources.js';
@@ -111,13 +112,13 @@ export const SITE_LESSONS = [
         + `The LNA input falls from ${fmt(before.runs.clear.stages[0].inDbm)} dBm to ${fmt(L.inDbm)} dBm, ${vsP1(L)}. `
         + `Interference on c1 falls from ${fmt(row(before, 'c1').iDbm)} dBm to ${fmt(c1.iDbm)} dBm, and c1’s margin is now ${fmt(c1.marginDb)} dB.`;
     },
-    do: () => 'Set Point to LNA output, above the spectrum, and find the 5G block next to the noise floor. Then read Tsys in the Feed box in the C-band site chain box.',
+    do: ({ site, results }) => `Set Point to LNA output, above the spectrum, and find the 5G block, now ${fiveGOverFloor(site, results) >= 0 ? 'above' : 'below'} the noise floor. Then read Tsys, the system noise temperature, in the Feed box in the C-band site chain box.`,
     after: ({ site, results }) => {
       const clean = siteResults(decodeSite('')), now = fiveGOverFloor(site, results), was = fiveGOverFloor(nextDoor(decodeSite('')), siteResults(nextDoor(decodeSite(''))));
       const side = (d) => `${fmt(Math.abs(d))} dB ${d >= 0 ? 'above' : 'below'} the noise floor`;
       return `At the LNA output the 5G block now sits ${side(now)}. In step 2 the 5G block stood ${side(was)}. `
         + `The filter is not free. The filter’s ${fmt(site.preFilterEdit.band40.lossDb)} dB insertion loss sits in front of the LNA, where every tenth of a dB adds noise. `
-        + 'Tsys, the system noise temperature in kelvin, is the whole chain’s noise referred to the feed. A higher Tsys means a higher noise floor. '
+        + `Tsys is ${TERMS.Tsys[0].toLowerCase()}${TERMS.Tsys.slice(1)} `
         + `The Feed box’s Tsys rises from ${fmt(clean.runs.clear.tsysK, 0)} K to ${fmt(results.runs.clear.tsysK, 0)} K, so the noise floor rises. `
         + `Carrier c2’s margin falls from ${fmt(row(clean, 'c2').marginDb)} dB on the clean site to ${fmt(row(results, 'c2').marginDb)} dB.`;
     },

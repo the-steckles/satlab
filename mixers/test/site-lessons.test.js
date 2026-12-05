@@ -128,12 +128,12 @@ test('step 3: the 4000 to 4200 MHz filter is in, the LNA drive drops, and Tsys r
   assert.equal(s.preFilter, 'band40');
   assert.ok(L.inDbm < siteResults(lessonSite(1)).runs.clear.stages[0].inDbm - 20);
   assert.ok(p.what.includes(fmt(L.inDbm)), p.what);
-  assert.match(p.do, /Set Point to LNA output, above the spectrum, and find the 5G block next to the noise floor\./);
+  assert.match(p.do, /Set Point to LNA output, above the spectrum, and find the 5G block, now below the noise floor\. Then read Tsys, the system noise temperature, in the Feed box/);
   // The 5G block against the noise floor at the LNA output, per MHz as the spectrum draws both.
   const over = (i) => { const run = siteResults(lessonSite(i)).runs.clear.nodes.lnaOut; return densityDbm(run.blocks.find((b) => b.id === 'macro5g-1')) - run.noiseDbmPerHz - 60; };
   assert.ok(over(2) < 0 && over(1) > 0, `${over(2)} ${over(1)}`);
   assert.ok(p.after.includes(`At the LNA output the 5G block now sits ${fmt(-over(2))} dB below the noise floor. In step 2 the 5G block stood ${fmt(over(1))} dB above the noise floor.`), p.after);
-  assert.ok(p.after.includes('Tsys, the system noise temperature in kelvin, is the whole chain’s noise referred to the feed. A higher Tsys means a higher noise floor. The Feed box’s Tsys'), p.after);
+  assert.ok(p.after.includes(`Tsys is t${TERMS.Tsys.slice(1)} The Feed box’s Tsys`), p.after); // the glossary term, not a copy
   assert.deepEqual(SITE_LESSONS[2].introduces, ['tsys']);
   assert.equal(CONCEPTS.tsys.def, TERMS.Tsys);
   assert.equal(fmt(clean.runs.clear.tsysK, 0), '80');
