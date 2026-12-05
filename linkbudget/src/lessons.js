@@ -12,15 +12,15 @@ const noiseTerms = (b) => {
 };
 const list = (items) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : items[0]);
 
-// The tube's output is shared, so the neighbours move the opposite way to your power.
+// The tube’s output is shared, so the neighbours move the opposite way to this carrier’s power.
 export function sharing(b) {
   const nominal = budget({ ...b.p, txPowerW: DEFAULTS.txPowerW }).neighborEirpDbw, diff = b.neighborEirpDbw - nominal;
   const watts = (w) => `${Number(w.toPrecision(3))} W`, at = `At ${watts(b.p.txPowerW)}, each other carrier gets ${n(b.neighborEirpDbw)} dBW of downlink`;
-  const why = 'That is why the satellite operator, not your station, sets each carrier’s uplink power, and why a station changes that power only with the operator’s agreement.';
-  if (Math.abs(diff) < 0.05) return `The tube’s output is shared, so turning your carrier up would lower every other carrier’s downlink. ${why}`;
+  const why = 'That is why the satellite operator, not this station, sets each carrier’s uplink power, and why a station changes that power only with the operator’s agreement.';
+  if (Math.abs(diff) < 0.05) return `The tube’s output is shared, so turning this carrier up would lower every other carrier’s downlink. ${why}`;
   return diff < 0
-    ? `Turning your carrier up is not free for everyone else. ${at}, down from ${n(nominal)} dBW at your nominal ${watts(DEFAULTS.txPowerW)}, because the tube’s output is shared and your carrier now takes more of the output. ${why}`
-    : `The tube’s output is shared, so whatever power your carrier takes comes from the others. ${at}, up from ${n(nominal)} dBW at your nominal ${watts(DEFAULTS.txPowerW)}, because your carrier now takes less of the output. ${why}`;
+    ? `Turning this carrier up is not free for everyone else. ${at}, down from ${n(nominal)} dBW at the nominal ${watts(DEFAULTS.txPowerW)}, because the tube’s output is shared and this carrier now takes more of the output. ${why}`
+    : `The tube’s output is shared, so whatever power this carrier takes comes from the others. ${at}, up from ${n(nominal)} dBW at the nominal ${watts(DEFAULTS.txPowerW)}, because this carrier now takes less of the output. ${why}`;
 }
 
 // The difference of two readings as the screen shows them, at one decimal.

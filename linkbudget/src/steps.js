@@ -89,7 +89,7 @@ export const STEPS = [
   {
     id: 'transponder',
     title: 'Through the transponder',
-    what: 'The transponder’s TWTA amplifies the carrier and sends the carrier back down. The tube saturates when the power arriving on each square meter at the satellite reaches the SFD, saturated flux density, here −88.0 dBW/m². Saturated, the tube gives 50.0 dBW of EIRP. The carrier arrives at −97.8 dBW/m², and Input backoff, 9.8 dB, is how far below the SFD that is. The At satellite point in the Level through the link box is total power, not per square meter. Output backoff, 4.6 dB, is how far below saturation the output sits, leaving a Downlink EIRP of 45.4 dBW.',
+    what: 'The transponder’s TWTA amplifies the carrier and sends the carrier back down. The tube saturates when the power arriving on each square meter at the satellite reaches the SFD, saturated flux density, here −88.0 dBW/m². The carrier arrives 9.8 dB below the SFD, shown as Input backoff in The budget box. Saturated, the tube gives 50.0 dBW of EIRP. Output backoff, 4.6 dB, is how far below saturation the output sits, leaving a Downlink EIRP of 45.4 dBW.',
     do: 'In the Transmit site box, set Power at the HPA to 40 W, and watch Input backoff and Output backoff in The budget box. Arrow keys fine-tune.',
     ...fixed(['txPowerW'], 'Input backoff fell from 9.8 dB to 6.8 dB, 3.0 dB closer to saturation. Output backoff fell only from 4.6 dB to 2.4 dB, so Downlink EIRP rose from 45.4 dBW to 47.6 dBW, just 2.2 dB. This is the Mixer Lab’s compression, in the TWTA. The Mixer Lab’s tube has different numbers, but the curve bends the same way.', (v) => near(v.p, 'txPowerW', 40)),
     setup: {},
@@ -100,7 +100,7 @@ export const STEPS = [
   {
     id: 'downlink',
     title: 'The downlink',
-    what: 'The carrier comes back down through 206.0 dB of path loss. The uplink at 14.25 GHz loses 1.2 dB more than the downlink at 12.5 GHz over the same distance, because path loss grows with frequency. The At dish point in the Level through the link box is the carrier arriving at the dish. The 42.2 dBi rise from the At dish point to the After antenna point is the 1.2 m dish’s gain. The After antenna point is what the receiver gets, −118.7 dBW.',
+    what: 'The carrier comes back down through 206.0 dB of path loss. The uplink at 14.25 GHz loses 1.2 dB more than the downlink at 12.5 GHz over the same distance, because path loss is counted for an antenna that receives equally in every direction, and such an antenna catches less of the spread power at a higher frequency. The At dish point in the Level through the link box is the carrier arriving at the dish. The 42.2 dBi rise from the At dish point to the After antenna point is the 1.2 m dish’s gain. The After antenna point is what the receiver gets, −118.7 dBW.',
     do: 'In the Receive site box, set Dish diameter to 0.6 m and watch the After antenna point in the Level through the link box.',
     ...fixed(['rxDishM'], 'The After antenna point fell from −118.7 dBW to −124.7 dBW, 6.0 dB lower. A smaller dish collects less of the carrier. The carrier now reaches the receiver near −125 dBW, about −95 dBm.', (v) => near(v.p, 'rxDishM', 0.6)),
     setup: {},
@@ -112,7 +112,7 @@ export const STEPS = [
     id: 'noise',
     title: 'Noise at the receiver',
     what: 'Every receiver adds thermal noise, with power k·T·B: Boltzmann’s constant k, the system temperature T and the noise bandwidth B. In the Level through the link box, the pink dashed line, named Noise at the receiver in the legend, shows that power, −141.2 dBW at 110 K. The gap between the After antenna point and the pink dashed line is the downlink C/N, here 22.5 dB.',
-    do: 'In the Receive site box, raise System temperature from 110 K to 220 K and watch the pink dashed line in the Level through the link box.',
+    do: 'In the Receive site box, raise System temperature from 110 K to 220 K and watch the pink dashed line in the Level through the link box. Arrow keys fine-tune.',
     ...fixed(['rxTempK'], 'Doubling T raised the receiver’s noise from −141.2 dBW to −138.2 dBW, 3.0 dB, and the downlink C/N shrank by the same 3.0 dB. The noise bandwidth B is lab 1’s 3 dB bandwidth, equal to the symbol rate, 5 Msym/s, set by the Symbol rate slider in the Carrier box from step 8, so the receiver’s noise here is counted in 5 MHz.', (v) => near(v.p, 'rxTempK', 220)),
     setup: {},
     show: ['rxTempK', 'ladder:noise', 'legend:noise'],
@@ -122,8 +122,8 @@ export const STEPS = [
   {
     id: 'gt',
     title: 'G/T: one number for a receiver',
-    what: 'A receiver does better with more antenna gain G or a lower system temperature T. G/T, gain over temperature in dB/K, joins the two into one number. In The budget box, Receive G/T reads 21.8 dB/K with the 1.2 m dish at 110 K.',
-    do: 'Part 1: in the Receive site box, keep Dish diameter at 1.2 m, set System temperature to 55 K and note Receive G/T in The budget box. Part 2: put System temperature back to 110 K and raise Dish diameter until Receive G/T comes within a tenth of a dB of Part 1’s reading.',
+    what: 'A receiver does better with more antenna gain G or a lower system temperature T. G/T, gain over temperature in dB/K, joins the two into one number. In The budget box, Receive G/T reads 21.8 dB/K, the 1.2 m dish’s 42.2 dBi from step 5 minus 110 K in dB, 20.4 dB.',
+    do: 'Part 1: in the Receive site box, keep Dish diameter at 1.2 m, set System temperature to 55 K and note Receive G/T in The budget box. Part 2: put System temperature back to 110 K and raise Dish diameter until Receive G/T comes within a tenth of a dB of Part 1’s reading. Arrow keys fine-tune.',
     after: 'At 55 K, Receive G/T read 24.8 dB/K. At 110 K, a 1.7 m dish gives 24.7 dB/K, nearly the same. Halving T or making the dish about 1.4 times wider buys the same G/T, so G/T lets two receivers be compared whatever their dish and temperature.',
     setup: {},
     done: (v, seen) => seen.has('cold') && seen.has('match'),
@@ -158,8 +158,8 @@ export const STEPS = [
   {
     id: 'esn0',
     title: 'Es/N0: every noise at once',
-    what: 'The carrier arrives with three noises, each given per hertz in The budget box: Uplink C/N0, Downlink C/N0 and Nonlinear distortion C/D0. D is for distortion, a warp from the satellite’s tube that acts like noise. 5 MHz is 67.0 dB above 1 Hz, so each row minus 67.0 dB is that noise’s C/N: uplink 22.3 dB, downlink 22.5 dB, distortion 32.6 dB. The noise powers add, not the dB numbers, so Total C/N0 in The budget box, 86.2 dB-Hz, is lower than any one row. Es/N0 in the Result panel, energy per symbol over noise density, equals C/N in 5 MHz and reads 19.2 dB.',
-    do: 'In the Receive site box, set Dish diameter to 2.4 m and watch Es/N0 and Largest noise source in the Result panel. Arrow keys fine-tune.',
+    what: 'The carrier arrives with three noises, each given per hertz in The budget box: Uplink C/N0, Downlink C/N0 and Nonlinear distortion C/D0. D is for distortion, a warp from the satellite’s tube that acts like noise. 5 MHz is 67.0 dB above 1 Hz, so each row minus 67.0 dB is that noise’s C/N. The noise powers add, not the dB numbers, so Total C/N0 in The budget box, 86.2 dB-Hz, is lower than any one row. Es/N0 in the Result panel, energy per symbol over noise density, equals the total C/N in 5 MHz and reads 19.2 dB. Largest noise source in the Result panel reads Uplink, by a hair.',
+    do: 'In the Receive site box, set Dish diameter to 2.4 m and watch Es/N0 in the Result panel. Arrow keys fine-tune.',
     // The Result panel is named only while Largest noise source there agrees.
     ...fixed(['rxDishM'], (v) => `The downlink C/N rose from 22.5 dB to 28.4 dB, 5.9 dB, but Es/N0 rose only from 19.2 dB to 21.0 dB, 1.8 dB. Before, uplink and downlink noise were about equal. Now the downlink adds about a quarter of the uplink’s, so the uplink sets most of the total${v.b.limitedBy === 'Uplink' ? ', as Largest noise source in the Result panel says' : ''}. However big the dish, Es/N0 cannot pass the uplink’s 22.3 dB. Improving a part that already adds little noise buys little, so the uplink is now the part to improve.`, (v) => near(v.p, 'rxDishM', 2.4)),
     setup: {},
@@ -186,7 +186,7 @@ export const STEPS = [
   {
     id: 'quality',
     title: 'Three more views of quality',
-    what: 'C/N, occupied bandwidth in the Result panel compares the carrier with the noise power across the whole bandwidth the carrier fills. Lab 1’s roll-off makes that bandwidth a fifth wider than the symbol rate, so C/N, occupied bandwidth reads 18.4 dB, 0.8 dB under Es/N0. Eb/N0 is the energy per data bit over the noise density, which lets MODCODs be compared. Expected MER is what a demodulator measures from the received symbols.',
+    what: 'The setup is back to the 1.2 m dish, 5.0 Msym/s and 16APSK 3/4. C/N, occupied bandwidth in the Result panel compares the carrier with the noise power across the whole bandwidth the carrier fills. Lab 1’s roll-off makes that bandwidth a fifth wider than the symbol rate, so C/N, occupied bandwidth reads 18.4 dB, 0.8 dB under Es/N0. Eb/N0 is the energy per data bit over the noise density, which lets MODCODs be compared. Expected MER, modulation error ratio, compares the symbols’ power with how far the received symbols land from their ideal positions. On a clean link MER sits just under Es/N0.',
     do: 'In the Carrier box, choose QPSK 1/2 and watch Es/N0, Eb/N0 and Expected MER in the Result panel.',
     ...fixed(['modcod'], 'QPSK 1/2 carries 2 × 1/2 = 1 data bit per symbol, so Eb/N0 equals Es/N0, both 19.3 dB. C/N, occupied bandwidth reads 18.5 dB, still 0.8 dB under, and Expected MER reads 18.8 dB. Es/N0 rose a little because the nonlinear distortion depends on the MODCOD. Denser MODCODs such as 16APSK 3/4 pack the symbols closer together, so the warp from the tube hurts them more.', (v) => v.p.modcod === 'QPSK 1/2'),
     setup: {},
@@ -211,14 +211,14 @@ export const STEPS = [
   {
     id: 'pointing',
     title: 'How close to peak is good enough?',
-    what: 'A dish aimed a little off the satellite loses gain. In The budget box, Transmit pointing loss and Receive pointing loss show that cost at each end, both zero while each dish is peaked. In the Result panel, Pointing error for 1 dB loss reads 0.38°, a common target when peaking a dish.',
+    what: 'A dish aimed a little off the satellite loses gain. In The budget box, Transmit pointing loss and Receive pointing loss show that cost at each end, both zero while each dish is peaked. In the Result panel, Pointing error for 1 dB loss reads 0.38° for the receive dish, a common target when peaking a dish.',
     do: 'In the Receive site box, set Pointing error to 0.40° and watch Receive pointing loss in The budget box. Drag close, then use the arrow keys, which move 0.01° per press.',
     after: (v) => {
       const loss = v.b.rxPointLossDb, target = v.point.oneDbDeg.toFixed(2), deg = v.point.closesDeg.toFixed(2);
       // toleranceOf gives 0 when the link does not close even peaked, which is no angle to quote.
       const closes = v.point.closesPastBeam ? 'The link still closes at a full beamwidth off, though other satellites would then matter.'
         : v.point.closesDeg === 0 ? 'At these settings the link does not close even with the dish peaked.'
-          : deg === '0.00' ? 'The link closes only within 0.01° of peak.' : `The link stops closing at ${deg}° off.`;
+          : deg === '0.00' ? 'The link closes only within 0.01° of peak.' : `The state line reads Link does not close past ${deg}° off.`;
       const at = v.p.rxPointDeg ? `At ${v.p.rxPointDeg.toFixed(2)}° off` : 'With the dish peaked';
       return `${at}, Receive pointing loss reads ${num(loss)}, ${loss >= 1 ? `past the common 1 dB target at ${target}°` : `within the common 1 dB target at ${target}°`}. The loss grows with the square of the error, so twice the error costs four times the loss. ${closes} A bigger dish has a narrower beam, so a bigger dish needs tighter pointing.`;
     },
@@ -251,13 +251,13 @@ export const STEPS = [
   {
     id: 'backoff',
     title: 'What backoff should I run?',
-    what: 'The setup added one other carrier and 120 W at the HPA. The dashed line in the Choosing a backoff plot puts this link at 1.3 dB input backoff. Each line is a C/N on the vertical axis. Moving right means less uplink power. The Uplink and Downlink lines fall, and the Nonlinear distortion line rises. The Intermodulation line rises right of zero, then drops near the shaded area. The Total Es/N0 line adds all four, with a dot at the peak. Left of zero is past saturation, and the shaded area is out of reach.',
-    do: 'In the Transmit site box, lower Power at the HPA until the note under the plot puts this link within 0.3 dB of the best backoff. Drag close, then use the arrow keys, which move 1 W per press.',
+    what: 'The setup added one other carrier and 120 W at the HPA. The dashed line in the Choosing a backoff plot puts this link at 1.3 dB input backoff. Each line is a C/N on the vertical axis. Moving right means less uplink power. The Uplink and Downlink lines fall, and the Nonlinear distortion line rises. The Intermodulation line rises right of zero, then drops near the shaded area. The Total Es/N0 line combines all four noises and sits lowest, with a dot at the peak. Left of zero is past saturation, and the shaded area is out of reach.',
+    do: 'In the Transmit site box, lower Power at the HPA until the note under the plot puts this link within 0.3 dB of the best backoff. Arrow keys fine-tune.',
     after: (v) => {
       const c = v.curve;
       if (!c.best) return 'The other carriers alone overdrive this transponder, so no backoff on the Choosing a backoff plot is reachable.';
       if (c.bestAtEdge) return `The Total Es/N0 peak is at the edge of the Choosing a backoff plot, so these settings put the best backoff outside the plot. This link is at ${num(v.b.iboDb)} input backoff.`;
-      return `The dot sits at ${num(c.best.iboDb)} input backoff, where Total Es/N0 peaks at ${num(c.best.esN0)}. This link is at ${num(v.b.iboDb)}, and Es/N0 reads ${num(v.b.esN0Db)}. More power than the dot raises the uplink a little but costs more in intermodulation and distortion. Overdriven, on the state line, means the carriers drive the tube past saturation.`;
+      return `The dot sits at ${num(c.best.iboDb)} input backoff, where Total Es/N0 peaks at ${num(c.best.esN0)}. This link is at ${num(v.b.iboDb)}, and Es/N0 reads ${num(v.b.esN0Db)}. More power than the dot raises the uplink a little but costs more in intermodulation and distortion.`;
     },
     setup: { otherCarriers: 1, txPowerW: 120 },
     // As the note prints them, to 0.1 dB, so a note 0.3 dB off passes and 0.4 dB does not. The 1e-9 absorbs float error.
@@ -270,8 +270,8 @@ export const STEPS = [
   {
     id: 'close',
     title: 'Close the link',
-    what: 'The setup added one other carrier and 8.0 dB of downlink rain. Margin in the Result panel reads −1.8 dB, and the state line reads Link does not close. The station must close the link with 1 dB to spare, keeping 16APSK 3/4 and the rain. The note under the Choosing a backoff plot shows the best Es/N0 that a change of HPA power alone can reach, 11.0 dB, short of 11.2 dB, Needed’s 10.2 dB plus the 1 dB to spare.',
-    do: 'Change the Transmit site, Receive site and Carrier boxes until the state line at the top of the Result panel reads Link closes. Try a bigger receive dish, a lower symbol rate at a lower throughput, or more power together with a bigger receive dish.',
+    what: 'The setup added one other carrier and 8.0 dB of downlink rain. Margin in the Result panel reads −1.8 dB, and the state line reads Link does not close. The station must close the link with 1 dB to spare. The note under the Choosing a backoff plot shows the best Es/N0 that a change of HPA power alone can reach, 11.0 dB, short of 11.2 dB, Needed’s 10.2 dB plus the 1 dB to spare.',
+    do: 'Change the Transmit site, Receive site and Carrier boxes until the state line in the Result panel reads Link closes. Keep MODCOD at 16APSK 3/4 and Downlink rain at 8.0 dB. Try a bigger receive dish, a lower symbol rate, which lowers Throughput, or more power together with a bigger receive dish.',
     // Present tense only while the station's fix still holds: the learner may undo the fix after the pass.
     after: (v) => `The link ${closes(v) ? 'closes' : 'closed'} in the rain with 16APSK 3/4. Every fix costs something: a bigger dish costs money, a lower symbol rate carries less data, and more power needs the operator’s agreement. A link budget lets an engineer weigh those costs before a station is built.`,
     setup: { otherCarriers: 1, downRainDb: 8 },
