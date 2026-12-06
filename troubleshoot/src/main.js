@@ -67,9 +67,10 @@ function renderTicket() {
 }
 
 function renderReport() {
+  $('copyNote').textContent = '';
   const r = buildReport(fieldsOf());
   $('reportText').textContent = r.text;
-  const problems = [r.missing.length ? `Still needed: ${r.missing.map((l) => `“${l}”`).join(', ')}.` : '', r.invalid.length ? `Check the format of: ${r.invalid.map((l) => `“${l}”`).join(', ')}. MHz fields take a number only, such as 12500.0, and the start time takes a UTC date and time, such as 2026-03-14 09:20.` : '', r.warning].filter(Boolean).join(' ');
+  const problems = [r.missing.length ? `Still needed: ${r.missing.map((l) => `“${l}”`).join(', ')}.` : '', r.invalid.length ? `Check the format of: ${r.invalid.map((l) => `“${l}”`).join(', ')}. MHz fields take a number only, such as 12500.0. For a single tone, Interfering signal bandwidth (MHz) also takes CW. The start time takes a UTC date and time, such as 2026-03-14 09:20.` : '', r.warning].filter(Boolean).join(' ');
   $('reportMissing').textContent = problems || ALL_FILLED;
   $('reportMissing').classList.toggle('warn', !!problems);
   $('reportMissing').classList.toggle('good', !problems);
@@ -167,7 +168,7 @@ function wire() {
   const fill = (values) => { Object.assign(fieldsOf(), values); writeFields(fieldsOf()); render(); };
   $('useNow').addEventListener('click', () => fill({ start: `${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC` }));
   $('copyReport').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText($('reportText').textContent); $('copyNote').textContent = 'Copied.'; }
+    try { await navigator.clipboard.writeText($('reportText').textContent); $('copyNote').textContent = buildReport(fieldsOf()).missing.length ? 'Copied, but required fields are still empty.' : 'Copied.'; }
     catch {
       const range = document.createRange();
       range.selectNodeContents($('reportText'));
@@ -177,7 +178,7 @@ function wire() {
     }
   });
   $('fillExample').addEventListener('click', () => { if (REPORT_FIELDS.some(([id]) => fieldsOf()[id]?.trim()) && !confirm('Replace what you typed with the example?')) return; fill(Object.fromEntries(REPORT_FIELDS.map(([id]) => [id, REPORT_EXAMPLE[id] ?? '']))); });
-  $('clearReport').addEventListener('click', () => { if (!confirm('Clear every field in this report?')) return; $('copyNote').textContent = ''; fill(Object.fromEntries(REPORT_FIELDS.map(([id]) => [id, '']))); });
+  $('clearReport').addEventListener('click', () => { if (!confirm('Clear every field in this report?')) return; fill(Object.fromEntries(REPORT_FIELDS.map(([id]) => [id, '']))); });
   $('escalation').append(...ESCALATION.map(([title, text]) => {
     const li = document.createElement('li'), b = document.createElement('b');
     b.textContent = title;

@@ -65,7 +65,7 @@ test('the report lists all fields and what is still required', () => {
   assert.deepEqual(buildReport({ frequency: 'banana', bandwidth: '6' }).invalid, ['Carrier downlink RF (MHz)']);
   assert.deepEqual(buildReport(REPORT_EXAMPLE).missing, []);
   assert.deepEqual(buildReport(REPORT_EXAMPLE).invalid, []);
-  // Clarity tickets 1, I4 and M9: the field is the affected carrier's RF, and the interferer's offset goes in Signal type.
+  // Clarity tickets 1, I4 and M9: the field is the affected carrier's RF, and the interferer's offset goes in Interfering signal type.
   assert.deepEqual([REPORT_EXAMPLE.frequency, REPORT_EXAMPLE.type, REPORT_EXAMPLE.satellite], ['12500.0', 'Modulated raised block, 6 MHz wide, centered about 12499 MHz, covering most of the carrier', 'SatLab-1 (fictional), transponder 7']);
   assert.deepEqual(REPORT_FIELDS.find(([id]) => id === 'satellite')[3], 'SatLab-1, transponder 7');
   assert.equal(REPORT_FIELDS.find(([id]) => id === 'frequency')[3], '12500.0, not L-band');
@@ -74,12 +74,14 @@ test('the report lists all fields and what is still required', () => {
   assert.ok(Math.abs(center(REPORT_EXAMPLE) - Number(REPORT_EXAMPLE.frequency)) <= 1);
   assert.ok(Math.abs(center(LEARN_REPORT) - LEARN_SIGNALS.clear.rfMHz) <= 1);
   assert.deepEqual([LEARN_REPORT.type, REPORT_EXAMPLE.level, LEARN_REPORT.level], ['Modulated raised block, 6 MHz wide, centered about 12099 MHz, covering most of the carrier', 'C/I about 6 dB', 'C/I about 6 dB']);
-  assert.deepEqual(['type', 'level'].map((k) => REPORT_FIELDS.find(([id]) => id === k)[3]), ['Modulated, 6 MHz wide, centered about 12499 MHz', 'C/I 6 dB']);
+  assert.deepEqual(['type', 'level'].map((k) => REPORT_FIELDS.find(([id]) => id === k)[3]), ['Modulated, centered 12499 MHz', 'C/I 6 dB']);
   // Clarity tickets 3, M5 and M6: the letters are spelled out, the sites placeholder shows an unaffected site, and the type field asks for the center.
   const fld = (k) => REPORT_FIELDS.find(([id]) => id === k);
   assert.deepEqual([fld('polarization')[3], REPORT_EXAMPLE.polarization, LEARN_REPORT.polarization], ['H (horizontal) or V (vertical)', 'H (horizontal)', 'H (horizontal)']);
-  assert.deepEqual([fld('sites')[3], fld('type')[1]], ['Site A yes, Site B no', 'Signal type and center RF']);
-  assert.match(buildReport({}).text, /Signal type and center RF: not provided/);
+  assert.deepEqual([fld('sites')[3], fld('type')[1]], ['Site A yes, Site B no', 'Interfering signal type and center RF']);
+  assert.match(buildReport({}).text, /Interfering signal type and center RF: not provided/);
+  // Clarity tickets 4, M2 and M3: the type placeholder fits at 390 px, and the bandwidth placeholder offers CW.
+  assert.deepEqual([fld('type')[3].length <= 37, fld('bandwidth')[3]], [true, '6, or CW for a tone']);
 });
 
 // Clarity tickets 2, I2: noise and interference add as powers, as the Interference Lab's carrierAt adds them, and lib/receiver.js
@@ -113,6 +115,12 @@ test('report checks formats and flags an L-band frequency', () => {
   for (const start of ['2026-99-99 99:99', '2026-03-14 09:20 garbage', '2026-02-30 09:20']) assert.equal(buildReport({ start }).invalid.length, 1, start);
   for (const start of ['2026-03-14 09:20', '2026-03-14 09:20 UTC', '2026-03-14T09:20:30Z']) assert.deepEqual(buildReport({ start }).invalid, [], start);
   assert.deepEqual(buildReport({ bandwidth: '.5', frequency: '12500.' }).invalid, []);
+  // Clarity tickets 4, M3: a tone is reported as CW, in any case, and only in the bandwidth field. 0 stays invalid.
+  for (const bandwidth of ['CW', 'cw', ' Cw ', 'cW']) assert.deepEqual(buildReport({ bandwidth }).invalid, [], bandwidth);
+  for (const bandwidth of ['0', '0.0', 'CW 6', 'C W', '-6']) assert.deepEqual(buildReport({ bandwidth }).invalid, ['Interfering signal bandwidth (MHz)'], bandwidth);
+  assert.deepEqual(buildReport({ frequency: 'CW' }).invalid, ['Carrier downlink RF (MHz)']);
+  // Every bandwidth accepted before CW is still accepted.
+  for (const bandwidth of ['6', '6.', '.5', '0.1', '36', '12500.0', '007']) assert.deepEqual(buildReport({ bandwidth }).invalid, [], bandwidth);
   assert.equal(buildReport({ frequency: '1750' }).warning, 'That frequency looks like L-band, the frequency between the LNB and the modem. Report the carrier’s downlink RF, the RF the work order gives.');
   assert.equal(buildReport({ frequency: '12500' }).warning, '');
 });
@@ -251,7 +259,7 @@ const USES = [
 ];
 test('every ticket introduces nothing and uses the concepts from the plan table', () => {
   TICKETS.forEach((t, k) => { assert.deepEqual(t.introduces, []); assert.deepEqual(t.uses, USES[k]); });
-  assert.deepEqual(REPORT_TAGS, { introduces: [], uses: ['interference-path', 'geolocation', 'polarization', 'c-i', 'rbw', 'span', 'beacon', 'transponder', 'l-band', 'noc', 'escalation'] });
+  assert.deepEqual(REPORT_TAGS, { introduces: [], uses: ['interference-path', 'geolocation', 'polarization', 'c-i', 'rbw', 'span', 'beacon', 'transponder', 'l-band', 'noc', 'escalation', 'cw'] });
   for (const id of [...USES.flat(), ...REPORT_TAGS.uses]) assert.ok(id in CONCEPTS || STEPS.some((s) => s.introduces.includes(id)), id); // Learn's own concepts are introduced by its steps
 });
 
@@ -285,7 +293,7 @@ const EXPERT = [
   ['A narrow carrier locked for months, then dropped the day a technician swapped the LNB.',
     'A narrow carrier locked for months, then dropped the day a technician swapped the LNB. Compare the carrier on the analyzer with the shaded search band.', 151],
   ['An LNB’s LO can be off by a megahertz or more, and a narrow carrier has a narrow search range. Retune to the true center on the analyzer, then watch it for a while. A drifting LO needs a better LNB or a locked reference.',
-    'A new LNB’s LO can sit a megahertz or more from the LO printed on the LNB’s label, here the 10750 MHz in the Site record box. The carrier then moves by the same amount at L-band. At 2 Msym/s the search range is ±0.5 MHz in this model, so Carrier center, in the What you can measure box, sat 1.5 MHz from the 1750 MHz in Receive frequency, in the Modem box, too far to find. Retuning to Carrier center fixed the fault. If the carrier wanders later, the LO is drifting and the LNB needs replacing.', 495],
+    'A new LNB’s LO can sit a megahertz or more from the LO printed on the LNB’s label, here the 10750 MHz in the Site record box. The carrier then moves by the same amount at L-band. Carrier center, in the What you can measure box, sat 1.5 MHz from the 1750 MHz in Receive frequency, in the Modem box. At 2 Msym/s the search range is only ±0.5 MHz in this model, so the modem could not find the carrier. Retuning to Carrier center fixed the fault. If the carrier wanders later, the LO is drifting and the LNB needs replacing.', 521],
   ['from the label, which moves', null, null], // clarity tickets 2, M5
   ['A value copied from another site’s LO is one of the most common reasons a carrier will not lock.',
     'L-band is RF minus LO: 12500 − 10750 = 1750 MHz. An L-band value worked out for another site’s LO, here 1250 MHz, is one of the most common reasons a carrier will not lock.', 172],
@@ -299,7 +307,7 @@ const EXPERT = [
     'When the LO is above the RF, L-band equals LO minus RF, so higher RF becomes lower L-band and the spectrum is flipped. C-band LNBs commonly use a 5150 MHz LO. Many modems detect the flip automatically, but a modem set by hand must match.', 237],
   ['It is raining hard at this site, and customers report no data. Find what the modem can still tell you.',
     'Rain is falling hard at this site, and customers report no data. Find what the Modem box and the What you can measure box can still tell you.', 141],
-  ['so you do not set it here', 'The modem reads the MODCOD from the PLHEADER, so only the transmit side can change the MODCOD. Es/N0 fell below the threshold of 16APSK 3/4, so FEC failed. Rain lowers Total carrier power, here −51.5 dBm against −48.0 dBm in clear sky in ticket 2, and adds noise, so Es/N0 falls. A second signal on the same frequency also lowers Es/N0, but Total carrier power barely moves. You asked for 8PSK 3/4, the fastest MODCOD that keeps 1 dB of margin. When the rain passes, ask for 16APSK 3/4 again. Demod lock does not prove the right carrier, so check the service identity.', 568],
+  ['so you do not set it here', 'The modem reads the MODCOD from the PLHEADER, so only the transmit side can change the MODCOD. Es/N0 fell below the threshold of 16APSK 3/4, so FEC failed. Rain lowers Total carrier power, here −51.5 dBm against −48.0 dBm in clear sky in ticket 2, and adds noise, so Es/N0 falls. A second signal on the same frequency also lowers Es/N0, but Total carrier power barely moves. You asked for 8PSK 3/4, the fastest MODCOD that keeps 1 dB of margin. When the rain passes, ask for 16APSK 3/4 again.', 492],
   ['The demodulator reads the MODCOD from the PLHEADER, so the modem does not set the MODCOD.', null, null], // clarity tickets 2, M2
   ['A second signal under the carrier', null, null], // clarity tickets 2, M3
   ['a more robust MODCOD', null, null],
@@ -345,6 +353,9 @@ test('the text experts see is the approved table', () => {
 test('ticket 6 tells rain from a second signal by the level, as the model gives', () => {
   assert.ok(TICKETS[5].signal.levelDbm < TICKETS[0].signal.levelDbm - 3); assert.ok(analyzerLevels(TICKETS[5].signal).floorDbm > analyzerLevels(TICKETS[0].signal).floorDbm);
   assert.match(TICKETS[5].fixed, /Total carrier power barely moves/);
+  // Clarity tickets 4, M5 and M6: the note ends on the MODCOD, and the spotlight adds Ideal threshold, the reading the Demod and FEC check compares with Es/N0.
+  assert.ok(TICKETS[5].fixed.endsWith('When the rain passes, ask for 16APSK 3/4 again.'));
+  assert.deepEqual(TICKETS[5].show, ['modemState', 'mEs', 'mModcod', 'mNeed']);
   assert.ok(TICKETS[5].fixed.includes(`here ${t1(analyzerLevels(TICKETS[5].signal).totalDbm)} dBm against ${t1(analyzerLevels(TICKETS[1].signal).totalDbm)} dBm in clear sky in ticket 2`)); assert.doesNotMatch(TICKETS[5].fixed, /stream|scrambling/);
 });
 test('the numbers the tickets state are the model\'s', () => {

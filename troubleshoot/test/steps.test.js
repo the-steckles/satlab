@@ -282,7 +282,10 @@ test('steps 2 to 4 give a Do line for each way past the pass', () => {
   assert.equal(part(by('quality').do, moved(by('quality'), BRANCHES.quality[5])), 'The request was sent while an earlier check was still failing, so the request tested no cause. Press Restart step, choose Demod and FEC in Your diagnosis, then send the request.');
   // clarity-tickets-1, M8: the problems note quotes each label and gives the formats
   assert.ok(read('../src/main.js').includes("`Still needed: ${r.missing.map((l) => `“${l}”`).join(', ')}.`"));
-  assert.ok(read('../src/main.js').includes("`Check the format of: ${r.invalid.map((l) => `“${l}”`).join(', ')}. MHz fields take a number only, such as 12500.0, and the start time takes a UTC date and time, such as 2026-03-14 09:20.`"));
+  assert.ok(read('../src/main.js').includes("`Check the format of: ${r.invalid.map((l) => `“${l}”`).join(', ')}. MHz fields take a number only, such as 12500.0. For a single tone, Interfering signal bandwidth (MHz) also takes CW. The start time takes a UTC date and time, such as 2026-03-14 09:20.`"));
+  // clarity-tickets-4, M7: the heading says what the list holds, and step 6 names the heading
+  assert.ok(read('../index.html').includes('<h2>What to do, in order</h2>') && !read('../index.html').includes('Who to call'));
+  assert.ok(by('report').what.includes('What to do, in order, is the escalation.'));
   assert.equal(part(by('frequency').do, arrive(by('frequency'))).length, 307); // the spec's sample, less the while clause (clarity-learn-1, M5)
   assert.ok(part(by('frequency').what, arrive(by('frequency'))).length <= 393);
   for (const id of ['power', 'frequency', 'symbolrate']) assert.ok(part(by(id).after, moved(by(id), PASS[id])).length <= 493, id); // room for the Restart note
@@ -296,10 +299,10 @@ test('steps 2 to 4 give a Do line for each way past the pass', () => {
 // step 5, on a451d46: modemState 196, diagnosis 409, specBox 501, requestModcod 550, sendRequest 592 (requestBox 599), mLevel 594, mEs 611, mModcod 628, mNeed 645.
 //   checkBox 966 and siteBox 1143 are unnamed. No entry, and siteBox stays (F8 hides siteBox only if needed).
 // step 6, on a451d46, with only the modem view hidden: f-start 222, f-frequency 505, reportText 567, reportMissing 589, the #reportFields div 1184, useNow 1226 (MISS),
-//   reportNote 1265, the last item of Who to call 1771 (MISS).
+//   reportNote 1265, the last item of What to do 1771 (MISS).
 //   Step 6 hides the 15 field rows the texts never name, at about 57 px each. The texts name f-start and f-frequency, and the What happened names
 //   f-captureSettings ("the capture span and RBW"), so those three stay. Measured by the controller with the 15 rows hidden: the #reportFields div 335, useNow 377,
-//   reportText 567, reportMissing 589, the last item of Who to call 922, still a MISS.
+//   reportText 567, reportMissing 589, the last item of What to do 922, still a MISS.
 //   Nothing else in the left column is unnamed except reportNote, which stays (F13). FIT cannot help, because the Learn panel is a separate grid column.
 //   Ruling: step 6 scrolls at 1280×800, about 140 px, as the design's last resort.
 // No FIT entry: no step's text was cut to fit.

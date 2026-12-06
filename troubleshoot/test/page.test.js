@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TICKETS } from '../src/model.js';
 import { drawAnalyzer, traceXs } from '../src/plots.js';
+import { learnerTextFaults } from '../../lib/learner-text.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const html = read('../index.html'), main = read('../src/main.js'), plots = read('../src/plots.js');
@@ -55,6 +56,13 @@ test('Learn renders the rows before the modem view, and checks the step last', (
 test('each step begins with nothing seen and Learn\'s own report values', () => {
   const begin = main.match(/begin: \(l\) => \{[^\n]*\}/)[0];
   assert.match(begin, /seen\.clear\(\)/); assert.match(begin, /writeFields\(S\.learn\.report\)/); assert.match(begin, /dock\(\)/);
+});
+// clarity-tickets-4, I1: every render of the report clears "Copied.", and the copy line says when required fields are still empty.
+test('the copy note clears on any report change and names empty required fields', () => {
+  assert.ok(main.replace(/\r\n/g, '\n').includes("function renderReport() {\n  $('copyNote').textContent = '';"));
+  assert.equal(main.split("$('copyNote').textContent = ''").length, 2); // Clear reaches the line through render()
+  assert.ok(main.includes("$('copyNote').textContent = buildReport(fieldsOf()).missing.length ? 'Copied, but required fields are still empty.' : 'Copied.';"));
+  for (const t of ['Copied, but required fields are still empty.', 'Copied.', 'Copying was blocked, so the text is selected. Press Ctrl+C.']) assert.deepEqual(learnerTextFaults(t), [], t);
 });
 test('tickets keep their tab in the address, and the dock hides where the report view shows alone', () => {
   assert.ok(main.includes("writeLesson(i, { tab: 'tickets' })"));

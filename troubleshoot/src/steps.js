@@ -198,7 +198,7 @@ export const STEPS = [
   },
   {
     id: 'report', title: 'Write the report', setup: {}, tab: 'tickets',
-    what: 'A week later, this carrier fails in clear sky, and the NOC, the network operations center, finds a second site failing too. As the Interference Lab showed, a signal that hurts both sites is probably interference on the satellite, so the method ends with a report to the satellite operator. The Report details box holds what the site’s captures and the NOC found. Reports give times in UTC, one clock for every time zone. Who to call, in order, is the escalation.',
+    what: 'A week later, this carrier fails in clear sky, and the NOC, the network operations center, finds a second site failing too. As the Interference Lab showed, a signal that hurts both sites is probably interference on the satellite, so the method ends with a report to the satellite operator. The Report details box holds what the site’s captures and the NOC found. Reports give times in UTC, one clock for every time zone. What to do, in order, is the escalation.',
     do: reportDo,
     after: reportAfter, // live, so never the Restart note (Correction 9)
     done: (v) => v.report.missing.length === 0 && v.report.invalid.length === 0 && rfOk(v),

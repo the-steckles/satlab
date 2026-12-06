@@ -86,7 +86,7 @@ export const TICKETS = [
     title: 'The modem worked until the LNB was replaced', show: ['spectrum', 'modemState'],
     story: 'A narrow carrier locked for months, then dropped the day a technician swapped the LNB. Compare the carrier on the analyzer with the shaded search band.',
     signal: carrier({ freqMHz: 1751.5, rsMsps: 2 }), start: config({ rsMsps: 2 }),
-    fixed: 'A new LNB’s LO can sit a megahertz or more from the LO printed on the LNB’s label, here the 10750 MHz in the Site record box. The carrier then moves by the same amount at L-band. At 2 Msym/s the search range is ±0.5 MHz in this model, so Carrier center, in the What you can measure box, sat 1.5 MHz from the 1750 MHz in Receive frequency, in the Modem box, too far to find. Retuning to Carrier center fixed the fault. If the carrier wanders later, the LO is drifting and the LNB needs replacing.',
+    fixed: 'A new LNB’s LO can sit a megahertz or more from the LO printed on the LNB’s label, here the 10750 MHz in the Site record box. The carrier then moves by the same amount at L-band. Carrier center, in the What you can measure box, sat 1.5 MHz from the 1750 MHz in Receive frequency, in the Modem box. At 2 Msym/s the search range is only ±0.5 MHz in this model, so the modem could not find the carrier. Retuning to Carrier center fixed the fault. If the carrier wanders later, the LO is drifting and the LNB needs replacing.',
     introduces: [], uses: ['lo', 'lnb', 'search-range', 'symbol-rate'],
   },
   {
@@ -104,10 +104,10 @@ export const TICKETS = [
     introduces: [], uses: ['spectral-inversion', 'high-side-lo', 'l-band', 'lnb'],
   },
   {
-    title: 'No data during a storm', show: ['modemState', 'mEs', 'mModcod'],
+    title: 'No data during a storm', show: ['modemState', 'mEs', 'mModcod', 'mNeed'],
     story: 'Rain is falling hard at this site, and customers report no data. Find what the Modem box and the What you can measure box can still tell you.',
     signal: STORM, start: config({ modcod: '16APSK 3/4' }),
-    fixed: `The modem reads the MODCOD from the PLHEADER, so only the transmit side can change the MODCOD. Es/N0 fell below the threshold of 16APSK 3/4, so FEC failed. Rain lowers Total carrier power, here ${dbm(analyzerLevels(STORM).totalDbm)} dBm against ${dbm(analyzerLevels(carrier()).totalDbm)} dBm in clear sky in ticket 2, and adds noise, so Es/N0 falls. A second signal on the same frequency also lowers Es/N0, but Total carrier power barely moves. You asked for ${bestModcod(STORM.esN0Db, STORM.rsMsps)}, the fastest MODCOD that keeps ${MARGINAL_DB} dB of margin. When the rain passes, ask for 16APSK 3/4 again. Demod lock does not prove the right carrier, so check the service identity.`,
+    fixed: `The modem reads the MODCOD from the PLHEADER, so only the transmit side can change the MODCOD. Es/N0 fell below the threshold of 16APSK 3/4, so FEC failed. Rain lowers Total carrier power, here ${dbm(analyzerLevels(STORM).totalDbm)} dBm against ${dbm(analyzerLevels(carrier()).totalDbm)} dBm in clear sky in ticket 2, and adds noise, so Es/N0 falls. A second signal on the same frequency also lowers Es/N0, but Total carrier power barely moves. You asked for ${bestModcod(STORM.esN0Db, STORM.rsMsps)}, the fastest MODCOD that keeps ${MARGINAL_DB} dB of margin. When the rain passes, ask for 16APSK 3/4 again.`,
     introduces: [], uses: ['rain-fade', 'es-n0', 'modcod', 'fec', 'plheader', 'link-margin', 'throughput', 'lock-state', 'overlay', 'service-identity', 'noise-floor', 'channel-power'],
   },
   {
@@ -183,12 +183,12 @@ export const REJECTED = {
 export const REPORT_FIELDS = [
   ['start', 'Interference start time (UTC)', true, '2026-03-14 09:20'], ['end', 'End time, or ongoing', true, 'ongoing'], ['satellite', 'Satellite and transponder', true, 'SatLab-1, transponder 7'],
   ['carrier', 'Affected carrier', true, 'Carrier ID or service name'], ['location', 'Receive location', true, 'Site name, lat/long'],
-  ['frequency', 'Carrier downlink RF (MHz)', true, '12500.0, not L-band'], ['polarization', 'Polarization', true, 'H (horizontal) or V (vertical)'], ['bandwidth', 'Interfering signal bandwidth (MHz)', true, '6'], ['type', 'Signal type and center RF', true, 'Modulated, 6 MHz wide, centered about 12499 MHz'],
+  ['frequency', 'Carrier downlink RF (MHz)', true, '12500.0, not L-band'], ['polarization', 'Polarization', true, 'H (horizontal) or V (vertical)'], ['bandwidth', 'Interfering signal bandwidth (MHz)', true, '6, or CW for a tone'], ['type', 'Interfering signal type and center RF', true, 'Modulated, centered 12499 MHz'],
   ['level', 'Level, or C/I', false, 'C/I 6 dB'], ['pattern', 'Time pattern', false, 'steady, or every 8 s'], ['sites', 'Sites affected and not affected', true, 'Site A yes, Site B no'], ['beacon', 'Beacon behavior', false, 'steady'],
   ['checks', 'Checks already done', true, 'pointing, cabling, LNB'], ['impact', 'Service impact', true, 'FEC failing, no traffic'], ['capture', 'Spectrum capture file names', true, 'tp7_0920.png'],
   ['captureSettings', 'Capture span and RBW', true, 'span 50 MHz, RBW 100 kHz'], ['contact', 'Your name and 24-hour contact', true, 'NOC desk phone'],
 ];
-export const REPORT_TAGS = { introduces: [], uses: ['interference-path', 'geolocation', 'polarization', 'c-i', 'rbw', 'span', 'beacon', 'transponder', 'l-band', 'noc', 'escalation'] };
+export const REPORT_TAGS = { introduces: [], uses: ['interference-path', 'geolocation', 'polarization', 'c-i', 'rbw', 'span', 'beacon', 'transponder', 'l-band', 'noc', 'escalation', 'cw'] };
 // The note under the Report box once nothing is missing, invalid or warned. Step 6 quotes it.
 export const ALL_FILLED = 'All required fields are filled in.';
 
@@ -221,7 +221,8 @@ function validUtc(text) {
 
 export function buildReport(values) {
   const missing = REPORT_FIELDS.filter(([id, , required]) => required && !values[id]?.trim()).map(([, label]) => label);
-  const wellFormed = (id, v) => (id === 'start' ? validUtc(v) : !NUMERIC.has(id) || (/^(\d+\.?\d*|\.\d+)$/.test(v) && Number(v) > 0));
+  // A single tone has no width, so the bandwidth field also takes CW.
+  const wellFormed = (id, v) => (id === 'start' ? validUtc(v) : !NUMERIC.has(id) || (id === 'bandwidth' && /^cw$/i.test(v)) || (/^(\d+\.?\d*|\.\d+)$/.test(v) && Number(v) > 0));
   const invalid = REPORT_FIELDS.filter(([id]) => values[id]?.trim() && !wellFormed(id, values[id].trim())).map(([, label]) => label);
   const rf = Number(values.frequency);
   const warning = rf >= 950 && rf <= 2150 ? 'That frequency looks like L-band, the frequency between the LNB and the modem. Report the carrier’s downlink RF, the RF the work order gives.' : '';
