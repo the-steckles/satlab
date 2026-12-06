@@ -147,6 +147,7 @@ function wire() {
     $(`${id}Note`).textContent = '';
     apply({ cfg: { [id]: v } });
   });
+  for (const id of ['freqMHz', 'rsMsps']) $(id).addEventListener('input', () => { $(`${id}Note`).textContent = ''; });
   $('sendRequest').addEventListener('click', () => apply({ cfg: { modcod: $('requestModcod').value } }));
   $('hint').addEventListener('click', () => { S.hint = !S.hint; renderTicket(); });
   $('restart').addEventListener('click', () => applyTicket(S.ticket));

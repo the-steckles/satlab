@@ -347,6 +347,10 @@ test('step 6 What happened reads the note live', () => {
     assert.ok(t.endsWith(`fix ${label}, in the Report details box.`), t); assert.ok(!t.includes(FILLED), t);
   }
   assert.match(after({ start: '2026-03-14 09:20', frequency: '1500' }), /fix Downlink RF center \(MHz\), in the Report details box\.$/); // F7: the L-band warning alone
+  for (const frequency of ['12101', '12100.06', '12345678901234567890']) { // QA 2, M2: a valid but wrong RF names the RF too
+    const t = after({ ...PASS.report[0].report, frequency }); assert.ok(t.endsWith('The note under the Report box shows no problem, but Downlink RF center (MHz), in the Report details box, no longer reads the Carrier RF, 12100 MHz.'), t); assert.ok(!t.includes(FILLED), t);
+  }
+  assert.ok(after({ ...PASS.report[0].report, frequency: '12100.05' }).endsWith(`now reads “${FILLED}”`));
   assert.match(after({ frequency: '12100' }), /fix Interference start time \(UTC\), in the Report details box\.$/); // this morning is invalid
   for (const r of REPORTS) assert.doesNotMatch(after(r), /do the step again/, JSON.stringify(r));
   assert.match(textOf(s, PASS.report), /Unauthorized transmission to a satellite is illegal\./);

@@ -126,10 +126,12 @@ const overhead = Math.round(100 * (1 - framedThroughputMbps(BEST, RAIN.rsMsps) /
 
 // Step 6: the last sentence reads the note under the Report box, as main.js writes the note.
 const FREQUENCY_LABEL = REPORT_FIELDS.find(([id]) => id === 'frequency')[1];
+const wrongRf = (v) => Math.abs(Number((v.values.frequency ?? '').trim()) - SIG.rfMHz) > 0.05;
 function reportAfter(v) {
   const r = v.report, field = r.missing[0] ?? r.invalid[0] ?? (r.warning ? FREQUENCY_LABEL : null);
   return `The operator does not know your LNB’s LO, so an L-band frequency points the operator to the wrong place. UTC lines up reports from sites in other time zones, and the capture span and RBW let the operator compare levels. Capture evidence before you change anything, and never transmit anything to counter interference. Unauthorized transmission to a satellite is illegal. ${field
     ? `The note under the Report box still lists a problem: fix ${field}, in the Report details box.`
+    : wrongRf(v) ? `The note under the Report box shows no problem, but ${FREQUENCY_LABEL}, in the Report details box, no longer reads the Carrier RF, ${SIG.rfMHz} MHz.`
     : `The note under the Report box now reads “${ALL_FILLED}”`}`;
 }
 

@@ -70,6 +70,10 @@ test('a rejected Receive frequency or Symbol rate reverts and writes the line un
   assert.match(main, /if \(v === null\) \{ e\.target\.value = st\(\)\.cfg\[id\]; \$\(`\$\{id\}Note`\)\.textContent = REJECTED\[id\]\(\+e\.target\.min, \+e\.target\.max\); return; \}/);
   assert.match(main, /\$\(`\$\{id\}Note`\)\.textContent = '';\s*apply\(\{ cfg: \{ \[id\]: v \} \}\);/); // cleared on the next accepted entry
 });
+// QA 2, M1: editing the field clears the line, so retyping the value already set leaves no stale line (no change event fires then).
+test('typing in Receive frequency or Symbol rate clears the status line', () => {
+  assert.match(main, /for \(const id of \['freqMHz', 'rsMsps'\]\) \$\(id\)\.addEventListener\('input', \(\) => \{ \$\(`\$\{id\}Note`\)\.textContent = ''; \}\);/);
+});
 // QA 1, I2: Ask for MODCOD is written only when the sent MODCOD changes, or when a step, a ticket or a tab opens, so a pick survives any other render.
 test('Ask for MODCOD keeps the learner\'s pick until Send request', () => {
   assert.ok(main.includes("if (cfg.modcod !== sentModcod) $('requestModcod').value = sentModcod = cfg.modcod;"));
