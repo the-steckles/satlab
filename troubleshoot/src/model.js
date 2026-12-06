@@ -17,7 +17,7 @@ export const isInverted = (rfMHz, loMHz) => loMHz > rfMHz;
 
 export const CHECKS = [
   ['power', 'LNB power and signal level', `Is the LNB powered, and is the input above the modem’s ${String(MIN_LEVEL_DBM).replace('-', '−')} dBm minimum in this model?`],
-  ['frequency', 'Frequency', 'Does L-band equal the difference between the RF and the LNB LO? Is the carrier inside the shaded search band?'],
+  ['frequency', 'Frequency', 'Does L-band equal the difference between the RF and the LNB LO? Is the carrier’s center in the shaded band?'],
   ['symbolRate', 'Symbol rate', 'Does the set rate match the carrier? The −3 dB width equals the symbol rate at any roll-off. Confirm the rate with whoever transmits the carrier.'],
   ['inversion', 'Spectral sense', 'Is the LNB LO above the RF? Then the spectrum is inverted (spectral inversion).'],
   ['quality', 'Demod and FEC', 'Once locked, is Es/N0 above the threshold for the MODCOD read from the PLHEADER?'],
@@ -223,7 +223,7 @@ export function buildReport(values) {
   const wellFormed = (id, v) => (id === 'start' ? validUtc(v) : !NUMERIC.has(id) || (/^(\d+\.?\d*|\.\d+)$/.test(v) && Number(v) > 0));
   const invalid = REPORT_FIELDS.filter(([id]) => values[id]?.trim() && !wellFormed(id, values[id].trim())).map(([, label]) => label);
   const rf = Number(values.frequency);
-  const warning = rf >= 950 && rf <= 2150 ? 'That frequency looks like L-band, the frequency between the LNB and the modem. Report the carrier’s downlink RF, the Carrier RF in the Site record box.' : '';
+  const warning = rf >= 950 && rf <= 2150 ? 'That frequency looks like L-band, the frequency between the LNB and the modem. Report the carrier’s downlink RF, the RF the work order gives.' : '';
   const lines = ['SATELLITE INTERFERENCE REPORT', ''];
   for (const [id, label] of REPORT_FIELDS) lines.push(`${label}: ${values[id]?.trim() || 'not provided'}`);
   return { text: lines.join('\n'), missing, invalid, warning };

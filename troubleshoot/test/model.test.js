@@ -108,7 +108,7 @@ test('report checks formats and flags an L-band frequency', () => {
   for (const start of ['2026-99-99 99:99', '2026-03-14 09:20 garbage', '2026-02-30 09:20']) assert.equal(buildReport({ start }).invalid.length, 1, start);
   for (const start of ['2026-03-14 09:20', '2026-03-14 09:20 UTC', '2026-03-14T09:20:30Z']) assert.deepEqual(buildReport({ start }).invalid, [], start);
   assert.deepEqual(buildReport({ bandwidth: '.5', frequency: '12500.' }).invalid, []);
-  assert.equal(buildReport({ frequency: '1750' }).warning, 'That frequency looks like L-band, the frequency between the LNB and the modem. Report the carrier’s downlink RF, the Carrier RF in the Site record box.');
+  assert.equal(buildReport({ frequency: '1750' }).warning, 'That frequency looks like L-band, the frequency between the LNB and the modem. Report the carrier’s downlink RF, the RF the work order gives.');
   assert.equal(buildReport({ frequency: '12500' }).warning, '');
 });
 

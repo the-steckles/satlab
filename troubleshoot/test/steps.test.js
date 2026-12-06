@@ -146,7 +146,7 @@ const PINNED = {
   frequency: ['12100 MHz', '10600 MHz', '4 Msym/s', '±1.0 MHz', '12100 − 10600 = 1500 MHz', '1350 MHz', '10750 MHz'],
   symbolrate: ['4 Msym/s', '6.0 MHz', '12.0 dB', '6.6 dB', '5.4 dB', '±1.5 MHz', '1500 MHz', '10600 MHz', '12100 MHz'],
   quality: ['−54.2 dBm', '5.0 dB', '−75', 'about 1 dB', '6.0 dB', '6.6 dB', '1 dB', '4.0 dB', '2.0 dB', '11.9', '8.9 Mbit/s', '6 Msym/s', '2 bits', '9.0 Mbit/s', '1%', '5.9 Mbit/s',
-    '3/4', '7.9 dB', '1500 MHz'],
+    '3/4', '7.9 dB', '1500 MHz', '12.0'],
   report: ['2026-03-14 09:20', '1500', '12100 MHz', '12101', '12100'],
 };
 test('every number a step states is pinned to the model', () => {
@@ -165,14 +165,14 @@ test('the Learn texts carry the clarity-learn-1 picks', () => {
   assert.ok(what('symbolrate').endsWith('read “needs demod lock” until the modem locks. Ideal threshold is the Link Budget Lab’s Needed, the Es/N0 the MODCOD needs.'));
   assert.match(what('symbolrate'), /the Spectrum Analyzer Lab showed/);
   assert.ok(after('symbolrate').startsWith('The Modem box reads Locked, so Spectral sense, check 4, passed too: the LNB LO, 10600 MHz, is below the Carrier RF, 12100 MHz.'));
-  assert.ok(after('symbolrate').endsWith('Confirm the rate with whoever transmits the carrier, and fix the work order.'));
-  assert.match(what('frequency'), /The dashed line on the analyzer is the tuned frequency, 1350 MHz\. The modem searches only the shaded band around the dashed line, ±1\.0 MHz, a quarter of the 4 Msym\/s the modem was told, in this model\./);
+  assert.ok(after('symbolrate').endsWith('Confirm the rate with the transmit side, and fix the work order.'));
+  assert.match(what('frequency'), /The dashed line on the analyzer is the tuned frequency, 1350 MHz\. The modem searches only the shaded band around the dashed line, the search range, ±1\.0 MHz, a quarter of the 4 Msym\/s the modem was told, in this model\./);
   assert.doesNotMatch(doAt('frequency'), /while the Modem box reads Searching/);
-  assert.match(what('report'), /^A week later, this carrier fails in clear sky.*a signal that hurts every site is interference on the satellite.*Reports give times in UTC, one world clock for every time zone\./);
+  assert.match(what('report'), /^A week later, this carrier fails in clear sky.*a signal that hurts every site is probably interference on the satellite.*Reports give times in UTC, one world clock for every time zone\./);
   assert.match(what('power'), /the LNA on the Station tab of the Spectrum Analyzer Lab took DC up the LNA’s receive cable\..*A real analyzer on this line needs a DC block/);
   assert.match(after('power'), /above the analyzer’s noise, the sign the LNB has power\. A carrier appeared\. Total carrier power, in the What you can measure box, sums the whole 6 MHz carrier, like channel power in the Spectrum Analyzer Lab/);
   assert.ok(after('power').endsWith('The level check passes, and the Modem box reads Searching, the next fault.'));
-  assert.match(what('quality'), /Rain absorbed 5\.0 dB of the carrier and wet air lifted the noise floor on the analyzer about 1 dB, so Es\/N0, in the same box, reads 6\.0 dB, under the 6\.6 dB 8PSK 2\/3 needs\. Only the transmit side can change the MODCOD, through the Request to the transmit side box\.$/);
+  assert.match(what('quality'), /Rain absorbed 5\.0 dB of the carrier and wet air lifted the noise floor on the analyzer about 1 dB, so Es\/N0, in the same box, fell from 12\.0 to 6\.0 dB, under the 6\.6 dB 8PSK 2\/3 needs\. Only the transmit side can change the MODCOD\.$/);
   assert.match(after('quality'), /is 9\.0 Mbit\/s\. The PLHEADER, the BCH check bits and a short header on each frame’s data take about 1%, so the data rate fell to about 8\.9 Mbit\/s, from about 11\.9\./);
   for (const id of ['power', 'symbolrate']) assert.doesNotMatch(what(id), /lab 1/);
 });
@@ -180,14 +180,25 @@ test('the Learn texts carry the clarity-learn-1 picks', () => {
 test('the Learn texts carry the clarity-learn-2 picks', () => {
   const what = (id) => part(by(id).what, arrive(by(id))), after = (id) => part(by(id).after, moved(by(id), PASS[id])), doAt = (id) => part(by(id).do, arrive(by(id)));
   assert.ok(what('frequency').startsWith('The Modem box reads Searching. Frequency is the next check.'));
-  assert.ok(what('frequency').endsWith('At this span the band is a thin strip on the dashed line.'));
-  assert.ok(doAt('frequency').endsWith('type the answer into Receive frequency, in the Modem box, and press Enter.'));
+  assert.ok(what('frequency').endsWith('At this span the band is a thin strip.'));
+  assert.ok(doAt('frequency').endsWith('Type the answer into Receive frequency, in the Modem box, and press Enter.'));
   assert.ok(doAt('symbolrate').endsWith('the symbol rate the −3 dB width shows, and press Enter.'));
   assert.match(after('frequency'), /When the two disagree, as when a new LNB’s LO sits off the LO on the LNB’s label, the measurement wins\./);
   assert.match(after('power'), /from about −87 to −79 dBm:.*sits above the trace’s peak and the checklist’s −75 dBm minimum\./);
-  assert.match(what('report'), /finds every site the NOC checks failing too\./);
+  assert.match(what('report'), /finds a second site failing too\./);
   assert.ok(read('../src/main.js').includes('new Option(`${name} (needs ${v.toFixed(1)} dB)`, name)'));
   assert.ok(!read('../pins.js').includes("'TP 7'"));
+});
+// Clarity review 3 (Learn): the stand-in owner's picks.
+test('the Learn texts carry the clarity-learn-3 picks', () => {
+  const what = (id) => part(by(id).what, arrive(by(id))), after = (id) => part(by(id).after, moved(by(id), PASS[id]));
+  assert.match(after('frequency'), /The carrier’s center sits inside the shaded band, yet/);
+  assert.match(after('frequency'), /The old 1350 MHz was copied from a site whose LNB LO is 10750 MHz\.$/);
+  assert.match(what('frequency'), /the search range, ±1\.0 MHz/);
+  assert.match(after('symbolrate'), /12100 MHz\. A lock freezes Your diagnosis\./);
+  assert.match(what('quality'), /the carrier’s center sits in the shaded band\..*fell from 12\.0 to 6\.0 dB/);
+  assert.match(what('report'), /The Report details box holds what the site’s captures and the NOC found\./);
+  assert.equal(CHECKS.find(([id]) => id === 'frequency')[2], 'Does L-band equal the difference between the RF and the LNB LO? Is the carrier’s center in the shaded band?');
 });
 test('stripNames removes the names and step references, and leaves every reading', () => {
   assert.equal(stripNames('Step 3 and step 12, Part 1, Ticket 7, lab 1, check 4, Es/N0 on 8PSK 2/3, a Ku-band LNB and the −3 dB width.').replace(/\D/g, ''), '');
@@ -248,9 +259,9 @@ test('steps 2 to 4 give a Do line for each way past the pass', () => {
   for (const [id, ks] of [['power', [2, 3, 4]], ['frequency', [1, 2, 3]], ['symbolrate', [3, 4, 5, 6]]]) for (const k of ks) assert.match(doOf(id, k), /Press Restart step/, `${id} ${k}`);
   assert.ok(doOf('power', 0).startsWith('Frequency') && doOf('power', 2).includes('Your diagnosis reads Frequency'));
   // True whether Your diagnosis stayed empty or a wrong check was chosen, the retune made, and the list emptied again.
-  const noFrequency = 'The carrier now sits inside the shaded band, but Your diagnosis did not read Frequency then. Press Restart step, choose Frequency, then retune.';
+  const noFrequency = 'The carrier’s center now sits inside the shaded band, but Your diagnosis did not read Frequency then. Press Restart step, choose Frequency, then retune.';
   assert.equal(doOf('frequency', 1), noFrequency); assert.equal(part(by('frequency').do, moved(by('frequency'), [{ diagnosis: 'symbolRate' }, { cfg: { freqMHz: 1500 } }, { diagnosis: '' }])), noFrequency);
-  assert.ok(noFrequency.length <= 144);
+  assert.ok(noFrequency.length <= 152);
   assert.match(doOf('frequency', 2), /Your diagnosis reads Symbol rate/);
   assert.match(doOf('symbolrate', 1), /back to 1500 MHz/);
   assert.match(doOf('symbolrate', 4), /Your diagnosis read Frequency/);
@@ -261,8 +272,8 @@ test('steps 2 to 4 give a Do line for each way past the pass', () => {
   // clarity-tickets-1, M8: the problems note quotes each label and gives the formats
   assert.ok(read('../src/main.js').includes("`Still needed: ${r.missing.map((l) => `“${l}”`).join(', ')}.`"));
   assert.ok(read('../src/main.js').includes("`Check the format of: ${r.invalid.map((l) => `“${l}”`).join(', ')}. MHz fields take a number only, such as 12500.0, and the start time takes a UTC date and time, such as 2026-03-14 09:20.`"));
-  assert.equal(part(by('frequency').do, arrive(by('frequency'))).length, 311); // the spec's sample, less the while clause (clarity-learn-1, M5)
-  assert.ok(part(by('frequency').what, arrive(by('frequency'))).length <= 389);
+  assert.equal(part(by('frequency').do, arrive(by('frequency'))).length, 307); // the spec's sample, less the while clause (clarity-learn-1, M5)
+  assert.ok(part(by('frequency').what, arrive(by('frequency'))).length <= 393);
   for (const id of ['power', 'frequency', 'symbolrate']) assert.ok(part(by(id).after, moved(by(id), PASS[id])).length <= 493, id); // room for the Restart note
 });
 // The 1280×800 fit, measured by the controller with each step passed and What happened open:
@@ -287,7 +298,7 @@ test('steps 2 to 4 show the rows and carry the tags from the plan table', () => 
   const TABLE = [
     ['power', ['lnbPower', 'specNote', 'mLevel'], ['lnb-power'], ['lnb', 'lna', 'dc-block', 'gain', 'noise-floor', 'channel-power', 'power-db'], HIDE.power],
     ['frequency', ['freqMHz', 'siteBox', 'sRf', 'sLo', 'siteNote'], ['search-range'], ['l-band', 'lo', 'sum-difference', 'frequency-conversion', 'symbol-rate', 'center-frequency'], HIDE.frequency],
-    ['symbolrate', ['rsMsps', 'mWidth', 'mEs', 'mModcod', 'mNeed'], [], ['symbol-rate', '3db-bandwidth', 'roll-off', 'es-n0', 'modcod', 'link-margin', 'plheader'], HIDE.symbolrate],
+    ['symbolrate', ['rsMsps', 'mWidth', 'mEs', 'mModcod', 'mNeed'], [], ['symbol-rate', '3db-bandwidth', 'roll-off', 'es-n0', 'modcod', 'link-margin', 'plheader', 'spectral-inversion'], HIDE.symbolrate],
   ];
   assert.deepEqual(STEPS.slice(1, 4).map((s) => s.id), TABLE.map((r) => r[0]));
   for (const [id, show, introduces, uses, hide] of TABLE) assert.deepEqual([by(id).show, by(id).introduces, by(id).uses, by(id).hide], [show, introduces, uses, hide], id);
@@ -395,8 +406,8 @@ test('step 6 What happened reads the note live', () => {
 });
 test('step 6 What\'s happening and Do fit the plan\'s caps', () => {
   const s = by('report'), v = arrive(s);
-  assert.equal(part(s.do, v), 'Fix the two problems in the note under the Report box. Part 1: in the Report details box, type the time the interference began into Interference start time (UTC), such as 2026-03-14 09:20. Part 2: replace 1500 in Carrier downlink RF (MHz) with the number 12100, the Carrier RF in MHz.');
-  assert.equal(part(s.do, v).length, 284); assert.ok(part(s.what, v).length <= 416, `${part(s.what, v).length}`);
+  assert.equal(part(s.do, v), 'Part 1: in the Report details box, replace “this morning” in Interference start time (UTC) with a UTC time, such as 2026-03-14 09:20. Part 2: replace 1500 in Carrier downlink RF (MHz) with the number 12100, the Carrier RF in MHz.');
+  assert.equal(part(s.do, v).length, 229); assert.ok(part(s.what, v).length <= 471, `${part(s.what, v).length}`);
   assert.equal(part(s.do, moved(s, PASS.report)), part(s.do, v)); // one Do, the note names what is left
 });
 // QA 1, M2: when the note shows no problem but the RF is wrong, the Do names the field and the typed value, trimmed and capped.
