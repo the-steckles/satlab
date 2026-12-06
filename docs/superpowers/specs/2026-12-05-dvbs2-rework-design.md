@@ -263,7 +263,7 @@ Each list is pinned as `HIDE` in the steps test, and each step whose named rows 
 
 | # | Today | Becomes | Kept, rewritten or cut |
 |---|---|---|---|
-| 1 | A healthy broadcast | In place: a tour of the Simulator page, where each box is, the Ramp buttons and Reset lab. Keeps "this lab sets C/N directly, so its numbers differ from Link Budget". | Kept, rewritten in place |
+| 1 | A healthy broadcast | In place: a tour of the Simulator page, where each box is, the Ramp buttons and Reset lab. (Built: "this lab sets C/N directly, so its numbers differ from Link Budget" was dropped at clarity review because it contradicted Learn step 2, and the setup also sets Link C/N 16 dB and 8PSK 2/3.) | Kept, rewritten in place |
 | 2 | What the IQ plot shows | Variant: denser constellations. At C/N 16 and no overlay, choose 16APSK 3/4 (5.8) and 32APSK 3/4 (3.3). Try: at Link C/N 12 dB with no overlay, what is the densest MODCOD that still reads Locked? (16APSK 3/4, 1.8. 32APSK 3/4 fails, −0.7.) | Kept, rewritten as a variant |
 | 3 | A second signal appears | Variant of Learn 4. Keeps the Interference link `/interference/?tab=experiments&lesson=2` exactly (a test pins it). Try: at Link C/N 16 dB on 8PSK 2/3, watch the failure with Ramp up, then find with the slider the highest Overlay relative to carrier that still decodes (−7.5 dB, Correction 7). | Kept, rewritten as a variant |
 | 4 | Near the cliff | Variant of Learn 5, on another MODCOD. Try: at Link C/N 16 dB on 16APSK 3/4, what is the strongest overlay the channel survives? (−12 dB.) | Kept, rewritten as a variant |
@@ -273,7 +273,7 @@ Each list is pinned as `HIDE` in the steps test, and each step whose named rows 
 | 8 | Capture | In place, with Ramp up to watch every acquisition state. Interference experiment 6 links here. | Kept, rewritten in place |
 | 9 | Why the demod stays on it | In place, a near-variant of Learn 10 that keeps `only` (8PSK 2/3 at 16 dB), `peakDb: 12` and the Interference link `/interference/?tab=experiments&lesson=6` exactly (a test pins it). Cut to 600. | Kept, rewritten in place |
 | 10 | What monitoring sees | In place: every monitor row together, the per-signal rows as simulator truth, CID. | Kept, rewritten in place |
-| 11 | Defense: authenticate content | Variant of Learn 11 and 12. Keeps "Encryption alone does not prove origin", the list of what authentication cannot protect, and the "illegal" sentence. Shows the next-lab link, as the last experiment does today. | Kept, rewritten as a variant |
+| 11 | Defense: authenticate content | Variant of Learn 11 and 12. Keeps the list of what authentication cannot protect, and the "illegal" sentence. Shows the next-lab link, as the last experiment does today. (Built: "Encryption alone does not prove origin" was dropped at clarity review, because the path never teaches encryption. The text says a signature "protects the content, not the link" instead.) | Kept, rewritten as a variant |
 
 The ramp captions (`rampCaption`) are learner text too and are rewritten to the same standard. The plan lists, for each experiment, the setup, each number the text quotes, the Try and its answer, and the `uses` list, so the stand-in reviews them at plan review. The Try answers this design gives (experiments 2, 3, 4 and 6) are fixed.
 
