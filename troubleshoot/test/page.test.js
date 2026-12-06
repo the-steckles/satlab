@@ -64,6 +64,9 @@ test('tickets keep their tab in the address, and the dock hides where the report
 test('a rejected Receive frequency or Symbol rate reverts and writes the line under the field', () => {
   for (const id of ['freqMHz', 'rsMsps']) assert.match(html, new RegExp(`<input id="${id}"[^>]*/></label>\\s*<p class="note entryNote" id="${id}Note" data-row="${id}" role="status"></p>`), id);
   assert.ok(html.includes('.entryNote { margin:0; }') && html.includes('.entryNote:not(:empty) { margin-bottom:7px; }'));
+  // An empty line is 0 px tall: these are the only rules that reach the line, and none gives the empty line padding, a border or a height.
+  assert.deepEqual(html.match(/[^\n{}]*\.(note|entryNote)\b[^\n{]*\{[^}]*\}/g).map((r) => r.trim()),
+    ['.note { font-size:12px; color:var(--muted); margin:6px 0 0; }', '.entryNote { margin:0; }', '.entryNote:not(:empty) { margin-bottom:7px; }']);
   assert.match(main, /if \(v === null\) \{ e\.target\.value = st\(\)\.cfg\[id\]; \$\(`\$\{id\}Note`\)\.textContent = REJECTED\[id\]\(\+e\.target\.min, \+e\.target\.max\); return; \}/);
   assert.match(main, /\$\(`\$\{id\}Note`\)\.textContent = '';\s*apply\(\{ cfg: \{ \[id\]: v \} \}\);/); // cleared on the next accepted entry
 });
