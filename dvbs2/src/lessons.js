@@ -35,7 +35,7 @@ export function rampCaption(rx, authOn) {
     return rx.state === 'locked' ? 'The receiver follows the carrier. A second signal spreads the IQ dots, but FEC still corrects every error, so the picture stays clean.' : 'The margin is under 1 dB. The picture is still clean, but almost no margin is left.';
   }
   return {
-    fecFail: 'The demodulator tracks the frame headers, but the errors are more than FEC can correct. The picture breaks up, freezes, then goes blank. Technicians call this state demod locked, FEC failing.',
+    fecFail: 'The demodulator tracks the frame headers, but the errors are more than FEC can correct. Any picture still showing breaks up, freezes, then goes blank. Technicians call this state demod locked, FEC failing.',
     lost: 'The interference is now too strong for the demodulator to hold the frame headers and the phase. The label in the Received IQ box reads No phase lock. The dots already covered the plot, so only the label shows the lost phase.',
     searching: 'The receiver searches for frame headers to lock to, and no picture is decoded.',
     frameSync: 'The receiver found frame headers. Until FEC decodes the stream, nothing tells whose signal is being followed.',
@@ -51,7 +51,7 @@ const EVEN = fixedAt(0), TEN = fixedAt(10), FAIL = fixedAt(-6.5);
 export const LESSONS = [
   {
     title: 'A healthy broadcast', show: ['chainBox', 'controlBox', 'videoRow', 'esNeed', 'rxState'], set: { overlayOn: false, ratioDb: -25, authOn: false, cnDb: 16, modcod: '8PSK 2/3' },
-    text: ({ l }) => ask(`Click a Signal chain block for a note. The Monitoring position box shows what an operator knows, such as Needed to decode, ${num(l.need)}. The Simulator truth box shows the rest, such as Es/(N+I) carrier, ${num(l.carrierEs)}. In the Simulation box, Overlay signal present adds the overlay. Ramp up sweeps ${OVERLAY} to +12 dB, Ramp down to −25 dB. Ramp captions replace this text until you move that slider. Reset lab restarts.`,
+    text: ({ l }) => ask(`Click a Signal chain block for a note. The Monitoring position box shows what an operator knows, such as Needed to decode, ${num(l.need)}. The Simulator truth box shows the rest, such as Es/(N+I) carrier, ${num(l.carrierEs)}. In the Simulation box, Overlay signal present adds the overlay. Ramp up sweeps ${OVERLAY} to +12 dB, Ramp down to −25 dB. Ramp captions replace this text until that slider moves. Reset lab returns here.`,
       'with Overlay signal present unticked and MODCOD 8PSK 2/3, what is the lowest Link C/N at which the Receiver row, in the Decoded video box, reads Locked?'),
     introduces: [], uses: ['carrier', 'modcod', 'es-n0', 'cn', 'fec', 'lock-state', 'iq'],
   },
@@ -77,7 +77,7 @@ export const LESSONS = [
   {
     title: 'Demod locked, FEC failing', show: ['rxState', 'esCarrier', 'mer', 'iq', 'ratioDb', 'trueSource'], set: { overlayOn: true, ratioDb: -6.5 },
     see: { href: '/troubleshoot/?lesson=6', text: 'Practice this fault: Field Troubleshooter' },
-    text: ({ l, rx }) => ask(`${rx.source === 'overlay' ? `The receiver now follows the overlay. Es/(N+I) overlay, in the Simulator truth box, reads ${num(l.overlayEs)}, ${versus(l.overlayEs, l.need)}.` : carrierLine(l)} ${rx.state === 'fecFail' ? `${RX(rx)}: the PLHEADER lock holds, but FEC fails.${rx.source === 'carrier' ? ' The MER row, in the same box, reads above Es/(N+I) carrier, as MER measures from the nearest cross.' : ''}` : `${RX(rx)}, not Demod locked, FEC failing.`}`,
+    text: ({ l, rx }) => ask(`${rx.source === 'overlay' ? `The receiver now follows the overlay. Es/(N+I) overlay, in the Simulator truth box, reads ${num(l.overlayEs)}, ${versus(l.overlayEs, l.need)}.` : carrierLine(l)} ${rx.state === 'fecFail' ? `${RX(rx)}: the PLHEADER lock holds.${rx.source === 'carrier' ? ' The MER row, in the same box, reads above Es/(N+I) carrier, as MER measures from the nearest cross, even a wrong one.' : ''}` : `${RX(rx)}, not Demod locked, FEC failing.`}${rx.source === 'overlay' ? ' To repeat the Try, press Back, then Next, in the Guided experiment box.' : ''}`,
       `with Overlay signal present ticked, at Link C/N 16 dB on 8PSK 2/3, raise ${OVERLAY} step by step from −6.5 dB, waiting 3 s at each level. At what level does Signal being tracked, in the Simulator truth box, change to Overlay?`),
     introduces: [], uses: ['lock-state', 'plheader', 'mer', 'es-n-i', 'fec'],
   },
@@ -91,9 +91,9 @@ export const LESSONS = [
     title: 'Neither signal decodes', show: ['esCarrier', 'esOverlay', 'rxState', 'iq', 'cnDb'], set: { overlayOn: true, ratioDb: 0 },
     text: ({ l, rx }) => {
       const es = tracked(l, rx);
-      const hold = `${RX(rx)}, not Lost: lock holds down to ${num(DEMOD_HOLD_DB)}.`, fresh = l.overlayEs > l.carrierEs ? 'overlay' : 'carrier'; // fresh: the signal a searching receiver takes, as stepReceiver chooses, ties to the carrier
+      const hold = `${RX(rx)}, not Lost: lock holds down to ${num(DEMOD_HOLD_DB)}.`, fresh = l.overlayEs > l.carrierEs ? 'overlay' : 'carrier'; // fresh: the signal a searching receiver takes. stepReceiver breaks a tie to the carrier, which the screen cannot show, so equal rows get their own sentence.
       // Held: the tracked signal is under the acquire level, so a receiver switched on now could not take the tracked signal.
-      const now = rx.state === 'fecFail' && es >= DEMOD_ACQUIRE_DB ? `${hold} Es/(N+I) ${rx.source} is above the ${num(DEMOD_ACQUIRE_DB)} needed to acquire, ${fresh === rx.source ? `so a receiver switched on now would also take the ${rx.source}, and hysteresis plays no part` : `yet a receiver switched on now would take the ${fresh}. Only the earlier lock holds the ${rx.source}`} (experiment 9).`
+      const now = rx.state === 'fecFail' && es >= DEMOD_ACQUIRE_DB ? `${hold} ${num(l.overlayEs) === num(l.carrierEs) ? `Both rows match, above the ${num(DEMOD_ACQUIRE_DB)} needed to acquire, so a receiver switched on now could take either. The earlier lock, not hysteresis, keeps the ${rx.source}` : `Es/(N+I) ${rx.source} is above the ${num(DEMOD_ACQUIRE_DB)} needed to acquire, ${fresh === rx.source ? `so a receiver switched on now would also take the ${rx.source}, and hysteresis plays no part` : `yet a receiver switched on now would take the ${fresh}. Only the earlier lock holds the ${rx.source}`}`} (experiment 9).`
         : rx.state === 'fecFail' && es >= DEMOD_HOLD_DB ? `${hold} Es/(N+I) ${rx.source} reads ${num(es)}, under the ${num(DEMOD_ACQUIRE_DB)} needed to acquire: hysteresis alone holds the ${rx.source} (experiment 9).`
         : isTracking(rx) ? `${RX(rx)}.` : `${RX(rx)}, and the label in the Received IQ box reads No phase lock.`;
       return ask(`At the start of Learn step 8, Es/(N+I) carrier and Es/(N+I) overlay, in the Simulator truth box, read ${num(EVEN.carrierEs)}, against the ${num(l.need)} needed. ${now}`,
@@ -134,7 +134,7 @@ export const LESSONS = [
     title: 'What monitoring sees', show: ['monLevel', 'monCarrier', 'monMer', 'monId', 'monAlert'], set: { overlayOn: true, ratioDb: 10 },
     text: ({ p, rx }) => {
       const id = monitor(p, rx).serviceId;
-      return ask(`At +10 dB, Total output vs normal, in the Monitoring position box, reads +${TEN.totalDb.toFixed(1)} dB ⚠, as the TWTA compresses. Real carrier vs normal reads ${num(TEN.carrierDb)} in the Simulator truth box, hidden from a real monitor. Service identity, in the Monitoring position box, reads ${!isDecoding(rx) ? id : rx.source === 'overlay' ? `${id}. Even SATLAB-1 / CH 1 would be evidence, not proof` : `${id}, which is evidence, not proof`}. A carrier ID (CID) helps only with cooperating carriers.`,
+      return ask(`At +10 dB, Total output vs normal, in the Monitoring position box, reads only +${TEN.totalDb.toFixed(1)} dB ⚠, as the TWTA compresses, and Real carrier vs normal, in the Simulator truth box, ${num(TEN.carrierDb)}, unseen by real monitoring. Service identity, in the Monitoring position box, reads ${!isDecoding(rx) ? id : rx.source === 'overlay' ? `${id}. Even SATLAB-1 / CH 1 would be evidence, not proof` : `${id}, which is evidence, not proof`}. A carrier ID (CID) helps only with cooperating carriers.`,
         `with Overlay signal present ticked, set ${OVERLAY} to 0 dB, then lower that slider. What does Total output vs normal read at the first level without ⚠?`);
     },
     introduces: [], uses: ['service-monitoring', 'service-identity', 'cid', 'compression', 'twta', 'mer'],

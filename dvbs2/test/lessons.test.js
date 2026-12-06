@@ -32,7 +32,7 @@ test('the experiment count, order, sets and links stay', () => {
   assert.deepEqual(LESSONS.map((l, k) => (l.see ? k : -1)).filter((k) => k >= 0), [2, 4, 8]);
   assert.match(rendered(10), /A content signature protects the content, not the link: the service returns only when the other uplink stops or is turned well down\. Satellite operators can geolocate that uplink\./); assert.doesNotMatch(rendered(10), /Encryption/); assert.match(rendered(10), /Unauthorized transmission to satellites is illegal\./); assert.match(rendered(6), /experiment 9/);
   assert.doesNotMatch(rendered(0), /This lab sets C\/N directly|Pause/);
-  assert.match(rendered(0), /^Click a Signal chain block for a note\. The Monitoring position box shows what an operator knows, such as Needed to decode, 6\.6 dB\. The Simulator truth box shows the rest, such as Es\/\(N\+I\) carrier, 16\.0 dB\. In the Simulation box, Overlay signal present adds the overlay\. Ramp up sweeps Overlay relative to carrier to \+12 dB, Ramp down to −25 dB\. Ramp captions replace this text until you move that slider\. Reset lab restarts\. Try/);
+  assert.match(rendered(0), /^Click a Signal chain block for a note\. The Monitoring position box shows what an operator knows, such as Needed to decode, 6\.6 dB\. The Simulator truth box shows the rest, such as Es\/\(N\+I\) carrier, 16\.0 dB\. In the Simulation box, Overlay signal present adds the overlay\. Ramp up sweeps Overlay relative to carrier to \+12 dB, Ramp down to −25 dB\. Ramp captions replace this text until that slider moves\. Reset lab returns here\. Try/);
   // Clarity sim 4, Minor 7: a grammatical question, and "reads Locked" names the label.
   assert.match(rendered(0), /what is the lowest Link C\/N at which the Receiver row, in the Decoded video box, reads Locked\?$/);
   assert.match(rendered(1), /A denser MODCOD packs the crosses closer, and a higher code rate leaves FEC less redundancy, so Needed to decode, in the Monitoring position box, rises\. At Link C\/N 16 dB, in the Simulation box, with no overlay,/);
@@ -46,10 +46,15 @@ test('the experiment count, order, sets and links stay', () => {
   // Clarity sim 4, Minor 2: the replay comes after the Try's answer and names the slider.
   assert.match(rendered(7), /Captured: the Decoded video box shows the overlay’s picture, and Service identity, in the Monitoring position box, reads UNEXPECTED\. DVB-S2 alone cannot prove the sender\. Afterwards, set Overlay relative to carrier, in the Simulation box, to \+12 dB and press Ramp up to replay all states\. Try/);
   assert.match(rendered(7, { p: P({ overlayOn: false, ratioDb: 10 }), rx: settle(P({ overlayOn: false })) }), /^Overlay signal present, in the Simulation box, is unticked\. /);
-  assert.doesNotMatch(rendered(9), /alarms on MER/); assert.match(rendered(9), /hidden from a real monitor\. Service identity, in the Monitoring position box, reads UNEXPECTED\. Even SATLAB-1 \/ CH 1 would be evidence, not proof\..*at the first level without ⚠\?$/);
+  assert.doesNotMatch(rendered(9), /alarms on MER/); assert.match(rendered(9), /unseen by real monitoring\. Service identity, in the Monitoring position box, reads UNEXPECTED\. Even SATLAB-1 \/ CH 1 would be evidence, not proof\..*at the first level without ⚠\?$/);
   assert.match(rendered(9, { p: P({ ratioDb: -15 }), rx: settle(P({ ratioDb: -15 })) }), /reads SATLAB-1 \/ CH 1, which is evidence, not proof\./);
   assert.match(rendered(6), /^At the start of Learn step 8, Es\/\(N\+I\) carrier and Es\/\(N\+I\) overlay, in the Simulator truth box, read/);
-  assert.match(rendered(6), /not Lost: lock holds down to −3\.0 dB\. Es\/\(N\+I\) carrier is above the −1\.5 dB needed to acquire, so a receiver switched on now would also take the carrier, and hysteresis plays no part \(experiment 9\)\./);
+  assert.match(rendered(6), /not Lost: lock holds down to −3\.0 dB\. Both rows match, above the −1\.5 dB needed to acquire, so a receiver switched on now could take either\. The earlier lock, not hysteresis, keeps the carrier \(experiment 9\)\./);
+  // Clarity sim 5, Important 1: equal rows claim no difference, at 0 dB and after the Try at Link C/N 20 dB.
+  for (const cnDb of [16, 20]) {
+    const tie = rendered(6, { p: P({ ratioDb: 0, cnDb }), rx: { state: 'fecFail', source: 'overlay', timer: 0 } });
+    assert.ok(tie.includes('keeps the overlay') && !tie.includes('would take the carrier'), tie);
+  }
   // Clarity sim 4, Important 3: before a phase lock the label, not a shape, shows the lost phase.
   const lost7 = rendered(6, { p: P({ ratioDb: 3 }), rx: { state: 'lost', source: 'carrier', timer: 0 } });
   assert.ok(lost7.includes('reads Lost, and the label in the Received IQ box reads No phase lock.'), lost7); assert.doesNotMatch(lost7, /ring/);
@@ -198,7 +203,7 @@ test('each experiment ends in at most one Try question, and every Try names the 
 const ex = (k, moves) => { let L = { p: lessonParams(k), rx: lessonRx(k) }; for (const [ratioDb, s] of moves) L = run({ ...L, p: { ...L.p, ratioDb } }, s); return { p: L.p, rx: L.rx }; };
 test('experiments 7 and 9 call a held signal hysteresis, and only a held signal', () => {
   // 7: at the start the carrier is above the acquire level. Raised to +2 dB, the carrier is held at −2.1 dB.
-  assert.match(rendered(6), /hysteresis plays no part/);
+  assert.match(rendered(6), /The earlier lock, not hysteresis, keeps the carrier/);
   const seven = ex(6, [[2, 1]]); assert.deepEqual([seven.rx.state, seven.rx.source, t1(levels(seven.p).carrierEs)], ['fecFail', 'carrier', '−2.1']);
   assert.doesNotMatch(rendered(6, seven), /hysteresis plays no part|would lock to the headers too/); assert.match(rendered(6, seven), /hysteresis/);
   // 9: held on the overlay at the start. After the Try, at −3.5 dB the carrier is tracked outside the window, and raised to +2 dB the carrier is held at −2.1 dB.
@@ -215,7 +220,10 @@ test('experiments 7 and 9 call a held signal hysteresis, and only a held signal'
 const seeded = (s) => () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648);
 test('experiment 5 compares MER with Es/(N+I) carrier only while the receiver follows the carrier (clarity sim 1, Important 4)', () => {
   const t = rendered(4), { p, rx } = start(4);
-  assert.match(t, /: the PLHEADER lock holds, but FEC fails\. The MER row, in the same box, reads above Es\/\(N\+I\) carrier, as MER measures from the nearest cross\./);
+  assert.match(t, /: the PLHEADER lock holds\. The MER row, in the same box, reads above Es\/\(N\+I\) carrier, as MER measures from the nearest cross, even a wrong one\./);
+  // Ponytail-15, Nice 3: on the overlay only, the text says how to repeat the Try.
+  const back = 'press Back, then Next, in the Guided experiment box';
+  assert.ok(rendered(4, { p: P({ ratioDb: -6.5 }), rx: { state: 'fecFail', source: 'overlay', timer: 0 } }).includes(back)); assert.ok(!t.includes(back), t);
   assert.doesNotMatch(t, /robust|RF is present/);
   for (let k = 1; k <= 8; k++) assert.ok(Number(t1(iqSamples(p, rx, 1100, seeded(k)).merDb)) > Number(t1(levels(p).carrierEs)), `sample ${k}`);
   const over = { p: P({ ratioDb: 3 }), rx: settle(P({ ratioDb: 3 })) }; assert.deepEqual([over.rx.state, over.rx.source], ['fecFail', 'overlay']);
@@ -265,7 +273,7 @@ const RAMP = {
   overlay: 'Captured. The receiver now follows the overlay, so the Received IQ plot is drawn around the overlay’s crosses, with the carrier as the spread. The overlay’s picture is on screen.',
   locked: 'The receiver follows the carrier. A second signal spreads the IQ dots, but FEC still corrects every error, so the picture stays clean.',
   degraded: 'The margin is under 1 dB. The picture is still clean, but almost no margin is left.',
-  fecFail: 'The demodulator tracks the frame headers, but the errors are more than FEC can correct. The picture breaks up, freezes, then goes blank. Technicians call this state demod locked, FEC failing.',
+  fecFail: 'The demodulator tracks the frame headers, but the errors are more than FEC can correct. Any picture still showing breaks up, freezes, then goes blank. Technicians call this state demod locked, FEC failing.',
   lost: 'The interference is now too strong for the demodulator to hold the frame headers and the phase. The label in the Received IQ box reads No phase lock. The dots already covered the plot, so only the label shows the lost phase.',
   searching: 'The receiver searches for frame headers to lock to, and no picture is decoded.',
   frameSync: 'The receiver found frame headers. Until FEC decodes the stream, nothing tells whose signal is being followed.',
