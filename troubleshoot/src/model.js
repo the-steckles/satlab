@@ -78,14 +78,14 @@ export const TICKETS = [
     title: 'Carrier is on the analyzer, modem is searching', show: ['sRf', 'spectrum', 'modemState'],
     story: 'The work order gives the carrier’s RF frequency, in the Site record box. The modem was set up from a template used at another site.',
     signal: carrier(), start: config({ freqMHz: 1250 }),
-    fixed: 'L-band is RF minus LO: 12500 − 10750 = 1750 MHz. A value copied from another site’s LO is one of the most common reasons a carrier will not lock.',
+    fixed: 'L-band is RF minus LO: 12500 − 10750 = 1750 MHz. An L-band value worked out for another site’s LO, here 1250 MHz, is one of the most common reasons a carrier will not lock.',
     introduces: [], uses: ['l-band', 'lo', 'sum-difference', 'search-range'],
   },
   {
     title: 'The modem worked until the LNB was replaced', show: ['spectrum', 'modemState'],
     story: 'A narrow carrier locked for months, then dropped the day a technician swapped the LNB. Compare the carrier on the analyzer with the shaded search band.',
     signal: carrier({ freqMHz: 1751.5, rsMsps: 2 }), start: config({ rsMsps: 2 }),
-    fixed: 'A new LNB’s LO can sit a megahertz or more from the label, which moves the carrier by the same amount at L-band. At 2 Msym/s the search range is ±0.5 MHz in this model, so 1.5 MHz is too far. Retuning to Carrier center, in the What you can measure box, fixed the fault. If the carrier wanders later, the LO is drifting and the LNB needs replacing.',
+    fixed: 'A new LNB’s LO can sit a megahertz or more from the LO printed on the LNB’s label, here the 10750 MHz in the Site record box. The carrier then moves by the same amount at L-band. At 2 Msym/s the search range is ±0.5 MHz in this model, so 1.5 MHz is too far. Retuning to Carrier center, in the What you can measure box, fixed the fault. If the carrier wanders later, the LO is drifting and the LNB needs replacing.',
     introduces: [], uses: ['lo', 'lnb', 'search-range', 'symbol-rate'],
   },
   {
@@ -106,7 +106,7 @@ export const TICKETS = [
     title: 'No data during a storm', show: ['modemState', 'mEs', 'mModcod'],
     story: 'Rain is falling hard at this site, and customers report no data. Find what the Modem box and the What you can measure box can still tell you.',
     signal: STORM, start: config({ modcod: '16APSK 3/4' }),
-    fixed: `The demodulator reads the MODCOD from the PLHEADER, so the modem does not set the MODCOD. Es/N0 fell below the threshold of 16APSK 3/4, so FEC failed. Rain lowers Total carrier power and adds noise, so Es/N0 falls. A second signal under the carrier, as in the DVB-S2 Overlay Lab, also lowers Es/N0, but Total carrier power barely moves. You asked for ${bestModcod(STORM.esN0Db, STORM.rsMsps)}, the fastest MODCOD that keeps ${MARGINAL_DB} dB of margin. When the rain passes, ask for 16APSK 3/4 again. Demod lock does not prove the right carrier, so now that FEC has locked, check the service identity.`,
+    fixed: `The modem reads the MODCOD from the PLHEADER, so only the transmit side can change the MODCOD. Es/N0 fell below the threshold of 16APSK 3/4, so FEC failed. Rain lowers Total carrier power and adds noise, so Es/N0 falls. A second signal on the same frequency, as in the DVB-S2 Overlay Lab, also lowers Es/N0, but Total carrier power barely moves. You asked for ${bestModcod(STORM.esN0Db, STORM.rsMsps)}, the fastest MODCOD that keeps ${MARGINAL_DB} dB of margin. When the rain passes, ask for 16APSK 3/4 again. Demod lock does not prove the right carrier, so now that FEC has locked, check the service identity.`,
     introduces: [], uses: ['rain-fade', 'es-n0', 'modcod', 'fec', 'plheader', 'link-margin', 'throughput', 'lock-state', 'overlay', 'service-identity', 'noise-floor', 'channel-power'],
   },
   {
@@ -159,7 +159,7 @@ export function ticketVerdict(ticket, cfg, cleared) {
   if (f !== undefined) {
     const by = cleared[f];
     if (by === undefined) return { solved: false, text: `Locked, but ${CHECK_NAMES[f]} was set right while an earlier check was still failing, so no diagnosis tested that fix. ${restart} and fix the checks one at a time, in order.` };
-    if (by === '') return { solved: false, text: `Locked, but no diagnosis was chosen before the fix. ${restart} and choose Your diagnosis before you fix the fault.` };
+    if (by === '') return { solved: false, text: `Locked, but ${CHECK_NAMES[f]} was fixed while Your diagnosis was empty. ${restart} and choose Your diagnosis before each fix.` };
     return { solved: false, text: `Locked, but ${CHECK_NAMES[f]} was fixed while Your diagnosis read ${CHECK_NAMES[by]}. Before each fix, choose the first check that fails in the Work the checks in this order box. ${restart} and work the checks again.` };
   }
   if (faults.includes('quality') && cfg.modcod !== best) {
@@ -182,8 +182,8 @@ export const REJECTED = {
 export const REPORT_FIELDS = [
   ['start', 'Interference start time (UTC)', true, '2026-03-14 09:20'], ['end', 'End time, or ongoing', true, 'ongoing'], ['satellite', 'Satellite and transponder', true, 'SatLab-1, transponder 7'],
   ['carrier', 'Affected carrier', true, 'Carrier ID or service name'], ['location', 'Receive location', true, 'Site name, lat/long'],
-  ['frequency', 'Carrier downlink RF (MHz)', true, '12500.0, not L-band'], ['polarization', 'Polarization', true, 'H or V'], ['bandwidth', 'Interfering signal bandwidth (MHz)', true, '6'], ['type', 'Signal type', true, 'CW, modulated, swept'],
-  ['level', 'Level, or C/I', false, 'C/I 8 dB'], ['pattern', 'Time pattern', false, 'steady, or every 8 s'], ['sites', 'Sites affected and not affected', true, 'Site A yes, Site B yes'], ['beacon', 'Beacon behavior', false, 'steady'],
+  ['frequency', 'Carrier downlink RF (MHz)', true, '12500.0, not L-band'], ['polarization', 'Polarization', true, 'H or V'], ['bandwidth', 'Interfering signal bandwidth (MHz)', true, '6'], ['type', 'Signal type', true, 'Modulated, 6 MHz wide, centered about 12499 MHz'],
+  ['level', 'Level, or C/I', false, 'C/I 6 dB'], ['pattern', 'Time pattern', false, 'steady, or every 8 s'], ['sites', 'Sites affected and not affected', true, 'Site A yes, Site B yes'], ['beacon', 'Beacon behavior', false, 'steady'],
   ['checks', 'Checks already done', true, 'pointing, cabling, LNB'], ['impact', 'Service impact', true, 'FEC failing, no traffic'], ['capture', 'Spectrum capture file names', true, 'tp7_0920.png'],
   ['captureSettings', 'Capture span and RBW', true, 'span 50 MHz, RBW 100 kHz'], ['contact', 'Your name and 24-hour contact', true, 'NOC desk phone'],
 ];
@@ -193,7 +193,7 @@ export const ALL_FILLED = 'All required fields are filled in.';
 
 export const REPORT_EXAMPLE = {
   start: '2026-03-14 09:20', end: 'ongoing', satellite: 'SatLab-1 (fictional), transponder 7', carrier: 'SATLAB CH 1', location: 'Training Site A', frequency: '12500.0', polarization: 'H',
-  bandwidth: '6', type: 'Modulated raised block, 6 MHz wide, centered about 12492 MHz', level: 'C/I about 8 dB', pattern: 'Steady since onset', sites: 'Sites A and B both affected', beacon: 'Steady at both sites',
+  bandwidth: '6', type: 'Modulated raised block, 6 MHz wide, centered about 12499 MHz, covering most of the carrier', level: 'C/I about 6 dB', pattern: 'Steady since onset', sites: 'Sites A and B both affected', beacon: 'Steady at both sites',
   checks: 'Weather clear, pointing and cabling verified, own transmit chain off', impact: 'Demod locked, FEC failing, no traffic', capture: 'example_tp7_0920.png', captureSettings: 'Span 50 MHz, RBW 100 kHz',
   contact: 'Training NOC, 24-hour desk',
 };
@@ -206,8 +206,8 @@ export const LEARN_SIGNALS = {
 // The modem as an old template left it: LNB power off, the L-band of a 10750 MHz LO, and an old work order's symbol rate.
 export const LEARN_START = config({ lnbPower: false, freqMHz: 1350, rsMsps: 4 });
 // The example report for Training Site L, with an L-band frequency and a start time that is not UTC for step 6 to correct.
-// The interferer sits 8 MHz below Learn's carrier, as the example's sits 8 MHz below 12500 MHz.
-export const LEARN_REPORT = { ...REPORT_EXAMPLE, type: `Modulated raised block, 6 MHz wide, centered about ${LEARN_SIGNALS.clear.rfMHz - 8} MHz`, location: 'Training Site L', sites: 'Site L and one other site both affected', frequency: '1500', start: 'this morning' };
+// The interferer sits 1 MHz below Learn's carrier and covers most of the carrier, as the example's does at 12500 MHz.
+export const LEARN_REPORT = { ...REPORT_EXAMPLE, type: `Modulated raised block, 6 MHz wide, centered about ${LEARN_SIGNALS.clear.rfMHz - 1} MHz, covering most of the carrier`, location: 'Training Site L', sites: 'Site L and one other site both affected', frequency: '1500', start: 'this morning' };
 
 const NUMERIC = new Set(['frequency', 'bandwidth']);
 
@@ -223,7 +223,7 @@ export function buildReport(values) {
   const wellFormed = (id, v) => (id === 'start' ? validUtc(v) : !NUMERIC.has(id) || (/^(\d+\.?\d*|\.\d+)$/.test(v) && Number(v) > 0));
   const invalid = REPORT_FIELDS.filter(([id]) => values[id]?.trim() && !wellFormed(id, values[id].trim())).map(([, label]) => label);
   const rf = Number(values.frequency);
-  const warning = rf >= 950 && rf <= 2150 ? 'That frequency looks like L-band. Report the downlink RF unless this really is an L-band satellite.' : '';
+  const warning = rf >= 950 && rf <= 2150 ? 'That frequency looks like L-band, the frequency between the LNB and the modem. Report the carrier’s downlink RF, the Carrier RF in the Site record box.' : '';
   const lines = ['SATELLITE INTERFERENCE REPORT', ''];
   for (const [id, label] of REPORT_FIELDS) lines.push(`${label}: ${values[id]?.trim() || 'not provided'}`);
   return { text: lines.join('\n'), missing, invalid, warning };
@@ -231,9 +231,9 @@ export function buildReport(values) {
 
 export const ESCALATION = [
   ['Capture evidence first', 'Save spectrum captures with time, frequency, span and RBW before you change anything.'],
-  ['Make non-invasive local checks', 'Check weather, the beacon, your own transmit status, recent changes, and whether cabling or the LNB looks wrong. If you connect an analyzer to a powered line, use a DC block.'],
+  ['Make local checks that change nothing', 'Check weather, the beacon, your own transmit status, recent changes, and whether cabling or the LNB looks wrong. If you connect an analyzer to a powered line, use a DC block.'],
   ['Call your NOC or service provider', 'The NOC can confirm your carrier’s status and whether other customers are affected.'],
-  ['Compare another site', 'With the NOC, compare sites. If only you are affected, suspect your site, pointing or local terrestrial interference. If every site is affected, the cause is probably on the satellite.'],
-  ['Report to the satellite operator', 'Send this report to the operator’s control center. Operators can characterize and geolocate an uplink signal.'],
+  ['Compare another site', 'With the NOC, compare sites. If only you are affected, suspect your site, pointing or interference from a transmitter on the ground near you. If every site is affected, the cause is probably on the satellite.'],
+  ['Report to the satellite operator', 'Send this report to the operator’s control center. Operators can measure and geolocate an uplink signal.'],
   ['Let the operator involve regulators', 'For persistent or intentional interference, the operator or the company licensed to transmit the carrier works with the national regulator. Do not transmit anything to counter the interference.'],
 ];

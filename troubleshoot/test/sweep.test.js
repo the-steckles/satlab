@@ -5,7 +5,7 @@ import { learnerTextFaults } from '../../lib/learner-text.js';
 import { MODCODS } from '../../lib/modcods.js';
 import { part } from '../../lib/learn.js';
 import { readFileSync } from 'node:fs';
-import { CHECK_IDS, CHECK_NAMES, CHECKS, ESCALATION, faultsOf, fixFor, modemState, REJECTED, REPORT_FIELDS, ticketVerdict, TICKETS } from '../src/model.js';
+import { buildReport, CHECK_IDS, CHECK_NAMES, CHECKS, ESCALATION, faultsOf, fixFor, modemState, REJECTED, REPORT_FIELDS, ticketVerdict, TICKETS } from '../src/model.js';
 import { fullSetup, IDS, learnView, shownRows, STEPS } from '../src/steps.js';
 import { REPORTS } from '../pins.js';
 
@@ -98,4 +98,5 @@ test('the checklist, the escalation, the report labels and the notes read clean'
   for (const [id, , question] of CHECKS) { cleanLearn(question, id); cleanLearn(CHECK_NAMES[id], id); }
   for (const [title, text] of ESCALATION) { cleanLearn(title, title); cleanLearn(text, title); }
   for (const [id, label] of REPORT_FIELDS) cleanLearn(label, id);
+  cleanLearn(buildReport({ frequency: '1500' }).warning, 'L-band warning');
 });

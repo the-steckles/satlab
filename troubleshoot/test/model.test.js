@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { advance, ANALYZER_BOTTOM_DBM, ANALYZER_DB_PER_DIV, ANALYZER_TOP_DBM, analyzerLevels, analyzerSpan, bestModcod, buildReport, captureRangeMHz, CHECK_NAMES, CHECKS, clearedCheck, ESCALATION, faultsOf, firstFault, fixFor, isInverted, lBandMHz, modemState, parseEntry, recordClear, REPORT_EXAMPLE, REPORT_FIELDS, REPORT_TAGS, SITE_FLOOR_DBM, ticketVerdict, TICKETS, UNPOWERED_DROP_DB } from '../src/model.js';
+import { advance, ANALYZER_BOTTOM_DBM, ANALYZER_DB_PER_DIV, ANALYZER_TOP_DBM, analyzerLevels, analyzerSpan, bestModcod, buildReport, captureRangeMHz, CHECK_NAMES, CHECKS, clearedCheck, ESCALATION, faultsOf, firstFault, fixFor, isInverted, lBandMHz, LEARN_REPORT, LEARN_SIGNALS, LEARN_START, modemState, parseEntry, recordClear, REPORT_EXAMPLE, REPORT_FIELDS, REPORT_TAGS, SITE_FLOOR_DBM, ticketVerdict, TICKETS, UNPOWERED_DROP_DB } from '../src/model.js';
 import { framedThroughputMbps, MODCODS, throughputMbps } from '../../lib/modcods.js';
 import { CONCEPTS } from '../../lib/concepts.js';
 import { STEPS } from '../src/steps.js';
 import { stripNames, t1 } from '../pins.js';
-import { MARGINAL_DB } from '../../lib/receiver.js';
+import { MARGINAL_DB, receiverState } from '../../lib/receiver.js';
 
 const good = { lnbPower: true, freqMHz: 1750, rsMsps: 5, inverted: false, modcod: '8PSK 2/3' };
 const sig = { rfMHz: 12500, loMHz: 10750, freqMHz: 1750, rsMsps: 5, esN0Db: 14, levelDbm: -48 };
@@ -66,9 +66,25 @@ test('the report lists all fields and what is still required', () => {
   assert.deepEqual(buildReport(REPORT_EXAMPLE).missing, []);
   assert.deepEqual(buildReport(REPORT_EXAMPLE).invalid, []);
   // Clarity tickets 1, I4 and M9: the field is the affected carrier's RF, and the interferer's offset goes in Signal type.
-  assert.deepEqual([REPORT_EXAMPLE.frequency, REPORT_EXAMPLE.type, REPORT_EXAMPLE.satellite], ['12500.0', 'Modulated raised block, 6 MHz wide, centered about 12492 MHz', 'SatLab-1 (fictional), transponder 7']);
+  assert.deepEqual([REPORT_EXAMPLE.frequency, REPORT_EXAMPLE.type, REPORT_EXAMPLE.satellite], ['12500.0', 'Modulated raised block, 6 MHz wide, centered about 12499 MHz, covering most of the carrier', 'SatLab-1 (fictional), transponder 7']);
   assert.deepEqual(REPORT_FIELDS.find(([id]) => id === 'satellite')[3], 'SatLab-1, transponder 7');
   assert.equal(REPORT_FIELDS.find(([id]) => id === 'frequency')[3], '12500.0, not L-band');
+  // Clarity tickets 2, I2 and M1: the interferer sits on the carrier, and the placeholders match the example.
+  const center = (r) => Number(r.type.match(/about (\d+) MHz/)[1]);
+  assert.ok(Math.abs(center(REPORT_EXAMPLE) - Number(REPORT_EXAMPLE.frequency)) <= 1);
+  assert.ok(Math.abs(center(LEARN_REPORT) - LEARN_SIGNALS.clear.rfMHz) <= 1);
+  assert.deepEqual([LEARN_REPORT.type, REPORT_EXAMPLE.level, LEARN_REPORT.level], ['Modulated raised block, 6 MHz wide, centered about 12099 MHz, covering most of the carrier', 'C/I about 6 dB', 'C/I about 6 dB']);
+  assert.deepEqual(['type', 'level'].map((k) => REPORT_FIELDS.find(([id]) => id === k)[3]), ['Modulated, 6 MHz wide, centered about 12499 MHz', 'C/I 6 dB']);
+});
+
+// Clarity tickets 2, I2: noise and interference add as powers, as the Interference Lab's carrierAt adds them, and lib/receiver.js
+// then gives Demod locked, FEC failing at the example's C/I for both the tickets' carrier and Learn's.
+test('the report example\'s C/I fails FEC with demod held, on both carriers', () => {
+  const ci = Number(REPORT_EXAMPLE.level.match(/C\/I about (\d+) dB/)[1]);
+  const withI = (es) => -10 * Math.log10(10 ** (-es / 10) + 10 ** (-ci / 10));
+  const rows = [[TICKETS[0].signal.esN0Db, TICKETS[0].start.modcod], [LEARN_SIGNALS.clear.esN0Db, LEARN_START.modcod]];
+  assert.deepEqual(rows.map(([es]) => withI(es).toFixed(2)), ['5.36', '5.03']);
+  for (const [es, modcod] of rows) assert.equal(receiverState(withI(es), MODCODS[modcod]), 'fecFail', `${es} dB, ${modcod}`);
 });
 
 test('the search band uses the configured symbol rate', () => {
@@ -92,7 +108,7 @@ test('report checks formats and flags an L-band frequency', () => {
   for (const start of ['2026-99-99 99:99', '2026-03-14 09:20 garbage', '2026-02-30 09:20']) assert.equal(buildReport({ start }).invalid.length, 1, start);
   for (const start of ['2026-03-14 09:20', '2026-03-14 09:20 UTC', '2026-03-14T09:20:30Z']) assert.deepEqual(buildReport({ start }).invalid, [], start);
   assert.deepEqual(buildReport({ bandwidth: '.5', frequency: '12500.' }).invalid, []);
-  assert.match(buildReport({ frequency: '1750' }).warning, /L-band/);
+  assert.equal(buildReport({ frequency: '1750' }).warning, 'That frequency looks like L-band, the frequency between the LNB and the modem. Report the carrier’s downlink RF, the Carrier RF in the Site record box.');
   assert.equal(buildReport({ frequency: '12500' }).warning, '');
 });
 
@@ -141,7 +157,7 @@ test('a check clears only on a move to a later check or to Locked', () => {
 const D = (diagnosis) => ({ diagnosis }), C = (cfg) => ({ cfg }), POWER_OFF = C({ lnbPower: false }), POWER_ON = C({ lnbPower: true });
 const play = (t, changes) => changes.reduce((st, change) => advance(st, t.signal, change).st, { cfg: t.start, diagnosis: '', diagnosisFrozen: false, failing: firstFault(t), cleared: {} });
 const verdict = (t, changes) => { const st = play(t, changes); return ticketVerdict(t, st.cfg, st.cleared); };
-const NONE = 'Locked, but no diagnosis was chosen before the fix. Press Restart this ticket, in the Modem box, and choose Your diagnosis before you fix the fault.';
+const none = (fault) => `Locked, but ${fault} was fixed while Your diagnosis was empty. Press Restart this ticket, in the Modem box, and choose Your diagnosis before each fix.`;
 const other = (fault, diagnosis) => `Locked, but ${fault} was fixed while Your diagnosis read ${diagnosis}. Before each fix, choose the first check that fails in the Work the checks in this order box. Press Restart this ticket, in the Modem box, and work the checks again.`;
 const unreported = (fault) => `Locked, but ${fault} was set right while an earlier check was still failing, so no diagnosis tested that fix. Press Restart this ticket, in the Modem box, and fix the checks one at a time, in order.`;
 
@@ -149,7 +165,7 @@ test('tickets 1 to 6 solve with the first fault chosen, and name a missing or wr
   TICKETS.slice(0, 6).forEach((t) => {
     const f = firstFault(t), wrong = f === 'power' ? 'frequency' : 'power';
     assert.deepEqual(verdict(t, [D(f), C(fixFor(f, t.signal))]), { solved: true, text: `Solved. ${t.fixed}` }, t.title);
-    assert.deepEqual(verdict(t, [C(fixFor(f, t.signal))]), { solved: false, text: NONE }, t.title);
+    assert.deepEqual(verdict(t, [C(fixFor(f, t.signal))]), { solved: false, text: none(CHECK_NAMES[f]) }, t.title);
     assert.deepEqual(verdict(t, [D(wrong), C(fixFor(f, t.signal))]), { solved: false, text: other(CHECK_NAMES[f], CHECK_NAMES[wrong]) }, t.title);
     assert.deepEqual(verdict(t, [D(f)]), { solved: false, text: null }, t.title);
   });
@@ -172,7 +188,8 @@ test('tickets 2 to 6: a fix made while LNB power is off was never reported', () 
 test('ticket 7 needs each fault diagnosed in the order the checks fail', () => {
   const t = TICKETS[6], freq = C(fixFor('frequency', t.signal)), sense = C(fixFor('inversion', t.signal));
   assert.deepEqual(verdict(t, [D('frequency'), freq, D('inversion'), sense]), { solved: true, text: `Solved. ${t.fixed}` });
-  assert.deepEqual(verdict(t, [freq, D('frequency'), D('inversion'), sense]), { solved: false, text: NONE }, 'Frequency cleared under no diagnosis');
+  assert.deepEqual(verdict(t, [freq, D('frequency'), D('inversion'), sense]), { solved: false, text: none('Frequency') }, 'Frequency cleared under no diagnosis');
+  assert.deepEqual(verdict(t, [D('frequency'), freq, D(''), sense]), { solved: false, text: none('Spectral sense') }, 'Your diagnosis emptied between the fixes');
   assert.deepEqual(verdict(t, [sense, D('frequency'), freq]), { solved: false, text: unreported('Spectral sense') });
   assert.deepEqual(verdict(t, [D('frequency'), POWER_OFF, POWER_ON, D('inversion'), freq, sense]), { solved: false, text: other('Frequency', 'Spectral sense') });
 });
@@ -263,7 +280,10 @@ const EXPERT = [
   ['A narrow carrier locked for months, then dropped the day a technician swapped the LNB.',
     'A narrow carrier locked for months, then dropped the day a technician swapped the LNB. Compare the carrier on the analyzer with the shaded search band.', 151],
   ['An LNB’s LO can be off by a megahertz or more, and a narrow carrier has a narrow search range. Retune to the true center on the analyzer, then watch it for a while. A drifting LO needs a better LNB or a locked reference.',
-    'A new LNB’s LO can sit a megahertz or more from the label, which moves the carrier by the same amount at L-band. At 2 Msym/s the search range is ±0.5 MHz in this model, so 1.5 MHz is too far. Retuning to Carrier center, in the What you can measure box, fixed the fault. If the carrier wanders later, the LO is drifting and the LNB needs replacing.', 347],
+    'A new LNB’s LO can sit a megahertz or more from the LO printed on the LNB’s label, here the 10750 MHz in the Site record box. The carrier then moves by the same amount at L-band. At 2 Msym/s the search range is ±0.5 MHz in this model, so 1.5 MHz is too far. Retuning to Carrier center, in the What you can measure box, fixed the fault. If the carrier wanders later, the LO is drifting and the LNB needs replacing.', 413],
+  ['from the label, which moves', null, null], // clarity tickets 2, M5
+  ['A value copied from another site’s LO is one of the most common reasons a carrier will not lock.',
+    'L-band is RF minus LO: 12500 − 10750 = 1750 MHz. An L-band value worked out for another site’s LO, here 1250 MHz, is one of the most common reasons a carrier will not lock.', 172],
   ['which moves the carrier as much at L-band', null, null],
   ['The modem matches the work order, and the carrier sits inside the search band.', 'The modem matches the work order, and the carrier sits inside the shaded search band on the analyzer.', 101],
   ['The −3 dB width equals the symbol rate at any roll-off, here about 7.5 MHz. Occupied width depends on roll-off, so it is a weaker estimate. Confirm the value with whoever transmits the carrier.',
@@ -274,7 +294,9 @@ const EXPERT = [
     'When the LO is above the RF, L-band equals LO minus RF, so higher RF becomes lower L-band and the spectrum is flipped. C-band LNBs commonly use a 5150 MHz LO. Many modems detect the flip automatically, but a modem set by hand must match.', 237],
   ['It is raining hard at this site, and customers report no data. Find what the modem can still tell you.',
     'Rain is falling hard at this site, and customers report no data. Find what the Modem box and the What you can measure box can still tell you.', 141],
-  ['so you do not set it here', 'The demodulator reads the MODCOD from the PLHEADER, so the modem does not set the MODCOD. Es/N0 fell below the threshold of 16APSK 3/4, so FEC failed. Rain lowers Total carrier power and adds noise, so Es/N0 falls. A second signal under the carrier, as in the DVB-S2 Overlay Lab, also lowers Es/N0, but Total carrier power barely moves. You asked for 8PSK 3/4, the fastest MODCOD that keeps 1 dB of margin. When the rain passes, ask for 16APSK 3/4 again. Demod lock does not prove the right carrier, so now that FEC has locked, check the service identity.', 555],
+  ['so you do not set it here', 'The modem reads the MODCOD from the PLHEADER, so only the transmit side can change the MODCOD. Es/N0 fell below the threshold of 16APSK 3/4, so FEC failed. Rain lowers Total carrier power and adds noise, so Es/N0 falls. A second signal on the same frequency, as in the DVB-S2 Overlay Lab, also lowers Es/N0, but Total carrier power barely moves. You asked for 8PSK 3/4, the fastest MODCOD that keeps 1 dB of margin. When the rain passes, ask for 16APSK 3/4 again. Demod lock does not prove the right carrier, so now that FEC has locked, check the service identity.', 564],
+  ['The demodulator reads the MODCOD from the PLHEADER, so the modem does not set the MODCOD.', null, null], // clarity tickets 2, M2
+  ['A second signal under the carrier', null, null], // clarity tickets 2, M3
   ['a more robust MODCOD', null, null],
   ['suspect a stream or scrambling mismatch instead', null, null],
   ['so verify its identity too', null, null],
@@ -285,7 +307,14 @@ const EXPERT = [
   ['in the order the Work the checks in this order box gives', null, null],
   ['Modem box report', null, null],
   ['Downlink RF center', null, null],
-  ['Locked, but no diagnosis was recorded first. Restart this ticket and choose your diagnosis before you fix it.', NONE, 148],
+  ['Locked, but no diagnosis was recorded first. Restart this ticket and choose your diagnosis before you fix it.', none('Frequency'), 151],
+  ['Locked, but no diagnosis was chosen before the fix.', null, null], // clarity tickets 2, I1
+  // Clarity tickets 2, M6 and M7: the escalation's plain words and the L-band warning.
+  ['Make non-invasive local checks', 'Make local checks that change nothing', 37],
+  ['local terrestrial interference', 'If only you are affected, suspect your site, pointing or interference from a transmitter on the ground near you.', null],
+  ['Operators can characterize and geolocate an uplink signal.', 'Operators can measure and geolocate an uplink signal.', 53],
+  ['Report the downlink RF unless this really is an L-band satellite.', null, null],
+  ['centered about 12492 MHz', null, null], // clarity tickets 2, I2
   ['Locked, but that diagnosis is not what stopped this modem first. Restart the ticket and watch which check fails.', other('Spectral sense', 'Frequency'), 238],
   [null, unreported('Spectral sense'), 204],
   [null, 'Locked, but this gives up throughput. 8PSK 3/4 is the fastest MODCOD that keeps 1 dB of margin, at 11.1 Mbit/s, against 9.9 Mbit/s for 8PSK 2/3. Ask for 8PSK 3/4 in the Request to the transmit side box, in the Modem box, and press Send request.', null],
@@ -313,8 +342,8 @@ test('the numbers the tickets state are the model\'s', () => {
   const [a, b, c, d, e] = TICKETS.map((t) => t.signal);
   const PINS = [
     [`about ${UNPOWERED_DROP_DB} dB`],
-    [`${b.rfMHz} − ${b.loMHz} = ${lBandMHz(b.rfMHz, b.loMHz)} MHz`],
-    [`${c.rsMsps} Msym/s`, `±${captureRangeMHz(c.rsMsps)} MHz`, `${c.freqMHz - TICKETS[2].start.freqMHz} MHz`],
+    [`${b.rfMHz} − ${b.loMHz} = ${lBandMHz(b.rfMHz, b.loMHz)} MHz`, `here ${TICKETS[1].start.freqMHz} MHz`],
+    [`the ${c.loMHz} MHz in the Site record box`, `${c.rsMsps} Msym/s`, `±${captureRangeMHz(c.rsMsps)} MHz`, `${c.freqMHz - TICKETS[2].start.freqMHz} MHz`],
     [`here ${t1(d.rsMsps)} MHz`],
     [`${e.loMHz} MHz LO`],
     [`keeps ${MARGINAL_DB} dB of margin`], [],
