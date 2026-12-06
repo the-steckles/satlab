@@ -69,16 +69,14 @@ function powerDo(v) {
   return d ? `${CHECK_NAMES[d]} comes later: ${first}` : `Your diagnosis is empty, but ${first}`;
 }
 
-// Step 3: the retune tests the cause only while Your diagnosis reads Frequency.
+// Step 3: the retune tests the cause only while Your diagnosis reads Frequency. LNB power is hidden at step 3 and set on, so no line covers power.
 const FREQUENCY_DO = 'Part 1: choose Frequency in Your diagnosis, in the Modem box, while the Modem box reads Searching. Part 2: work out the L-band frequency from the Carrier RF and the LNB LO in the Site record box, check the answer against Carrier center, in the What you can measure box, and type the answer into Receive frequency, in the Modem box.';
 function frequencyDo(v) {
   const d = v.diagnosis, inside = 'The carrier now sits inside the shaded band, but', again = RESTART('Frequency', 'retune');
-  if (!v.cfg.lnbPower) return POWER_OFF;
   if (v.seen.has('cleared:frequency')) return FREQUENCY_DO;
   if (v.r.failing === 'frequency') {
     return d && d !== 'frequency' ? `Your diagnosis reads ${CHECK_NAMES[d]}, but the carrier sits outside the shaded band, so Frequency is the check that fails. Choose Frequency in Your diagnosis, in the Modem box.` : FREQUENCY_DO;
   }
-  if (!v.seen.has('missed:frequency')) return `${inside} the retune was made while the Modem box reported another check, so the retune tested no cause. ${again}`;
   if (d === '') return `${inside} no cause was chosen first. Press Restart step, choose the cause in Your diagnosis, then retune.`;
   if (d === 'frequency') return `${inside} Frequency was chosen after the retune, so the retune tested no cause. ${again}`;
   return `${inside} Your diagnosis reads ${CHECK_NAMES[d]}, not Frequency, so the retune tested no cause. ${again}`;
@@ -126,6 +124,7 @@ export const STEPS = [
     ...fixed(['freqMHz', 'diagnosis'], `${SIG.rfMHz} − ${SIG.loMHz} = ${lBandMHz(SIG.rfMHz, SIG.loMHz)} MHz, and Carrier center, in the What you can measure box, agrees. When the two disagree, as after an LNB swap, the measurement wins. The analyzer zoomed in, because this view sets the span to show the carrier and the search band. The carrier sits inside the shaded band, yet the Modem box still reads Searching, so the next check fails. The old ${LEARN_START.freqMHz} MHz was right for a ${SIG.rfMHz - LEARN_START.freqMHz} MHz LO: a copied template.`,
       (v, seen) => seen.has('cleared:frequency') && !['power', 'frequency'].includes(v.r.failing)),
     show: ['freqMHz', 'siteBox', 'sRf', 'sLo', 'siteNote'],
+    hide: ['lnbPower'], // unnamed at step 3, and the row pushed LNB LO below the fold at 1280×800
     introduces: ['search-range'], uses: ['l-band', 'lo', 'sum-difference', 'frequency-conversion', 'symbol-rate', 'center-frequency'],
   },
   {

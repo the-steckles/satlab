@@ -114,9 +114,8 @@ const BRANCHES = {
     [{ diagnosis: 'frequency' }, { cfg: { lnbPower: true } }, { diagnosis: 'power' }], // chosen after the tick
   ],
   frequency: [
-    [{ cfg: { lnbPower: false } }], [{ diagnosis: 'symbolRate' }], // power off, another check while Frequency fails
+    [{ diagnosis: 'symbolRate' }], // another check while Frequency fails. LNB power is hidden at step 3 (HIDE), so no power path
     [{ cfg: { freqMHz: 1500 } }], [{ diagnosis: 'symbolRate' }, { cfg: { freqMHz: 1500 } }], [{ cfg: { freqMHz: 1500 } }, { diagnosis: 'frequency' }], // missed:frequency
-    [{ diagnosis: 'frequency' }, { cfg: { lnbPower: false } }, { cfg: { freqMHz: 1500 } }, { cfg: { lnbPower: true } }], // the power detour
   ],
   symbolrate: [
     [{ cfg: { lnbPower: false } }], [{ cfg: { freqMHz: 1350 } }], [{ diagnosis: 'frequency' }], // power off, off the band, another check
@@ -193,11 +192,11 @@ test('steps 2 to 4 give a Do line for each way past the pass', () => {
   }
   const doOf = (id, k) => part(by(id).do, moved(by(id), BRANCHES[id][k]));
   // Every Do for a fix that tested no cause asks for Restart step.
-  for (const [id, ks] of [['power', [2, 3, 4]], ['frequency', [2, 3, 4, 5]], ['symbolrate', [3, 4, 5, 6]]]) for (const k of ks) assert.match(doOf(id, k), /Press Restart step/, `${id} ${k}`);
+  for (const [id, ks] of [['power', [2, 3, 4]], ['frequency', [1, 2, 3]], ['symbolrate', [3, 4, 5, 6]]]) for (const k of ks) assert.match(doOf(id, k), /Press Restart step/, `${id} ${k}`);
   assert.ok(doOf('power', 0).startsWith('Frequency') && doOf('power', 2).includes('Your diagnosis reads Frequency'));
-  assert.equal(doOf('frequency', 2), 'The carrier now sits inside the shaded band, but no cause was chosen first. Press Restart step, choose the cause in Your diagnosis, then retune.');
-  assert.equal(doOf('frequency', 2).length, 144);
-  assert.match(doOf('frequency', 3), /Your diagnosis reads Symbol rate/);
+  assert.equal(doOf('frequency', 1), 'The carrier now sits inside the shaded band, but no cause was chosen first. Press Restart step, choose the cause in Your diagnosis, then retune.');
+  assert.equal(doOf('frequency', 1).length, 144);
+  assert.match(doOf('frequency', 2), /Your diagnosis reads Symbol rate/);
   assert.match(doOf('symbolrate', 1), /back to 1500 MHz/);
   assert.match(doOf('symbolrate', 4), /Your diagnosis read Frequency/);
   assert.equal(doOf('symbolrate', 5), doOf('symbolrate', 6));
@@ -205,7 +204,14 @@ test('steps 2 to 4 give a Do line for each way past the pass', () => {
   assert.ok(part(by('frequency').what, arrive(by('frequency'))).length <= 369);
   for (const id of ['power', 'frequency', 'symbolrate']) assert.ok(part(by(id).after, moved(by(id), PASS[id])).length <= 493, id); // room for the Restart note
 });
-const HIDE = {};
+// The 1280×800 fit, measured by the controller with each step passed and What happened open:
+// step 1: every named element ends at 629 px or less.
+// step 2: modemState 196, lnbPower 221, diagnosis 296, specNote 490, specBox 501, mLevel 577, checklist last item 651 (checkBox 670). No entry.
+// step 3, on 85d7ec6: freqMHz 278, diagnosis 352, specBox 501, mCenter 560, checklist last item 708, sRf 785, sLo 802 (17 px over).
+//   Step 3 never names LNB power, and the LNB power row (about 24 px) sits above the Site record, so step 3 hides the row. The setup keeps LNB power on.
+// step 4: rsMsps 334, diagnosis 409, specBox 501, mWidth 577, mEs 611, mModcod 628, mNeed 645, checklist last item 764 (checkBox 783). No entry, but tight.
+// No FIT entry yet: no step's text was cut to fit.
+const HIDE = { frequency: ['lnbPower'] };
 test('steps 2 to 4 show the rows and carry the tags from the plan table', () => {
   const TABLE = [
     ['power', ['lnbPower', 'specNote', 'mLevel'], ['lnb-power'], ['lnb', 'lna', 'dc-block', 'gain', 'noise-floor', 'channel-power', 'power-db'], HIDE.power],
@@ -229,9 +235,11 @@ const NAMES_OF = { modemState: 'No signal|Searching|Demod locked|FEC failing|Loc
   checkBox: 'Work the checks in this order|checklist|next check', mCenter: 'Carrier center', mWidth: '−3 dB width', mLevel: 'Total carrier power', mEs: 'Es/N0', mModcod: 'Detected MODCOD', mNeed: 'Ideal threshold',
   modemBox: 'Modem box', specBox: 'analyzer|noise floor|shaded band|dashed line', measureBox: 'What you can measure' };
 const PAST = { report: ['siteBox', 'sRf'] }; // step 6's Do quotes the Carrier RF the Site record box gave at step 3 (Correction 8)
-const names = (t, r) => new RegExp(`\\b(?:${NAMES_OF[r]})(?![\\w/])`, 'i').test(t);
+// (?<!\w), not \b, so a name that starts with a sign, as −3 dB width does, matches after a space.
+const names = (t, r) => new RegExp(`(?<!\\w)(?:${NAMES_OF[r]})(?![\\w/])`, 'i').test(t);
 test('steps with a hide list hide only rows their texts never name', () => {
   assert.ok(names('The Modem box reads Searching.', 'modemState')); assert.ok(!names('Symbol rate comes later.', 'rsMsps')); assert.ok(names('the dashed line', 'specBox'));
+  assert.ok(names('The −3 dB width reads 6.0 MHz.', 'mWidth')); assert.ok(!names('BLOCKED', 'modemState')); assert.ok(names('LNB power is off. Tick LNB power on again.', 'lnbPower'));
   assert.deepEqual(Object.keys(HIDE).sort(), STEPS.filter((s) => s.hide).map((s) => s.id).sort());
   for (const [id, hide] of Object.entries(HIDE)) {
     const s = by(id), i = STEPS.indexOf(s);
