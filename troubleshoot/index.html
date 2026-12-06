@@ -68,48 +68,50 @@
 <main>
   <div class="view" id="modemView">
     <div class="col">
-      <section id="modemBox">
+      <section id="modemBox" data-row="modemBox">
         <h2>Modem</h2>
-        <p id="modemState" role="status"></p>
-        <label><input id="lnbPower" type="checkbox" />LNB power on</label>
-        <label>Receive frequency (L-band MHz)<input id="freqMHz" type="number" min="900" max="2200" step="any" /></label>
-        <label>Symbol rate (Msym/s)<input id="rsMsps" type="number" min="0.1" max="60" step="any" /></label>
-        <label><input id="inverted" type="checkbox" />Spectrum inverted</label>
-        <label>Your diagnosis, before you fix it: which check failed first?<select id="diagnosis"></select></label>
-        <h2 style="margin-top:10px">Request to the transmit side</h2>
-        <p class="note" style="margin:0 0 6px">A DVB-S2 receiver detects the MODCOD from the PLHEADER. Only the transmit side can change it.</p>
-        <label>Ask for MODCOD<select id="requestModcod"></select></label>
-        <button id="sendRequest" style="margin-bottom:7px">Send request</button>
-        <button id="restart">Restart this ticket</button>
+        <p id="modemState" data-row="modemState" role="status"></p>
+        <label data-row="lnbPower"><input id="lnbPower" type="checkbox" />LNB power on</label>
+        <label data-row="freqMHz">Receive frequency (L-band MHz)<input id="freqMHz" type="number" min="900" max="2200" step="any" /></label>
+        <label data-row="rsMsps">Symbol rate (Msym/s)<input id="rsMsps" type="number" min="0.1" max="60" step="any" /></label>
+        <label data-row="inverted"><input id="inverted" type="checkbox" />Spectrum inverted</label>
+        <label data-row="diagnosis">Your diagnosis, before you fix it: which check failed first?<select id="diagnosis"></select></label>
+        <div id="requestBox">
+          <h2 data-row="requestNote" style="margin-top:10px">Request to the transmit side</h2>
+          <p class="note" data-row="requestNote" style="margin:0 0 6px">A DVB-S2 receiver detects the MODCOD from the PLHEADER. Only the transmit side can change it.</p>
+          <label data-row="requestModcod">Ask for MODCOD<select id="requestModcod"></select></label>
+          <button id="sendRequest" data-row="sendRequest" style="margin-bottom:7px">Send request</button>
+        </div>
+        <button id="restart" data-row="restart">Restart this ticket</button>
       </section>
-      <section>
+      <section id="siteBox" data-row="siteBox">
         <h2>Site record</h2>
-        <dl><dt>Carrier RF</dt><dd id="sRf">–</dd><dt>LNB LO</dt><dd id="sLo">–</dd></dl>
-        <p class="note">You configure frequency, symbol rate, LNB supply and spectral sense when it is not automatic. Some links also need a stream or scrambling setting. The receiver detects MODCOD, frame size and pilots.</p>
+        <dl><dt data-row="sRf">Carrier RF</dt><dd id="sRf" data-row="sRf">–</dd><dt data-row="sLo">LNB LO</dt><dd id="sLo" data-row="sLo">–</dd></dl>
+        <p class="note" data-row="siteNote">You configure frequency, symbol rate, LNB supply and spectral sense when it is not automatic. Some links also need a stream or scrambling setting. The receiver detects MODCOD, frame size and pilots.</p>
       </section>
-      <p class="note">A simplified modem with fictional sites. Search ranges and thresholds are illustrative and vary by model.</p>
+      <p class="note" data-row="modemNote">A simplified modem with fictional sites. Search ranges and thresholds are illustrative and vary by model.</p>
     </div>
     <div class="col">
-      <section id="specBox">
+      <section id="specBox" data-row="specBox">
         <h2>Analyzer on the receive line</h2>
         <canvas id="spectrum" role="img" aria-label="Spectrum of the receive line, with the band the modem is searching marked"></canvas>
-        <div class="legend"><span><i style="background:#4fe0c0"></i>Received signal</span><span><i style="background:#5f7df0"></i>Where the modem is searching</span></div>
-        <p class="note">Teaching view with automatic span. On a real line that carries LNB power, put a DC block before the analyzer. Also confirm the satellite, polarization, any 10 MHz reference and the carrier identity, because a modem can lock to the wrong carrier.</p>
+        <div class="legend"><span data-row="legendSignal"><i style="background:#4fe0c0"></i>Received signal</span><span data-row="legendSearch"><i style="background:#5f7df0"></i>Where the modem is searching</span></div>
+        <p class="note" data-row="specNote">Teaching view with automatic span. On a real line that carries LNB power, put a DC block before the analyzer. Also confirm the satellite, polarization, any 10 MHz reference and the carrier identity, because a modem can lock to the wrong carrier.</p>
       </section>
-      <section>
+      <section id="measureBox" data-row="measureBox">
         <h2>What you can measure</h2>
         <dl>
-          <dt>Carrier center</dt><dd id="mCenter">–</dd>
-          <dt>−3 dB width</dt><dd id="mWidth">–</dd>
-          <dt>Total carrier power</dt><dd id="mLevel">–</dd>
-          <dt>Es/N0</dt><dd id="mEs">–</dd>
-          <dt>Detected MODCOD</dt><dd id="mModcod">–</dd>
-          <dt>Ideal threshold</dt><dd id="mNeed">–</dd>
+          <dt data-row="mCenter">Carrier center</dt><dd id="mCenter" data-row="mCenter">–</dd>
+          <dt data-row="mWidth">−3 dB width</dt><dd id="mWidth" data-row="mWidth">–</dd>
+          <dt data-row="mLevel">Total carrier power</dt><dd id="mLevel" data-row="mLevel">–</dd>
+          <dt data-row="mEs">Es/N0</dt><dd id="mEs" data-row="mEs">–</dd>
+          <dt data-row="mModcod">Detected MODCOD</dt><dd id="mModcod" data-row="mModcod">–</dd>
+          <dt data-row="mNeed">Ideal threshold</dt><dd id="mNeed" data-row="mNeed">–</dd>
         </dl>
       </section>
     </div>
     <div class="col">
-      <section id="lessonBox">
+      <section id="lessonBox" data-row="lessonBox">
         <h2>Trouble ticket</h2>
         <h3 id="lessonTitle"></h3>
         <p id="lessonText" aria-live="polite"></p>
@@ -119,29 +121,29 @@
           <button id="lessonNext">Next</button>
         </div>
       </section>
-      <section id="checkBox">
+      <section id="checkBox" data-row="checkBox">
         <h2>Work the checks in this order</h2>
         <ol class="list" id="checks"></ol>
-        <button id="hint"></button>
+        <button id="hint" data-row="hint"></button>
       </section>
     </div>
   </div>
 
   <div class="view" id="reportView" hidden>
-    <section>
+    <section data-row="reportFields">
       <h2>Report details</h2>
       <div id="reportFields"></div>
-      <div class="buttons"><button id="useNow">Started just now</button><button id="fillExample">Fill fictional example</button><button id="clearReport">Clear</button></div>
-      <p class="note">What you type stays in this browser tab. It is not saved or sent anywhere.</p>
+      <div class="buttons"><button id="useNow" data-row="useNow">Started just now</button><button id="fillExample" data-row="fillExample">Fill fictional example</button><button id="clearReport" data-row="clearReport">Clear</button></div>
+      <p class="note" data-row="reportNote">What you type stays in this browser tab. It is not saved or sent anywhere.</p>
     </section>
-    <section>
+    <section data-row="reportText">
       <h2>Report</h2>
       <pre id="reportText"></pre>
-      <p class="note" id="reportMissing"></p>
-      <div class="buttons"><button id="copyReport">Copy report</button></div>
-      <p class="note" id="copyNote" role="status"></p>
+      <p class="note" id="reportMissing" data-row="reportMissing"></p>
+      <div class="buttons"><button id="copyReport" data-row="copyReport">Copy report</button></div>
+      <p class="note" id="copyNote" data-row="copyNote" role="status"></p>
     </section>
-    <section>
+    <section data-row="escalation">
       <h2>Who to call, in order</h2>
       <ol class="list" id="escalation"></ol>
     </section>

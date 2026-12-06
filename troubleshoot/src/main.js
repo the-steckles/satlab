@@ -1,76 +1,26 @@
-import { COLORS as C, prepare, ticks, verticalLabel } from '../../lib/plot.js';
-import { MODCODS, throughputMbps } from '../../lib/modcods.js';
+import { MODCODS } from '../../lib/modcods.js';
 import { mountSuite, parseLesson, writeLesson } from '../../lib/suite.js';
-import { analyzerLevels, ANALYZER_RBW_MHZ, bestModcod, buildReport, captureRangeMHz, CHECKS, ESCALATION, firstFault, modemState, REPORT_EXAMPLE, REPORT_FIELDS, STATE_NAMES, TICKETS } from './model.js';
+import { advance, buildReport, CHECKS, ESCALATION, firstFault, modemState, parseEntry, REPORT_EXAMPLE, REPORT_FIELDS, STATE_NAMES, ticketVerdict, TICKETS } from './model.js';
+import { drawAnalyzer } from './plots.js';
 
 const suite = mountSuite('troubleshoot', { jumps: [['lessonBox', 'Ticket'], ['specBox', 'Analyzer'], ['modemBox', 'Modem'], ['checkBox', 'Checklist']] });
 const $ = (id) => document.getElementById(id);
-const S = { mode: 'modem', ticket: 0, cfg: null, diagnosis: '', hint: false, solved: new Set() };
-
-function drawAnalyzer(sig, cfg) {
-  const { ctx, w, h } = prepare($('spectrum'));
-  const m = { l: 50, r: 12, t: 14, b: 38 }, pw = w - m.l - m.r, ph = h - m.t - m.b, powered = cfg.lnbPower;
-  const lo = Math.min(sig.freqMHz - sig.rsMsps * 1.6, cfg.freqMHz - cfg.rsMsps), hi = Math.max(sig.freqMHz + sig.rsMsps * 1.6, cfg.freqMHz + cfg.rsMsps);
-  const { peakDbm, floorDbm } = analyzerLevels(sig), top = Math.ceil((peakDbm + 8) / 10) * 10, floor = Math.floor((floorDbm - 12) / 10) * 10 + 10;
-  const X = (f) => m.l + ((f - lo) / (hi - lo)) * pw, Y = (v) => m.t + ((top - v) / (top - floor + 10)) * ph;
-  ctx.strokeStyle = C.grid;
-  ctx.fillStyle = C.axis;
-  ctx.textAlign = 'right';
-  ctx.beginPath();
-  for (const v of ticks(floor - 10, top, 5).values) { const y = Math.round(Y(v)) + 0.5; ctx.moveTo(m.l, y); ctx.lineTo(m.l + pw, y); ctx.fillText(`${v}`, m.l - 5, y + 4); }
-  ctx.textAlign = 'center';
-  const fx = ticks(lo, hi, Math.max(3, Math.floor(pw / 90)));
-  for (const f of fx.values) { const x = Math.round(X(f)) + 0.5; ctx.moveTo(x, m.t); ctx.lineTo(x, m.t + ph); ctx.fillText(`${+f.toFixed(2)}`, Math.max(m.l + 18, Math.min(m.l + pw - 18, x)), h - 22); }
-  ctx.stroke();
-  ctx.fillText('L-band frequency (MHz)', m.l + pw / 2, h - 6);
-  verticalLabel(ctx, `dBm in ${ANALYZER_RBW_MHZ * 1000} kHz RBW`, 11, m.t + ph / 2);
-  // The band the modem is searching.
-  const capture = captureRangeMHz(cfg.rsMsps);
-  ctx.fillStyle = 'rgba(95,125,240,.16)';
-  ctx.fillRect(X(cfg.freqMHz - capture), m.t, X(cfg.freqMHz + capture) - X(cfg.freqMHz - capture), ph);
-  ctx.strokeStyle = '#5f7df0';
-  ctx.setLineDash([4, 3]);
-  ctx.beginPath(); ctx.moveTo(X(cfg.freqMHz), m.t); ctx.lineTo(X(cfg.freqMHz), m.t + ph); ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.save();
-  ctx.beginPath(); ctx.rect(m.l, m.t, pw, ph); ctx.clip();
-  ctx.strokeStyle = '#4fe0c0';
-  ctx.beginPath();
-  const a = 0.2, half = sig.rsMsps / 2;
-  const seeded = (i) => { const x = Math.sin(i * 91.7 + 3.1) * 43758.5453; return x - Math.floor(x); };
-  for (let px = 0; px <= pw; px += 2) {
-    const d = Math.abs(lo + (px / pw) * (hi - lo) - sig.freqMHz);
-    const shape = d <= half * (1 - a) ? 1 : d >= half * (1 + a) ? 0 : 0.5 * (1 + Math.cos((Math.PI / (2 * a * half)) * (d - half * (1 - a))));
-    const base = powered ? floorDbm : floorDbm - 8; // A powered LNB raises the floor with its own amplified noise.
-    const level = powered ? 10 * Math.log10(10 ** (base / 10) + shape * 10 ** (peakDbm / 10)) : base;
-    const y = Y(level + 2.2 * (seeded(px) - 0.5));
-    if (px) ctx.lineTo(m.l + px, y); else ctx.moveTo(m.l + px, y);
-  }
-  ctx.stroke();
-  ctx.restore();
-}
+const S = { mode: 'modem', ticket: 0, cfg: null, diagnosis: '', hint: false, solved: new Set(), failing: null, cleared: {} };
 
 function renderModem() {
-  const t = TICKETS[S.ticket], sig = t.signal, cfg = S.cfg, r = modemState(cfg, sig);
-  const first = firstFault(t), best = bestModcod(sig.esN0Db, sig.rsMsps), rightDiagnosis = S.diagnosis === first, bestRate = first !== 'quality' || cfg.modcod === best;
-  const solved = r.state === 'locked' && rightDiagnosis && bestRate;
-  if (solved) S.solved.add(S.ticket);
-  const lockedNote = !S.diagnosis ? 'Locked, but no diagnosis was recorded first. Restart this ticket and choose your diagnosis before you fix it.'
-    : !rightDiagnosis ? 'Locked, but that diagnosis is not what stopped this modem first. Restart the ticket and watch which check fails.'
-    : !bestRate ? `Locked, but this gives up throughput. ${best} is the fastest MODCOD that keeps 1 dB of margin, at ${throughputMbps(best, sig.rsMsps).toFixed(1)} Mbit/s against ${throughputMbps(cfg.modcod, sig.rsMsps).toFixed(1)}.`
-    : `Solved. ${t.fixed}`;
+  const t = TICKETS[S.ticket], sig = t.signal, cfg = S.cfg, r = modemState(cfg, sig), verdict = ticketVerdict(t, cfg, S.cleared);
+  if (verdict.solved) S.solved.add(S.ticket);
   $('lessonTitle').textContent = `Ticket ${S.ticket + 1}: ${t.title}`;
-  suite.text($('lessonText'), r.state === 'locked' ? lockedNote : t.story);
+  suite.text($('lessonText'), verdict.text ?? t.story);
   suite.related(null, false);
   $('diagnosis').value = S.diagnosis;
-  if (r.state === 'locked') S.diagnosisFrozen = true; // Committed before the fix, and undoing the fix does not reopen it.
-  $('diagnosis').disabled = !!S.diagnosisFrozen;
+  $('diagnosis').disabled = S.diagnosisFrozen; // Committed before the fix, and undoing the fix does not reopen it.
   $('lessonPos').textContent = `${S.ticket + 1} of ${TICKETS.length}, ${S.solved.size} solved`;
   $('lessonBack').disabled = S.ticket === 0;
   $('lessonNext').disabled = S.ticket === TICKETS.length - 1;
   $('modemState').textContent = STATE_NAMES[r.state];
-  $('modemState').className = r.state === 'locked' ? 'good' : r.state === 'fecFail' ? 'warn' : 'bad';
-  suite.spotlight(r.state === 'locked' ? [] : t.show); // After the class reset above. Evidence the story mentions, never the fix.
+  for (const [cls, on] of [['good', r.state === 'locked'], ['warn', r.state === 'fecFail'], ['bad', !['locked', 'fecFail'].includes(r.state)]]) $('modemState').classList.toggle(cls, on);
+  suite.spotlight(r.state === 'locked' ? [] : t.show); // Evidence the story mentions, never the fix.
   for (const [id, value] of [['lnbPower', cfg.lnbPower], ['inverted', cfg.inverted]]) $(id).checked = value;
   for (const [id, value] of [['freqMHz', cfg.freqMHz], ['rsMsps', cfg.rsMsps]]) if (document.activeElement !== $(id)) $(id).value = value;
   const demod = r.state === 'locked' || r.state === 'fecFail';
@@ -93,7 +43,7 @@ function renderModem() {
     return li;
   }));
   $('hint').textContent = S.hint ? 'Hide hint' : 'Show which check fails';
-  drawAnalyzer(sig, cfg);
+  drawAnalyzer($('spectrum'), sig, cfg);
 }
 
 function renderReport() {
@@ -102,7 +52,8 @@ function renderReport() {
   $('reportText').textContent = r.text;
   const problems = [r.missing.length ? `Still needed: ${r.missing.join(', ')}.` : '', r.invalid.length ? `Check the format of: ${r.invalid.join(', ')}.` : '', r.warning].filter(Boolean).join(' ');
   $('reportMissing').textContent = problems || 'All required fields are filled in.';
-  $('reportMissing').className = problems ? 'note warn' : 'note good';
+  $('reportMissing').classList.toggle('warn', !!problems);
+  $('reportMissing').classList.toggle('good', !problems);
 }
 
 function setMode(mode) {
@@ -120,6 +71,8 @@ function applyTicket(i) {
   S.cfg = { ...TICKETS[i].start };
   S.diagnosis = '';
   S.diagnosisFrozen = false;
+  S.failing = firstFault(TICKETS[i]);
+  S.cleared = {};
   S.hint = false;
   writeLesson(i);
   renderModem();
@@ -128,15 +81,16 @@ function applyTicket(i) {
 function wire() {
   $('requestModcod').append(...Object.entries(MODCODS).map(([name, v]) => new Option(`${name} (${v.toFixed(1)} dB)`, name)));
   $('diagnosis').append(new Option('Choose a check', ''), ...CHECKS.map(([id, name]) => new Option(name, id)));
-  $('diagnosis').addEventListener('change', (e) => { S.diagnosis = e.target.value; renderModem(); });
-  for (const id of ['lnbPower', 'inverted']) $(id).addEventListener('change', (e) => { S.cfg[id] = e.target.checked; renderModem(); });
+  // Every learner change goes through advance, so a check clears by the one rule the tests pin.
+  const apply = (change) => { Object.assign(S, advance(S, TICKETS[S.ticket].signal, change).st); renderModem(); };
+  $('diagnosis').addEventListener('change', (e) => apply({ diagnosis: e.target.value }));
+  for (const id of ['lnbPower', 'inverted']) $(id).addEventListener('change', (e) => apply({ cfg: { [id]: e.target.checked } }));
   for (const id of ['freqMHz', 'rsMsps']) $(id).addEventListener('change', (e) => {
-    const v = +e.target.value;
-    if (e.target.value === '' || !Number.isFinite(v) || v < +e.target.min || v > +e.target.max) { e.target.value = S.cfg[id]; return; }
-    S.cfg[id] = v;
-    renderModem();
+    const v = parseEntry(e.target.value, +e.target.min, +e.target.max);
+    if (v === null) { e.target.value = S.cfg[id]; return; }
+    apply({ cfg: { [id]: v } });
   });
-  $('sendRequest').addEventListener('click', () => { S.cfg.modcod = $('requestModcod').value; renderModem(); });
+  $('sendRequest').addEventListener('click', () => apply({ cfg: { modcod: $('requestModcod').value } }));
   $('hint').addEventListener('click', () => { S.hint = !S.hint; renderModem(); });
   $('restart').addEventListener('click', () => applyTicket(S.ticket));
   $('lessonBack').addEventListener('click', () => applyTicket(S.ticket - 1));
@@ -146,6 +100,7 @@ function wire() {
   $('reportFields').append(...REPORT_FIELDS.map(([id, label, required, placeholder]) => {
     const wrap = document.createElement('label'), input = document.createElement('input');
     input.id = `f-${id}`;
+    wrap.dataset.row = `f-${id}`;
     input.autocomplete = 'off';
     input.placeholder = placeholder;
     input.addEventListener('input', renderReport);

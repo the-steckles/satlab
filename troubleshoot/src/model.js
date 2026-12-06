@@ -1,10 +1,13 @@
 // A simplified receive modem and practice tickets. Frequencies are L-band MHz unless named otherwise.
 // Acquisition limits are illustrative, because they differ between modem models.
-import { MODCODS, throughputMbps } from '../../lib/modcods.js';
+import { framedThroughputMbps, MODCODS } from '../../lib/modcods.js';
 import { MARGINAL_DB, receiverState } from '../../lib/receiver.js';
 
 export const MIN_LEVEL_DBM = -75, ANALYZER_RBW_MHZ = 0.1;
-const SITE_FLOOR_DBM = -79; // The receive noise floor in the analyzer's RBW, set by the site and not by the carrier.
+export const SITE_FLOOR_DBM = -79; // The receive noise floor in the analyzer's RBW, set by the site and not by the carrier.
+// One fixed analyzer scale for every ticket, so levels compare between tickets.
+export const ANALYZER_TOP_DBM = -50, ANALYZER_BOTTOM_DBM = -100, ANALYZER_DB_PER_DIV = 10;
+export const UNPOWERED_DROP_DB = 8; // A powered LNB raises the noise floor by its own amplified noise.
 const SYMBOL_RATE_TOLERANCE = 0.01;
 
 // A modem searches around where it is tuned, by an amount set by the symbol rate it was told to expect.
@@ -19,6 +22,8 @@ export const CHECKS = [
   ['inversion', 'Spectral sense', 'Is the LNB LO above the RF? If so, the spectrum is inverted.'],
   ['quality', 'Demod and FEC', 'Once the demodulator locks, is Es/N0 above the threshold for the MODCOD it detected?'],
 ];
+export const CHECK_IDS = CHECKS.map(([id]) => id);
+export const CHECK_NAMES = Object.fromEntries(CHECKS.map(([id, name]) => [id, name]));
 
 export const STATE_NAMES = {
   noSignal: 'No signal', searching: 'Searching', fecFail: 'Demod locked, FEC failing', locked: 'Locked',
@@ -40,7 +45,7 @@ export function modemState(cfg, sig) {
 // The fastest MODCOD this signal can carry while keeping the marginal reserve.
 export function bestModcod(esN0Db, rsMsps) {
   const usable = Object.entries(MODCODS).filter(([, need]) => esN0Db >= need + MARGINAL_DB).map(([name]) => name);
-  return usable.reduce((a, c) => (a === null || throughputMbps(c, rsMsps) > throughputMbps(a, rsMsps) ? c : a), null);
+  return usable.reduce((a, c) => (a === null || framedThroughputMbps(c, rsMsps) > framedThroughputMbps(a, rsMsps) ? c : a), null);
 }
 
 // Analyzer trace levels in dBm per RBW. The floor belongs to the site, and the carrier sits Es/N0 above it.
@@ -48,6 +53,11 @@ export function analyzerLevels(sig) {
   const floorDbm = sig.floorDbm ?? SITE_FLOOR_DBM, peakDbm = floorDbm + sig.esN0Db;
   return { peakDbm, floorDbm, totalDbm: peakDbm + 10 * Math.log10(sig.rsMsps / ANALYZER_RBW_MHZ) };
 }
+
+// The analyzer's automatic span: the carrier with room on each side, and the band the modem is searching.
+export const analyzerSpan = (sig, cfg) => ({
+  lo: Math.min(sig.freqMHz - sig.rsMsps * 1.6, cfg.freqMHz - cfg.rsMsps), hi: Math.max(sig.freqMHz + sig.rsMsps * 1.6, cfg.freqMHz + cfg.rsMsps),
+});
 
 const carrier = (over) => {
   const sig = { rfMHz: 12500, loMHz: 10750, freqMHz: 1750, rsMsps: 5, esN0Db: 14, ...over };
@@ -101,6 +111,60 @@ export const TICKETS = [
 ];
 
 export const firstFault = (ticket) => modemState(ticket.start, ticket.signal).failing;
+
+// A check clears when the modem moves on from reporting the check to a later one or to Locked. A move back clears nothing.
+export const clearedCheck = (prev, now) => (prev !== null && (now === null || CHECK_IDS.indexOf(now) > CHECK_IDS.indexOf(prev)) ? prev : null);
+
+// Records the diagnosis a check cleared under. A fault cleared once under its own diagnosis stays counted.
+export const recordClear = (cleared, check, diagnosis) => (check === null || cleared[check] === check ? cleared : { ...cleared, [check]: diagnosis });
+
+// One learner change, a cfg change or a diagnosis, applied to a state. Every other key of st is kept.
+export function advance(st, sig, change = {}) {
+  const cfg = { ...st.cfg, ...change.cfg }, diagnosis = st.diagnosisFrozen ? st.diagnosis : change.diagnosis ?? st.diagnosis;
+  const r = modemState(cfg, sig), check = clearedCheck(st.failing, r.failing);
+  const next = { ...st, cfg, diagnosis, failing: r.failing, diagnosisFrozen: st.diagnosisFrozen || r.state === 'locked', cleared: recordClear(st.cleared, check, diagnosis) };
+  return { st: next, check };
+}
+
+// The cfg change that fixes one check, matching the ticket's signal.
+const fixFor = (check, sig) => ({
+  power: { lnbPower: true }, frequency: { freqMHz: sig.freqMHz }, symbolRate: { rsMsps: sig.rsMsps },
+  inversion: { inverted: isInverted(sig.rfMHz, sig.loMHz) }, quality: { modcod: bestModcod(sig.esN0Db, sig.rsMsps) },
+})[check];
+
+// The checks the modem reports in turn as each reported one is fixed.
+export function faultsOf(ticket) {
+  const out = [];
+  let cfg = ticket.start;
+  for (let f = firstFault(ticket); f; f = modemState(cfg, ticket.signal).failing) { out.push(f); cfg = { ...cfg, ...fixFor(f, ticket.signal) }; }
+  return out;
+}
+
+const mbps = (modcod, rsMsps) => framedThroughputMbps(modcod, rsMsps).toFixed(1);
+
+// The ticket's line once the modem locks: solved only when each fault was diagnosed as the modem reported the fault.
+export function ticketVerdict(ticket, cfg, cleared) {
+  const sig = ticket.signal;
+  if (modemState(cfg, sig).state !== 'locked') return { solved: false, text: null };
+  const faults = faultsOf(ticket), best = bestModcod(sig.esN0Db, sig.rsMsps), f = faults.find((c) => cleared[c] !== c);
+  const restart = 'Press Restart this ticket, in the Modem box,';
+  if (f !== undefined) {
+    const by = cleared[f];
+    if (by === undefined) return { solved: false, text: `Locked, but ${CHECK_NAMES[f]} was set right while the Modem box reported another check, so no diagnosis tested that fix. ${restart} and fix one reported check at a time.` };
+    if (by === '') return { solved: false, text: `Locked, but no diagnosis was chosen before the fix. ${restart} and choose Your diagnosis before you fix the fault.` };
+    return { solved: false, text: `Locked, but ${CHECK_NAMES[f]} was fixed while Your diagnosis read ${CHECK_NAMES[by]}. Choose the check the Modem box reports before each fix. ${restart} and work the checks again.` };
+  }
+  if (faults.includes('quality') && cfg.modcod !== best) {
+    return { solved: false, text: `Locked, but this gives up throughput. ${best} is the fastest MODCOD that keeps 1 dB of margin, at ${mbps(best, sig.rsMsps)} Mbit/s against ${mbps(cfg.modcod, sig.rsMsps)}.` };
+  }
+  return { solved: true, text: `Solved. ${ticket.fixed}` };
+}
+
+// A typed number, or null for empty, non-finite or out-of-range text.
+export function parseEntry(raw, min, max) {
+  const v = +raw;
+  return raw === '' || !Number.isFinite(v) || v < min || v > max ? null : v;
+}
 
 export const REPORT_FIELDS = [
   ['start', 'Interference start time (UTC)', true, '2026-03-14 09:20'], ['end', 'End time, or ongoing', true, 'ongoing'], ['satellite', 'Satellite and transponder', true, 'SatLab-1, TP 7'],
