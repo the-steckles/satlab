@@ -16,8 +16,8 @@
   header span { color:var(--muted); font-size:12px; }
   .home { font-size:13px; text-decoration:none; }
   a { color:var(--accent); }
-  nav[aria-label=Mode] { display:flex; flex-wrap:wrap; gap:6px; padding:8px 16px; border-bottom:1px solid var(--line); }
-  nav[aria-label=Mode] button { width:auto; margin:0; }
+  nav[aria-label=Tabs] { display:flex; flex-wrap:wrap; gap:6px; padding:8px 16px; border-bottom:1px solid var(--line); }
+  nav[aria-label=Tabs] button { width:auto; margin:0; }
   .view { display:grid; grid-template-columns:280px minmax(0,1fr) 370px; gap:10px; padding:10px; align-items:start; }
   .col { display:flex; flex-direction:column; gap:10px; min-width:0; }
   section { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px; }
@@ -52,6 +52,35 @@
   #reportText { margin:0; padding:8px; min-height:320px; max-width:100%; overflow-x:auto; white-space:pre-wrap; overflow-wrap:anywhere; background:#0a0f14; border-radius:3px; font:12px/1.5 ui-monospace, Consolas, monospace; }
   .buttons { display:flex; gap:6px; margin-top:8px; }
   .buttons button { margin:0; }
+  /* Learn shows only the rows its steps have introduced, and a view with none of them hides. */
+  body[data-tab=learn] [data-row]:not(.shown) { display:none !important; }
+  body[data-tab=learn] section:not(.shown):not(:has(.shown)) { display:none !important; }
+  body[data-tab=learn] .view:not(:has(.shown)) { display:none !important; }
+  body:not([data-tab=learn]) #colLearn { display:none; }
+  #learnBox { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px; display:flex; flex-direction:column; gap:8px; font-size:13px; }
+  #lBody { display:flex; flex-direction:column; gap:4px; }
+  #lBody > p { margin:0; }
+  #lTitle { font-size:15px; }
+  #lAfterBox { color:var(--accent); }
+  #lWhat { white-space:pre-line; }
+  #lFoot { min-height:19px; display:flex; align-items:center; gap:8px; color:var(--accent); }
+  #lFoot > button { width:auto; padding:0 8px; font-size:12px; }
+  #lBtns { display:flex; gap:6px; }
+  #lBtns button { margin:0; }
+  #lNext.ready { background:#1d6b4f; border-color:#2c9a73; }
+  /* Learn at full width: the open view in two columns beside the Learn panel, which stays put when step 6 swaps the views. Tickets and the report keep their layout. */
+  @media (min-width:1181px) {
+    body[data-tab=learn] main { display:grid; grid-template-columns:minmax(0,1fr) 370px; gap:10px; padding:10px; align-items:start; }
+    body[data-tab=learn] .view { grid-column:1; padding:0; }
+    body[data-tab=learn] #colLearn { grid-column:2; grid-row:1; }
+    body[data-tab=learn] #modemView { grid-template-columns:280px minmax(0,1fr); }
+    body[data-tab=learn] #colTicket { display:none; }
+    body[data-tab=learn] #spectrum { height:240px; }
+    body[data-tab=learn] #reportView { grid-template-columns:280px minmax(0,1fr); grid-template-areas:"fields text" "calls text"; }
+    body[data-tab=learn] #reportView > section[data-row=reportFields] { grid-area:fields; }
+    body[data-tab=learn] #reportView > section[data-row=reportText] { grid-area:text; }
+    body[data-tab=learn] #reportView > section[data-row=escalation] { grid-area:calls; }
+  }
   @media (max-width:1180px) {
     .view, #reportView { grid-template-columns:minmax(0,1fr); padding:10px 16px; }
     #modemView .col { display:contents; }
@@ -59,15 +88,21 @@
     #lessonBox { order:1 !important; } #specBox { order:2 !important; } #modemBox { order:3 !important; }
     input:not([type=checkbox]), select { font-size:16px; }
     button { min-height:40px; }
+    /* Learn: the Learn panel, the Modem box, the analyzer, What you can measure, the checklist, then the Site record. Step 6: Report details, Report, Who to call. */
+    body[data-tab=learn] main { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; padding:10px 16px; }
+    body[data-tab=learn] .view, body[data-tab=learn] #colLearn { display:contents; }
+    body[data-tab=learn] #learnBox { order:1; } body[data-tab=learn] #modemBox { order:2 !important; } body[data-tab=learn] #specBox { order:3 !important; }
+    body[data-tab=learn] #measureBox { order:4; } body[data-tab=learn] #checkBox { order:5; } body[data-tab=learn] #siteBox { order:6; } body[data-tab=learn] #modemView .col > p { order:7; }
+    body[data-tab=learn] #reportView > section[data-row=reportFields] { order:6; } body[data-tab=learn] #reportView > section[data-row=reportText] { order:7; } body[data-tab=learn] #reportView > section[data-row=escalation] { order:8; }
   }
 </style>
 </head>
-<body>
+<body data-tab="learn">
 <header><a href="/" class="home">SatLab</a><h1>Field Troubleshooter</h1><span>Find why a carrier will not lock, then report interference clearly</span></header>
-<nav aria-label="Mode"><button id="modeModem">Carrier won’t lock</button><button id="modeReport">Interference report</button></nav>
+<nav aria-label="Tabs"><button id="tab-learn" class="active" aria-pressed="true">Learn</button><button id="tab-tickets" aria-pressed="false">Tickets</button><button id="tab-report" aria-pressed="false">Interference report</button></nav>
 <main>
   <div class="view" id="modemView">
-    <div class="col">
+    <div class="col" id="colModem">
       <section id="modemBox" data-row="modemBox">
         <h2>Modem</h2>
         <p id="modemState" data-row="modemState" role="status"></p>
@@ -91,7 +126,7 @@
       </section>
       <p class="note" data-row="modemNote">A simplified modem with fictional sites. Search ranges and thresholds are illustrative and vary by model.</p>
     </div>
-    <div class="col">
+    <div class="col" id="colSpec">
       <section id="specBox" data-row="specBox">
         <h2>Analyzer on the receive line</h2>
         <canvas id="spectrum" role="img" aria-label="Spectrum of the receive line, with the band the modem is searching marked"></canvas>
@@ -110,7 +145,7 @@
         </dl>
       </section>
     </div>
-    <div class="col">
+    <div class="col" id="colTicket">
       <section id="lessonBox" data-row="lessonBox">
         <h2>Trouble ticket</h2>
         <h3 id="lessonTitle"></h3>
@@ -129,7 +164,7 @@
     </div>
   </div>
 
-  <div class="view" id="reportView" hidden>
+  <div class="view" id="reportView">
     <section data-row="reportFields">
       <h2>Report details</h2>
       <div id="reportFields"></div>
@@ -148,6 +183,17 @@
       <ol class="list" id="escalation"></ol>
     </section>
   </div>
+
+  <aside class="col" id="colLearn">
+    <div id="learnBox">
+      <div id="lBody" aria-live="polite"><b id="lTitle"></b>
+        <p><b>What&rsquo;s happening:</b> <span id="lWhat"></span></p>
+        <p><b>Do:</b> <span id="lDo"></span></p>
+        <p id="lAfterBox" hidden><b>What happened:</b> <span id="lAfter"></span></p>
+        <div id="lFoot"></div></div>
+      <div id="lBtns"><button id="lRestart">Restart step</button><button id="lBack">Back</button><button id="lNext">Next</button></div>
+    </div>
+  </aside>
 </main>
 <script type="module" src="./src/main.js"></script>
 </body>

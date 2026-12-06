@@ -1,9 +1,11 @@
-// The shared sweep over the text the page can show. Later tasks add the Learn steps and the tickets' own text.
+// The shared sweep over the text the page can show: the Learn steps and the locked lines. Later tasks add the tickets' own text.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { learnerTextFaults } from '../../lib/learner-text.js';
 import { MODCODS } from '../../lib/modcods.js';
-import { bestModcod, CHECK_IDS, faultsOf, isInverted, modemState, ticketVerdict, TICKETS } from '../src/model.js';
+import { part } from '../../lib/learn.js';
+import { CHECK_IDS, faultsOf, fixFor, modemState, ticketVerdict, TICKETS } from '../src/model.js';
+import { fullSetup, IDS, learnView, shownRows, STEPS } from '../src/steps.js';
 
 function clean(t, at) {
   assert.equal(typeof t, 'string', at);
@@ -31,10 +33,38 @@ const combos = (faults) => faults.reduce((all, f) => all.flatMap((c) => CLEARED_
 
 test('every locked verdict reads clean, and an unlocked modem shows none', () => {
   for (const [k, t] of TICKETS.entries()) {
-    const sig = t.signal, fixedCfg = { ...t.start, lnbPower: true, freqMHz: sig.freqMHz, rsMsps: sig.rsMsps, inverted: isInverted(sig.rfMHz, sig.loMHz), modcod: bestModcod(sig.esN0Db, sig.rsMsps) };
+    const sig = t.signal, fixedCfg = Object.assign({ ...t.start }, ...CHECK_IDS.map((c) => fixFor(c, sig)));
     for (const base of [t.start, fixedCfg]) for (const modcod of Object.keys(MODCODS)) for (const cleared of combos(faultsOf(t))) {
       const cfg = { ...base, modcod }, at = `ticket ${k + 1} ${JSON.stringify({ cfg, cleared })}`, { text } = ticketVerdict(t, cfg, cleared);
       if (modemState(cfg, sig).state === 'locked') clean(text, at); else assert.equal(text, null, at);
     }
   }
+});
+
+// Every value a shown control can take that the steps name, plus the input limits and the window edges.
+const VALUES = {
+  lnbPower: [false, true], freqMHz: [900, 1350, 1498.9, 1499, 1500, 1501, 1501.1, 2200], rsMsps: [0.1, 4, 5.93, 5.94, 6, 6.06, 6.07, 60],
+  modcod: Object.keys(MODCODS), diagnosis: ['', ...CHECK_IDS],
+};
+const ROW = { modcod: 'requestModcod' }; // the control whose row takes another name
+// The seen events each step's texts can meet. Later tasks add steps 2 to 6.
+const SEENS = { symptom: [[]] };
+const product = (lists) => lists.reduce((all, [id, vs]) => all.flatMap((c) => vs.map((x) => ({ ...c, [id]: x }))), [{}]);
+
+test('every Learn state reads clean, within the length caps', (t) => {
+  let longest = '', count = 0;
+  STEPS.forEach((s, i) => {
+    const shown = shownRows(STEPS, i), base = fullSetup(s.setup), start = learnView(base);
+    const ids = IDS.filter((id) => shown.has(ROW[id] ?? id));
+    assert.ok(ids.every((id) => id in VALUES), s.id);
+    for (const c of product(ids.map((id) => [id, VALUES[id]]))) for (const diagnosisFrozen of [false, true]) for (const events of SEENS[s.id]) {
+      const { diagnosis = base.diagnosis, ...cfg } = c, v = learnView({ ...base, cfg: { ...base.cfg, ...cfg }, diagnosis, diagnosisFrozen }, start, new Set(events));
+      const [what, does, after] = [s.what, s.do, s.after].map((x) => part(x, v)), at = `${s.id} ${JSON.stringify({ c, diagnosisFrozen, events })}`;
+      for (const [k, x] of [['what', what], ['do', does], ['after', after]]) cleanLearn(x, `${at} ${k}`);
+      assert.ok(what.length + does.length <= 700, `${at}: ${what.length + does.length} characters`);
+      if (after.length > longest.length) longest = `${s.id}: ${after}`;
+      count++;
+    }
+  });
+  t.diagnostic(`${count} states. Longest What happened: ${longest}`);
 });

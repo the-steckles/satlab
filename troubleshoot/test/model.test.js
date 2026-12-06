@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advance, ANALYZER_BOTTOM_DBM, ANALYZER_DB_PER_DIV, ANALYZER_TOP_DBM, analyzerLevels, analyzerSpan, bestModcod, buildReport, captureRangeMHz, CHECK_NAMES, CHECKS, clearedCheck, faultsOf, firstFault, isInverted, lBandMHz, modemState, parseEntry, recordClear, REPORT_EXAMPLE, REPORT_FIELDS, ticketVerdict, TICKETS, UNPOWERED_DROP_DB } from '../src/model.js';
+import { advance, ANALYZER_BOTTOM_DBM, ANALYZER_DB_PER_DIV, ANALYZER_TOP_DBM, analyzerLevels, analyzerSpan, bestModcod, buildReport, captureRangeMHz, CHECK_NAMES, CHECKS, clearedCheck, faultsOf, firstFault, fixFor, isInverted, lBandMHz, modemState, parseEntry, recordClear, REPORT_EXAMPLE, REPORT_FIELDS, ticketVerdict, TICKETS, UNPOWERED_DROP_DB } from '../src/model.js';
 import { framedThroughputMbps, MODCODS, throughputMbps } from '../../lib/modcods.js';
 import { t1 } from '../pins.js';
 
@@ -120,17 +120,16 @@ test('the span is today\'s on every ticket', () => {
 test('faultsOf follows the fix path', () => {
   assert.deepEqual(TICKETS.map(faultsOf), [['power'], ['frequency'], ['frequency'], ['symbolRate'], ['inversion'], ['quality'], ['frequency', 'inversion']]);
 });
+test('faultsOf stops when a fix cannot clear the check', () => {
+  const weak = { ...TICKETS[0], signal: { ...TICKETS[0].signal, levelDbm: -90 } }; // below the minimum level, so LNB power on still fails power
+  assert.deepEqual(faultsOf(weak), ['power']);
+});
 test('a check clears only on a move to a later check or to Locked', () => {
   assert.equal(clearedCheck('frequency', 'symbolRate'), 'frequency'); assert.equal(clearedCheck('quality', null), 'quality');
   assert.equal(clearedCheck('symbolRate', 'power'), null); assert.equal(clearedCheck('frequency', 'frequency'), null); assert.equal(clearedCheck(null, 'power'), null);
   assert.deepEqual(recordClear({ frequency: 'frequency' }, 'frequency', 'power'), { frequency: 'frequency' });
 });
 
-// The cfg change that fixes one check on a ticket, as a learner would make it.
-const fix = (t, check) => ({
-  power: { lnbPower: true }, frequency: { freqMHz: t.signal.freqMHz }, symbolRate: { rsMsps: t.signal.rsMsps },
-  inversion: { inverted: isInverted(t.signal.rfMHz, t.signal.loMHz) }, quality: { modcod: bestModcod(t.signal.esN0Db, t.signal.rsMsps) },
-})[check];
 const D = (diagnosis) => ({ diagnosis }), C = (cfg) => ({ cfg }), POWER_OFF = C({ lnbPower: false }), POWER_ON = C({ lnbPower: true });
 const play = (t, changes) => changes.reduce((st, change) => advance(st, t.signal, change).st, { cfg: t.start, diagnosis: '', diagnosisFrozen: false, failing: firstFault(t), cleared: {} });
 const verdict = (t, changes) => { const st = play(t, changes); return ticketVerdict(t, st.cfg, st.cleared); };
@@ -141,9 +140,9 @@ const unreported = (fault) => `Locked, but ${fault} was set right while the Mode
 test('tickets 1 to 6 solve with the first fault chosen, and name a missing or wrong diagnosis', () => {
   TICKETS.slice(0, 6).forEach((t) => {
     const f = firstFault(t), wrong = f === 'power' ? 'frequency' : 'power';
-    assert.deepEqual(verdict(t, [D(f), C(fix(t, f))]), { solved: true, text: `Solved. ${t.fixed}` }, t.title);
-    assert.deepEqual(verdict(t, [C(fix(t, f))]), { solved: false, text: NONE }, t.title);
-    assert.deepEqual(verdict(t, [D(wrong), C(fix(t, f))]), { solved: false, text: other(CHECK_NAMES[f], CHECK_NAMES[wrong]) }, t.title);
+    assert.deepEqual(verdict(t, [D(f), C(fixFor(f, t.signal))]), { solved: true, text: `Solved. ${t.fixed}` }, t.title);
+    assert.deepEqual(verdict(t, [C(fixFor(f, t.signal))]), { solved: false, text: NONE }, t.title);
+    assert.deepEqual(verdict(t, [D(wrong), C(fixFor(f, t.signal))]), { solved: false, text: other(CHECK_NAMES[f], CHECK_NAMES[wrong]) }, t.title);
     assert.deepEqual(verdict(t, [D(f)]), { solved: false, text: null }, t.title);
   });
 });
@@ -158,22 +157,22 @@ test('ticket 6 names a slower MODCOD with framed rates', () => {
 test('tickets 2 to 6: a fix made while LNB power is off was never reported', () => {
   TICKETS.slice(1, 6).forEach((t) => {
     const f = firstFault(t), want = { solved: false, text: unreported(CHECK_NAMES[f]) };
-    assert.deepEqual(verdict(t, [D(f), POWER_OFF, C(fix(t, f)), POWER_ON]), want, t.title);
-    assert.deepEqual(verdict(t, [POWER_OFF, C(fix(t, f)), D(f), POWER_ON]), want, t.title);
+    assert.deepEqual(verdict(t, [D(f), POWER_OFF, C(fixFor(f, t.signal)), POWER_ON]), want, t.title);
+    assert.deepEqual(verdict(t, [POWER_OFF, C(fixFor(f, t.signal)), D(f), POWER_ON]), want, t.title);
   });
 });
 test('ticket 7 needs each fault diagnosed as the Modem box reports the fault', () => {
-  const t = TICKETS[6], freq = C(fix(t, 'frequency')), sense = C(fix(t, 'inversion'));
+  const t = TICKETS[6], freq = C(fixFor('frequency', t.signal)), sense = C(fixFor('inversion', t.signal));
   assert.deepEqual(verdict(t, [D('frequency'), freq, D('inversion'), sense]), { solved: true, text: `Solved. ${t.fixed}` });
   assert.deepEqual(verdict(t, [freq, D('frequency'), D('inversion'), sense]), { solved: false, text: NONE }, 'Frequency cleared under no diagnosis');
   assert.deepEqual(verdict(t, [sense, D('frequency'), freq]), { solved: false, text: unreported('Spectral sense') });
   assert.deepEqual(verdict(t, [D('frequency'), POWER_OFF, POWER_ON, D('inversion'), freq, sense]), { solved: false, text: other('Frequency', 'Spectral sense') });
 });
 test('the diagnosis freezes at lock, and undoing the fix does not reopen it', () => {
-  const t = TICKETS[1], locked = play(t, [D('frequency'), C(fix(t, 'frequency'))]);
+  const t = TICKETS[1], locked = play(t, [D('frequency'), C(fixFor('frequency', t.signal))]);
   assert.equal(locked.diagnosisFrozen, true);
   assert.equal(advance(locked, t.signal, D('power')).st.diagnosis, 'frequency');
-  const undone = play(t, [D('frequency'), C(fix(t, 'frequency')), C({ freqMHz: 1250 }), D('power')]);
+  const undone = play(t, [D('frequency'), C(fixFor('frequency', t.signal)), C({ freqMHz: 1250 }), D('power')]);
   assert.equal(undone.diagnosisFrozen, true);
   assert.equal(undone.diagnosis, 'frequency');
   assert.equal(undone.failing, 'frequency');

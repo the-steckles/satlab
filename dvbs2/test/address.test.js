@@ -18,5 +18,5 @@ test('every address opens the tab and step the plan names', () => {
 test('the in-repo links open what the spec says', () => {
   assert.equal(INTF_LESSONS[5].see.href, '/dvbs2/?tab=simulator&lesson=8'); assert.equal(LESSONS[7].title, 'Capture');
   for (const f of ['index.html', 'lib/suite.js', 'README.md']) assert.match(read(f), /\/dvbs2\/["')]/, f);
-  assert.deepEqual(LESSONS.map((l) => l.see?.href).filter(Boolean), ['/interference/?tab=experiments&lesson=2', '/troubleshoot/?lesson=6', '/interference/?tab=experiments&lesson=6']);
+  assert.deepEqual(LESSONS.map((l) => l.see?.href).filter(Boolean), ['/interference/?tab=experiments&lesson=2', '/troubleshoot/?tab=tickets&lesson=6', '/interference/?tab=experiments&lesson=6']);
 });

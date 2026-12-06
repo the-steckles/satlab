@@ -1,26 +1,30 @@
+import { mountLearn } from '../../lib/learn.js';
 import { MODCODS } from '../../lib/modcods.js';
-import { mountSuite, parseLesson, writeLesson } from '../../lib/suite.js';
-import { advance, buildReport, CHECKS, ESCALATION, firstFault, modemState, parseEntry, REPORT_EXAMPLE, REPORT_FIELDS, STATE_NAMES, ticketVerdict, TICKETS } from './model.js';
+import { mountSuite, writeLesson } from '../../lib/suite.js';
+import { startFromSearch, TABS } from './address.js';
+import { advance, buildReport, CHECKS, ESCALATION, firstFault, LEARN_SIGNALS, modemState, parseEntry, REPORT_EXAMPLE, REPORT_FIELDS, STATE_NAMES, ticketVerdict, TICKETS } from './model.js';
 import { drawAnalyzer } from './plots.js';
+import { eventsOf, fullSetup, learnView, shownRows, STEPS } from './steps.js';
 
-const suite = mountSuite('troubleshoot', { jumps: [['lessonBox', 'Ticket'], ['specBox', 'Analyzer'], ['modemBox', 'Modem'], ['checkBox', 'Checklist']] });
+const start = startFromSearch(location.search); // read before anything rewrites the address
+const suite = mountSuite('troubleshoot', { jumps: [[['learnBox', 'lessonBox'], 'Lesson'], ['specBox', 'Analyzer'], ['modemBox', 'Modem'], ['checkBox', 'Checklist']] });
 const $ = (id) => document.getElementById(id);
-const S = { mode: 'modem', ticket: 0, cfg: null, diagnosis: '', hint: false, solved: new Set(), failing: null, cleared: {} };
+// Tickets keep the top-level keys. Learn keeps its own settings, diagnosis, freeze, cleared record and report values, and the report tab its own values, so nothing crosses between tabs.
+const S = { tab: 'learn', ticket: 0, cfg: null, diagnosis: '', diagnosisFrozen: false, hint: false, solved: new Set(), failing: null, cleared: {}, learn: fullSetup(), report: {} };
+const st = () => (S.tab === 'learn' ? S.learn : S);
+const sigNow = () => (S.tab === 'learn' ? LEARN_SIGNALS[S.learn.sig] : TICKETS[S.ticket].signal);
+// The 18 report inputs are shared by Learn and the report tab, so each tab keeps its values and the inputs show the open tab's.
+const fieldsOf = () => (S.tab === 'learn' ? S.learn.report : S.report);
+const seen = new Set(); // what the learner did in this Learn step
+let shown = new Set(), learnStart = null;
 
-function renderModem() {
-  const t = TICKETS[S.ticket], sig = t.signal, cfg = S.cfg, r = modemState(cfg, sig), verdict = ticketVerdict(t, cfg, S.cleared);
-  if (verdict.solved) S.solved.add(S.ticket);
-  $('lessonTitle').textContent = `Ticket ${S.ticket + 1}: ${t.title}`;
-  suite.text($('lessonText'), verdict.text ?? t.story);
-  suite.related(null, false);
-  $('diagnosis').value = S.diagnosis;
-  $('diagnosis').disabled = S.diagnosisFrozen; // Committed before the fix, and undoing the fix does not reopen it.
-  $('lessonPos').textContent = `${S.ticket + 1} of ${TICKETS.length}, ${S.solved.size} solved`;
-  $('lessonBack').disabled = S.ticket === 0;
-  $('lessonNext').disabled = S.ticket === TICKETS.length - 1;
+// The modem, the measurements, the checklist and the analyzer, shared by Learn and Tickets.
+function renderModemView(sig, cfg, diagnosis, frozen, hint) {
+  const r = modemState(cfg, sig);
+  $('diagnosis').value = diagnosis;
+  $('diagnosis').disabled = frozen; // Committed before the fix, and undoing the fix does not reopen it.
   $('modemState').textContent = STATE_NAMES[r.state];
   for (const [cls, on] of [['good', r.state === 'locked'], ['warn', r.state === 'fecFail'], ['bad', !['locked', 'fecFail'].includes(r.state)]]) $('modemState').classList.toggle(cls, on);
-  suite.spotlight(r.state === 'locked' ? [] : t.show); // Evidence the story mentions, never the fix.
   for (const [id, value] of [['lnbPower', cfg.lnbPower], ['inverted', cfg.inverted]]) $(id).checked = value;
   for (const [id, value] of [['freqMHz', cfg.freqMHz], ['rsMsps', cfg.rsMsps]]) if (document.activeElement !== $(id)) $(id).value = value;
   const demod = r.state === 'locked' || r.state === 'fecFail';
@@ -33,22 +37,35 @@ function renderModem() {
   $('mCenter').textContent = on ? `${+sig.freqMHz.toFixed(2)} MHz` : 'no carrier';
   $('mWidth').textContent = on ? `${sig.rsMsps.toFixed(1)} MHz` : '–';
   $('mLevel').textContent = on ? `${sig.levelDbm.toFixed(1).replace('-', '−')} dBm` : '–';
-  $('mEs').textContent = r.state === 'locked' || r.state === 'fecFail' ? `${sig.esN0Db.toFixed(1)} dB` : 'needs demod lock';
+  $('mEs').textContent = demod ? `${sig.esN0Db.toFixed(1)} dB` : 'needs demod lock';
   $('mNeed').textContent = demod ? `${MODCODS[cfg.modcod].toFixed(1)} dB` : 'needs demod lock';
   $('checks').replaceChildren(...CHECKS.map(([id, name, question]) => {
     const li = document.createElement('li'), b = document.createElement('b');
     b.textContent = name;
     li.append(b, ` ${question}`);
-    if (S.hint && r.failing === id) li.className = 'fail';
+    if (hint && r.failing === id) li.className = 'fail';
     return li;
   }));
-  $('hint').textContent = S.hint ? 'Hide hint' : 'Show which check fails';
+  $('hint').textContent = hint ? 'Hide hint' : 'Show which check fails';
   drawAnalyzer($('spectrum'), sig, cfg);
+  return r;
+}
+
+function renderTicket() {
+  const t = TICKETS[S.ticket], verdict = ticketVerdict(t, S.cfg, S.cleared);
+  if (verdict.solved) S.solved.add(S.ticket);
+  $('lessonTitle').textContent = `Ticket ${S.ticket + 1}: ${t.title}`;
+  suite.text($('lessonText'), verdict.text ?? t.story);
+  suite.related(null, false);
+  $('lessonPos').textContent = `${S.ticket + 1} of ${TICKETS.length}, ${S.solved.size} solved`;
+  $('lessonBack').disabled = S.ticket === 0;
+  $('lessonNext').disabled = S.ticket === TICKETS.length - 1;
+  const r = renderModemView(t.signal, S.cfg, S.diagnosis, S.diagnosisFrozen, S.hint);
+  suite.spotlight(r.state === 'locked' ? [] : t.show); // Evidence the story mentions, never the fix.
 }
 
 function renderReport() {
-  const values = Object.fromEntries(REPORT_FIELDS.map(([id]) => [id, $(`f-${id}`).value]));
-  const r = buildReport(values);
+  const r = buildReport(fieldsOf());
   $('reportText').textContent = r.text;
   const problems = [r.missing.length ? `Still needed: ${r.missing.join(', ')}.` : '', r.invalid.length ? `Check the format of: ${r.invalid.join(', ')}.` : '', r.warning].filter(Boolean).join(' ');
   $('reportMissing').textContent = problems || 'All required fields are filled in.';
@@ -56,16 +73,46 @@ function renderReport() {
   $('reportMissing').classList.toggle('good', !problems);
 }
 
-function setMode(mode) {
-  S.mode = mode;
-  for (const [id, m] of [['modeModem', 'modem'], ['modeReport', 'report']]) { $(id).classList.toggle('active', mode === m); $(id).setAttribute('aria-pressed', mode === m); }
-  $('modemView').hidden = mode !== 'modem';
-  $('reportView').hidden = mode !== 'report';
-  document.querySelector('.suiteJump').hidden = mode === 'report'; // Its targets are all in the modem view.
-  if (mode === 'modem') renderModem(); else renderReport();
+const writeFields = (values) => { for (const [id] of REPORT_FIELDS) $(`f-${id}`).value = values[id] ?? ''; };
+
+// Learn shows the rows its steps have introduced.
+function markRows() {
+  for (const el of document.querySelectorAll('[data-row]')) el.classList.toggle('shown', shown.has(el.dataset.row));
 }
 
-function applyTicket(i) {
+function render() {
+  if (S.tab === 'tickets') return renderTicket();
+  if (S.tab === 'report') return renderReport();
+  markRows(); // before the draw, so a canvas Learn just showed has a size
+  const L = S.learn;
+  renderModemView(LEARN_SIGNALS[L.sig], L.cfg, L.diagnosis, L.diagnosisFrozen, false);
+  renderReport();
+  lesson.render();
+  lesson.check(seen);
+}
+
+// The jump dock's targets are all in the modem view, so the dock hides where the report view shows alone.
+function dock() { document.querySelector('.suiteJump').hidden = S.tab === 'report' || (S.tab === 'learn' && lesson.step.id === 'report'); }
+
+// Each tab comes back as the learner left it.
+function show(t) {
+  if (t === S.tab) return;
+  S.tab = t;
+  document.body.dataset.tab = t;
+  for (const x of TABS) { $(`tab-${x}`).setAttribute('aria-pressed', String(x === t)); $(`tab-${x}`).classList.toggle('active', x === t); }
+  // In Learn the checklist sits under the Modem box, because under the Learn panel the checklist would fall below the fold.
+  if (t === 'learn') $('modemBox').after($('checkBox')); else $('lessonBox').after($('checkBox'));
+  $('modemView').hidden = t === 'report';
+  $('reportView').hidden = t === 'tickets';
+  writeFields(fieldsOf());
+  dock();
+  if (t === 'learn') { suite.spotlight(); suite.related(null, false); writeLesson(lesson.i); render(); }
+  else if (t === 'tickets') { writeLesson(S.ticket, { tab: 'tickets' }); renderTicket(); }
+  else { history.replaceState(null, '', '?tab=report'); renderReport(); }
+}
+
+// write is false at startup, which keeps the address as opened.
+function applyTicket(i, write = true) {
   S.ticket = i;
   document.activeElement?.blur?.(); // A focused field would otherwise keep showing the old value.
   S.cfg = { ...TICKETS[i].start };
@@ -74,40 +121,45 @@ function applyTicket(i) {
   S.failing = firstFault(TICKETS[i]);
   S.cleared = {};
   S.hint = false;
-  writeLesson(i);
-  renderModem();
+  if (write) writeLesson(i, { tab: 'tickets' });
+  if (S.tab === 'tickets') renderTicket();
 }
 
 function wire() {
   $('requestModcod').append(...Object.entries(MODCODS).map(([name, v]) => new Option(`${name} (${v.toFixed(1)} dB)`, name)));
   $('diagnosis').append(new Option('Choose a check', ''), ...CHECKS.map(([id, name]) => new Option(name, id)));
-  // Every learner change goes through advance, so a check clears by the one rule the tests pin.
-  const apply = (change) => { Object.assign(S, advance(S, TICKETS[S.ticket].signal, change).st); renderModem(); };
+  // Every learner change goes through advance, so a check clears by the one rule the tests pin. In Learn the cleared check is also a seen event.
+  const apply = (change) => {
+    const { st: next, check } = advance(st(), sigNow(), change);
+    Object.assign(st(), next);
+    if (S.tab === 'learn') for (const e of eventsOf(check, next.diagnosis)) seen.add(e);
+    render();
+  };
   $('diagnosis').addEventListener('change', (e) => apply({ diagnosis: e.target.value }));
   for (const id of ['lnbPower', 'inverted']) $(id).addEventListener('change', (e) => apply({ cfg: { [id]: e.target.checked } }));
   for (const id of ['freqMHz', 'rsMsps']) $(id).addEventListener('change', (e) => {
     const v = parseEntry(e.target.value, +e.target.min, +e.target.max);
-    if (v === null) { e.target.value = S.cfg[id]; return; }
+    if (v === null) { e.target.value = st().cfg[id]; return; }
     apply({ cfg: { [id]: v } });
   });
   $('sendRequest').addEventListener('click', () => apply({ cfg: { modcod: $('requestModcod').value } }));
-  $('hint').addEventListener('click', () => { S.hint = !S.hint; renderModem(); });
+  $('hint').addEventListener('click', () => { S.hint = !S.hint; renderTicket(); });
   $('restart').addEventListener('click', () => applyTicket(S.ticket));
   $('lessonBack').addEventListener('click', () => applyTicket(S.ticket - 1));
   $('lessonNext').addEventListener('click', () => applyTicket(S.ticket + 1));
-  $('modeModem').addEventListener('click', () => setMode('modem'));
-  $('modeReport').addEventListener('click', () => setMode('report'));
+  for (const t of TABS) $(`tab-${t}`).addEventListener('click', () => show(t));
   $('reportFields').append(...REPORT_FIELDS.map(([id, label, required, placeholder]) => {
     const wrap = document.createElement('label'), input = document.createElement('input');
     input.id = `f-${id}`;
     wrap.dataset.row = `f-${id}`;
     input.autocomplete = 'off';
     input.placeholder = placeholder;
-    input.addEventListener('input', renderReport);
+    input.addEventListener('input', () => { fieldsOf()[id] = input.value; render(); });
     wrap.append(`${label}${required ? ' *' : ''}`, input);
     return wrap;
   }));
-  $('useNow').addEventListener('click', () => { $('f-start').value = `${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`; renderReport(); });
+  const fill = (values) => { Object.assign(fieldsOf(), values); writeFields(fieldsOf()); render(); };
+  $('useNow').addEventListener('click', () => fill({ start: `${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC` }));
   $('copyReport').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText($('reportText').textContent); $('copyNote').textContent = 'Copied.'; }
     catch {
@@ -118,17 +170,31 @@ function wire() {
       $('copyNote').textContent = 'Copying was blocked, so the text is selected. Press Ctrl+C.';
     }
   });
-  $('fillExample').addEventListener('click', () => { if (REPORT_FIELDS.some(([id]) => $(`f-${id}`).value.trim()) && !confirm('Replace what you typed with the example?')) return; for (const [id] of REPORT_FIELDS) $(`f-${id}`).value = REPORT_EXAMPLE[id] ?? ''; renderReport(); });
-  $('clearReport').addEventListener('click', () => { if (!confirm('Clear every field in this report?')) return; for (const [id] of REPORT_FIELDS) $(`f-${id}`).value = ''; $('copyNote').textContent = ''; renderReport(); });
+  $('fillExample').addEventListener('click', () => { if (REPORT_FIELDS.some(([id]) => fieldsOf()[id]?.trim()) && !confirm('Replace what you typed with the example?')) return; fill(Object.fromEntries(REPORT_FIELDS.map(([id]) => [id, REPORT_EXAMPLE[id] ?? '']))); });
+  $('clearReport').addEventListener('click', () => { if (!confirm('Clear every field in this report?')) return; $('copyNote').textContent = ''; fill(Object.fromEntries(REPORT_FIELDS.map(([id]) => [id, '']))); });
   $('escalation').append(...ESCALATION.map(([title, text]) => {
     const li = document.createElement('li'), b = document.createElement('b');
     b.textContent = title;
     li.append(b, ` ${text}`);
     return li;
   }));
-  window.addEventListener('resize', () => { if (S.mode === 'modem') renderModem(); });
+  window.addEventListener('resize', render);
 }
 
+const lesson = mountLearn({
+  steps: STEPS, text: suite.text,
+  active: () => S.tab === 'learn',
+  apply: (setup) => { S.learn = fullSetup(setup); },
+  snapshot: () => structuredClone(S.learn),
+  restore: (snap) => { S.learn = structuredClone(snap); },
+  begin: (l) => { seen.clear(); shown = shownRows(STEPS, STEPS.indexOf(l)); learnStart = learnView(S.learn); writeFields(S.learn.report); dock(); render(); },
+  view: () => learnView(S.learn, learnStart, seen),
+  openTab: show,
+});
+
 wire();
-applyTicket(parseLesson(location.search, TICKETS.length));
-setMode('modem');
+applyTicket(start.tab === 'tickets' ? start.lesson : 0, false);
+document.body.dataset.tab = 'learn';
+$('modemBox').after($('checkBox')); // the checklist's Learn place, as show() sets it
+lesson.open(start.tab === 'learn' ? start.lesson : 0);
+if (start.tab !== 'learn') show(start.tab);

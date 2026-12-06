@@ -26,3 +26,37 @@ test('the trace samples the carrier center in ticket 2\'s 513 MHz span', () => {
 test('the unpowered drop is the model constant', () => assert.match(plots, /floorDbm - UNPOWERED_DROP_DB/));
 test('the report field labels take their row names', () => assert.match(main, /dataset\.row = `f-\$\{id\}`/));
 test('no code overwrites the class of a row element', () => assert.deepEqual(main.match(/\S+\.className =/g), ['li.className ='])); // \S+, so $('modemState').className = is caught too
+
+// Node has no DOM, so the Learn wiring is pinned by its hook names and CSS rules (ruling F12). The steps test checks the behaviour behind them.
+test('Learn hides every row no step up to the current one shows, and the panel outside Learn', () => {
+  for (const rule of ['body[data-tab=learn] [data-row]:not(.shown) { display:none !important; }', 'body[data-tab=learn] section:not(.shown):not(:has(.shown)) { display:none !important; }',
+    'body[data-tab=learn] .view:not(:has(.shown)) { display:none !important; }', 'body:not([data-tab=learn]) #colLearn { display:none; }']) assert.ok(html.includes(rule), rule);
+  assert.match(html, /<body data-tab="learn">/);
+});
+test('the three tabs replace the two modes', () => {
+  for (const [id, name] of [['learn', 'Learn'], ['tickets', 'Tickets'], ['report', 'Interference report']]) assert.match(html, new RegExp(`<button id="tab-${id}"[^>]*aria-pressed="(true|false)"[^>]*>${name}</button>`), id);
+  assert.doesNotMatch(html + main, /modeModem|modeReport/);
+  for (const id of ['colModem', 'colSpec', 'colTicket', 'learnBox', 'lBody', 'lTitle', 'lWhat', 'lDo', 'lAfterBox', 'lAfter', 'lFoot', 'lBtns', 'lRestart', 'lBack', 'lNext']) assert.match(html, new RegExp(`id="${id}"`), id);
+  assert.ok(html.indexOf('id="colLearn"') > html.indexOf('id="reportView"'), 'the Learn panel sits after both views');
+});
+test('Learn keeps its own state and report values, and the controls write the open tab\'s', () => {
+  assert.ok(main.includes("const st = () => (S.tab === 'learn' ? S.learn : S);"));
+  assert.ok(main.includes("const fieldsOf = () => (S.tab === 'learn' ? S.learn.report : S.report);"));
+  assert.equal(main.match(/S\.learn = /g).length, 2); // apply and restore only
+  assert.match(main, /advance\(st\(\), sigNow\(\), change\)/);
+  assert.match(main, /diagnosisFrozen: false/); // the starting state has every key
+});
+test('Learn renders the rows before the modem view, and checks the step last', () => {
+  const render = main.match(/\nfunction render\(\) \{[\s\S]*?\n\}/)[0];
+  assert.ok(render.indexOf('markRows()') >= 0 && render.indexOf('markRows()') < render.indexOf('renderModemView('), render);
+  assert.ok(render.indexOf('lesson.render()') < render.lastIndexOf('lesson.check(seen)'), render);
+  assert.ok(render.trimEnd().replace(/\}$/, '').trimEnd().endsWith('lesson.check(seen);'), render);
+});
+test('each step begins with nothing seen and Learn\'s own report values', () => {
+  const begin = main.match(/begin: \(l\) => \{[^\n]*\}/)[0];
+  assert.match(begin, /seen\.clear\(\)/); assert.match(begin, /writeFields\(S\.learn\.report\)/); assert.match(begin, /dock\(\)/);
+});
+test('tickets keep their tab in the address, and the dock hides where the report view shows alone', () => {
+  assert.ok(main.includes("writeLesson(i, { tab: 'tickets' })"));
+  assert.match(main, /function dock\(\) \{[^}]*\.suiteJump[^}]*S\.tab === 'report'[^}]*step\.id === 'report'/);
+});

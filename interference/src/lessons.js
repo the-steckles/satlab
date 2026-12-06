@@ -147,7 +147,7 @@ export const LESSONS = [
   },
   {
     title: 'Responding: report it', show: ['specBox', 'siteBox'],
-    see: { href: '/troubleshoot/', text: 'Build a report: Field Troubleshooter' }, set: I({ kind: 'partial', icDb: 3, offsetMHz: -8, bwMHz: 10 }), view: 'input',
+    see: { href: '/troubleshoot/?tab=report', text: 'Build a report: Field Troubleshooter' }, set: I({ kind: 'partial', icDb: 3, offsetMHz: -8, bwMHz: 10 }), view: 'input',
     text: () => `At a real station, note the time, frequency, bandwidth and affected sites, then contact the satellite operator. Operators compare the signal through two satellites to locate the source. Most interference is accidental: misconfigured ground stations, polarization errors or faulty equipment. Intentional interference is illegal. The Spectrum box opens at Satellite input, where a block covers your carrier. ${TRY}hover over or tap each block edge. From the edges, what centre frequency and bandwidth would you report, and does Occupied width, in the Simulated interference box, agree?`,
     introduces: [], uses: ['geolocation', 'interference-path', 'spectrum', 'cross-polarization'],
   },

@@ -127,16 +127,16 @@ export function advance(st, sig, change = {}) {
 }
 
 // The cfg change that fixes one check, matching the ticket's signal.
-const fixFor = (check, sig) => ({
+export const fixFor = (check, sig) => ({
   power: { lnbPower: true }, frequency: { freqMHz: sig.freqMHz }, symbolRate: { rsMsps: sig.rsMsps },
   inversion: { inverted: isInverted(sig.rfMHz, sig.loMHz) }, quality: { modcod: bestModcod(sig.esN0Db, sig.rsMsps) },
 })[check];
 
-// The checks the modem reports in turn as each reported one is fixed.
+// The checks the modem reports in turn as each reported one is fixed. A check reported again means its fix cannot clear it, so the walk stops.
 export function faultsOf(ticket) {
   const out = [];
   let cfg = ticket.start;
-  for (let f = firstFault(ticket); f; f = modemState(cfg, ticket.signal).failing) { out.push(f); cfg = { ...cfg, ...fixFor(f, ticket.signal) }; }
+  for (let f = firstFault(ticket); f && !out.includes(f); f = modemState(cfg, ticket.signal).failing) { out.push(f); cfg = { ...cfg, ...fixFor(f, ticket.signal) }; }
   return out;
 }
 
@@ -181,6 +181,16 @@ export const REPORT_EXAMPLE = {
   checks: 'Weather clear, pointing and cabling verified, own transmit chain off', impact: 'Demod locked, FEC failing, no traffic', capture: 'example_tp7_0920.png', captureSettings: 'Span 50 MHz, RBW 100 kHz',
   contact: 'Training NOC, 24-hour desk',
 };
+
+// Learn's fictional site, Training Site L: the carrier in clear sky, and in heavy rain with the site's noise floor 1 dB up.
+export const LEARN_SIGNALS = {
+  clear: carrier({ rfMHz: 12100, loMHz: 10600, freqMHz: 1500, rsMsps: 6, esN0Db: 12 }),
+  rain: carrier({ rfMHz: 12100, loMHz: 10600, freqMHz: 1500, rsMsps: 6, esN0Db: 6, floorDbm: SITE_FLOOR_DBM + 1 }),
+};
+// The modem as an old template left it: LNB power off, the L-band of a 10750 MHz LO, and an old work order's symbol rate.
+export const LEARN_START = config({ lnbPower: false, freqMHz: 1350, rsMsps: 4 });
+// The example report for Training Site L, with an L-band frequency and a start time that is not UTC for step 6 to correct.
+export const LEARN_REPORT = { ...REPORT_EXAMPLE, location: 'Training Site L', sites: 'Site L and one other site both affected', frequency: '1500', start: 'this morning' };
 
 const NUMERIC = new Set(['frequency', 'bandwidth']);
 
