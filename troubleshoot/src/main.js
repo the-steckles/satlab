@@ -130,7 +130,7 @@ function applyTicket(i, write = true) {
 }
 
 function wire() {
-  $('requestModcod').append(...Object.entries(MODCODS).map(([name, v]) => new Option(`${name} (${v.toFixed(1)} dB)`, name)));
+  $('requestModcod').append(...Object.entries(MODCODS).map(([name, v]) => new Option(`${name} (needs ${v.toFixed(1)} dB)`, name)));
   $('diagnosis').append(new Option('Choose a check', ''), ...CHECKS.map(([id, name]) => new Option(name, id)));
   // Every learner change goes through advance, so a check clears by the one rule the tests pin. In Learn the cleared check is also a seen event.
   const apply = (change) => {
