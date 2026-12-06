@@ -2,7 +2,7 @@ import { mountLearn } from '../../lib/learn.js';
 import { MODCODS } from '../../lib/modcods.js';
 import { mountSuite, writeLesson } from '../../lib/suite.js';
 import { startFromSearch, TABS } from './address.js';
-import { advance, ALL_FILLED, buildReport, CHECKS, ESCALATION, firstFault, LEARN_SIGNALS, modemState, parseEntry, REPORT_EXAMPLE, REPORT_FIELDS, STATE_NAMES, ticketVerdict, TICKETS } from './model.js';
+import { advance, ALL_FILLED, buildReport, CHECKS, ESCALATION, firstFault, LEARN_SIGNALS, modemState, parseEntry, REJECTED, REPORT_EXAMPLE, REPORT_FIELDS, STATE_NAMES, ticketVerdict, TICKETS } from './model.js';
 import { drawAnalyzer } from './plots.js';
 import { eventsOf, fullSetup, learnView, shownRows, STEPS } from './steps.js';
 
@@ -16,7 +16,9 @@ const sigNow = () => (S.tab === 'learn' ? LEARN_SIGNALS[S.learn.sig] : TICKETS[S
 // The 18 report inputs are shared by Learn and the report tab, so each tab keeps its values and the inputs show the open tab's.
 const fieldsOf = () => (S.tab === 'learn' ? S.learn.report : S.report);
 const seen = new Set(); // what the learner did in this Learn step
-let shown = new Set(), learnStart = null;
+let shown = new Set(), learnStart = null, sentModcod = null; // the MODCOD last written into Ask for MODCOD
+// A step, a ticket or a tab opens: Ask for MODCOD takes the open MODCOD again, and no rejected-entry line stays.
+const fresh = () => { sentModcod = null; for (const id of ['freqMHz', 'rsMsps']) $(`${id}Note`).textContent = ''; };
 
 // The modem, the measurements, the checklist and the analyzer, shared by Learn and Tickets.
 function renderModemView(sig, cfg, diagnosis, frozen, hint) {
@@ -30,7 +32,7 @@ function renderModemView(sig, cfg, diagnosis, frozen, hint) {
   const demod = r.state === 'locked' || r.state === 'fecFail';
   $('mModcod').textContent = demod ? cfg.modcod : 'needs demod lock';
   $('requestModcod').disabled = $('sendRequest').disabled = !demod;
-  if (document.activeElement !== $('requestModcod')) $('requestModcod').value = cfg.modcod;
+  if (cfg.modcod !== sentModcod) $('requestModcod').value = sentModcod = cfg.modcod; // only on a change, so a pick survives other renders until Send request
   const set = { sRf: `${sig.rfMHz} MHz`, sLo: `${sig.loMHz} MHz` };
   for (const [id, text] of Object.entries(set)) $(id).textContent = text;
   const on = cfg.lnbPower;
@@ -105,6 +107,7 @@ function show(t) {
   $('modemView').hidden = t === 'report';
   $('reportView').hidden = t === 'tickets';
   writeFields(fieldsOf());
+  fresh();
   dock();
   if (t === 'learn') { suite.spotlight(); suite.related(null, false); writeLesson(lesson.i); render(); }
   else if (t === 'tickets') { writeLesson(S.ticket, { tab: 'tickets' }); renderTicket(); }
@@ -121,6 +124,7 @@ function applyTicket(i, write = true) {
   S.failing = firstFault(TICKETS[i]);
   S.cleared = {};
   S.hint = false;
+  fresh();
   if (write) writeLesson(i, { tab: 'tickets' });
   if (S.tab === 'tickets') renderTicket();
 }
@@ -139,7 +143,8 @@ function wire() {
   for (const id of ['lnbPower', 'inverted']) $(id).addEventListener('change', (e) => apply({ cfg: { [id]: e.target.checked } }));
   for (const id of ['freqMHz', 'rsMsps']) $(id).addEventListener('change', (e) => {
     const v = parseEntry(e.target.value, +e.target.min, +e.target.max);
-    if (v === null) { e.target.value = st().cfg[id]; return; }
+    if (v === null) { e.target.value = st().cfg[id]; $(`${id}Note`).textContent = REJECTED[id](+e.target.min, +e.target.max); return; }
+    $(`${id}Note`).textContent = '';
     apply({ cfg: { [id]: v } });
   });
   $('sendRequest').addEventListener('click', () => apply({ cfg: { modcod: $('requestModcod').value } }));
@@ -187,7 +192,7 @@ const lesson = mountLearn({
   apply: (setup) => { S.learn = fullSetup(setup); },
   snapshot: () => structuredClone(S.learn),
   restore: (snap) => { S.learn = structuredClone(snap); },
-  begin: (l) => { seen.clear(); shown = shownRows(STEPS, STEPS.indexOf(l)); learnStart = learnView(S.learn); writeFields(S.learn.report); dock(); render(); },
+  begin: (l) => { seen.clear(); fresh(); shown = shownRows(STEPS, STEPS.indexOf(l)); learnStart = learnView(S.learn); writeFields(S.learn.report); dock(); render(); },
   view: () => learnView(S.learn, learnStart, seen),
   openTab: show,
 });

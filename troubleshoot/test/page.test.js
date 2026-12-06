@@ -60,6 +60,23 @@ test('tickets keep their tab in the address, and the dock hides where the report
   assert.ok(main.includes("writeLesson(i, { tab: 'tickets' })"));
   assert.match(main, /function dock\(\) \{[^}]*\.suiteJump[^}]*S\.tab === 'report'[^}]*step\.id === 'report'/);
 });
+// QA 1, I1: a rejected entry keeps the revert and says why, in a status line under the field that Learn shows with the field and that takes no space when empty.
+test('a rejected Receive frequency or Symbol rate reverts and writes the line under the field', () => {
+  for (const id of ['freqMHz', 'rsMsps']) assert.match(html, new RegExp(`<input id="${id}"[^>]*/></label>\\s*<p class="note entryNote" id="${id}Note" data-row="${id}" role="status"></p>`), id);
+  assert.ok(html.includes('.entryNote { margin:0; }') && html.includes('.entryNote:not(:empty) { margin-bottom:7px; }'));
+  assert.match(main, /if \(v === null\) \{ e\.target\.value = st\(\)\.cfg\[id\]; \$\(`\$\{id\}Note`\)\.textContent = REJECTED\[id\]\(\+e\.target\.min, \+e\.target\.max\); return; \}/);
+  assert.match(main, /\$\(`\$\{id\}Note`\)\.textContent = '';\s*apply\(\{ cfg: \{ \[id\]: v \} \}\);/); // cleared on the next accepted entry
+});
+// QA 1, I2: Ask for MODCOD is written only when the sent MODCOD changes, or when a step, a ticket or a tab opens, so a pick survives any other render.
+test('Ask for MODCOD keeps the learner\'s pick until Send request', () => {
+  assert.ok(main.includes("if (cfg.modcod !== sentModcod) $('requestModcod').value = sentModcod = cfg.modcod;"));
+  assert.equal(main.match(/\$\('requestModcod'\)\.value =/g).length, 1);
+  const fresh = main.match(/const fresh = \(\) => \{[^\n]*\};/)[0];
+  assert.match(fresh, /sentModcod = null/); assert.match(fresh, /Note`\)\.textContent = ''/);
+  assert.match(main.match(/\nfunction applyTicket[\s\S]*?\n\}/)[0], /fresh\(\);/);
+  assert.match(main.match(/\nfunction show[\s\S]*?\n\}/)[0], /fresh\(\);/);
+  assert.match(main.match(/begin: \(l\) => \{[^\n]*\}/)[0], /fresh\(\)/); // a step opens, and Restart step runs begin too
+});
 test('on a phone, Learn puts the checklist under the Modem box and before the analyzer', () => {
   const phone = html.slice(html.indexOf('@media (max-width:1180px)')), order = (id) => +phone.match(new RegExp(`body\\[data-tab=learn\\] #${id} \\{ order:(\\d+)`))[1];
   const ids = ['learnBox', 'modemBox', 'checkBox', 'specBox', 'measureBox', 'siteBox'];

@@ -5,7 +5,7 @@ import { learnerTextFaults } from '../../lib/learner-text.js';
 import { MODCODS } from '../../lib/modcods.js';
 import { part } from '../../lib/learn.js';
 import { readFileSync } from 'node:fs';
-import { CHECK_IDS, CHECK_NAMES, CHECKS, ESCALATION, faultsOf, fixFor, modemState, REPORT_FIELDS, ticketVerdict, TICKETS } from '../src/model.js';
+import { CHECK_IDS, CHECK_NAMES, CHECKS, ESCALATION, faultsOf, fixFor, modemState, REJECTED, REPORT_FIELDS, ticketVerdict, TICKETS } from '../src/model.js';
 import { fullSetup, IDS, learnView, shownRows, STEPS } from '../src/steps.js';
 import { REPORTS } from '../pins.js';
 
@@ -80,6 +80,14 @@ test('every Learn state reads clean, within the length caps', (t) => {
 
 test('the tickets read clean', () => {
   for (const [k, t] of TICKETS.entries()) for (const key of ['title', 'story', 'fixed']) cleanLearn(t[key], `ticket ${k + 1} ${key}`);
+});
+
+// The line under Receive frequency or Symbol rate after a rejected entry, built from the input's own limits (QA 1, I1).
+test('the rejected-entry lines read clean and quote the input limits', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), lim = (id) => html.match(new RegExp(`id="${id}" type="number" min="([^"]+)" max="([^"]+)"`)).slice(1).map(Number);
+  assert.equal(REJECTED.freqMHz(...lim('freqMHz')), 'Receive frequency, in the Modem box, takes an L-band frequency from 900 to 2200 MHz, so the entry was not applied. L-band is the difference between the Carrier RF and the LNB LO.');
+  assert.equal(REJECTED.rsMsps(...lim('rsMsps')), 'Symbol rate, in the Modem box, takes a number from 0.1 to 60 Msym/s, so the entry was not applied.');
+  for (const id of ['freqMHz', 'rsMsps']) cleanLearn(REJECTED[id](...lim(id)), id);
 });
 
 // The page's own text: the checklist, the escalation, the report labels, the five notes and the diagnosis label.

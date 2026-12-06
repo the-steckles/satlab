@@ -5,7 +5,7 @@ import { REPORT_FIELDS } from './src/model.js';
 // Learn step 6's report values for the sweep and the step 6 tests: each start time against each frequency, and each other field emptied at the passing values.
 const PASSING = { start: '2026-03-14 09:20', frequency: '12100' };
 export const REPORTS = [
-  ...['', 'this morning', '2026-03-14 09:20', '2026-03-14 09:20 UTC', '2026-02-30 09:20'].flatMap((start) => ['', '1500', '12100', '12100.04', '12101', 'banana'].map((frequency) => ({ start, frequency }))),
+  ...['', 'this morning', '2026-03-14 09:20', '2026-03-14 09:20 UTC', '2026-02-30 09:20'].flatMap((start) => ['', '1500', '12100', '12100.04', '12101', 'banana', '1'.repeat(700)].map((frequency) => ({ start, frequency }))),
   ...REPORT_FIELDS.filter(([id]) => !(id in PASSING)).map(([id]) => ({ ...PASSING, [id]: '' })),
 ];
 

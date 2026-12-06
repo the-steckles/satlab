@@ -46,6 +46,8 @@
   .list b { color:var(--text); font-weight:600; }
   .list li.fail { color:var(--text); background:#3a1f1d; outline:1px solid var(--bad); border-radius:3px; padding:2px 4px; }
   .note { font-size:12px; color:var(--muted); margin:6px 0 0; }
+  .entryNote { margin:0; } /* no space when empty, so no Learn step moves */
+  .entryNote:not(:empty) { margin-bottom:7px; }
   .legend { display:flex; flex-wrap:wrap; gap:3px 12px; margin-top:6px; font-size:11px; color:var(--muted); }
   .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
   #reportView { grid-template-columns:minmax(0,1fr) minmax(0,1fr) 340px; }
@@ -108,7 +110,9 @@
         <p id="modemState" data-row="modemState" role="status"></p>
         <label data-row="lnbPower"><input id="lnbPower" type="checkbox" />LNB power on</label>
         <label data-row="freqMHz">Receive frequency (L-band MHz)<input id="freqMHz" type="number" min="900" max="2200" step="any" /></label>
+        <p class="note entryNote" id="freqMHzNote" data-row="freqMHz" role="status"></p>
         <label data-row="rsMsps">Symbol rate (Msym/s)<input id="rsMsps" type="number" min="0.1" max="60" step="any" /></label>
+        <p class="note entryNote" id="rsMspsNote" data-row="rsMsps" role="status"></p>
         <label data-row="inverted"><input id="inverted" type="checkbox" />Spectrum inverted</label>
         <label data-row="diagnosis">Your diagnosis, before each fix: which check fails?<select id="diagnosis"></select></label>
         <div id="requestBox" data-row="requestBox">

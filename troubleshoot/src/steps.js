@@ -103,6 +103,7 @@ const margin = (SIG.esN0Db.toFixed(1) - MODCODS[LEARN_START.modcod].toFixed(1)).
 const RAIN = LEARN_SIGNALS.rain, BEST = bestModcod(RAIN.esN0Db, RAIN.rsMsps), es = RAIN.esN0Db.toFixed(1), mbps = (m) => framedThroughputMbps(m, RAIN.rsMsps).toFixed(1);
 const [BEST_MOD, BEST_RATE] = BEST.split(' ');
 const QUALITY_DO = `Part 1: choose Demod and FEC in Your diagnosis, in the Modem box. Part 2: in the Request to the transmit side box, ask for the fastest MODCOD that leaves at least ${MARGINAL_DB} dB of margin, and press Send request.`;
+const ASK_MODCOD = `a MODCOD with at least ${MARGINAL_DB} dB of margin in Ask for MODCOD, in the Request to the transmit side box, and press Send request.`;
 function qualityDo(v) {
   const d = v.diagnosis, m = v.cfg.modcod, tested = v.seen.has('cleared:quality'), again = RESTART('Demod and FEC', 'send the request');
   if (!v.cfg.lnbPower) return POWER_OFF;
@@ -117,8 +118,8 @@ function qualityDo(v) {
   if (d && d !== 'quality') return `Your diagnosis reads ${CHECK_NAMES[d]}, but Demod and FEC is the check that fails. Choose Demod and FEC in Your diagnosis.`;
   if (m === LEARN_START.modcod && !tested) return QUALITY_DO;
   // an empty list freezes at the next lock, so the diagnosis comes first
-  if (d === '') return `Choose Demod and FEC in Your diagnosis, in the Modem box. Then choose a MODCOD with at least ${MARGINAL_DB} dB of margin in Ask for MODCOD, in the Request to the transmit side box, and press Send request.`;
-  return `${m} needs ${MODCODS[m].toFixed(1)} dB, above the Es/N0 of ${es} dB, so FEC still fails. Choose a MODCOD with at least ${MARGINAL_DB} dB of margin in Ask for MODCOD, in the Request to the transmit side box, and press Send request.`;
+  if (d === '') return `Choose Demod and FEC in Your diagnosis, in the Modem box. Then choose ${ASK_MODCOD}`;
+  return `${m} needs ${MODCODS[m].toFixed(1)} dB, above the Es/N0 of ${es} dB, so FEC still fails. Choose ${ASK_MODCOD}`;
 }
 // The share of the plain rate that framing takes, about 1% for every MODCOD.
 const overhead = Math.round(100 * (1 - framedThroughputMbps(BEST, RAIN.rsMsps) / throughputMbps(BEST, RAIN.rsMsps)));
@@ -130,6 +131,15 @@ function reportAfter(v) {
   return `The operator does not know your LNB’s LO, so an L-band frequency points the operator to the wrong place. UTC lines up reports from sites in other time zones, and the capture span and RBW let the operator compare levels. Capture evidence before you change anything, and never transmit anything to counter interference. Unauthorized transmission to a satellite is illegal. ${field
     ? `The note under the Report box still lists a problem: fix ${field}, in the Report details box.`
     : `The note under the Report box now reads “${ALL_FILLED}”`}`;
+}
+
+// Live once the note shows no problem but the RF is still wrong, since the note then names nothing to correct (QA 1, M2).
+const REPORT_DO = `Correct the two problems the note under the Report box names. Part 1: type the start time into Interference start time (UTC), in the Report details box, as a UTC date and time such as 2026-03-14 09:20, or press Started just now, in the same box. Part 2: replace ${LEARN_REPORT.frequency} in Downlink RF center (MHz) with the Carrier RF from the Site record, ${SIG.rfMHz} MHz.`;
+function reportDo(v) {
+  const r = v.report, typed = (v.values.frequency ?? '').trim();
+  if (r.missing.length || r.invalid.length || r.warning || Math.abs(Number(typed) - SIG.rfMHz) <= 0.05) return REPORT_DO;
+  const shown = typed.length > 20 ? `${typed.slice(0, 20)}…` : typed; // a long entry would break the 600 cap
+  return `The note under the Report box shows no problem, but ${FREQUENCY_LABEL}, in the Report details box, reads ${shown}. The Carrier RF from the Site record is ${SIG.rfMHz} MHz. Replace ${shown} with ${SIG.rfMHz}.`;
 }
 
 export const STEPS = [
@@ -182,7 +192,7 @@ export const STEPS = [
   {
     id: 'report', title: 'Write the report', setup: {}, tab: 'tickets',
     what: 'Suppose a week later this carrier fails in clear sky, and the NOC, the network operations center, finds another site fails too. The cause is on the satellite, not your site, so the last part of the method is a report to the satellite operator. The Report box shows the report as the operator reads the report. Who to call, in order, is the escalation.',
-    do: `Correct the two problems the note under the Report box names. Part 1: type the start time into Interference start time (UTC), in the Report details box, as a UTC date and time such as 2026-03-14 09:20, or press Started just now, in the same box. Part 2: replace ${LEARN_REPORT.frequency} in Downlink RF center (MHz) with the Carrier RF from the Site record, ${SIG.rfMHz} MHz.`,
+    do: reportDo,
     after: reportAfter, // live, so never the Restart note (Correction 9)
     done: (v) => v.report.missing.length === 0 && v.report.invalid.length === 0 && Math.abs(Number(v.values.frequency) - SIG.rfMHz) <= 0.05,
     show: ['reportFields', ...REPORT_FIELDS.map(([id]) => `f-${id}`), 'useNow', 'reportNote', 'reportText', 'reportMissing', 'escalation'],

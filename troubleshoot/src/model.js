@@ -162,7 +162,7 @@ export function ticketVerdict(ticket, cfg, cleared) {
     return { solved: false, text: `Locked, but ${CHECK_NAMES[f]} was fixed while Your diagnosis read ${CHECK_NAMES[by]}. Choose the check the Modem box reports before each fix. ${restart} and work the checks again.` };
   }
   if (faults.includes('quality') && cfg.modcod !== best) {
-    return { solved: false, text: `Locked, but this gives up throughput. ${best} is the fastest MODCOD that keeps ${MARGINAL_DB} dB of margin, at ${mbps(best, sig.rsMsps)} Mbit/s against ${mbps(cfg.modcod, sig.rsMsps)}.` };
+    return { solved: false, text: `Locked, but this gives up throughput. ${best} is the fastest MODCOD that keeps ${MARGINAL_DB} dB of margin, at ${mbps(best, sig.rsMsps)} Mbit/s against ${mbps(cfg.modcod, sig.rsMsps)}. Ask for ${best} in the Request to the transmit side box, in the Modem box, and press Send request.` };
   }
   return { solved: true, text: `Solved. ${ticket.fixed}` };
 }
@@ -172,6 +172,11 @@ export function parseEntry(raw, min, max) {
   const v = +raw;
   return raw === '' || !Number.isFinite(v) || v < min || v > max ? null : v;
 }
+// The line under the field when parseEntry rejects an entry, from the input's own limits.
+export const REJECTED = {
+  freqMHz: (min, max) => `Receive frequency, in the Modem box, takes an L-band frequency from ${min} to ${max} MHz, so the entry was not applied. L-band is the difference between the Carrier RF and the LNB LO.`,
+  rsMsps: (min, max) => `Symbol rate, in the Modem box, takes a number from ${min} to ${max} Msym/s, so the entry was not applied.`,
+};
 
 export const REPORT_FIELDS = [
   ['start', 'Interference start time (UTC)', true, '2026-03-14 09:20'], ['end', 'End time, or ongoing', true, 'ongoing'], ['satellite', 'Satellite and transponder', true, 'SatLab-1, TP 7'],

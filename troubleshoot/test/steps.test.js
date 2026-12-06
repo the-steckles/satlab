@@ -138,6 +138,7 @@ const BRANCHES = {
     [{ diagnosis: 'quality' }, { cfg: { modcod: 'QPSK 1/2' } }], [{ diagnosis: 'quality' }, { cfg: { modcod: '8PSK 3/4' } }], // locked but slower, still failing
     [{ cfg: { modcod: '8PSK 3/4' } }], // a failing MODCOD sent with the list empty, not locked
   ],
+  report: [[{ report: { start: '2026-03-14 09:20', frequency: '12101' } }]], // a valid but wrong RF
 };
 const PINNED = {
   symptom: [],
@@ -146,7 +147,7 @@ const PINNED = {
   symbolrate: ['4 Msym/s', '6.0 MHz', '12.0 dB', '6.6 dB', '5.4 dB', '±1.5 MHz', '1500 MHz'],
   quality: ['−54.2 dBm', '5.0 dB', '−75', 'about 1 dB', '6.0 dB', '6.6 dB', '1 dB', '4.0 dB', '2.0 dB', '11.9', '8.9 Mbit/s', '6 Msym/s', '2 bits', '9.0 Mbit/s', '1%', '5.9 Mbit/s',
     '3/4', '7.9 dB', '1500 MHz'],
-  report: ['2026-03-14 09:20', '1500', '12100 MHz'],
+  report: ['2026-03-14 09:20', '1500', '12100 MHz', '12101', '12100'],
 };
 test('every number a step states is pinned to the model', () => {
   for (const s of STEPS) {
@@ -310,6 +311,7 @@ test('step 5 quotes the rain readings for every MODCOD the model gives', () => {
   assert.ok(part(q.after, after).includes(`${r.rsMsps} Msym/s × ${BITS[mod]} bits × ${rate} is`)); assert.equal(MARGINAL_DB, 1);
   assert.ok(part(q.do, arrive(q)).includes(`at least ${MARGINAL_DB} dB of margin`));
   assert.doesNotMatch(src, /\d bits ×|\d dB of margin/);
+  assert.equal(src.split('in Ask for MODCOD, in the Request to the transmit side box').length, 2); // ponytail-7 Nice 1: the Do tail is one const
   for (const m of Object.keys(MODCODS)) assert.equal(Math.round(100 * (1 - framedThroughputMbps(m, 6) / throughputMbps(m, 6))), 1, m); // 0.84 to 1.25%
 });
 test('step 5 gives a Do line for each way past the pass', () => {
@@ -354,6 +356,15 @@ test('step 6 What\'s happening and Do fit the plan\'s caps', () => {
   assert.equal(part(s.do, v), 'Correct the two problems the note under the Report box names. Part 1: type the start time into Interference start time (UTC), in the Report details box, as a UTC date and time such as 2026-03-14 09:20, or press Started just now, in the same box. Part 2: replace 1500 in Downlink RF center (MHz) with the Carrier RF from the Site record, 12100 MHz.');
   assert.equal(part(s.do, v).length, 347); assert.ok(part(s.what, v).length <= 353, `${part(s.what, v).length}`);
   assert.equal(part(s.do, moved(s, PASS.report)), part(s.do, v)); // one Do, the note names what is left
+});
+// QA 1, M2: when the note shows no problem but the RF is wrong, the Do names the field and the typed value, trimmed and capped.
+test('step 6 names a valid but wrong Downlink RF center when the note shows no problem', () => {
+  const s = by('report'), doOf = (report) => part(s.do, moved(s, [{ report }])), base = part(s.do, arrive(s)), start = '2026-03-14 09:20';
+  assert.equal(doOf({ start, frequency: ' 12101 ' }), 'The note under the Report box shows no problem, but Downlink RF center (MHz), in the Report details box, reads 12101. The Carrier RF from the Site record is 12100 MHz. Replace 12101 with 12100.');
+  for (const frequency of ['12100', '12100.04', '1500', 'banana', '']) assert.equal(doOf({ start, frequency }), base, frequency);
+  assert.equal(doOf({ start: 'this morning', frequency: '12101' }), base); // the note still shows a problem
+  const long = doOf({ start, frequency: '1'.repeat(700) });
+  assert.ok(long.includes(`reads ${'1'.repeat(20)}…. The Carrier RF`) && long.length <= 600 && part(s.what, arrive(s)).length + long.length <= 700, long);
 });
 test('step 6 shows no modem-view row, and steps 1 to 5 no report-view row', () => {
   assert.ok(REPORT_ROWS.includes('reportFields') && REPORT_ROWS.includes('f-start') && !REPORT_ROWS.some((r) => MODEM_ROWS.includes(r)));

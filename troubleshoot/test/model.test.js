@@ -154,7 +154,7 @@ test('ticket 6 names a slower MODCOD with framed rates', () => {
   for (const [m, rate] of [['8PSK 2/3', '9.9'], ['QPSK 3/4', '7.4'], ['QPSK 1/2', '4.9']]) {
     const v = verdict(t, [D('quality'), C({ modcod: m })]);
     assert.equal(v.solved, false, m);
-    assert.equal(v.text, `Locked, but this gives up throughput. 8PSK 3/4 is the fastest MODCOD that keeps 1 dB of margin, at 11.1 Mbit/s against ${rate}.`, m);
+    assert.equal(v.text, `Locked, but this gives up throughput. 8PSK 3/4 is the fastest MODCOD that keeps 1 dB of margin, at 11.1 Mbit/s against ${rate}. Ask for 8PSK 3/4 in the Request to the transmit side box, in the Modem box, and press Send request.`, m);
   }
 });
 test('tickets 2 to 6: a fix made while LNB power is off was never reported', () => {
@@ -276,7 +276,7 @@ const EXPERT = [
   ['Locked, but no diagnosis was recorded first. Restart this ticket and choose your diagnosis before you fix it.', NONE, 148],
   ['Locked, but that diagnosis is not what stopped this modem first. Restart the ticket and watch which check fails.', other('Spectral sense', 'Frequency'), 201],
   [null, unreported('Spectral sense'), 200],
-  [null, 'Locked, but this gives up throughput. 8PSK 3/4 is the fastest MODCOD that keeps 1 dB of margin, at 11.1 Mbit/s against 9.9.', null],
+  [null, 'Locked, but this gives up throughput. 8PSK 3/4 is the fastest MODCOD that keeps 1 dB of margin, at 11.1 Mbit/s against 9.9. Ask for 8PSK 3/4 in the Request to the transmit side box, in the Modem box, and press Send request.', null],
 ];
 test('the text experts see is the approved table', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
