@@ -1,11 +1,11 @@
-// The shared sweep over the text the page can show: the Learn steps and the locked lines. Later tasks add the tickets' own text.
+// The shared sweep over the text the page can show: the Learn steps, the tickets, the locked lines and the page's own text.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { learnerTextFaults } from '../../lib/learner-text.js';
 import { MODCODS } from '../../lib/modcods.js';
 import { part } from '../../lib/learn.js';
 import { readFileSync } from 'node:fs';
-import { CHECK_IDS, ESCALATION, faultsOf, fixFor, modemState, ticketVerdict, TICKETS } from '../src/model.js';
+import { CHECK_IDS, CHECK_NAMES, CHECKS, ESCALATION, faultsOf, fixFor, modemState, REPORT_FIELDS, ticketVerdict, TICKETS } from '../src/model.js';
 import { fullSetup, IDS, learnView, shownRows, STEPS } from '../src/steps.js';
 import { REPORTS } from '../pins.js';
 
@@ -38,7 +38,7 @@ test('every locked verdict reads clean, and an unlocked modem shows none', () =>
     const sig = t.signal, fixedCfg = Object.assign({ ...t.start }, ...CHECK_IDS.map((c) => fixFor(c, sig)));
     for (const base of [t.start, fixedCfg]) for (const modcod of Object.keys(MODCODS)) for (const cleared of combos(faultsOf(t))) {
       const cfg = { ...base, modcod }, at = `ticket ${k + 1} ${JSON.stringify({ cfg, cleared })}`, { text } = ticketVerdict(t, cfg, cleared);
-      if (modemState(cfg, sig).state === 'locked') clean(text, at); else assert.equal(text, null, at);
+      if (modemState(cfg, sig).state === 'locked') cleanLearn(text, at); else assert.equal(text, null, at);
     }
   }
 });
@@ -78,9 +78,16 @@ test('every Learn state reads clean, within the length caps', (t) => {
   t.diagnostic(`${count} states. Longest What happened: ${longest}`);
 });
 
-// The page text steps 5 and 6 show beside the panel's own (ruling F10). Task 5 adds the rest of the page.
-test('the request note, the report note and the escalation read clean', () => {
+test('the tickets read clean', () => {
+  for (const [k, t] of TICKETS.entries()) for (const key of ['title', 'story', 'fixed']) cleanLearn(t[key], `ticket ${k + 1} ${key}`);
+});
+
+// The page's own text: the checklist, the escalation, the report labels, the five notes and the diagnosis label.
+test('the checklist, the escalation, the report labels and the notes read clean', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), note = (r) => html.match(new RegExp(`<p[^>]*data-row="${r}"[^>]*>([^<]*)</p>`))[1];
-  for (const r of ['requestNote', 'reportNote']) cleanLearn(note(r), r);
+  for (const r of ['requestNote', 'siteNote', 'specNote', 'modemNote', 'reportNote']) cleanLearn(note(r), r);
+  cleanLearn(html.match(/<label data-row="diagnosis">([^<]*)<select/)[1], 'diagnosis label');
+  for (const [id, , question] of CHECKS) { cleanLearn(question, id); cleanLearn(CHECK_NAMES[id], id); }
   for (const [title, text] of ESCALATION) { cleanLearn(title, title); cleanLearn(text, title); }
+  for (const [id, label] of REPORT_FIELDS) cleanLearn(label, id);
 });

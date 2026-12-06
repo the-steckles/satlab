@@ -2,7 +2,7 @@ import { mountLearn } from '../../lib/learn.js';
 import { MODCODS } from '../../lib/modcods.js';
 import { mountSuite, writeLesson } from '../../lib/suite.js';
 import { startFromSearch, TABS } from './address.js';
-import { advance, buildReport, CHECKS, ESCALATION, firstFault, LEARN_SIGNALS, modemState, parseEntry, REPORT_EXAMPLE, REPORT_FIELDS, STATE_NAMES, ticketVerdict, TICKETS } from './model.js';
+import { advance, ALL_FILLED, buildReport, CHECKS, ESCALATION, firstFault, LEARN_SIGNALS, modemState, parseEntry, REPORT_EXAMPLE, REPORT_FIELDS, STATE_NAMES, ticketVerdict, TICKETS } from './model.js';
 import { drawAnalyzer } from './plots.js';
 import { eventsOf, fullSetup, learnView, shownRows, STEPS } from './steps.js';
 
@@ -68,7 +68,7 @@ function renderReport() {
   const r = buildReport(fieldsOf());
   $('reportText').textContent = r.text;
   const problems = [r.missing.length ? `Still needed: ${r.missing.join(', ')}.` : '', r.invalid.length ? `Check the format of: ${r.invalid.join(', ')}.` : '', r.warning].filter(Boolean).join(' ');
-  $('reportMissing').textContent = problems || 'All required fields are filled in.';
+  $('reportMissing').textContent = problems || ALL_FILLED;
   $('reportMissing').classList.toggle('warn', !!problems);
   $('reportMissing').classList.toggle('good', !problems);
 }

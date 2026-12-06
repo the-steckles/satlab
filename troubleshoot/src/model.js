@@ -18,9 +18,9 @@ export const isInverted = (rfMHz, loMHz) => loMHz > rfMHz;
 export const CHECKS = [
   ['power', 'LNB power and signal level', `Is the LNB powered, and is the input above the modem’s minimum level, ${String(MIN_LEVEL_DBM).replace('-', '−')} dBm in this model?`],
   ['frequency', 'Frequency', 'Does L-band equal the difference between the RF and the LNB LO? Is the carrier inside the shaded search band?'],
-  ['symbolRate', 'Symbol rate', 'Does the configured rate match the carrier? Its −3 dB width is about the symbol rate at any roll-off. Confirm the value against the carrier plan.'],
-  ['inversion', 'Spectral sense', 'Is the LNB LO above the RF? If so, the spectrum is inverted.'],
-  ['quality', 'Demod and FEC', 'Once the demodulator locks, is Es/N0 above the threshold for the MODCOD it detected?'],
+  ['symbolRate', 'Symbol rate', 'Does the configured rate match the carrier? The carrier’s −3 dB width is about the symbol rate at any roll-off. Confirm the value against the carrier plan.'],
+  ['inversion', 'Spectral sense', 'Is the LNB LO above the RF? If so, the spectrum is inverted (spectral inversion).'],
+  ['quality', 'Demod and FEC', 'Once the demodulator locks, is Es/N0 above the threshold for the MODCOD the modem read from the PLHEADER?'],
 ];
 export const CHECK_IDS = CHECKS.map(([id]) => id);
 export const CHECK_NAMES = Object.fromEntries(CHECKS.map(([id, name]) => [id, name]));
@@ -68,45 +68,52 @@ const config = (over) => ({ lnbPower: true, freqMHz: 1750, rsMsps: 5, inverted: 
 export const TICKETS = [
   {
     title: 'New site, nothing on the modem', show: ['modemState', 'spectrum'],
-    story: 'An installer finished a new site and reports that the dish is peaked. The modem has never locked.',
+    story: 'An installer finished a new site and reports that the dish is peaked. The modem has never locked. Start from the state at the top of the Modem box.',
     signal: carrier(), start: config({ lnbPower: false, freqMHz: 1751 }),
-    fixed: 'The LNB draws its power up the coax from the modem. With DC off, nothing arrives, so nothing else can be judged yet. Check LNB power first, because it is quick and common.',
+    fixed: `The LNB draws power up the coax from the modem. With LNB power off, nothing arrives, so nothing else can be judged yet. With LNB power on, the noise floor on the analyzer rose about ${UNPOWERED_DROP_DB} dB, the sign that the LNB has power. Check LNB power first, because the check is quick and the fault is common.`,
+    introduces: [], uses: ['lnb-power', 'lnb', 'noise-floor', 'dc-block', 'troubleshooting-method'],
   },
   {
     title: 'Carrier is on the analyzer, modem is searching', show: ['sRf', 'spectrum', 'modemState'],
-    story: 'The work order gives the carrier’s RF frequency. The modem was set up from a template used at another site.',
+    story: 'The work order gives the carrier’s RF frequency, in the Site record box. The modem was set up from a template used at another site.',
     signal: carrier(), start: config({ freqMHz: 1250 }),
     fixed: 'L-band is RF minus LO: 12500 − 10750 = 1750 MHz. A value copied from another site’s LO is one of the most common reasons a carrier will not lock.',
+    introduces: [], uses: ['l-band', 'lo', 'sum-difference', 'search-range'],
   },
   {
-    title: 'It worked until the LNB was replaced', show: ['spectrum', 'modemState'],
-    story: 'A narrow carrier locked for months, then dropped the day a technician swapped the LNB.',
+    title: 'The modem worked until the LNB was replaced', show: ['spectrum', 'modemState'],
+    story: 'A narrow carrier locked for months, then dropped the day a technician swapped the LNB. Compare the carrier on the analyzer with the shaded search band.',
     signal: carrier({ freqMHz: 1751.5, rsMsps: 2 }), start: config({ rsMsps: 2 }),
-    fixed: 'An LNB’s LO can be off by a megahertz or more, and a narrow carrier has a narrow search range. Retune to the true center on the analyzer, then watch it for a while. A drifting LO needs a better LNB or a locked reference.',
+    fixed: 'A new LNB’s LO can sit a megahertz or more from the label, which moves the carrier as much at L-band. At 2 Msym/s the search range is ±0.5 MHz in this model, so 1.5 MHz is too far. Retune to Carrier center, in the What you can measure box. If the carrier wanders later, the LO is drifting and the LNB needs replacing.',
+    introduces: [], uses: ['lo', 'lnb', 'search-range', 'symbol-rate'],
   },
   {
     title: 'Right frequency, still searching', show: ['freqMHz', 'rsMsps', 'spectrum'],
-    story: 'The modem matches the work order, and the carrier sits inside the search band.',
+    story: 'The modem matches the work order, and the carrier sits inside the shaded search band on the analyzer.',
     signal: carrier({ rsMsps: 7.5 }), start: config(),
-    fixed: 'The −3 dB width equals the symbol rate at any roll-off, here about 7.5 MHz. Occupied width depends on roll-off, so it is a weaker estimate. Confirm the value with whoever transmits the carrier.',
+    fixed: 'The −3 dB width, in the What you can measure box, equals the symbol rate at any roll-off, here 7.5 MHz. Occupied width depends on roll-off, so occupied width is a weaker estimate. Confirm the value with whoever transmits the carrier.',
+    introduces: [], uses: ['symbol-rate', '3db-bandwidth', 'roll-off', 'occupied-bandwidth', 'search-range'],
   },
   {
     title: 'A C-band site that will not lock', show: ['freqMHz', 'rsMsps', 'mLevel'],
-    story: 'Frequency and symbol rate match the work order for this C-band carrier, and the level is healthy.',
+    story: 'Frequency and symbol rate match the work order for this C-band carrier, and Total carrier power, in the What you can measure box, is healthy. The Site record box gives the RF and the LNB LO.',
     signal: carrier({ rfMHz: 3950, loMHz: 5150, freqMHz: 1200 }), start: config({ freqMHz: 1200 }),
-    fixed: 'When the LO is above the RF, L-band equals LO minus RF, so higher RF becomes lower L-band and the spectrum is flipped. C-band LNBs commonly use a 5150 MHz LO. Many modems detect this automatically, but one set manually must match.',
+    fixed: 'When the LO is above the RF, L-band equals LO minus RF, so higher RF becomes lower L-band and the spectrum is flipped. C-band LNBs commonly use a 5150 MHz LO. Many modems detect the flip automatically, but a modem set by hand must match.',
+    introduces: [], uses: ['spectral-inversion', 'high-side-lo', 'l-band', 'lnb'],
   },
   {
     title: 'No data during a storm', show: ['modemState', 'mEs', 'mModcod'],
-    story: 'It is raining hard at this site, and customers report no data. Find what the modem can still tell you.',
+    story: 'Rain is falling hard at this site, and customers report no data. Find what the Modem box and the What you can measure box can still tell you.',
     signal: carrier({ esN0Db: 9.5, floorDbm: SITE_FLOOR_DBM + 1 }), start: config({ modcod: '16APSK 3/4' }),
-    fixed: 'The demodulator reads the MODCOD from the PLHEADER, so you do not set it here. With Es/N0 this low, FEC is failing because quality is below that MODCOD’s threshold. At a good Es/N0, suspect a stream or scrambling mismatch instead. Ask the transmit side for a more robust MODCOD, or restore the margin. Demod lock does not prove this is the right carrier, so verify its identity too.',
+    fixed: 'The demodulator reads the MODCOD from the PLHEADER, so the MODCOD is not set here. Es/N0 fell below the threshold of 16APSK 3/4, so FEC fails. Rain lowers Total carrier power and lifts the noise floor, as here. A second signal under the carrier, as in the DVB-S2 Overlay Lab, also lowers Es/N0, but Total carrier power barely moves. Ask the transmit side for a more robust MODCOD until the rain passes. Demod lock does not prove the right carrier, so check the service identity once FEC locks.',
+    introduces: [], uses: ['rain-fade', 'es-n0', 'modcod', 'fec', 'plheader', 'link-margin', 'throughput', 'lock-state', 'overlay', 'service-identity', 'noise-floor', 'channel-power'],
   },
   {
     title: 'Two things wrong', show: ['checkBox', 'modemState'],
-    story: 'A C-band site was rebuilt from an old Ku-band configuration. Fix one problem at a time and watch which check fails next.',
+    story: 'A C-band site was rebuilt from an old Ku-band configuration. Work the checks in the order the Work the checks in this order box gives, and choose Your diagnosis before each fix.',
     signal: carrier({ rfMHz: 3950, loMHz: 5150, freqMHz: 1200 }), start: config({ freqMHz: 1100 }),
-    fixed: 'The modem can only report the first thing stopping it. Fixing the frequency revealed the spectral sense problem. That is why you work the checks in order.',
+    fixed: 'The modem can only report the first thing stopping the modem. Fixing the frequency revealed the spectral sense problem. That is why you work the checks in order.',
+    introduces: [], uses: ['lo', 'l-band', 'spectral-inversion', 'high-side-lo', 'troubleshooting-method'],
   },
 ];
 
@@ -174,6 +181,9 @@ export const REPORT_FIELDS = [
   ['checks', 'Checks already done', true, 'pointing, cabling, LNB'], ['impact', 'Service impact', true, 'FEC failing, no traffic'], ['capture', 'Spectrum capture file names', true, 'tp7_0920.png'],
   ['captureSettings', 'Capture span and RBW', true, 'span 50 MHz, RBW 100 kHz'], ['contact', 'Your name and 24-hour contact', true, 'NOC desk phone'],
 ];
+export const REPORT_TAGS = { introduces: [], uses: ['interference-path', 'geolocation', 'polarization', 'c-i', 'rbw', 'span', 'beacon', 'transponder', 'l-band', 'noc', 'escalation'] };
+// The note under the Report box once nothing is missing, invalid or warned. Step 6 quotes it.
+export const ALL_FILLED = 'All required fields are filled in.';
 
 export const REPORT_EXAMPLE = {
   start: '2026-03-14 09:20', end: 'ongoing', satellite: 'SatLab-1 (fictional), TP 7', carrier: 'SATLAB CH 1', location: 'Training Site A', frequency: '12492.0', polarization: 'H',

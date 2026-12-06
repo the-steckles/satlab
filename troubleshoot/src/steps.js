@@ -1,7 +1,8 @@
 // The Learn tab's steps. Pure: no DOM, so the tests can arrive at every step.
 import { part } from '../../lib/learn.js';
-import { framedThroughputMbps, MODCODS, throughputMbps } from '../../lib/modcods.js';
-import { analyzerLevels, bestModcod, buildReport, captureRangeMHz, CHECK_NAMES, lBandMHz, LEARN_REPORT, LEARN_SIGNALS, LEARN_START, MIN_LEVEL_DBM, modemState, REPORT_FIELDS, SITE_FLOOR_DBM, UNPOWERED_DROP_DB } from './model.js';
+import { BITS, framedThroughputMbps, MODCODS, throughputMbps } from '../../lib/modcods.js';
+import { MARGINAL_DB } from '../../lib/receiver.js';
+import { ALL_FILLED, analyzerLevels, bestModcod, buildReport, captureRangeMHz, CHECK_NAMES, lBandMHz, LEARN_REPORT, LEARN_SIGNALS, LEARN_START, MIN_LEVEL_DBM, modemState, REPORT_FIELDS, SITE_FLOOR_DBM, UNPOWERED_DROP_DB } from './model.js';
 
 // The learner's controls in Learn. Spectrum inverted is never shown, but a view still carries the setting.
 export const IDS = ['lnbPower', 'freqMHz', 'rsMsps', 'inverted', 'modcod', 'diagnosis'];
@@ -100,7 +101,8 @@ const margin = (SIG.esN0Db.toFixed(1) - MODCODS[LEARN_START.modcod].toFixed(1)).
 
 // Step 5: the rain carrier. The request tests the cause only while Your diagnosis reads Demod and FEC, and a lock freezes Your diagnosis.
 const RAIN = LEARN_SIGNALS.rain, BEST = bestModcod(RAIN.esN0Db, RAIN.rsMsps), es = RAIN.esN0Db.toFixed(1), mbps = (m) => framedThroughputMbps(m, RAIN.rsMsps).toFixed(1);
-const QUALITY_DO = 'Part 1: choose Demod and FEC in Your diagnosis, in the Modem box. Part 2: in the Request to the transmit side box, ask for the fastest MODCOD that leaves at least 1 dB of margin, and press Send request.';
+const [BEST_MOD, BEST_RATE] = BEST.split(' ');
+const QUALITY_DO = `Part 1: choose Demod and FEC in Your diagnosis, in the Modem box. Part 2: in the Request to the transmit side box, ask for the fastest MODCOD that leaves at least ${MARGINAL_DB} dB of margin, and press Send request.`;
 function qualityDo(v) {
   const d = v.diagnosis, m = v.cfg.modcod, tested = v.seen.has('cleared:quality'), again = RESTART('Demod and FEC', 'send the request');
   if (!v.cfg.lnbPower) return POWER_OFF;
@@ -111,10 +113,10 @@ function qualityDo(v) {
     if (v.seen.has('missed:quality')) return `The request was sent while Your diagnosis read ${CHECK_NAMES[d]}, so the request tested no cause. ${again}`;
     return `The modem locked while the Modem box reported another check, so the request tested no cause. ${again}`;
   }
-  if (v.r.state === 'locked') return m === BEST || !tested ? QUALITY_DO : `${m} locks, but ${m} is not the fastest MODCOD that keeps 1 dB of margin. Ask for a faster MODCOD in the Request to the transmit side box, and press Send request.`;
+  if (v.r.state === 'locked') return m === BEST || !tested ? QUALITY_DO : `${m} locks, but ${m} is not the fastest MODCOD that keeps ${MARGINAL_DB} dB of margin. Ask for a faster MODCOD in the Request to the transmit side box, and press Send request.`;
   if (d && d !== 'quality') return `Your diagnosis reads ${CHECK_NAMES[d]}, but Demod and FEC is the check that fails. Choose Demod and FEC in Your diagnosis.`;
   if (m === LEARN_START.modcod && !tested) return QUALITY_DO;
-  return `${m} needs ${MODCODS[m].toFixed(1)} dB, above the Es/N0 of ${es} dB, so FEC still fails. Ask for a MODCOD that leaves at least 1 dB of margin.`;
+  return `${m} needs ${MODCODS[m].toFixed(1)} dB, above the Es/N0 of ${es} dB, so FEC still fails. Choose a MODCOD with at least ${MARGINAL_DB} dB of margin in Ask for MODCOD, in the Request to the transmit side box, and press Send request.`;
 }
 // The share of the plain rate that framing takes, about 1% for every MODCOD.
 const overhead = Math.round(100 * (1 - framedThroughputMbps(BEST, RAIN.rsMsps) / throughputMbps(BEST, RAIN.rsMsps)));
@@ -125,7 +127,7 @@ function reportAfter(v) {
   const r = v.report, field = r.missing[0] ?? r.invalid[0] ?? (r.warning ? FREQUENCY_LABEL : null);
   return `The operator does not know your LNB’s LO, so an L-band frequency points the operator to the wrong place. UTC lines up reports from sites in other time zones, and the capture span and RBW let the operator compare levels. Capture evidence before you change anything, and never transmit anything to counter interference. Unauthorized transmission to a satellite is illegal. ${field
     ? `The note under the Report box still lists a problem: fix ${field}, in the Report details box.`
-    : 'The note under the Report box now reads “All required fields are filled in.”'}`;
+    : `The note under the Report box now reads “${ALL_FILLED}”`}`;
 }
 
 export const STEPS = [
@@ -170,7 +172,7 @@ export const STEPS = [
     id: 'quality', title: 'Settings right, data failing', setup: { sig: 'rain', cfg: { lnbPower: true, freqMHz: SIG.freqMHz, rsMsps: SIG.rsMsps } },
     what: `Weeks later, in heavy rain, the Modem box reads Demod locked, FEC failing. The earlier checks pass: Total carrier power, in the What you can measure box, reads ${d1(RAIN.levelDbm)} dBm, ${(SIG.levelDbm - RAIN.levelDbm).toFixed(1)} dB under step 4 but far above ${sign(MIN_LEVEL_DBM)} dBm, and the carrier sits in the shaded band. Es/N0, in the same box, reads ${es} dB, under the ${MODCODS[LEARN_START.modcod].toFixed(1)} dB that ${LEARN_START.modcod} needs, and the noise floor on the analyzer rose about ${analyzerLevels(RAIN).floorDbm - analyzerLevels(SIG).floorDbm} dB. Only the transmit side can change the MODCOD, through the Request to the transmit side box, in the Modem box.`,
     do: qualityDo,
-    ...fixed(['modcod', 'diagnosis'], `The Modem box reads Locked on ${BEST}. ${BEST} needs ${MODCODS[BEST].toFixed(1)} dB, so the Es/N0 of ${es} dB leaves ${(RAIN.esN0Db - MODCODS[BEST]).toFixed(1)} dB of margin. The data rate fell from about ${mbps(LEARN_START.modcod)} to about ${mbps(BEST)} Mbit/s. ${RAIN.rsMsps} Msym/s × 2 bits × 3/4 is ${throughputMbps(BEST, RAIN.rsMsps).toFixed(1)} Mbit/s, and the PLHEADER, the BCH check bits and a short header on each frame’s data take about ${overhead}%. QPSK 1/2 would also lock, but carries only about ${mbps('QPSK 1/2')} Mbit/s. When the rain passes, ask the transmit side for ${LEARN_START.modcod} again.`,
+    ...fixed(['modcod', 'diagnosis'], `The Modem box reads Locked on ${BEST}. ${BEST} needs ${MODCODS[BEST].toFixed(1)} dB, so the Es/N0 of ${es} dB leaves ${(RAIN.esN0Db - MODCODS[BEST]).toFixed(1)} dB of margin. The data rate fell from about ${mbps(LEARN_START.modcod)} to about ${mbps(BEST)} Mbit/s. ${RAIN.rsMsps} Msym/s × ${BITS[BEST_MOD]} bits × ${BEST_RATE} is ${throughputMbps(BEST, RAIN.rsMsps).toFixed(1)} Mbit/s, and the PLHEADER, the BCH check bits and a short header on each frame’s data take about ${overhead}%. QPSK 1/2 would also lock, but carries only about ${mbps('QPSK 1/2')} Mbit/s. When the rain passes, ask the transmit side for ${LEARN_START.modcod} again.`,
       (v, seen) => seen.has('cleared:quality') && v.r.state === 'locked' && v.cfg.modcod === 'QPSK 3/4'),
     show: ['requestBox', 'requestNote', 'requestModcod', 'sendRequest'],
     introduces: [], uses: ['rain-fade', 'es-n0', 'modcod', 'fec', 'plheader', 'link-margin', 'throughput', 'lock-state', 'noise-floor', 'bch'],

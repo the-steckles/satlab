@@ -110,7 +110,7 @@
         <label data-row="freqMHz">Receive frequency (L-band MHz)<input id="freqMHz" type="number" min="900" max="2200" step="any" /></label>
         <label data-row="rsMsps">Symbol rate (Msym/s)<input id="rsMsps" type="number" min="0.1" max="60" step="any" /></label>
         <label data-row="inverted"><input id="inverted" type="checkbox" />Spectrum inverted</label>
-        <label data-row="diagnosis">Your diagnosis, before you fix it: which check failed first?<select id="diagnosis"></select></label>
+        <label data-row="diagnosis">Your diagnosis, before each fix: which check fails?<select id="diagnosis"></select></label>
         <div id="requestBox" data-row="requestBox">
           <h2 data-row="requestNote" style="margin-top:10px">Request to the transmit side</h2>
           <p class="note" data-row="requestNote" style="margin:0 0 6px">A DVB-S2 receiver detects the MODCOD from the PLHEADER. Only the transmit side can change the MODCOD.</p>
@@ -122,7 +122,7 @@
       <section id="siteBox" data-row="siteBox">
         <h2>Site record</h2>
         <dl><dt data-row="sRf">Carrier RF</dt><dd id="sRf" data-row="sRf">–</dd><dt data-row="sLo">LNB LO</dt><dd id="sLo" data-row="sLo">–</dd></dl>
-        <p class="note" data-row="siteNote">You configure frequency, symbol rate, LNB supply and spectral sense when it is not automatic. Some links also need a stream or scrambling setting. The receiver detects MODCOD, frame size and pilots.</p>
+        <p class="note" data-row="siteNote">You set the frequency, the symbol rate, LNB power, and the spectral sense when the modem does not detect the spectral sense. The receiver reads the MODCOD from each frame’s PLHEADER.</p>
       </section>
       <p class="note" data-row="modemNote">A simplified modem with fictional sites. Search ranges and thresholds are illustrative and vary by model.</p>
     </div>
@@ -131,7 +131,7 @@
         <h2>Analyzer on the receive line</h2>
         <canvas id="spectrum" role="img" aria-label="Spectrum of the receive line, with the band the modem is searching marked"></canvas>
         <div class="legend"><span data-row="legendSignal"><i style="background:#4fe0c0"></i>Received signal</span><span data-row="legendSearch"><i style="background:#5f7df0"></i>Where the modem is searching</span></div>
-        <p class="note" data-row="specNote">Teaching view with automatic span. On a real line that carries LNB power, put a DC block before the analyzer. Also confirm the satellite, polarization, any 10 MHz reference and the carrier identity, because a modem can lock to the wrong carrier.</p>
+        <p class="note" data-row="specNote">Teaching view with automatic span. On a real line that carries LNB power, put a DC block before the analyzer. Also confirm the satellite, the polarization and the service identity once FEC locks, because a modem can lock to the wrong carrier.</p>
       </section>
       <section id="measureBox" data-row="measureBox">
         <h2>What you can measure</h2>

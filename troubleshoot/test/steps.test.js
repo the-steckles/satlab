@@ -4,8 +4,9 @@ import { readFileSync } from 'node:fs';
 import { part } from '../../lib/learn.js';
 import { learnerTextFaults } from '../../lib/learner-text.js';
 import { MODCODS } from '../../lib/modcods.js';
-import { framedThroughputMbps, throughputMbps } from '../../lib/modcods.js';
-import { advance, ANALYZER_BOTTOM_DBM, ANALYZER_TOP_DBM, analyzerLevels, analyzerSpan, bestModcod, buildReport, captureRangeMHz, CHECK_IDS, CHECK_NAMES, CHECKS, lBandMHz, LEARN_REPORT, LEARN_SIGNALS, LEARN_START, MIN_LEVEL_DBM, modemState, REPORT_FIELDS, SITE_FLOOR_DBM, UNPOWERED_DROP_DB } from '../src/model.js';
+import { BITS, framedThroughputMbps, throughputMbps } from '../../lib/modcods.js';
+import { MARGINAL_DB } from '../../lib/receiver.js';
+import { advance, ALL_FILLED, ANALYZER_BOTTOM_DBM, ANALYZER_TOP_DBM, analyzerLevels, analyzerSpan, bestModcod, buildReport, captureRangeMHz, CHECK_IDS, CHECK_NAMES, CHECKS, lBandMHz, LEARN_REPORT, LEARN_SIGNALS, LEARN_START, MIN_LEVEL_DBM, modemState, REPORT_FIELDS, SITE_FLOOR_DBM, UNPOWERED_DROP_DB } from '../src/model.js';
 import { ALWAYS, eventsOf, fixed, fullSetup, IDS, learnView, MODEM_ROWS, NEVER_IN_LEARN, shownRows, STEPS, valueOf } from '../src/steps.js';
 import { REPORTS, stripNames, t1 } from '../pins.js';
 
@@ -235,9 +236,10 @@ test('steps 2 to 4 give a Do line for each way past the pass', () => {
 // step 6, on a451d46, with only the modem view hidden: f-start 222, f-frequency 505, reportText 567, reportMissing 589, the #reportFields div 1184, useNow 1226 (MISS),
 //   reportNote 1265, the last item of Who to call 1771 (MISS).
 //   Step 6 hides the 15 field rows the texts never name, at about 57 px each. The texts name f-start and f-frequency, and the What happened names
-//   f-captureSettings ("the capture span and RBW"), so those three stay. Estimated: useNow about 377, the last item of Who to call about 922, still a MISS.
+//   f-captureSettings ("the capture span and RBW"), so those three stay. Measured by the controller with the 15 rows hidden: the #reportFields div 335, useNow 377,
+//   reportText 567, reportMissing 589, the last item of Who to call 922, still a MISS.
 //   Nothing else in the left column is unnamed except reportNote, which stays (F13). FIT cannot help, because the Learn panel is a separate grid column.
-//   For the owner: step 6 scrolls at 1280×800, with the last item of Who to call about 137 px past 785 (the controller re-measures).
+//   Ruling: step 6 scrolls at 1280×800, about 140 px, as the design's last resort.
 // No FIT entry: no step's text was cut to fit.
 // Step 6 hides the whole modem view, so the report view shows alone.
 const HIDE = { frequency: ['lnbPower'], report: [...MODEM_ROWS, ...['end', 'satellite', 'carrier', 'location', 'polarization', 'bandwidth', 'type', 'level', 'pattern', 'sites', 'beacon', 'checks', 'impact', 'capture', 'contact'].map((id) => `f-${id}`)] };
@@ -302,6 +304,11 @@ test('step 5 quotes the rain readings for every MODCOD the model gives', () => {
   assert.deepEqual([t1(MODCODS['8PSK 2/3']), t1(MODCODS['QPSK 3/4']), t1(MODCODS['8PSK 3/4']), after.r.state, t1(after.r.margin), bestModcod(r.esN0Db, r.rsMsps)], ['6.6', '4.0', '7.9', 'locked', '2.0', 'QPSK 3/4']);
   assert.deepEqual(['8PSK 2/3', 'QPSK 3/4', 'QPSK 1/2'].map((m) => t1(framedThroughputMbps(m, 6))), ['11.9', '8.9', '5.9']);
   assert.equal(t1(throughputMbps('QPSK 3/4', 6)), '9.0'); assert.equal(6 * 2 * 3 / 4, 9);
+  // The margin, the bits per symbol and the code rate come from the model, not typed into steps.js.
+  const [mod, rate] = bestModcod(r.esN0Db, r.rsMsps).split(' '), q = by('quality'), src = read('../src/steps.js');
+  assert.ok(part(q.after, after).includes(`${r.rsMsps} Msym/s × ${BITS[mod]} bits × ${rate} is`)); assert.equal(MARGINAL_DB, 1);
+  assert.ok(part(q.do, arrive(q)).includes(`at least ${MARGINAL_DB} dB of margin`));
+  assert.doesNotMatch(src, /\d bits ×|\d dB of margin/);
   for (const m of Object.keys(MODCODS)) assert.equal(Math.round(100 * (1 - framedThroughputMbps(m, 6) / throughputMbps(m, 6))), 1, m); // 0.84 to 1.25%
 });
 test('step 5 gives a Do line for each way past the pass', () => {
@@ -314,6 +321,7 @@ test('step 5 gives a Do line for each way past the pass', () => {
   assert.match(doOf(0), /Tick LNB power on again/); assert.match(doOf(1), /back to 1500 MHz/); assert.match(doOf(2), /back to 6 Msym\/s/);
   assert.match(doOf(3), /still empty when the modem locked/); assert.match(doOf(4), /Your diagnosis read Frequency/);
   assert.match(doOf(7), /^QPSK 1\/2 locks, but QPSK 1\/2 is not the fastest MODCOD that keeps 1 dB/); assert.match(doOf(8), /^8PSK 3\/4 needs 7\.9 dB, above the Es\/N0 of 6\.0 dB/);
+  assert.match(doOf(8), /Ask for MODCOD, in the Request to the transmit side box, .*press Send request\.$/); // the box-naming rule
   assert.match(base, /^Part 1: choose Demod and FEC in Your diagnosis/);
   assert.equal(part(s.after, moved(s, PASS.quality)).length, 422); // the spec's sample, so 529 with the Restart note
 });
@@ -326,8 +334,9 @@ test('step 6 passes on a valid UTC time and 12100 MHz only', () => {
   assert.equal(LEARN_SIGNALS.clear.rfMHz, 12100);
 });
 test('step 6 What happened reads the note live', () => {
-  const s = by('report'), after = (report) => part(s.after, moved(s, [{ report }])), FILLED = 'All required fields are filled in.';
-  assert.ok(read('../src/main.js').includes(`'${FILLED}'`)); // the note's own words
+  const s = by('report'), after = (report) => part(s.after, moved(s, [{ report }])), FILLED = ALL_FILLED;
+  assert.equal(FILLED, 'All required fields are filled in.');
+  assert.match(read('../src/main.js'), /problems \|\| ALL_FILLED/); // the note main.js writes comes from the one source
   assert.ok(after(PASS.report[0].report).endsWith(`The note under the Report box now reads “${FILLED}”`));
   for (const [id, label, required] of REPORT_FIELDS) if (required) {
     const t = after({ ...PASS.report[0].report, [id]: '' }); // emptied after the pass
