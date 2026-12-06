@@ -205,7 +205,7 @@ test('each experiment and Reset lab unpause the Simulator (QA 2 fix 6)', () => {
 });
 test('each experiment opens at the normal MER, and nothing borrows or keeps a MODCOD (clarity sim 1, Important 3)', () => {
   assert.match(fn('applyLesson'), /M\.merBase = NORMAL_MER_DB;/);
-  assert.doesNotMatch(main, /kept|\.only\b/);
+  assert.doesNotMatch(main, /\bM\.kept\b|\.only\b/);
 });
 test('Ramp up restarts from the bottom only at +12 dB or above, as experiment 8 says (clarity sim 1, Important 1)', () => {
   assert.match(main, /RAMP_TOP_DB = 12,/);

@@ -12,7 +12,7 @@ import { alertLine, BLOCKS, blockNote, iqLabel, tracking } from '../src/readouts
 import { diff1, run, stripNames, t1 } from '../pins.js';
 
 // Values the steps and experiments name, beyond each slider's ends and default.
-const NAMED = { ratioDb: [-25, -15, -10.5, -10, -9.5, -8.5, -8, -7.5, -7, -6.5, -3, -2.5, -2, -1.5, 0, 2, 2.5, 3, 7, 7.5, 8.5, 10, 12], cnDb: [6, 6.5, 7, 7.5, 8, 10, 12, 16, 20, 24] };
+const NAMED = { ratioDb: [-25, -15, -11, -10.5, -10, -9.5, -9, -8.5, -8, -7.5, -7, -6.5, -3, -2.5, -2, -1.5, 0, 2, 2.5, 3, 7, 7.5, 8.5, 10, 12], cnDb: [6, 6.5, 7, 7.5, 8, 10, 12, 16, 20, 24] };
 
 function values(id) {
   if (id in CHOICES) return CHOICES[id];
