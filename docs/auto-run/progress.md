@@ -36,6 +36,7 @@ The owner's request (2026-12-04): finish the analyzer, then rework every remaini
 - Link Budget Lab: done. Branch `auto/linkbudget` (b62e171..6fa2fdf, 804 tests) merged into `overnight/simulators-auto`. Learn | Calculator tabs, 17 Learn steps, 12 experiments. Design approved by the stand-in (0e9dac4, after 4 changes), plan after 2. Built in 7 tasks (subagent-driven), a whole-branch review and one fix wave, 2 QA rounds, then both clarity loops (Learn and Calculator) to the 5-round cap. Preview: https://auto-linkbudget-qa-satlab.restless-rice-0a8b.workers.dev/linkbudget/
 - Interference Lab: done. Branch `auto/interference` (4134199..231decf, 915 tests) merged into `overnight/simulators-auto`. Learn | Experiments | Diagnose | Sandbox tabs, 19 Learn steps, 18 rewritten experiments, 11 Diagnose tickets tagged. Built in 7 tasks (subagent-driven), a whole-branch review and one fix wave, 2 QA rounds, then both clarity loops (Learn and Experiments) to the 5-round cap. Preview: https://auto-interference-qa-satlab.restless-rice-0a8b.workers.dev/interference/
 - DVB-S2 Overlay Lab: done. Branch `auto/dvbs2` (a659131..9c80064 and the docs commit, 1031 tests) merged into `overnight/simulators-auto`. Learn | Simulator tabs, 12 Learn steps, 11 rewritten experiments. Built in 7 tasks (subagent-driven), a whole-branch review and one fix wave, 3 QA rounds, then both clarity loops (Learn and Simulator) to the 5-round cap. Preview: https://auto-dvbs2-qa-satlab.restless-rice-0a8b.workers.dev/dvbs2/
+- Field Troubleshooter: in progress. Branch `auto/troubleshoot` from `overnight/simulators-auto` at 62b239d. Design approved by the stand-in (4cffc95, 6 rulings, 13 owner items). Plan next.
 - Analyzer history:
   - Learn round 3: the stand-in picked 15 of 16 findings. It skipped #11 because the owner chose "also called the noise bandwidth or effective bandwidth". All 15 are fixed on `auto/analyzer`.
   - Station and Watch round 3: the stand-in picked all 15 findings, including carrier numbers on the Watch screen, a wider margin for Log reading, the five-part how-to, and "set the Span first". All are fixed and pushed.
@@ -45,6 +46,22 @@ The owner's request (2026-12-04): finish the analyzer, then rework every remaini
   - Note: one reviewer was stopped by low memory. Keep browser sessions short.
 
 ## For the owner
+
+**Field Troubleshooter** (design review, `docs/superpowers/specs/2026-12-05-troubleshoot-rework-design.md`):
+
+- Field Troubleshooter, Old `?lesson=N` bookmarks open Learn step N, not ticket N. Tickets live on at `?tab=tickets&lesson=N` in the same order. Mixer Bench 12, DVB-S2 experiment 5 and Interference experiment 18 change their links (to tickets 5 and 6 and to `?tab=report`), each with its test.
+- Field Troubleshooter, Framing overhead is fixed for this lab only, with `framedThroughputMbps` in shared `lib/modcods.js` (0.84 to 1.25% under the plain formula). Decide whether every lab should show framed rates: Link Budget 45.0 and 33.8 would become 44.5 and 33.4, and Interference 15.0 and 7.5 would become 14.8 and 7.4.
+- Field Troubleshooter, The analyzer scale is fixed at −50 to −100 dBm everywhere, so ticket 6 changes from −60 to −90. The span stays automatic and re-zooms on retune. You might prefer a fixed span per ticket.
+- Field Troubleshooter, "Still in work" stays, though both roadmap bugs are now fixed. Clearing the flag is yours.
+- Field Troubleshooter, Text experts see: "Carrier won’t lock" becomes "Tickets", and several notes change. The Site record note loses stream, scrambling, frame size and pilots. The analyzer note loses the 10 MHz reference. The checklist gains −75 dBm and "(spectral inversion)". Ticket 3 loses "a locked reference". Ticket 6 loses the stream or scrambling mismatch and gains how to tell rain from a second signal. Old and new are listed in the plan's table.
+- Field Troubleshooter, Diagnosis first is strict in Learn steps 3 to 5: a fix before the cause is chosen asks for Restart step. This is stricter than "pass however a sensible learner gets there". You might prefer a lenient check.
+- Field Troubleshooter, Learn step 6 uses a "Suppose" (another site fails too), because the modem view cannot show interference under a carrier without new simulation.
+- Field Troubleshooter, Illustrative modem numbers are quoted "in this model": the −75 dBm minimum, a search range of a quarter of the symbol rate, the 1% symbol-rate tolerance and the 8 dB drop with the LNB off. You might want a real modem's figures.
+- Field Troubleshooter, Every tab resumes as left, so typed report fields are never lost. DVB-S2 resumes too, and Interference resets.
+- Field Troubleshooter, Learn layout: the Learn panel has its own right column, the checklist sits under the Modem box, the analyzer is shorter, and each step has a hide list. A step that still cannot fit scrolls, with a note naming the step. You might prefer every panel shown, with scrolling.
+- Field Troubleshooter, Five new concepts (`troubleshooting-method`, `lnb-power`, `search-range`, `noc`, `escalation`). `noc` comes from the glossary term DVB-S2 had left without a concept.
+- Field Troubleshooter, Ticket 7's rule changes: the diagnosis must name each fault as that fault clears. An expert who fixes the spectral sense with Frequency still chosen, or who ticks Spectrum inverted before fixing the frequency, no longer solves ticket 7. Tickets 1 to 6 solve as today.
+- Field Troubleshooter, The analyzer trace always samples the carrier's center, so ticket 2's 5 MHz carrier in a 513 MHz span shows as a spike and is never missed between samples.
 
 **DVB-S2 Overlay Lab** (design review, `docs/superpowers/specs/2026-12-05-dvbs2-rework-design.md`):
 
