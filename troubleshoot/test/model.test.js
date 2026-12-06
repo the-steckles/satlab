@@ -123,6 +123,10 @@ test('report checks formats and flags an L-band frequency', () => {
   for (const bandwidth of ['6', '6.', '.5', '0.1', '36', '12500.0', '007']) assert.deepEqual(buildReport({ bandwidth }).invalid, [], bandwidth);
   assert.equal(buildReport({ frequency: '1750' }).warning, 'That frequency looks like L-band, the frequency between the LNB and the modem. Report the carrier’s downlink RF, the RF the work order gives.');
   assert.equal(buildReport({ frequency: '12500' }).warning, '');
+  // Clarity tickets 5, M6: a value under 100 MHz looks like GHz. The warning blocks nothing, so the value stays valid.
+  assert.equal(buildReport({ frequency: '12.5' }).warning, 'That frequency looks like GHz. Carrier downlink RF (MHz) takes MHz, such as 12500.0 for 12.5 GHz.');
+  assert.deepEqual(buildReport({ frequency: '12.5' }).invalid, []);
+  for (const frequency of ['500', '949.9', '12500', '']) assert.equal(buildReport({ frequency }).warning, '', frequency);
 });
 
 test('the best MODCOD keeps 1 dB of margin', () => {
@@ -280,7 +284,8 @@ const EXPERT = [
   ['the MODCOD it detected?', 'Once locked, is Es/N0 above the threshold for the MODCOD read from the PLHEADER?', 80],
   ['It is not saved or sent anywhere.', 'Fields marked * are required. What you type stays in this browser tab. The text is not saved or sent anywhere.', 110],
   ['They can confirm your carrier’s status', 'The NOC can confirm your carrier’s status and whether other customers are affected.', 83],
-  ['If every site is affected, it is probably on the satellite.', 'If every site is affected, the cause is probably on the satellite.', null],
+  ['If every site is affected, it is probably on the satellite.', 'If every site is affected, the cause is probably interference on the satellite, from an uplink.', null],
+  ['the cause is probably on the satellite.', null, null], // clarity tickets 5, M5
   ['Do not transmit anything to counter it.', 'Do not transmit anything to counter the interference.', null],
   ['the operator or the licensee', 'For persistent or intentional interference, the operator or the company licensed to transmit the carrier works with the national regulator. Do not transmit anything to counter the interference.', 193],
   ['An installer finished a new site and reports that the dish is peaked. The modem has never locked.',
@@ -288,12 +293,13 @@ const EXPERT = [
   ['The LNB draws its power up the coax from the modem. With DC off, nothing arrives, so nothing else can be judged yet. Check LNB power first, because it is quick and common.',
     'The LNB draws power up the coax from the modem. With LNB power off, nothing arrives, so nothing else can be judged yet. With LNB power on, the noise floor on the analyzer rose about 8 dB, the sign that the LNB has power. Check LNB power first, because the check is quick and the fault is common.', 295],
   ['The work order gives the carrier’s RF frequency. The modem was set up from a template used at another site.',
-    'The work order gives the carrier’s RF frequency, in the Site record box. The modem was set up from a template used at another site.', 131],
+    'The work order gives the Carrier RF, in the Site record box. The modem was set up from a template used at another site.', 119],
+  ['the carrier’s RF frequency', null, null], // clarity tickets 5, M3
   ['It worked until the LNB was replaced', 'The modem worked until the LNB was replaced', 43],
   ['A narrow carrier locked for months, then dropped the day a technician swapped the LNB.',
     'A narrow carrier locked for months, then dropped the day a technician swapped the LNB. Compare the carrier on the analyzer with the shaded search band.', 151],
   ['An LNB’s LO can be off by a megahertz or more, and a narrow carrier has a narrow search range. Retune to the true center on the analyzer, then watch it for a while. A drifting LO needs a better LNB or a locked reference.',
-    'A new LNB’s LO can sit a megahertz or more from the LO printed on the LNB’s label, here the 10750 MHz in the Site record box. The carrier then moves by the same amount at L-band. Carrier center, in the What you can measure box, sat 1.5 MHz from the 1750 MHz in Receive frequency, in the Modem box. At 2 Msym/s the search range is only ±0.5 MHz in this model, so the modem could not find the carrier. Retuning to Carrier center fixed the fault. If the carrier wanders later, the LO is drifting and the LNB needs replacing.', 521],
+    'A new LNB’s LO can sit a megahertz or more from the LO printed on the LNB’s label, here the 10750 MHz in the Site record box. The carrier then moves by the same amount at L-band. Carrier center, in the What you can measure box, sat 1.5 MHz from the 1750 MHz in Receive frequency, in the Modem box. At 2 Msym/s the search range is only ±0.5 MHz in this model, so the modem could not find the carrier. Retuning to within ±0.5 MHz of Carrier center fixed the fault. If the carrier wanders later, the LO is drifting and the LNB needs replacing.', 540],
   ['from the label, which moves', null, null], // clarity tickets 2, M5
   ['A value copied from another site’s LO is one of the most common reasons a carrier will not lock.',
     'L-band is RF minus LO: 12500 − 10750 = 1750 MHz. An L-band value worked out for another site’s LO, here 1250 MHz, is one of the most common reasons a carrier will not lock.', 172],
@@ -307,7 +313,7 @@ const EXPERT = [
     'When the LO is above the RF, L-band equals LO minus RF, so higher RF becomes lower L-band and the spectrum is flipped. C-band LNBs commonly use a 5150 MHz LO. Many modems detect the flip automatically, but a modem set by hand must match.', 237],
   ['It is raining hard at this site, and customers report no data. Find what the modem can still tell you.',
     'Rain is falling hard at this site, and customers report no data. Find what the Modem box and the What you can measure box can still tell you.', 141],
-  ['so you do not set it here', 'The modem reads the MODCOD from the PLHEADER, so only the transmit side can change the MODCOD. Es/N0 fell below the threshold of 16APSK 3/4, so FEC failed. Rain lowers Total carrier power, here −51.5 dBm against −48.0 dBm in clear sky in ticket 2, and adds noise, so Es/N0 falls. A second signal on the same frequency also lowers Es/N0, but Total carrier power barely moves. You asked for 8PSK 3/4, the fastest MODCOD that keeps 1 dB of margin. When the rain passes, ask for 16APSK 3/4 again.', 492],
+  ['so you do not set it here', 'The modem reads the MODCOD from the PLHEADER, so only the transmit side can change the MODCOD. Es/N0 fell below the threshold of 16APSK 3/4, so FEC failed. Rain lowers Total carrier power, here −51.5 dBm against −48.0 dBm in clear sky in ticket 2, and adds noise, so Es/N0 falls. A second signal on the same frequency also lowers Es/N0, but Total carrier power barely moves, so the fall in Total carrier power here points to rain. You asked for 8PSK 3/4, the fastest MODCOD that keeps 1 dB of margin. When the rain passes, ask for 16APSK 3/4 again.', 548],
   ['The demodulator reads the MODCOD from the PLHEADER, so the modem does not set the MODCOD.', null, null], // clarity tickets 2, M2
   ['A second signal under the carrier', null, null], // clarity tickets 2, M3
   ['a more robust MODCOD', null, null],

@@ -99,4 +99,5 @@ test('the checklist, the escalation, the report labels and the notes read clean'
   for (const [title, text] of ESCALATION) { cleanLearn(title, title); cleanLearn(text, title); }
   for (const [id, label] of REPORT_FIELDS) cleanLearn(label, id);
   cleanLearn(buildReport({ frequency: '1500' }).warning, 'L-band warning');
+  cleanLearn(buildReport({ frequency: '12.5' }).warning, 'GHz warning');
 });

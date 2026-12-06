@@ -199,7 +199,7 @@ test('the Learn texts carry the clarity-learn-3 picks', () => {
   assert.match(what('symbolrate'), /A lock freezes Your diagnosis, to record the cause the fix tested/);
   assert.match(what('quality'), /the carrier’s center sits in the shaded band\..*fell from 12\.0 to 6\.0 dB/);
   assert.match(what('report'), /The Report details box holds what the site’s captures and the NOC found\./);
-  assert.equal(CHECKS.find(([id]) => id === 'frequency')[2], 'Does L-band equal the difference between the RF and the LNB LO? Is the carrier’s center in the shaded band?');
+  assert.equal(CHECKS.find(([id]) => id === 'frequency')[2], 'Is the carrier’s center in the shaded band? Is Receive frequency the difference of the RF and the LNB LO?');
 });
 // Clarity review 4 (Learn): the stand-in owner's picks.
 test('the Learn texts carry the clarity-learn-4 picks', () => {

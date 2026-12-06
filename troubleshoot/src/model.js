@@ -17,7 +17,7 @@ export const isInverted = (rfMHz, loMHz) => loMHz > rfMHz;
 
 export const CHECKS = [
   ['power', 'LNB power and signal level', `Is the LNB powered, and is the input above the modem’s ${String(MIN_LEVEL_DBM).replace('-', '−')} dBm minimum in this model?`],
-  ['frequency', 'Frequency', 'Does L-band equal the difference between the RF and the LNB LO? Is the carrier’s center in the shaded band?'],
+  ['frequency', 'Frequency', 'Is the carrier’s center in the shaded band? Is Receive frequency the difference of the RF and the LNB LO?'],
   ['symbolRate', 'Symbol rate', 'Does the set rate match the carrier? The −3 dB width equals the symbol rate at any roll-off. Confirm the rate with whoever transmits the carrier.'],
   ['inversion', 'Spectral sense', 'Is the LNB LO above the RF? Then the spectrum is inverted (spectral inversion).'],
   ['quality', 'Demod and FEC', 'Once locked, is Es/N0 above the threshold for the MODCOD read from the PLHEADER?'],
@@ -77,7 +77,7 @@ export const TICKETS = [
   },
   {
     title: 'Carrier is on the analyzer, modem is searching', show: ['sRf', 'spectrum', 'modemState'],
-    story: 'The work order gives the carrier’s RF frequency, in the Site record box. The modem was set up from a template used at another site.',
+    story: 'The work order gives the Carrier RF, in the Site record box. The modem was set up from a template used at another site.',
     signal: carrier(), start: config({ freqMHz: 1250 }),
     fixed: 'L-band is RF minus LO: 12500 − 10750 = 1750 MHz. An L-band value worked out for another site’s LO, here 1250 MHz, is one of the most common reasons a carrier will not lock.',
     introduces: [], uses: ['l-band', 'lo', 'sum-difference', 'search-range'],
@@ -86,7 +86,7 @@ export const TICKETS = [
     title: 'The modem worked until the LNB was replaced', show: ['spectrum', 'modemState'],
     story: 'A narrow carrier locked for months, then dropped the day a technician swapped the LNB. Compare the carrier on the analyzer with the shaded search band.',
     signal: carrier({ freqMHz: 1751.5, rsMsps: 2 }), start: config({ rsMsps: 2 }),
-    fixed: 'A new LNB’s LO can sit a megahertz or more from the LO printed on the LNB’s label, here the 10750 MHz in the Site record box. The carrier then moves by the same amount at L-band. Carrier center, in the What you can measure box, sat 1.5 MHz from the 1750 MHz in Receive frequency, in the Modem box. At 2 Msym/s the search range is only ±0.5 MHz in this model, so the modem could not find the carrier. Retuning to Carrier center fixed the fault. If the carrier wanders later, the LO is drifting and the LNB needs replacing.',
+    fixed: 'A new LNB’s LO can sit a megahertz or more from the LO printed on the LNB’s label, here the 10750 MHz in the Site record box. The carrier then moves by the same amount at L-band. Carrier center, in the What you can measure box, sat 1.5 MHz from the 1750 MHz in Receive frequency, in the Modem box. At 2 Msym/s the search range is only ±0.5 MHz in this model, so the modem could not find the carrier. Retuning to within ±0.5 MHz of Carrier center fixed the fault. If the carrier wanders later, the LO is drifting and the LNB needs replacing.',
     introduces: [], uses: ['lo', 'lnb', 'search-range', 'symbol-rate'],
   },
   {
@@ -107,7 +107,7 @@ export const TICKETS = [
     title: 'No data during a storm', show: ['modemState', 'mEs', 'mModcod', 'mNeed'],
     story: 'Rain is falling hard at this site, and customers report no data. Find what the Modem box and the What you can measure box can still tell you.',
     signal: STORM, start: config({ modcod: '16APSK 3/4' }),
-    fixed: `The modem reads the MODCOD from the PLHEADER, so only the transmit side can change the MODCOD. Es/N0 fell below the threshold of 16APSK 3/4, so FEC failed. Rain lowers Total carrier power, here ${dbm(analyzerLevels(STORM).totalDbm)} dBm against ${dbm(analyzerLevels(carrier()).totalDbm)} dBm in clear sky in ticket 2, and adds noise, so Es/N0 falls. A second signal on the same frequency also lowers Es/N0, but Total carrier power barely moves. You asked for ${bestModcod(STORM.esN0Db, STORM.rsMsps)}, the fastest MODCOD that keeps ${MARGINAL_DB} dB of margin. When the rain passes, ask for 16APSK 3/4 again.`,
+    fixed: `The modem reads the MODCOD from the PLHEADER, so only the transmit side can change the MODCOD. Es/N0 fell below the threshold of 16APSK 3/4, so FEC failed. Rain lowers Total carrier power, here ${dbm(analyzerLevels(STORM).totalDbm)} dBm against ${dbm(analyzerLevels(carrier()).totalDbm)} dBm in clear sky in ticket 2, and adds noise, so Es/N0 falls. A second signal on the same frequency also lowers Es/N0, but Total carrier power barely moves, so the fall in Total carrier power here points to rain. You asked for ${bestModcod(STORM.esN0Db, STORM.rsMsps)}, the fastest MODCOD that keeps ${MARGINAL_DB} dB of margin. When the rain passes, ask for 16APSK 3/4 again.`,
     introduces: [], uses: ['rain-fade', 'es-n0', 'modcod', 'fec', 'plheader', 'link-margin', 'throughput', 'lock-state', 'overlay', 'service-identity', 'noise-floor', 'channel-power'],
   },
   {
@@ -225,7 +225,9 @@ export function buildReport(values) {
   const wellFormed = (id, v) => (id === 'start' ? validUtc(v) : !NUMERIC.has(id) || (id === 'bandwidth' && /^cw$/i.test(v)) || (/^(\d+\.?\d*|\.\d+)$/.test(v) && Number(v) > 0));
   const invalid = REPORT_FIELDS.filter(([id]) => values[id]?.trim() && !wellFormed(id, values[id].trim())).map(([, label]) => label);
   const rf = Number(values.frequency);
-  const warning = rf >= 950 && rf <= 2150 ? 'That frequency looks like L-band, the frequency between the LNB and the modem. Report the carrier’s downlink RF, the RF the work order gives.' : '';
+  // Under 100 MHz is a GHz value typed in the MHz field. 100 to 949 MHz holds real UHF downlinks, so no warning there (clarity-tickets-5, M6).
+  const warning = rf > 0 && rf < 100 ? 'That frequency looks like GHz. Carrier downlink RF (MHz) takes MHz, such as 12500.0 for 12.5 GHz.'
+    : rf >= 950 && rf <= 2150 ? 'That frequency looks like L-band, the frequency between the LNB and the modem. Report the carrier’s downlink RF, the RF the work order gives.' : '';
   const lines = ['SATELLITE INTERFERENCE REPORT', ''];
   for (const [id, label] of REPORT_FIELDS) lines.push(`${label}: ${values[id]?.trim() || 'not provided'}`);
   return { text: lines.join('\n'), missing, invalid, warning };
@@ -244,7 +246,7 @@ export const ESCALATION = [
   ['Capture evidence first', 'Save spectrum captures with time, frequency, span and RBW before you change anything.'],
   ['Make local checks that change nothing', 'Check weather, the beacon, your own transmit status, recent changes, and whether cabling or the LNB looks wrong. If you connect an analyzer to a powered line, use a DC block.'],
   ['Call your NOC or service provider', 'The NOC can confirm your carrier’s status and whether other customers are affected.'],
-  ['Compare another site', 'With the NOC, compare sites. If only you are affected, suspect your site, pointing or interference from a transmitter on the ground near you. If every site is affected, the cause is probably on the satellite.'],
+  ['Compare another site', 'With the NOC, compare sites. If only you are affected, suspect your site, pointing or interference from a transmitter on the ground near you. If every site is affected, the cause is probably interference on the satellite, from an uplink.'],
   ['Report to the satellite operator', 'Send this report to the operator’s control center. Operators can measure and geolocate an uplink signal.'],
   ['Let the operator involve regulators', 'For persistent or intentional interference, the operator or the company licensed to transmit the carrier works with the national regulator. Do not transmit anything to counter the interference.'],
 ];
