@@ -2,6 +2,21 @@
 
 The big changes from the automated part 3 run, one section per lab. The calls the stand-in made, and the items left for you, are listed in `progress.md` under "For the owner".
 
+## Start here: decisions that cross labs
+
+All seven labs in the run are reworked and merged into `overnight/simulators-auto`, with 1118 tests passing. The Photonics Lab was skipped and is yours. Nothing went to `main`, and nothing was deployed to satlab.steckley.xyz. Each lab has its own preview, linked in its section below.
+
+1. **Bookmarks.** In every reworked lab, an old `?lesson=N` link now opens Learn step N. The old walkthroughs, experiments and tickets moved to `?tab=<name>&lesson=N` in the same order, and every in-repo link was rewritten with a test.
+2. **Back clears a step's pass** in every Learn tab (shared `lib/learn.js`). Keep it, or keep a passed step passed?
+3. **Framed throughput.** Only the Field Troubleshooter counts DVB-S2 framing. Switching every lab would move Link Budget's 45.0 and 33.8 Mbit/s to 44.5 and 33.4, and Interference's 15.0 and 7.5 to 14.8 and 7.4.
+4. **"Still in work"** stays on the Field Troubleshooter, though both of its roadmap bugs are fixed. Clearing it is yours.
+5. **Text experts see** changed in every lab: labels, notes, glossary entries shown in every Terms dialog, and some checks on the expert tabs (for example the Troubleshooter's report fields and ticket 7's per-fault rule). Each lab's section and owner notes list them.
+6. **Two labs disagree on small rules.** A negative margin keeps its sign ("−0.0 dB") in the Interference Lab but reads "0.0 dB" in the DVB-S2 lab. Tool tabs reset on entry in the Interference Lab but resume as left in the DVB-S2 lab and the Troubleshooter. You might want one rule.
+7. **Safety framing.** The Interference and DVB-S2 Learn tabs teach interference and capture to beginners, framed as recognising and answering them, inside the existing safety limits. Check that this reads as defence.
+8. **Layout at 1280×800.** Each Learn tab hides what a step does not name, so every row the text names fits with What happened open. The exceptions are Peaker's right column and the Troubleshooter's step 6, which scroll.
+9. **Unreviewed last rounds.** In every lab, the fixes from the 5th clarity round were made without a fresh learner review. A short read of each Learn tab is worth doing before release.
+10. **Test time.** `npm test` ran 150 to 220 s through most of the run, over the 200 s budget, and about 52 s on the final merged branch. The cause of the drop was not found. The long pole was the Mixer test "every experiment reads clean with each option flipped".
+
 ## Spectrum Analyzer Lab
 
 Branch `auto/analyzer`, merged into `overnight/simulators-auto`. Preview: https://auto-analyzer-qa-satlab.restless-rice-0a8b.workers.dev/analyzer/
