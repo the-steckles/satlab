@@ -162,7 +162,7 @@ export function ticketVerdict(ticket, cfg, cleared) {
     return { solved: false, text: `Locked, but ${CHECK_NAMES[f]} was fixed while Your diagnosis read ${CHECK_NAMES[by]}. Choose the check the Modem box reports before each fix. ${restart} and work the checks again.` };
   }
   if (faults.includes('quality') && cfg.modcod !== best) {
-    return { solved: false, text: `Locked, but this gives up throughput. ${best} is the fastest MODCOD that keeps 1 dB of margin, at ${mbps(best, sig.rsMsps)} Mbit/s against ${mbps(cfg.modcod, sig.rsMsps)}.` };
+    return { solved: false, text: `Locked, but this gives up throughput. ${best} is the fastest MODCOD that keeps ${MARGINAL_DB} dB of margin, at ${mbps(best, sig.rsMsps)} Mbit/s against ${mbps(cfg.modcod, sig.rsMsps)}.` };
   }
   return { solved: true, text: `Solved. ${ticket.fixed}` };
 }
