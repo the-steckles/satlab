@@ -230,9 +230,17 @@ test('steps 2 to 4 give a Do line for each way past the pass', () => {
 // step 3, on 85d7ec6: freqMHz 278, diagnosis 352, specBox 501, mCenter 560, checklist last item 708, sRf 785, sLo 802 (17 px over).
 //   Step 3 never names LNB power, and the LNB power row (about 24 px) sits above the Site record, so step 3 hides the row. The setup keeps LNB power on.
 // step 4: rsMsps 334, diagnosis 409, specBox 501, mWidth 577, mEs 611, mModcod 628, mNeed 645, checklist last item 764 (checkBox 783). No entry, but tight.
-// No FIT entry yet: no step's text was cut to fit.
+// step 5, on a451d46: modemState 196, diagnosis 409, specBox 501, requestModcod 550, sendRequest 592 (requestBox 599), mLevel 594, mEs 611, mModcod 628, mNeed 645.
+//   checkBox 966 and siteBox 1143 are unnamed. No entry, and siteBox stays (F8 hides siteBox only if needed).
+// step 6, on a451d46, with only the modem view hidden: f-start 222, f-frequency 505, reportText 567, reportMissing 589, the #reportFields div 1184, useNow 1226 (MISS),
+//   reportNote 1265, the last item of Who to call 1771 (MISS).
+//   Step 6 hides the 15 field rows the texts never name, at about 57 px each. The texts name f-start and f-frequency, and the What happened names
+//   f-captureSettings ("the capture span and RBW"), so those three stay. Estimated: useNow about 377, the last item of Who to call about 922, still a MISS.
+//   Nothing else in the left column is unnamed except reportNote, which stays (F13). FIT cannot help, because the Learn panel is a separate grid column.
+//   For the owner: step 6 scrolls at 1280×800, with the last item of Who to call about 137 px past 785 (the controller re-measures).
+// No FIT entry: no step's text was cut to fit.
 // Step 6 hides the whole modem view, so the report view shows alone.
-const HIDE = { frequency: ['lnbPower'], report: MODEM_ROWS };
+const HIDE = { frequency: ['lnbPower'], report: [...MODEM_ROWS, ...['end', 'satellite', 'carrier', 'location', 'polarization', 'bandwidth', 'type', 'level', 'pattern', 'sites', 'beacon', 'checks', 'impact', 'capture', 'contact'].map((id) => `f-${id}`)] };
 test('steps 2 to 4 show the rows and carry the tags from the plan table', () => {
   const TABLE = [
     ['power', ['lnbPower', 'specNote', 'mLevel'], ['lnb-power'], ['lnb', 'lna', 'dc-block', 'gain', 'noise-floor', 'channel-power', 'power-db'], HIDE.power],
@@ -255,7 +263,8 @@ const NAMES_OF = { modemState: 'No signal|Searching|Demod locked|FEC failing|Loc
   siteBox: 'Site record', sRf: 'Carrier RF', sLo: 'LNB LO', siteNote: 'Site record', specNote: 'DC block|Teaching view', legendSignal: 'Received signal', legendSearch: 'Where the modem is searching',
   checkBox: 'Work the checks in this order|checklist|next check', mCenter: 'Carrier center', mWidth: '−3 dB width', mLevel: 'Total carrier power', mEs: 'Es/N0', mModcod: 'Detected MODCOD', mNeed: 'Ideal threshold',
   modemBox: 'Modem box', specBox: 'analyzer|noise floor|shaded band|dashed line', measureBox: 'What you can measure',
-  requestBox: 'Request to the transmit side', modemNote: 'simplified modem|fictional sites' };
+  requestBox: 'Request to the transmit side', modemNote: 'simplified modem|fictional sites',
+  ...Object.fromEntries(REPORT_FIELDS.map(([id, label]) => [`f-${id}`, label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')])) }; // each field row by its label
 const PAST = { report: ['siteBox', 'sRf', 'siteNote'] }; // step 6's Do quotes the Carrier RF the Site record box gave at step 3 (Correction 8)
 // (?<!\w), not \b, so a name that starts with a sign, as −3 dB width does, matches after a space.
 const names = (t, r) => new RegExp(`(?<!\\w)(?:${NAMES_OF[r]})(?![\\w/])`, 'i').test(t);
@@ -268,9 +277,14 @@ test('steps with a hide list hide only rows their texts never name', () => {
     const all = [textOf(s, PASS[id]), ...(BRANCHES[id] ?? []).flatMap((c) => [part(s.do, moved(s, c)), part(s.after, moved(s, c))])].join(' ');
     for (const r of hide.filter((x) => !NEVER_IN_LEARN.includes(x))) { // a never-row is hidden anyway
       assert.ok(r in NAMES_OF, r); assert.ok(!names(all, r) || PAST[id]?.includes(r), `${id} names ${r}`);
-      assert.ok(ALWAYS.includes(r) || STEPS.slice(0, i).some((x) => x.show.includes(r)), `${id} hides ${r}, which no earlier step shows`);
+      // Step 6 shows every field row and hides the unnamed ones, as the plan table says, so the step's own show list counts.
+      assert.ok(ALWAYS.includes(r) || STEPS.slice(0, i + 1).some((x) => x.show.includes(r)), `${id} hides ${r}, which no step up to this one shows`);
     }
   }
+  // The field rows step 6 keeps are exactly the ones the step's texts name.
+  const s = by('report'), all = textOf(s, PASS.report), kept = REPORT_FIELDS.map(([id]) => `f-${id}`).filter((r) => shownRows(STEPS, STEPS.indexOf(s)).has(r));
+  assert.deepEqual(kept, ['f-start', 'f-frequency', 'f-captureSettings']); for (const r of kept) assert.ok(names(all, r), r);
+  assert.ok(names('Interference start time (UTC)', 'f-start') && !names('Interference start time', 'f-start'));
 });
 
 test('step 5 passes on QPSK 3/4 after the choice only', () => {

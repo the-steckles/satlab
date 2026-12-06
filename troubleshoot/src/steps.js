@@ -182,7 +182,8 @@ export const STEPS = [
     after: reportAfter, // live, so never the Restart note (Correction 9)
     done: (v) => v.report.missing.length === 0 && v.report.invalid.length === 0 && Math.abs(Number(v.values.frequency) - SIG.rfMHz) <= 0.05,
     show: ['reportFields', ...REPORT_FIELDS.map(([id]) => `f-${id}`), 'useNow', 'reportNote', 'reportText', 'reportMissing', 'escalation'],
-    hide: MODEM_ROWS,
+    // The report view alone, without the field rows the texts never name (the Report box still lists their values). Measured in the steps test's HIDE comment.
+    hide: [...MODEM_ROWS, ...REPORT_FIELDS.filter(([id]) => !['start', 'frequency', 'captureSettings'].includes(id)).map(([id]) => `f-${id}`)],
     introduces: ['noc', 'escalation'], uses: ['interference-path', 'geolocation', 'polarization', 'c-i', 'rbw', 'span', 'beacon', 'transponder', 'l-band'],
   },
 ];
