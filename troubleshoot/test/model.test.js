@@ -238,9 +238,9 @@ const EXPERT = [
     'You set the frequency, the symbol rate, LNB power, and the spectral sense when the modem does not detect the spectral sense. The receiver reads the MODCOD from each frame’s PLHEADER.', 182],
   ['Also confirm the satellite, polarization, any 10 MHz reference and the carrier identity, because a modem can lock to the wrong carrier.',
     'Teaching view with automatic span. On a real line that carries LNB power, put a DC block before the analyzer. Also confirm the satellite, the polarization and the service identity once FEC locks, because a modem can lock to the wrong carrier.', 242],
-  ['Is the LNB powered, and is the input above the modem’s minimum level?', 'Is the LNB powered, and is the input above the modem’s minimum level, −75 dBm in this model?', 92],
+  ['Is the LNB powered, and is the input above the modem’s minimum level?', 'Is the LNB powered, and is the input above the modem’s −75 dBm minimum in this model?', 85],
   // The three below were cut back to the ef8ce29 checklist height after QA 1 measured the 1280×800 fit.
-  ['Its −3 dB width is about the symbol rate at any roll-off.', 'Does the configured rate match the carrier? The −3 dB width is about the symbol rate at any roll-off. Confirm against the carrier plan.', 135],
+  ['Its −3 dB width is about the symbol rate at any roll-off.', 'Does the set rate match the carrier? The −3 dB width is about the symbol rate at any roll-off. Check the carrier plan.', 118],
   ['Is the LNB LO above the RF? If so, the spectrum is inverted.', 'Is the LNB LO above the RF? Then the spectrum is inverted (spectral inversion).', 79],
   ['the MODCOD it detected?', 'Once locked, is Es/N0 above the threshold for the MODCOD read from the PLHEADER?', 80],
   ['It is not saved or sent anywhere.', 'What you type stays in this browser tab. The text is not saved or sent anywhere.', 80],

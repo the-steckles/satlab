@@ -16,9 +16,9 @@ export const lBandMHz = (rfMHz, loMHz) => Math.abs(rfMHz - loMHz);
 export const isInverted = (rfMHz, loMHz) => loMHz > rfMHz;
 
 export const CHECKS = [
-  ['power', 'LNB power and signal level', `Is the LNB powered, and is the input above the modem’s minimum level, ${String(MIN_LEVEL_DBM).replace('-', '−')} dBm in this model?`],
+  ['power', 'LNB power and signal level', `Is the LNB powered, and is the input above the modem’s ${String(MIN_LEVEL_DBM).replace('-', '−')} dBm minimum in this model?`],
   ['frequency', 'Frequency', 'Does L-band equal the difference between the RF and the LNB LO? Is the carrier inside the shaded search band?'],
-  ['symbolRate', 'Symbol rate', 'Does the configured rate match the carrier? The −3 dB width is about the symbol rate at any roll-off. Confirm against the carrier plan.'],
+  ['symbolRate', 'Symbol rate', 'Does the set rate match the carrier? The −3 dB width is about the symbol rate at any roll-off. Check the carrier plan.'],
   ['inversion', 'Spectral sense', 'Is the LNB LO above the RF? Then the spectrum is inverted (spectral inversion).'],
   ['quality', 'Demod and FEC', 'Once locked, is Es/N0 above the threshold for the MODCOD read from the PLHEADER?'],
 ];

@@ -173,7 +173,7 @@ test('every named wrapper in the modem view, other than a column, has a row name
 test('steps 2 to 4 quote the model', () => {
   const sig = LEARN_SIGNALS.clear, after = (id) => moved(by(id), PASS[id]);
   assert.deepEqual([UNPOWERED_DROP_DB, SITE_FLOOR_DBM, SITE_FLOOR_DBM - UNPOWERED_DROP_DB, t1(sig.levelDbm), MIN_LEVEL_DBM, after('power').r.failing], [8, -79, -87, '−49.2', -75, 'frequency']);
-  assert.equal(CHECKS[0][2], 'Is the LNB powered, and is the input above the modem’s minimum level, −75 dBm in this model?'); // F10: the minimum step 2 quotes
+  assert.equal(CHECKS[0][2], 'Is the LNB powered, and is the input above the modem’s −75 dBm minimum in this model?'); // F10: the minimum step 2 quotes
   const span = (cfg) => { const s = analyzerSpan(sig, cfg); return [t1(s.lo), t1(s.hi)]; };
   assert.deepEqual([t1(captureRangeMHz(LEARN_START.rsMsps)), sig.rfMHz - LEARN_START.freqMHz, lBandMHz(sig.rfMHz, sig.loMHz), sig.freqMHz], ['1.0', 10750, 1500, 1500]);
   assert.deepEqual([span(arrive(by('frequency')).cfg), span(after('frequency').cfg), after('frequency').r.failing], [['1346.0', '1509.6'], ['1490.4', '1509.6'], 'symbolRate']);
