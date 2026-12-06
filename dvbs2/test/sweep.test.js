@@ -156,6 +156,7 @@ test('every experiment reads clean with each control at each value, in every rec
     for (const p of [...grid(base, IDS, false), ...randomStates(base, IDS, 40, 100 + k)]) for (const rx of receivers(from, p)) {
       const text = l.text({ p, l: levels(p), rx });
       cleanLearn(text, `experiment ${k + 1} ${JSON.stringify({ p, rx })}`); boxNamed(text, `experiment ${k + 1} ${JSON.stringify({ p, rx })}`);
+      assert.doesNotMatch(text, /injected/, `experiment ${k + 1}: Learn says the overlay’s picture`); // clarity sim 2, Minor 7
       if (text.length > longest[0].length) longest = [text, { p, rx }];
     }
     t.diagnostic(`experiment ${k + 1} longest ${longest[0].length}: ${JSON.stringify(longest[1])}`); // the controller measures this state
@@ -170,7 +171,10 @@ test('the ramp captions, block notes, alert lines, chain key and IQ labels read 
   assert.equal(key.length, 5); for (const k of key) cleanLearn(k, k);
   for (const p of [...grid(DEFAULTS, IDS), ...randomStates(DEFAULTS, IDS, 200, 1)]) {
     for (const rx of receivers(settle({ ...p, ratioDb: -25 }), p)) {
-      for (const source of ['carrier', 'overlay', null]) for (const authOn of [false, true]) cleanLearn(rampCaption({ ...rx, source }, authOn), JSON.stringify({ rx, source, authOn }));
+      for (const source of ['carrier', 'overlay', null]) for (const authOn of [false, true]) {
+        const c = rampCaption({ ...rx, source }, authOn), at = JSON.stringify({ rx, source, authOn });
+        cleanLearn(c, at); assert.doesNotMatch(c, /injected/, at);
+      }
       for (const merDb of [null, 10, 15.5]) {
         const at = JSON.stringify({ p, rx, merDb });
         clean(tracking(rx), at); cleanLearn(iqLabel(rx), at); cleanLearn(alertLine(p, rx, merDb, 16), at);
