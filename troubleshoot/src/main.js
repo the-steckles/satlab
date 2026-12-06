@@ -185,6 +185,7 @@ function wire() {
     li.append(b, ` ${text}`);
     return li;
   }));
+  // shortcut: resize keeps "Copied." — pinned by a source-text check only, no DOM in node; test it if the copy line changes
   window.addEventListener('resize', () => { const note = $('copyNote').textContent; render(); $('copyNote').textContent = note; }); // a resize changes no field, so the copy line stays (ponytail-13, Nice 4)
 }
 

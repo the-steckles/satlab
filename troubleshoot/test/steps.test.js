@@ -436,6 +436,10 @@ test('step 6 What\'s happening and Do fit the plan\'s caps', () => {
   assert.equal(doOf({ start }), `${ONE} Part 2: replace 1500 in Carrier downlink RF (MHz) with the number 12100, the Carrier RF in MHz.`);
   assert.equal(doOf({ frequency: '12100' }), `Part 1: in the Report details box, replace “this morning” in Interference start time (UTC) with a UTC date and time, such as 2026-03-14 09:20. ${TWO}`);
   assert.equal(doOf({ start: '2026-03-14 9:20', frequency: '' }), 'Part 1: in the Report details box, type a UTC date and time, such as 2026-03-14 09:20, into Interference start time (UTC). Part 2: type the number 12100, the Carrier RF in MHz, into Carrier downlink RF (MHz).');
+  for (const frequency of ['1.21e4', '+12100', '0x2F44']) { // the format check rejects these, so Part 2 is not done and the pass check stays false
+    const t = doOf({ start, frequency }); assert.ok(!t.includes('Part 2 is done') && !t.includes('Parts 1 and 2'), `${frequency}: ${t}`);
+    assert.equal(ok('report', [{ report: { start, frequency } }]), false, frequency);
+  }
   assert.equal(doOf({ start, frequency: '12100', captureSettings: '' }), 'Parts 1 and 2 are done, but the note under the Report box still lists a problem: fix Capture span and RBW, in the Report details box.');
 });
 // QA 1, M2: when the note shows no problem but the RF is wrong, the Do names the field and the typed value, trimmed and capped.

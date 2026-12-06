@@ -226,7 +226,7 @@ export function buildReport(values) {
   const invalid = REPORT_FIELDS.filter(([id]) => values[id]?.trim() && !wellFormed(id, values[id].trim())).map(([, label]) => label);
   const rf = Number(values.frequency);
   // Under 100 MHz is a GHz value typed in the MHz field. 100 to 949 MHz holds real UHF downlinks, so no warning there (clarity-tickets-5, M6).
-  const warning = rf > 0 && rf < 100 ? 'That frequency looks like GHz. Carrier downlink RF (MHz) takes MHz, such as 12500.0 for 12.5 GHz.'
+  const warning = rf > 0 && rf < 100 ? `That frequency looks like GHz. ${REPORT_FIELDS.find(([id]) => id === 'frequency')[1]} takes MHz, such as 12500.0 for 12.5 GHz.`
     : rf >= 950 && rf <= 2150 ? 'That frequency looks like L-band, the frequency between the LNB and the modem. Report the carrier’s downlink RF, the RF the work order gives.' : '';
   const lines = ['SATELLITE INTERFERENCE REPORT', ''];
   for (const [id, label] of REPORT_FIELDS) lines.push(`${label}: ${values[id]?.trim() || 'not provided'}`);

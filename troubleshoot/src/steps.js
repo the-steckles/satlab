@@ -128,7 +128,7 @@ const overhead = Math.round(100 * (1 - framedThroughputMbps(BEST, RAIN.rsMsps) /
 const FREQUENCY_LABEL = REPORT_FIELDS.find(([id]) => id === 'frequency')[1];
 const START_LABEL = REPORT_FIELDS.find(([id]) => id === 'start')[1];
 const startOk = (v) => ![...v.report.missing, ...v.report.invalid].includes(START_LABEL);
-const rfOk = (v) => Math.abs(Number((v.values.frequency ?? '').trim()) - SIG.rfMHz) <= 0.05;
+const rfOk = (v) => Math.abs(Number((v.values.frequency ?? '').trim()) - SIG.rfMHz) <= 0.05 && !v.report.invalid.includes(FREQUENCY_LABEL); // Number accepts 1.21e4, the format check does not
 function reportAfter(v) {
   const r = v.report, field = r.missing[0] ?? r.invalid[0] ?? (r.warning ? FREQUENCY_LABEL : null);
   return `The operator does not know your LNB’s LO, so an L-band frequency points the operator to the wrong place. UTC lines up reports from sites in other time zones, and the capture span and RBW let the operator compare levels. Capture evidence before you change anything, and never transmit anything to counter interference. Unauthorized transmission to a satellite is illegal. ${field
