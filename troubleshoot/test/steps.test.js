@@ -136,6 +136,7 @@ const BRANCHES = {
     [{ diagnosis: 'quality' }, { cfg: { lnbPower: false } }, { cfg: { modcod: 'QPSK 3/4' } }, { cfg: { lnbPower: true } }], // the power detour
     [{ diagnosis: 'frequency' }], // another check while Demod and FEC fails
     [{ diagnosis: 'quality' }, { cfg: { modcod: 'QPSK 1/2' } }], [{ diagnosis: 'quality' }, { cfg: { modcod: '8PSK 3/4' } }], // locked but slower, still failing
+    [{ cfg: { modcod: '8PSK 3/4' } }], // a failing MODCOD sent with the list empty, not locked
   ],
 };
 const PINNED = {
@@ -322,6 +323,7 @@ test('step 5 gives a Do line for each way past the pass', () => {
   assert.match(doOf(3), /still empty when the modem locked/); assert.match(doOf(4), /Your diagnosis read Frequency/);
   assert.match(doOf(7), /^QPSK 1\/2 locks, but QPSK 1\/2 is not the fastest MODCOD that keeps 1 dB/); assert.match(doOf(8), /^8PSK 3\/4 needs 7\.9 dB, above the Es\/N0 of 6\.0 dB/);
   assert.match(doOf(8), /Ask for MODCOD, in the Request to the transmit side box, .*press Send request\.$/); // the box-naming rule
+  assert.match(doOf(9), /^Choose Demod and FEC in Your diagnosis, in the Modem box\./); assert.match(doOf(9), /Ask for MODCOD, in the Request to the transmit side box, .*press Send request\.$/);
   assert.match(base, /^Part 1: choose Demod and FEC in Your diagnosis/);
   assert.equal(part(s.after, moved(s, PASS.quality)).length, 422); // the spec's sample, so 529 with the Restart note
 });

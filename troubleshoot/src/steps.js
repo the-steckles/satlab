@@ -116,6 +116,8 @@ function qualityDo(v) {
   if (v.r.state === 'locked') return m === BEST || !tested ? QUALITY_DO : `${m} locks, but ${m} is not the fastest MODCOD that keeps ${MARGINAL_DB} dB of margin. Ask for a faster MODCOD in the Request to the transmit side box, and press Send request.`;
   if (d && d !== 'quality') return `Your diagnosis reads ${CHECK_NAMES[d]}, but Demod and FEC is the check that fails. Choose Demod and FEC in Your diagnosis.`;
   if (m === LEARN_START.modcod && !tested) return QUALITY_DO;
+  // an empty list freezes at the next lock, so the diagnosis comes first
+  if (d === '') return `Choose Demod and FEC in Your diagnosis, in the Modem box. Then choose a MODCOD with at least ${MARGINAL_DB} dB of margin in Ask for MODCOD, in the Request to the transmit side box, and press Send request.`;
   return `${m} needs ${MODCODS[m].toFixed(1)} dB, above the Es/N0 of ${es} dB, so FEC still fails. Choose a MODCOD with at least ${MARGINAL_DB} dB of margin in Ask for MODCOD, in the Request to the transmit side box, and press Send request.`;
 }
 // The share of the plain rate that framing takes, about 1% for every MODCOD.
