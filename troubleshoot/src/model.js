@@ -16,7 +16,7 @@ export const lBandMHz = (rfMHz, loMHz) => Math.abs(rfMHz - loMHz);
 export const isInverted = (rfMHz, loMHz) => loMHz > rfMHz;
 
 export const CHECKS = [
-  ['power', 'LNB power and signal level', 'Is the LNB powered, and is the input above the modem’s minimum level, −75 dBm in this model?'],
+  ['power', 'LNB power and signal level', `Is the LNB powered, and is the input above the modem’s minimum level, ${String(MIN_LEVEL_DBM).replace('-', '−')} dBm in this model?`],
   ['frequency', 'Frequency', 'Does L-band equal the difference between the RF and the LNB LO? Is the carrier inside the shaded search band?'],
   ['symbolRate', 'Symbol rate', 'Does the configured rate match the carrier? Its −3 dB width is about the symbol rate at any roll-off. Confirm the value against the carrier plan.'],
   ['inversion', 'Spectral sense', 'Is the LNB LO above the RF? If so, the spectrum is inverted.'],
@@ -215,8 +215,8 @@ export function buildReport(values) {
 export const ESCALATION = [
   ['Capture evidence first', 'Save spectrum captures with time, frequency, span and RBW before you change anything.'],
   ['Make non-invasive local checks', 'Check weather, the beacon, your own transmit status, recent changes, and whether cabling or the LNB looks wrong. If you connect an analyzer to a powered line, use a DC block.'],
-  ['Call your NOC or service provider', 'They can confirm your carrier’s status and whether other customers are affected.'],
-  ['Compare another site', 'With the NOC, compare sites. If only you are affected, suspect your site, pointing or local terrestrial interference. If every site is affected, it is probably on the satellite.'],
+  ['Call your NOC or service provider', 'The NOC can confirm your carrier’s status and whether other customers are affected.'],
+  ['Compare another site', 'With the NOC, compare sites. If only you are affected, suspect your site, pointing or local terrestrial interference. If every site is affected, the cause is probably on the satellite.'],
   ['Report to the satellite operator', 'Send this report to the operator’s control center. Operators can characterize and geolocate an uplink signal.'],
-  ['Let the operator involve regulators', 'For persistent or intentional interference, the operator or the licensee works with the national regulator. Do not transmit anything to counter it.'],
+  ['Let the operator involve regulators', 'For persistent or intentional interference, the operator or the licensee works with the national regulator. Do not transmit anything to counter the interference.'],
 ];

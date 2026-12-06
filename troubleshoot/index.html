@@ -113,7 +113,7 @@
         <label data-row="diagnosis">Your diagnosis, before you fix it: which check failed first?<select id="diagnosis"></select></label>
         <div id="requestBox" data-row="requestBox">
           <h2 data-row="requestNote" style="margin-top:10px">Request to the transmit side</h2>
-          <p class="note" data-row="requestNote" style="margin:0 0 6px">A DVB-S2 receiver detects the MODCOD from the PLHEADER. Only the transmit side can change it.</p>
+          <p class="note" data-row="requestNote" style="margin:0 0 6px">A DVB-S2 receiver detects the MODCOD from the PLHEADER. Only the transmit side can change the MODCOD.</p>
           <label data-row="requestModcod">Ask for MODCOD<select id="requestModcod"></select></label>
           <button id="sendRequest" data-row="sendRequest" style="margin-bottom:7px">Send request</button>
         </div>
@@ -169,13 +169,13 @@
       <h2>Report details</h2>
       <div id="reportFields"></div>
       <div class="buttons"><button id="useNow" data-row="useNow">Started just now</button><button id="fillExample" data-row="fillExample">Fill fictional example</button><button id="clearReport" data-row="clearReport">Clear</button></div>
-      <p class="note" data-row="reportNote">What you type stays in this browser tab. It is not saved or sent anywhere.</p>
+      <p class="note" data-row="reportNote">What you type stays in this browser tab. The text is not saved or sent anywhere.</p>
     </section>
     <section data-row="reportText">
       <h2>Report</h2>
       <pre id="reportText"></pre>
       <p class="note" id="reportMissing" data-row="reportMissing"></p>
-      <div class="buttons"><button id="copyReport" data-row="copyReport">Copy report</button></div>
+      <div class="buttons" data-row="copyReport"><button id="copyReport" data-row="copyReport">Copy report</button></div>
       <p class="note" id="copyNote" data-row="copyNote" role="status"></p>
     </section>
     <section data-row="escalation">

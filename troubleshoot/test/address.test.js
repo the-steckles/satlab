@@ -9,8 +9,8 @@ import { LESSONS as INTF } from '../../interference/src/lessons.js';
 
 const read = (f) => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
 
-// Only the cases that hold with step 1 alone (ruling F3). Task 4 adds ?lesson=5, ?lesson=quality, ?lesson=report, ?tab=learn&lesson=6 and ?tab=bogus&lesson=3.
 const cases = [['', 'learn', 0], ['?lesson=7', 'learn', 0], ['?lesson=nope', 'learn', 0],
+  ['?lesson=5', 'learn', 4], ['?lesson=quality', 'learn', 4], ['?lesson=report', 'learn', 5], ['?tab=learn&lesson=6', 'learn', 5], ['?tab=bogus&lesson=3', 'learn', 2], // ruling F3
   ['?tab=tickets', 'tickets', 0], ['?tab=tickets&lesson=7', 'tickets', 6], ['?tab=tickets&lesson=8', 'tickets', 0],
   ['?tab=report', 'report', 0], ['?tab=report&lesson=3', 'report', 0]];
 test('every address opens the tab and step the plan names', () => { assert.deepEqual(TABS, ['learn', 'tickets', 'report']); for (const [q, tab, lesson] of cases) assert.deepEqual(startFromSearch(q), { tab, lesson }, q); });

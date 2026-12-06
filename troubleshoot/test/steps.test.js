@@ -4,12 +4,16 @@ import { readFileSync } from 'node:fs';
 import { part } from '../../lib/learn.js';
 import { learnerTextFaults } from '../../lib/learner-text.js';
 import { MODCODS } from '../../lib/modcods.js';
-import { advance, ANALYZER_BOTTOM_DBM, ANALYZER_TOP_DBM, analyzerLevels, analyzerSpan, buildReport, captureRangeMHz, CHECK_IDS, CHECK_NAMES, CHECKS, lBandMHz, LEARN_REPORT, LEARN_SIGNALS, LEARN_START, MIN_LEVEL_DBM, modemState, REPORT_FIELDS, SITE_FLOOR_DBM, UNPOWERED_DROP_DB } from '../src/model.js';
+import { framedThroughputMbps, throughputMbps } from '../../lib/modcods.js';
+import { advance, ANALYZER_BOTTOM_DBM, ANALYZER_TOP_DBM, analyzerLevels, analyzerSpan, bestModcod, buildReport, captureRangeMHz, CHECK_IDS, CHECK_NAMES, CHECKS, lBandMHz, LEARN_REPORT, LEARN_SIGNALS, LEARN_START, MIN_LEVEL_DBM, modemState, REPORT_FIELDS, SITE_FLOOR_DBM, UNPOWERED_DROP_DB } from '../src/model.js';
 import { ALWAYS, eventsOf, fixed, fullSetup, IDS, learnView, MODEM_ROWS, NEVER_IN_LEARN, shownRows, STEPS, valueOf } from '../src/steps.js';
-import { stripNames, t1 } from '../pins.js';
+import { REPORTS, stripNames, t1 } from '../pins.js';
 
 const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
 const html = read('../index.html');
+// The rows of the report view: the ones in index.html and the field rows main.js builds.
+const REPORT_ROWS = [...new Set([...html.slice(html.indexOf('id="reportView"'), html.indexOf('id="colLearn"')).matchAll(/data-row="([^"]+)"/g)].map((m) => m[1]))]
+  .concat(REPORT_FIELDS.map(([id]) => `f-${id}`));
 const by = (id) => STEPS.find((s) => s.id === id);
 // The step as the learner first sees it.
 const arrive = (s) => learnView(fullSetup(s.setup));
@@ -29,7 +33,7 @@ const moved = (s, changes) => { const { L, seen } = play(s, changes); return lea
 // What's happening and Do at arrival, What happened after the changes.
 const textOf = (s, changes) => [part(s.what, arrive(s)), part(s.do, arrive(s)), part(s.after, moved(s, changes))].join(' ');
 
-const SETUPS = [{}, { diagnosis: 'power' }, { cfg: { lnbPower: true } }, { cfg: { lnbPower: true, freqMHz: 1500 } }];
+const SETUPS = [{}, { diagnosis: 'power' }, { cfg: { lnbPower: true } }, { cfg: { lnbPower: true, freqMHz: 1500 } }, { sig: 'rain', cfg: { lnbPower: true, freqMHz: 1500, rsMsps: 6 } }, {}];
 
 test('every setup is the base plus the step\'s own changes and sets the whole Learn state', () => {
   for (const s of STEPS) { const L = fullSetup(s.setup); assert.deepEqual([L.diagnosisFrozen, L.cleared, L.report.location], [false, {}, 'Training Site L'], s.id); assert.equal(L.failing, modemState(L.cfg, LEARN_SIGNALS[L.sig]).failing, s.id); }
@@ -75,7 +79,8 @@ test('every row a step shows exists, sits in a section the step shows, and no st
   assert.deepEqual([rowBox('mCenter'), rowBox('f-start'), rowBox('modemNote')], ['measureBox', 'reportFields', undefined]);
   STEPS.forEach((s, i) => {
     const shown = shownRows(STEPS, i);
-    for (const r of [...s.show, ...(s.hide ?? [])]) { assert.ok(onPage(r), `${s.id}: ${r}`); assert.ok(!NEVER_IN_LEARN.includes(r), `${s.id} shows ${r}`); }
+    for (const r of [...s.show, ...(s.hide ?? [])]) assert.ok(onPage(r), `${s.id}: ${r}`);
+    for (const r of shown) assert.ok(!NEVER_IN_LEARN.includes(r), `${s.id} shows ${r}`);
     for (const r of shown) if (rowBox(r)) assert.ok(shown.has(rowBox(r)), `${s.id}: ${r} needs ${rowBox(r)}`);
   });
 });
@@ -104,6 +109,7 @@ test('fixed notes a moved control and a Do undone', () => {
 const PASS = {
   symptom: [{ diagnosis: 'power' }], power: [{ cfg: { lnbPower: true } }],
   frequency: [{ diagnosis: 'frequency' }, { cfg: { freqMHz: 1500 } }], symbolrate: [{ diagnosis: 'symbolRate' }, { cfg: { rsMsps: 6 } }],
+  quality: [{ diagnosis: 'quality' }, { cfg: { modcod: 'QPSK 3/4' } }], report: [{ report: { start: '2026-03-14 09:20', frequency: '12100' } }],
 };
 // Each way past the pass that gives its own Do line, in the order the step's Do tests them.
 const BRANCHES = {
@@ -123,19 +129,30 @@ const BRANCHES = {
     [{ diagnosis: 'symbolRate' }, { cfg: { lnbPower: false } }, { cfg: { rsMsps: 6 } }, { cfg: { lnbPower: true } }], // the power detour
     [{ diagnosis: 'symbolRate' }, { cfg: { freqMHz: 1350 } }, { cfg: { rsMsps: 6 } }, { cfg: { freqMHz: 1500 } }], // the frequency detour
   ],
+  quality: [
+    [{ cfg: { lnbPower: false } }], [{ cfg: { freqMHz: 1350 } }], [{ cfg: { rsMsps: 4 } }], // power off, off the band, the symbol rate moved
+    [{ cfg: { modcod: 'QPSK 3/4' } }], [{ diagnosis: 'frequency' }, { cfg: { modcod: 'QPSK 3/4' } }], // sent with the list empty (so the list froze empty), or under another check
+    [{ diagnosis: 'quality' }, { cfg: { lnbPower: false } }, { cfg: { modcod: 'QPSK 3/4' } }, { cfg: { lnbPower: true } }], // the power detour
+    [{ diagnosis: 'frequency' }], // another check while Demod and FEC fails
+    [{ diagnosis: 'quality' }, { cfg: { modcod: 'QPSK 1/2' } }], [{ diagnosis: 'quality' }, { cfg: { modcod: '8PSK 3/4' } }], // locked but slower, still failing
+  ],
 };
 const PINNED = {
   symptom: [],
   power: ['8 dB', '−87', '−79 dBm', '−49.2 dBm', '−75 dBm'],
   frequency: ['12100 MHz', '10600 MHz', '4 Msym/s', '±1.0 MHz', '12100 − 10600 = 1500 MHz', '1350 MHz', '10750 MHz'],
   symbolrate: ['4 Msym/s', '6.0 MHz', '12.0 dB', '6.6 dB', '5.4 dB', '±1.5 MHz', '1500 MHz'],
+  quality: ['−54.2 dBm', '5.0 dB', '−75', 'about 1 dB', '6.0 dB', '6.6 dB', '1 dB', '4.0 dB', '2.0 dB', '11.9', '8.9 Mbit/s', '6 Msym/s', '2 bits', '9.0 Mbit/s', '1%', '5.9 Mbit/s',
+    '3/4', '7.9 dB', '1500 MHz'],
+  report: ['2026-03-14 09:20', '1500', '12100 MHz'],
 };
 test('every number a step states is pinned to the model', () => {
   for (const s of STEPS) {
     let t = [textOf(s, PASS[s.id]), ...(BRANCHES[s.id] ?? []).flatMap((c) => [part(s.do, moved(s, c)), part(s.after, moved(s, c))])].join(' ');
     for (const n of PINNED[s.id]) assert.ok(t.includes(n), `${s.id} says ${n}`);
+    t = stripNames(t); // names first, so a pinned 3/4 cannot cut 8PSK 3/4 down to a stray 8
     for (const n of [...PINNED[s.id]].sort((a, b) => b.length - a.length)) t = t.split(n).join('');
-    assert.doesNotMatch(stripNames(t), /\d/, `${s.id}: ${t}`);
+    assert.doesNotMatch(t, /\d/, `${s.id}: ${t}`);
   }
 });
 test('stripNames removes the names and step references, and leaves every reading', () => {
@@ -147,6 +164,7 @@ test('every named wrapper in the modem view, other than a column, has a row name
   const view = html.slice(html.indexOf('id="modemView"'), html.indexOf('id="reportView"')), wrappers = [...view.matchAll(/<div(?![^>]*class="col")[^>]*id="[^"]*"[^>]*>/g)].map((m) => m[0]);
   assert.ok(wrappers.some((w) => w.includes('id="requestBox"')));
   for (const w of wrappers) assert.match(w, /data-row="/, w);
+  assert.match(html, /<div class="buttons" data-row="copyReport"><button id="copyReport"/); // at step 6 the row would leave an empty 8 px gap
 });
 
 test('steps 2 to 4 quote the model', () => {
@@ -194,8 +212,10 @@ test('steps 2 to 4 give a Do line for each way past the pass', () => {
   // Every Do for a fix that tested no cause asks for Restart step.
   for (const [id, ks] of [['power', [2, 3, 4]], ['frequency', [1, 2, 3]], ['symbolrate', [3, 4, 5, 6]]]) for (const k of ks) assert.match(doOf(id, k), /Press Restart step/, `${id} ${k}`);
   assert.ok(doOf('power', 0).startsWith('Frequency') && doOf('power', 2).includes('Your diagnosis reads Frequency'));
-  assert.equal(doOf('frequency', 1), 'The carrier now sits inside the shaded band, but no cause was chosen first. Press Restart step, choose the cause in Your diagnosis, then retune.');
-  assert.equal(doOf('frequency', 1).length, 144);
+  // True whether Your diagnosis stayed empty or a wrong check was chosen, the retune made, and the list emptied again.
+  const noFrequency = 'The carrier now sits inside the shaded band, but Your diagnosis did not read Frequency then. Press Restart step, choose Frequency, then retune.';
+  assert.equal(doOf('frequency', 1), noFrequency); assert.equal(part(by('frequency').do, moved(by('frequency'), [{ diagnosis: 'symbolRate' }, { cfg: { freqMHz: 1500 } }, { diagnosis: '' }])), noFrequency);
+  assert.ok(noFrequency.length <= 144);
   assert.match(doOf('frequency', 2), /Your diagnosis reads Symbol rate/);
   assert.match(doOf('symbolrate', 1), /back to 1500 MHz/);
   assert.match(doOf('symbolrate', 4), /Your diagnosis read Frequency/);
@@ -211,7 +231,8 @@ test('steps 2 to 4 give a Do line for each way past the pass', () => {
 //   Step 3 never names LNB power, and the LNB power row (about 24 px) sits above the Site record, so step 3 hides the row. The setup keeps LNB power on.
 // step 4: rsMsps 334, diagnosis 409, specBox 501, mWidth 577, mEs 611, mModcod 628, mNeed 645, checklist last item 764 (checkBox 783). No entry, but tight.
 // No FIT entry yet: no step's text was cut to fit.
-const HIDE = { frequency: ['lnbPower'] };
+// Step 6 hides the whole modem view, so the report view shows alone.
+const HIDE = { frequency: ['lnbPower'], report: MODEM_ROWS };
 test('steps 2 to 4 show the rows and carry the tags from the plan table', () => {
   const TABLE = [
     ['power', ['lnbPower', 'specNote', 'mLevel'], ['lnb-power'], ['lnb', 'lna', 'dc-block', 'gain', 'noise-floor', 'channel-power', 'power-db'], HIDE.power],
@@ -233,8 +254,9 @@ const NAMES_OF = { modemState: 'No signal|Searching|Demod locked|FEC failing|Loc
   rsMsps: 'Symbol rate, in the Modem box', requestNote: 'Request to the transmit side', requestModcod: 'Ask for MODCOD', sendRequest: 'Send request',
   siteBox: 'Site record', sRf: 'Carrier RF', sLo: 'LNB LO', siteNote: 'Site record', specNote: 'DC block|Teaching view', legendSignal: 'Received signal', legendSearch: 'Where the modem is searching',
   checkBox: 'Work the checks in this order|checklist|next check', mCenter: 'Carrier center', mWidth: '−3 dB width', mLevel: 'Total carrier power', mEs: 'Es/N0', mModcod: 'Detected MODCOD', mNeed: 'Ideal threshold',
-  modemBox: 'Modem box', specBox: 'analyzer|noise floor|shaded band|dashed line', measureBox: 'What you can measure' };
-const PAST = { report: ['siteBox', 'sRf'] }; // step 6's Do quotes the Carrier RF the Site record box gave at step 3 (Correction 8)
+  modemBox: 'Modem box', specBox: 'analyzer|noise floor|shaded band|dashed line', measureBox: 'What you can measure',
+  requestBox: 'Request to the transmit side', modemNote: 'simplified modem|fictional sites' };
+const PAST = { report: ['siteBox', 'sRf', 'siteNote'] }; // step 6's Do quotes the Carrier RF the Site record box gave at step 3 (Correction 8)
 // (?<!\w), not \b, so a name that starts with a sign, as −3 dB width does, matches after a space.
 const names = (t, r) => new RegExp(`(?<!\\w)(?:${NAMES_OF[r]})(?![\\w/])`, 'i').test(t);
 test('steps with a hide list hide only rows their texts never name', () => {
@@ -244,9 +266,104 @@ test('steps with a hide list hide only rows their texts never name', () => {
   for (const [id, hide] of Object.entries(HIDE)) {
     const s = by(id), i = STEPS.indexOf(s);
     const all = [textOf(s, PASS[id]), ...(BRANCHES[id] ?? []).flatMap((c) => [part(s.do, moved(s, c)), part(s.after, moved(s, c))])].join(' ');
-    for (const r of hide) {
+    for (const r of hide.filter((x) => !NEVER_IN_LEARN.includes(x))) { // a never-row is hidden anyway
       assert.ok(r in NAMES_OF, r); assert.ok(!names(all, r) || PAST[id]?.includes(r), `${id} names ${r}`);
-      assert.ok(STEPS.slice(0, i).some((x) => x.show.includes(r)), `${id} hides ${r}, which no earlier step shows`);
+      assert.ok(ALWAYS.includes(r) || STEPS.slice(0, i).some((x) => x.show.includes(r)), `${id} hides ${r}, which no earlier step shows`);
     }
   }
+});
+
+test('step 5 passes on QPSK 3/4 after the choice only', () => {
+  for (const m of Object.keys(MODCODS)) assert.equal(ok('quality', [{ diagnosis: 'quality' }, { cfg: { modcod: m } }]), m === 'QPSK 3/4', m);
+  assert.equal(ok('quality', [{ diagnosis: 'quality' }, { cfg: { modcod: 'QPSK 1/2' } }, { cfg: { modcod: 'QPSK 3/4' } }]), true);
+  assert.equal(ok('quality', [{ cfg: { modcod: 'QPSK 3/4' } }, { diagnosis: 'quality' }]), false); // sent first: the list froze empty
+  assert.equal(ok('quality', [{ diagnosis: 'quality' }, { diagnosis: 'symbolRate' }, { cfg: { modcod: 'QPSK 3/4' } }]), false);
+  assert.equal(ok('quality', [{ diagnosis: 'quality' }, { cfg: { lnbPower: false } }, { cfg: { modcod: 'QPSK 3/4' } }, { cfg: { lnbPower: true } }]), false); // the power detour
+});
+test('step 5 quotes the rain readings for every MODCOD the model gives', () => {
+  assert.deepEqual(Object.keys(MODCODS).map((m) => [modemState({ ...fullSetup(by('quality').setup).cfg, modcod: m }, LEARN_SIGNALS.rain).state, t1(6 - Number(MODCODS[m].toFixed(1)))]),
+    [['locked', '5.0'], ['locked', '2.0'], ['fecFail', '−0.6'], ['fecFail', '−1.9'], ['fecFail', '−4.2'], ['fecFail', '−6.7']]);
+  const c = LEARN_SIGNALS.clear, r = LEARN_SIGNALS.rain, v = arrive(by('quality')), after = moved(by('quality'), PASS.quality);
+  assert.deepEqual([v.r.state, v.cfg.modcod, t1(r.levelDbm), t1(c.levelDbm - r.levelDbm), analyzerLevels(r).floorDbm, analyzerLevels(c).floorDbm, t1(r.esN0Db)], ['fecFail', '8PSK 2/3', '−54.2', '5.0', -78, -79, '6.0']);
+  assert.deepEqual([t1(MODCODS['8PSK 2/3']), t1(MODCODS['QPSK 3/4']), t1(MODCODS['8PSK 3/4']), after.r.state, t1(after.r.margin), bestModcod(r.esN0Db, r.rsMsps)], ['6.6', '4.0', '7.9', 'locked', '2.0', 'QPSK 3/4']);
+  assert.deepEqual(['8PSK 2/3', 'QPSK 3/4', 'QPSK 1/2'].map((m) => t1(framedThroughputMbps(m, 6))), ['11.9', '8.9', '5.9']);
+  assert.equal(t1(throughputMbps('QPSK 3/4', 6)), '9.0'); assert.equal(6 * 2 * 3 / 4, 9);
+  for (const m of Object.keys(MODCODS)) assert.equal(Math.round(100 * (1 - framedThroughputMbps(m, 6) / throughputMbps(m, 6))), 1, m); // 0.84 to 1.25%
+});
+test('step 5 gives a Do line for each way past the pass', () => {
+  const s = by('quality'), base = part(s.do, arrive(s)), dos = BRANCHES.quality.map((c) => part(s.do, moved(s, c)));
+  assert.equal(new Set([base, ...dos]).size, dos.length + 1);
+  BRANCHES.quality.forEach((c) => assert.equal(ok('quality', c), false, JSON.stringify(c)));
+  assert.equal(part(s.do, moved(s, PASS.quality)), base); // passed, the Do stays as written
+  const doOf = (k) => dos[k];
+  for (const k of [3, 4, 5]) assert.match(doOf(k), /Press Restart step/, `${k}`);
+  assert.match(doOf(0), /Tick LNB power on again/); assert.match(doOf(1), /back to 1500 MHz/); assert.match(doOf(2), /back to 6 Msym\/s/);
+  assert.match(doOf(3), /still empty when the modem locked/); assert.match(doOf(4), /Your diagnosis read Frequency/);
+  assert.match(doOf(7), /^QPSK 1\/2 locks, but QPSK 1\/2 is not the fastest MODCOD that keeps 1 dB/); assert.match(doOf(8), /^8PSK 3\/4 needs 7\.9 dB, above the Es\/N0 of 6\.0 dB/);
+  assert.match(base, /^Part 1: choose Demod and FEC in Your diagnosis/);
+  assert.equal(part(s.after, moved(s, PASS.quality)).length, 422); // the spec's sample, so 529 with the Restart note
+});
+test('step 6 passes on a valid UTC time and 12100 MHz only', () => {
+  const at = (report) => ok('report', [{ report }]);
+  assert.equal(at({ start: '2026-03-14 09:20', frequency: '12100' }), true); assert.equal(at({ start: '2026-03-14 09:20 UTC', frequency: '12100.04' }), true);
+  for (const bad of [{}, { start: 'this morning', frequency: '12100' }, { start: '2026-03-14 09:20' }, { start: '2026-03-14 09:20', frequency: '12101' }]) assert.equal(at(bad), false, JSON.stringify(bad));
+  for (const [id, , required] of REPORT_FIELDS) if (required) assert.equal(at({ start: '2026-03-14 09:20', frequency: '12100', [id]: '' }), false, id);
+  const a = buildReport({ ...LEARN_REPORT, ...PASS.report[0].report }); assert.deepEqual([a.missing, a.invalid, a.warning], [[], [], '']);
+  assert.equal(LEARN_SIGNALS.clear.rfMHz, 12100);
+});
+test('step 6 What happened reads the note live', () => {
+  const s = by('report'), after = (report) => part(s.after, moved(s, [{ report }])), FILLED = 'All required fields are filled in.';
+  assert.ok(read('../src/main.js').includes(`'${FILLED}'`)); // the note's own words
+  assert.ok(after(PASS.report[0].report).endsWith(`The note under the Report box now reads “${FILLED}”`));
+  for (const [id, label, required] of REPORT_FIELDS) if (required) {
+    const t = after({ ...PASS.report[0].report, [id]: '' }); // emptied after the pass
+    assert.ok(t.endsWith(`fix ${label}, in the Report details box.`), t); assert.ok(!t.includes(FILLED), t);
+  }
+  assert.match(after({ start: '2026-03-14 09:20', frequency: '1500' }), /fix Downlink RF center \(MHz\), in the Report details box\.$/); // F7: the L-band warning alone
+  assert.match(after({ frequency: '12100' }), /fix Interference start time \(UTC\), in the Report details box\.$/); // this morning is invalid
+  for (const r of REPORTS) assert.doesNotMatch(after(r), /do the step again/, JSON.stringify(r));
+  assert.match(textOf(s, PASS.report), /Unauthorized transmission to a satellite is illegal\./);
+});
+test('step 6 What\'s happening and Do fit the plan\'s caps', () => {
+  const s = by('report'), v = arrive(s);
+  assert.equal(part(s.do, v), 'Correct the two problems the note under the Report box names. Part 1: type the start time into Interference start time (UTC), in the Report details box, as a UTC date and time such as 2026-03-14 09:20, or press Started just now, in the same box. Part 2: replace 1500 in Downlink RF center (MHz) with the Carrier RF from the Site record, 12100 MHz.');
+  assert.equal(part(s.do, v).length, 347); assert.ok(part(s.what, v).length <= 353, `${part(s.what, v).length}`);
+  assert.equal(part(s.do, moved(s, PASS.report)), part(s.do, v)); // one Do, the note names what is left
+});
+test('step 6 shows no modem-view row, and steps 1 to 5 no report-view row', () => {
+  assert.ok(REPORT_ROWS.includes('reportFields') && REPORT_ROWS.includes('f-start') && !REPORT_ROWS.some((r) => MODEM_ROWS.includes(r)));
+  STEPS.forEach((s, i) => {
+    const shown = [...shownRows(STEPS, i)];
+    if (s.id === 'report') assert.deepEqual(shown.filter((r) => MODEM_ROWS.includes(r)), []);
+    else assert.deepEqual(shown.filter((r) => REPORT_ROWS.includes(r)), [], s.id);
+  });
+});
+test('there are 6 steps in the spec order, and the last opens the Tickets tab', () => {
+  assert.deepEqual(STEPS.map((s) => s.id), ['symptom', 'power', 'frequency', 'symbolrate', 'quality', 'report']);
+  assert.equal(STEPS.at(-1).tab, 'tickets'); assert.ok(STEPS.every((s) => !s.see)); assert.match(textOf(by('report'), PASS.report), /Unauthorized transmission to a satellite is illegal\./);
+  assert.ok(STEPS.slice(0, -1).every((s) => !s.tab));
+});
+test('steps 5 and 6 show the rows and carry the tags from the plan table', () => {
+  const TABLE = [
+    ['quality', ['requestBox', 'requestNote', 'requestModcod', 'sendRequest'], [], ['rain-fade', 'es-n0', 'modcod', 'fec', 'plheader', 'link-margin', 'throughput', 'lock-state', 'noise-floor', 'bch'], HIDE.quality],
+    ['report', ['reportFields', ...REPORT_FIELDS.map(([id]) => `f-${id}`), 'useNow', 'reportNote', 'reportText', 'reportMissing', 'escalation'], ['noc', 'escalation'],
+      ['interference-path', 'geolocation', 'polarization', 'c-i', 'rbw', 'span', 'beacon', 'transponder', 'l-band'], HIDE.report],
+  ];
+  for (const [id, show, introduces, uses, hide] of TABLE) assert.deepEqual([by(id).show, by(id).introduces, by(id).uses, by(id).hide], [show, introduces, uses, hide], id);
+});
+test('the cross-step references point at the steps they name', () => {
+  const REFS = Object.fromEntries(STEPS.map((s) => [s.id, [...new Set([...textOf(s, PASS[s.id]).matchAll(/\b[Ss]tep (\d)/g)].map((m) => +m[1]))]]));
+  assert.deepEqual(REFS, { symptom: [3], power: [1], frequency: [], symbolrate: [], quality: [4], report: [] });
+  assert.match(by('frequency').what, /shaded band/); // step 1 → step 3's band
+  assert.equal(by('symptom').done(learnView(fullSetup(by('power').setup)), new Set()), true); // step 2 → the cause step 1 chose
+  assert.equal(fullSetup(by('symbolrate').setup).sig, 'clear'); // step 5 → step 4's clear-sky readings
+  assert.match(part(by('quality').what, arrive(by('quality'))), /5\.0 dB under step 4/);
+});
+test('the Restart note shows at step 5 on a moved outside control, never at step 6', () => {
+  const after = (id, cs) => part(by(id).after, moved(by(id), cs)), note = /Restart step and do the step again to see them\.$/;
+  assert.doesNotMatch(after('quality', PASS.quality), note);
+  assert.match(after('quality', [...PASS.quality, { cfg: { freqMHz: 1501 } }]), note);
+  assert.match(after('quality', [...PASS.quality, { cfg: { modcod: 'QPSK 1/2' } }]), note); // the Do undone
+  assert.equal(after('quality', [...PASS.quality, { cfg: { freqMHz: 1501 } }]).length, 529);
+  for (const c of [PASS.quality, ...BRANCHES.quality]) assert.doesNotMatch(part(by('quality').do, moved(by('quality'), c)), /do the step again to see them/);
 });

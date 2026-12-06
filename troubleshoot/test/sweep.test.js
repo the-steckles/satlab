@@ -4,8 +4,10 @@ import assert from 'node:assert/strict';
 import { learnerTextFaults } from '../../lib/learner-text.js';
 import { MODCODS } from '../../lib/modcods.js';
 import { part } from '../../lib/learn.js';
-import { CHECK_IDS, faultsOf, fixFor, modemState, ticketVerdict, TICKETS } from '../src/model.js';
+import { readFileSync } from 'node:fs';
+import { CHECK_IDS, ESCALATION, faultsOf, fixFor, modemState, ticketVerdict, TICKETS } from '../src/model.js';
 import { fullSetup, IDS, learnView, shownRows, STEPS } from '../src/steps.js';
+import { REPORTS } from '../pins.js';
 
 function clean(t, at) {
   assert.equal(typeof t, 'string', at);
@@ -47,11 +49,13 @@ const VALUES = {
   modcod: Object.keys(MODCODS), diagnosis: ['', ...CHECK_IDS],
 };
 const ROW = { modcod: 'requestModcod' }; // the control whose row takes another name
-// The seen events each step's texts can meet. Later tasks add steps 5 and 6.
+// The seen events each step's texts can meet.
 const SEENS = {
   symptom: [[]], power: [[], ['cleared:power'], ['missed:power']],
   frequency: [[], ['cleared:frequency'], ['missed:frequency']], // LNB power is hidden at step 3, so missed:power cannot happen there
   symbolrate: [[], ['cleared:symbolRate'], ['missed:symbolRate'], ['missed:power']],
+  quality: [[], ['cleared:quality'], ['missed:quality'], ['missed:power']],
+  report: [[]], // step 6 shows no modem control
 };
 const product = (lists) => lists.reduce((all, [id, vs]) => all.flatMap((c) => vs.map((x) => ({ ...c, [id]: x }))), [{}]);
 
@@ -61,9 +65,10 @@ test('every Learn state reads clean, within the length caps', (t) => {
     const shown = shownRows(STEPS, i), base = fullSetup(s.setup), start = learnView(base);
     const ids = IDS.filter((id) => shown.has(ROW[id] ?? id));
     assert.ok(ids.every((id) => id in VALUES), s.id);
-    for (const c of product(ids.map((id) => [id, VALUES[id]]))) for (const diagnosisFrozen of [false, true]) for (const events of SEENS[s.id]) {
-      const { diagnosis = base.diagnosis, ...cfg } = c, v = learnView({ ...base, cfg: { ...base.cfg, ...cfg }, diagnosis, diagnosisFrozen }, start, new Set(events));
-      const [what, does, after] = [s.what, s.do, s.after].map((x) => part(x, v)), at = `${s.id} ${JSON.stringify({ c, diagnosisFrozen, events })}`;
+    const reports = s.id === 'report' ? REPORTS : [{}];
+    for (const c of product(ids.map((id) => [id, VALUES[id]]))) for (const diagnosisFrozen of [false, true]) for (const events of SEENS[s.id]) for (const report of reports) {
+      const { diagnosis = base.diagnosis, ...cfg } = c, v = learnView({ ...base, cfg: { ...base.cfg, ...cfg }, diagnosis, diagnosisFrozen, report: { ...base.report, ...report } }, start, new Set(events));
+      const [what, does, after] = [s.what, s.do, s.after].map((x) => part(x, v)), at = `${s.id} ${JSON.stringify({ c, diagnosisFrozen, events, report })}`;
       for (const [k, x] of [['what', what], ['do', does], ['after', after]]) cleanLearn(x, `${at} ${k}`);
       assert.ok(what.length + does.length <= 700, `${at}: ${what.length + does.length} characters`);
       if (after.length > longest.length) longest = `${s.id}: ${after}`;
@@ -71,4 +76,11 @@ test('every Learn state reads clean, within the length caps', (t) => {
     }
   });
   t.diagnostic(`${count} states. Longest What happened: ${longest}`);
+});
+
+// The page text steps 5 and 6 show beside the panel's own (ruling F10). Task 5 adds the rest of the page.
+test('the request note, the report note and the escalation read clean', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), note = (r) => html.match(new RegExp(`<p[^>]*data-row="${r}"[^>]*>([^<]*)</p>`))[1];
+  for (const r of ['requestNote', 'reportNote']) cleanLearn(note(r), r);
+  for (const [title, text] of ESCALATION) { cleanLearn(title, title); cleanLearn(text, title); }
 });
