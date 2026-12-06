@@ -102,8 +102,8 @@ const margin = (SIG.esN0Db.toFixed(1) - MODCODS[LEARN_START.modcod].toFixed(1)).
 // Step 5: the rain carrier. The request tests the cause only while Your diagnosis reads Demod and FEC, and a lock freezes Your diagnosis.
 const RAIN = LEARN_SIGNALS.rain, BEST = bestModcod(RAIN.esN0Db, RAIN.rsMsps), es = RAIN.esN0Db.toFixed(1), mbps = (m) => framedThroughputMbps(m, RAIN.rsMsps).toFixed(1);
 const [BEST_MOD, BEST_RATE] = BEST.split(' ');
-const QUALITY_DO = `Part 1: choose Demod and FEC in Your diagnosis, in the Modem box. Part 2: in the Request to the transmit side box, ask for the fastest MODCOD that leaves at least ${MARGINAL_DB} dB of margin, so the link is not Marginal, and press Send request.`;
-const ASK_MODCOD = `a MODCOD with at least ${MARGINAL_DB} dB of margin in Ask for MODCOD, in the Request to the transmit side box, and press Send request.`;
+const QUALITY_DO = `Part 1: choose Demod and FEC in Your diagnosis, in the Modem box. Part 2: in Request to the transmit side, in the Modem box, ask for the fastest MODCOD that leaves at least ${MARGINAL_DB} dB of margin, so the link is not Marginal, and press Send request.`;
+const ASK_MODCOD = `a MODCOD with at least ${MARGINAL_DB} dB of margin in Ask for MODCOD, in Request to the transmit side, in the Modem box, and press Send request.`;
 function qualityDo(v) {
   const d = v.diagnosis, m = v.cfg.modcod, tested = v.seen.has('cleared:quality'), again = RESTART('Demod and FEC', 'send the request');
   if (!v.cfg.lnbPower) return POWER_OFF;
@@ -114,7 +114,7 @@ function qualityDo(v) {
     if (v.seen.has('missed:quality')) return `The request was sent while Your diagnosis read ${CHECK_NAMES[d]}, so the request tested no cause. ${again}`;
     return `The request was sent while an earlier check was still failing, so the request tested no cause. ${again}`;
   }
-  if (v.r.state === 'locked') return m === BEST || !tested ? QUALITY_DO : `${m} locks, but ${m} is not the fastest MODCOD that keeps ${MARGINAL_DB} dB of margin. Ask for a faster MODCOD in the Request to the transmit side box, and press Send request.`;
+  if (v.r.state === 'locked') return m === BEST || !tested ? QUALITY_DO : `${m} locks, but ${m} is not the fastest MODCOD that keeps ${MARGINAL_DB} dB of margin. Ask for a faster MODCOD in Request to the transmit side, in the Modem box, and press Send request.`;
   if (d && d !== 'quality') return `Your diagnosis reads ${CHECK_NAMES[d]}, but Demod and FEC is the check that fails. Choose Demod and FEC in Your diagnosis.`;
   if (m === LEARN_START.modcod && !tested) return QUALITY_DO;
   // an empty list freezes at the next lock, so the diagnosis comes first
@@ -127,6 +127,7 @@ const overhead = Math.round(100 * (1 - framedThroughputMbps(BEST, RAIN.rsMsps) /
 // Step 6: the last sentence reads the note under the Report box, as main.js writes the note.
 const FREQUENCY_LABEL = REPORT_FIELDS.find(([id]) => id === 'frequency')[1];
 const START_LABEL = REPORT_FIELDS.find(([id]) => id === 'start')[1];
+const startOk = (v) => ![...v.report.missing, ...v.report.invalid].includes(START_LABEL);
 const rfOk = (v) => Math.abs(Number((v.values.frequency ?? '').trim()) - SIG.rfMHz) <= 0.05;
 function reportAfter(v) {
   const r = v.report, field = r.missing[0] ?? r.invalid[0] ?? (r.warning ? FREQUENCY_LABEL : null);
@@ -136,14 +137,21 @@ function reportAfter(v) {
     : `The note under the Report box now reads “${ALL_FILLED}”`}`;
 }
 
-// Each part quotes a field only while the field still holds the example's wrong value (ponytail-12, Should 1).
+// Each part reads its own field now: the example's wrong value to replace, done once the field is valid, or what to type (ponytail-13, Should 1).
 function reportDoParts(v) {
   const kept = (id) => v.values[id] === LEARN_REPORT[id];
-  return `${kept('start') ? `Part 1: in the Report details box, replace “${LEARN_REPORT.start}” in ${START_LABEL} with a UTC date and time, such as 2026-03-14 09:20.` : `Part 1: in the Report details box, type a UTC date and time, such as 2026-03-14 09:20, into ${START_LABEL}.`} ${kept('frequency') ? `Part 2: replace ${LEARN_REPORT.frequency} in ${FREQUENCY_LABEL} with the number ${SIG.rfMHz}, the Carrier RF in MHz.` : `Part 2: type the number ${SIG.rfMHz}, the Carrier RF in MHz, into ${FREQUENCY_LABEL}.`}`;
+  const one = kept('start') ? `Part 1: in the Report details box, replace “${LEARN_REPORT.start}” in ${START_LABEL} with a UTC date and time, such as 2026-03-14 09:20.`
+    : startOk(v) ? `Part 1 is done: ${START_LABEL}, in the Report details box, reads a UTC date and time.`
+    : `Part 1: in the Report details box, type a UTC date and time, such as 2026-03-14 09:20, into ${START_LABEL}.`;
+  const two = kept('frequency') ? `Part 2: replace ${LEARN_REPORT.frequency} in ${FREQUENCY_LABEL} with the number ${SIG.rfMHz}, the Carrier RF in MHz.`
+    : rfOk(v) ? `Part 2 is done: ${FREQUENCY_LABEL} reads the Carrier RF, ${SIG.rfMHz} MHz.`
+    : `Part 2: type the number ${SIG.rfMHz}, the Carrier RF in MHz, into ${FREQUENCY_LABEL}.`;
+  return `${one} ${two}`;
 }
 // The last line is live once the note shows no problem but the RF is still wrong, since the note then names nothing to correct (QA 1, M2).
 function reportDo(v) {
-  const r = v.report, typed = (v.values.frequency ?? '').trim();
+  const r = v.report, typed = (v.values.frequency ?? '').trim(), field = r.missing[0] ?? r.invalid[0];
+  if (startOk(v) && rfOk(v) && field) return `Parts 1 and 2 are done, but the note under the Report box still lists a problem: fix ${field}, in the Report details box.`;
   if (r.missing.length || r.invalid.length || r.warning || rfOk(v)) return reportDoParts(v);
   const shown = typed.length > 20 ? `${typed.slice(0, 20)}…` : typed; // a long entry would break the 600 cap
   return `The note under the Report box shows no problem, but ${FREQUENCY_LABEL}, in the Report details box, reads ${shown}. The Carrier RF from the Site record is ${SIG.rfMHz} MHz. Replace ${shown} with ${SIG.rfMHz}.`;
@@ -189,7 +197,7 @@ export const STEPS = [
   },
   {
     id: 'quality', title: 'Settings right, data failing', setup: { sig: 'rain', cfg: { lnbPower: true, freqMHz: SIG.freqMHz, rsMsps: SIG.rsMsps } },
-    what: `Weeks later, in heavy rain, the Modem box reads Demod locked, FEC failing. The earlier checks pass: Total carrier power, in the What you can measure box, reads ${d1(RAIN.levelDbm)} dBm, above ${sign(MIN_LEVEL_DBM)} dBm, and the carrier’s center sits in the shaded band. Rain absorbed ${(SIG.levelDbm - RAIN.levelDbm).toFixed(1)} dB of the carrier and wet air lifted the noise floor on the analyzer about ${analyzerLevels(RAIN).floorDbm - analyzerLevels(SIG).floorDbm} dB, so Es/N0, in the same box, fell from ${SIG.esN0Db.toFixed(1)} to ${es} dB, under the ${MODCODS[LEARN_START.modcod].toFixed(1)} dB ${LEARN_START.modcod} needs. Only the transmit side can change the MODCOD.`,
+    what: `Weeks later, in heavy rain, the Modem box reads Demod locked, FEC failing. The earlier checks pass: Total carrier power, in the What you can measure box, reads ${d1(RAIN.levelDbm)} dBm, above ${sign(MIN_LEVEL_DBM)} dBm, and the carrier’s center sits in the shaded band. Rain absorbed ${(SIG.levelDbm - RAIN.levelDbm).toFixed(1)} dB of the carrier and wet air lifted the noise floor on the analyzer about ${analyzerLevels(RAIN).floorDbm - analyzerLevels(SIG).floorDbm} dB, so Es/N0, in the same box, fell from ${SIG.esN0Db.toFixed(1)} to ${es} dB, under ${LEARN_START.modcod}’s ${MODCODS[LEARN_START.modcod].toFixed(1)} dB. Only the transmit side can change the MODCOD.`,
     do: qualityDo,
     ...fixed(['modcod', 'diagnosis'], `The Modem box reads Locked, and Detected MODCOD reads ${BEST}. ${BEST} needs ${MODCODS[BEST].toFixed(1)} dB, so the Es/N0 of ${es} dB leaves ${(RAIN.esN0Db - MODCODS[BEST]).toFixed(1)} dB of margin. ${RAIN.rsMsps} Msym/s × ${BITS[BEST_MOD]} bits × ${BEST_RATE} is ${throughputMbps(BEST, RAIN.rsMsps).toFixed(1)} Mbit/s. The PLHEADER, the BCH check bits and a short header on each frame’s data take about ${overhead}%, so the data rate fell to about ${mbps(BEST)} Mbit/s, from about ${mbps(LEARN_START.modcod)} Mbit/s. QPSK 1/2 would also lock, but carries only about ${mbps('QPSK 1/2')} Mbit/s. When the rain passes, ask the transmit side for ${LEARN_START.modcod} again.`,
       (v, seen) => seen.has('cleared:quality') && v.r.state === 'locked' && v.cfg.modcod === BEST),

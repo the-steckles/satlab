@@ -2,7 +2,7 @@ import { mountLearn } from '../../lib/learn.js';
 import { MODCODS } from '../../lib/modcods.js';
 import { mountSuite, writeLesson } from '../../lib/suite.js';
 import { startFromSearch, TABS } from './address.js';
-import { advance, ALL_FILLED, buildReport, CHECKS, ESCALATION, firstFault, LEARN_SIGNALS, modemState, parseEntry, REJECTED, REPORT_EXAMPLE, REPORT_FIELDS, STATE_NAMES, ticketVerdict, TICKETS } from './model.js';
+import { advance, ALL_FILLED, buildReport, CHECKS, copiedNote, ESCALATION, firstFault, LEARN_SIGNALS, modemState, parseEntry, REJECTED, REPORT_EXAMPLE, REPORT_FIELDS, reportProblems, STATE_NAMES, ticketVerdict, TICKETS } from './model.js';
 import { drawAnalyzer } from './plots.js';
 import { eventsOf, fullSetup, learnView, shownRows, STEPS } from './steps.js';
 
@@ -70,7 +70,7 @@ function renderReport() {
   $('copyNote').textContent = '';
   const r = buildReport(fieldsOf());
   $('reportText').textContent = r.text;
-  const problems = [r.missing.length ? `Still needed: ${r.missing.map((l) => `“${l}”`).join(', ')}.` : '', r.invalid.length ? `Check the format of: ${r.invalid.map((l) => `“${l}”`).join(', ')}. MHz fields take a number only, such as 12500.0. For a single tone, Interfering signal bandwidth (MHz) also takes CW. The start time takes a UTC date and time, such as 2026-03-14 09:20.` : '', r.warning].filter(Boolean).join(' ');
+  const problems = reportProblems(r);
   $('reportMissing').textContent = problems || ALL_FILLED;
   $('reportMissing').classList.toggle('warn', !!problems);
   $('reportMissing').classList.toggle('good', !problems);
@@ -168,7 +168,7 @@ function wire() {
   const fill = (values) => { Object.assign(fieldsOf(), values); writeFields(fieldsOf()); render(); };
   $('useNow').addEventListener('click', () => fill({ start: `${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC` }));
   $('copyReport').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText($('reportText').textContent); $('copyNote').textContent = buildReport(fieldsOf()).missing.length ? 'Copied, but required fields are still empty.' : 'Copied.'; }
+    try { await navigator.clipboard.writeText($('reportText').textContent); $('copyNote').textContent = copiedNote(buildReport(fieldsOf())); }
     catch {
       const range = document.createRange();
       range.selectNodeContents($('reportText'));
@@ -185,7 +185,7 @@ function wire() {
     li.append(b, ` ${text}`);
     return li;
   }));
-  window.addEventListener('resize', render);
+  window.addEventListener('resize', () => { const note = $('copyNote').textContent; render(); $('copyNote').textContent = note; }); // a resize changes no field, so the copy line stays (ponytail-13, Nice 4)
 }
 
 const lesson = mountLearn({

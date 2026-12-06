@@ -230,6 +230,15 @@ export function buildReport(values) {
   for (const [id, label] of REPORT_FIELDS) lines.push(`${label}: ${values[id]?.trim() || 'not provided'}`);
   return { text: lines.join('\n'), missing, invalid, warning };
 }
+// The note under the Report box. Each format hint shows only while a field the hint covers fails (clarity-learn-5, M4).
+export function reportProblems(r) {
+  const bad = (id) => r.invalid.includes(REPORT_FIELDS.find(([x]) => x === id)[1]);
+  const format = [`Check the format of: ${r.invalid.map((l) => `“${l}”`).join(', ')}.`, (bad('frequency') || bad('bandwidth')) && 'MHz fields take a number only, such as 12500.0.',
+    bad('bandwidth') && 'For a single tone, Interfering signal bandwidth (MHz) also takes CW.', bad('start') && 'The start time takes a UTC date and time, such as 2026-03-14 09:20.'];
+  return [r.missing.length && `Still needed: ${r.missing.map((l) => `“${l}”`).join(', ')}.`, r.invalid.length && format.filter(Boolean).join(' '), r.warning].filter(Boolean).join(' ');
+}
+// The line after Copy report: plain only while the note under the Report box lists no problem (ponytail-13, Nice 3).
+export const copiedNote = (r) => (reportProblems(r) ? 'Copied, but some fields still need fixing.' : 'Copied.');
 
 export const ESCALATION = [
   ['Capture evidence first', 'Save spectrum captures with time, frequency, span and RBW before you change anything.'],

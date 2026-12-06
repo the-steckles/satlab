@@ -6,7 +6,7 @@ import { learnerTextFaults } from '../../lib/learner-text.js';
 import { MODCODS } from '../../lib/modcods.js';
 import { BITS, framedThroughputMbps, throughputMbps } from '../../lib/modcods.js';
 import { MARGINAL_DB } from '../../lib/receiver.js';
-import { advance, ALL_FILLED, ANALYZER_BOTTOM_DBM, ANALYZER_TOP_DBM, analyzerLevels, analyzerSpan, bestModcod, buildReport, captureRangeMHz, CHECK_IDS, CHECK_NAMES, CHECKS, lBandMHz, LEARN_REPORT, LEARN_SIGNALS, LEARN_START, MIN_LEVEL_DBM, modemState, REPORT_FIELDS, SITE_FLOOR_DBM, UNPOWERED_DROP_DB } from '../src/model.js';
+import { advance, ALL_FILLED, reportProblems, ANALYZER_BOTTOM_DBM, ANALYZER_TOP_DBM, analyzerLevels, analyzerSpan, bestModcod, buildReport, captureRangeMHz, CHECK_IDS, CHECK_NAMES, CHECKS, lBandMHz, LEARN_REPORT, LEARN_SIGNALS, LEARN_START, MIN_LEVEL_DBM, modemState, REPORT_FIELDS, SITE_FLOOR_DBM, UNPOWERED_DROP_DB } from '../src/model.js';
 import { ALWAYS, eventsOf, fixed, fullSetup, IDS, learnView, MODEM_ROWS, NEVER_IN_LEARN, shownRows, STEPS, valueOf } from '../src/steps.js';
 import { REPORTS, stripNames, t1 } from '../pins.js';
 
@@ -172,7 +172,7 @@ test('the Learn texts carry the clarity-learn-1 picks', () => {
   assert.match(what('power'), /the LNA on the Station tab of the Spectrum Analyzer Lab took DC up the LNA’s receive cable\..*A real analyzer on this line needs a DC block/);
   assert.match(after('power'), /above the analyzer’s noise, the sign the LNB has power\. A carrier appeared\. Total carrier power, in the What you can measure box, sums the whole 6 MHz carrier, like channel power in the Spectrum Analyzer Lab/);
   assert.ok(after('power').endsWith('The level check passes, and the Modem box reads Searching, the next fault.'));
-  assert.match(what('quality'), /Rain absorbed 5\.0 dB of the carrier and wet air lifted the noise floor on the analyzer about 1 dB, so Es\/N0, in the same box, fell from 12\.0 to 6\.0 dB, under the 6\.6 dB 8PSK 2\/3 needs\. Only the transmit side can change the MODCOD\.$/);
+  assert.match(what('quality'), /Rain absorbed 5\.0 dB of the carrier and wet air lifted the noise floor on the analyzer about 1 dB, so Es\/N0, in the same box, fell from 12\.0 to 6\.0 dB, under 8PSK 2\/3’s 6\.6 dB\. Only the transmit side can change the MODCOD\.$/);
   assert.match(after('quality'), /is 9\.0 Mbit\/s\. The PLHEADER, the BCH check bits and a short header on each frame’s data take about 1%, so the data rate fell to about 8\.9 Mbit\/s, from about 11\.9 Mbit\/s\./);
   for (const id of ['power', 'symbolrate']) assert.doesNotMatch(what(id), /lab 1/);
 });
@@ -281,8 +281,15 @@ test('steps 2 to 4 give a Do line for each way past the pass', () => {
   assert.equal(doOf('symbolrate', 5), 'Symbol rate was set while an earlier check was still failing, so the fix tested no cause. Press Restart step, choose Symbol rate in Your diagnosis, then set Symbol rate.');
   assert.equal(part(by('quality').do, moved(by('quality'), BRANCHES.quality[5])), 'The request was sent while an earlier check was still failing, so the request tested no cause. Press Restart step, choose Demod and FEC in Your diagnosis, then send the request.');
   // clarity-tickets-1, M8: the problems note quotes each label and gives the formats
-  assert.ok(read('../src/main.js').includes("`Still needed: ${r.missing.map((l) => `“${l}”`).join(', ')}.`"));
-  assert.ok(read('../src/main.js').includes("`Check the format of: ${r.invalid.map((l) => `“${l}”`).join(', ')}. MHz fields take a number only, such as 12500.0. For a single tone, Interfering signal bandwidth (MHz) also takes CW. The start time takes a UTC date and time, such as 2026-03-14 09:20.`"));
+  // clarity-learn-5, M4: each format hint shows only while a field the hint covers fails
+  const note = (v) => reportProblems(buildReport({ ...LEARN_REPORT, ...v })), good = { start: '2026-03-14 09:20', frequency: '12100' };
+  assert.equal(note({}), `Check the format of: “Interference start time (UTC)”. The start time takes a UTC date and time, such as 2026-03-14 09:20. ${buildReport({ frequency: '1500' }).warning}`);
+  assert.ok(!note({}).includes('MHz fields') && !note({}).includes('CW'));
+  assert.equal(note({ ...good, bandwidth: 'abc' }), 'Check the format of: “Interfering signal bandwidth (MHz)”. MHz fields take a number only, such as 12500.0. For a single tone, Interfering signal bandwidth (MHz) also takes CW.');
+  assert.equal(note({ ...good, frequency: 'x' }), 'Check the format of: “Carrier downlink RF (MHz)”. MHz fields take a number only, such as 12500.0.');
+  assert.equal(note({ ...good, contact: '' }), 'Still needed: “Your name and 24-hour contact”.');
+  assert.equal(note(good), '');
+  assert.ok(read('../src/main.js').includes('const problems = reportProblems(r);'));
   // clarity-tickets-4, M7: the heading says what the list holds, and step 6 names the heading
   assert.ok(read('../index.html').includes('<h2>What to do, in order</h2>') && !read('../index.html').includes('Who to call'));
   assert.ok(by('report').what.includes('What to do, in order, is the escalation.'));
@@ -374,7 +381,7 @@ test('step 5 quotes the rain readings for every MODCOD the model gives', () => {
   assert.ok(part(q.after, after).includes(`${r.rsMsps} Msym/s × ${BITS[mod]} bits × ${rate} is`)); assert.equal(MARGINAL_DB, 1);
   assert.ok(part(q.do, arrive(q)).includes(`at least ${MARGINAL_DB} dB of margin`));
   assert.doesNotMatch(src, /\d bits ×|\d dB of margin/);
-  assert.equal(src.split('in Ask for MODCOD, in the Request to the transmit side box').length, 2); // ponytail-7 Nice 1: the Do tail is one const
+  assert.equal(src.split('in Ask for MODCOD, in Request to the transmit side, in the Modem box').length, 2); // ponytail-7 Nice 1: the Do tail is one const
   for (const m of Object.keys(MODCODS)) assert.equal(Math.round(100 * (1 - framedThroughputMbps(m, 6) / throughputMbps(m, 6))), 1, m); // 0.84 to 1.25%
 });
 test('step 5 gives a Do line for each way past the pass', () => {
@@ -387,8 +394,8 @@ test('step 5 gives a Do line for each way past the pass', () => {
   assert.match(doOf(0), /Tick LNB power on again/); assert.match(doOf(1), /back to 1500 MHz/); assert.match(doOf(2), /back to 6 Msym\/s/);
   assert.match(doOf(3), /still empty when the modem locked/); assert.match(doOf(4), /Your diagnosis read Frequency/);
   assert.match(doOf(7), /^QPSK 1\/2 locks, but QPSK 1\/2 is not the fastest MODCOD that keeps 1 dB/); assert.match(doOf(8), /^8PSK 3\/4 needs 7\.9 dB, above the Es\/N0 of 6\.0 dB/);
-  assert.match(doOf(8), /Ask for MODCOD, in the Request to the transmit side box, .*press Send request\.$/); // the box-naming rule
-  assert.match(doOf(9), /^Choose Demod and FEC in Your diagnosis, in the Modem box\./); assert.match(doOf(9), /Ask for MODCOD, in the Request to the transmit side box, .*press Send request\.$/);
+  assert.match(doOf(8), /Ask for MODCOD, in Request to the transmit side, in the Modem box, .*press Send request\.$/); // the box-naming rule
+  assert.match(doOf(9), /^Choose Demod and FEC in Your diagnosis, in the Modem box\./); assert.match(doOf(9), /Ask for MODCOD, in Request to the transmit side, in the Modem box, .*press Send request\.$/);
   assert.match(base, /^Part 1: choose Demod and FEC in Your diagnosis/);
   assert.equal(part(s.after, moved(s, PASS.quality)).length, 453); // the spec's sample, so 560 with the Restart note
 });
@@ -422,9 +429,14 @@ test('step 6 What\'s happening and Do fit the plan\'s caps', () => {
   const s = by('report'), v = arrive(s);
   assert.equal(part(s.do, v), 'Part 1: in the Report details box, replace “this morning” in Interference start time (UTC) with a UTC date and time, such as 2026-03-14 09:20. Part 2: replace 1500 in Carrier downlink RF (MHz) with the number 12100, the Carrier RF in MHz.');
   assert.equal(part(s.do, v).length, 238); assert.ok(part(s.what, v).length <= 462, `${part(s.what, v).length}`);
-  assert.equal(part(s.do, moved(s, PASS.report)), 'Part 1: in the Report details box, type a UTC date and time, such as 2026-03-14 09:20, into Interference start time (UTC). Part 2: type the number 12100, the Carrier RF in MHz, into Carrier downlink RF (MHz).');
-  const half = part(s.do, moved(s, [{ report: { start: '2026-03-14 09:20' } }])); // ponytail-12: the start fixed, 1500 left
-  assert.ok(!half.includes('this morning') && half.includes('replace 1500'), half);
+  // ponytail-13, Should 1: each part reads its own field, in all four combinations, plus the both-done line
+  const doOf = (report) => part(s.do, moved(s, [{ report }])), start = '2026-03-14 09:20';
+  const ONE = 'Part 1 is done: Interference start time (UTC), in the Report details box, reads a UTC date and time.', TWO = 'Part 2 is done: Carrier downlink RF (MHz) reads the Carrier RF, 12100 MHz.';
+  assert.equal(doOf({ start, frequency: '12100' }), `${ONE} ${TWO}`);
+  assert.equal(doOf({ start }), `${ONE} Part 2: replace 1500 in Carrier downlink RF (MHz) with the number 12100, the Carrier RF in MHz.`);
+  assert.equal(doOf({ frequency: '12100' }), `Part 1: in the Report details box, replace “this morning” in Interference start time (UTC) with a UTC date and time, such as 2026-03-14 09:20. ${TWO}`);
+  assert.equal(doOf({ start: '2026-03-14 9:20', frequency: '' }), 'Part 1: in the Report details box, type a UTC date and time, such as 2026-03-14 09:20, into Interference start time (UTC). Part 2: type the number 12100, the Carrier RF in MHz, into Carrier downlink RF (MHz).');
+  assert.equal(doOf({ start, frequency: '12100', captureSettings: '' }), 'Parts 1 and 2 are done, but the note under the Report box still lists a problem: fix Capture span and RBW, in the Report details box.');
 });
 // QA 1, M2: when the note shows no problem but the RF is wrong, the Do names the field and the typed value, trimmed and capped.
 test('step 6 names a valid but wrong Carrier downlink RF when the note shows no problem', () => {
