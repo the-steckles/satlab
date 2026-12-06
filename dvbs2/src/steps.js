@@ -66,7 +66,7 @@ function receiveDo(v) {
 function receiveAfter(v) {
   if (v.rx.state === 'fecFail') return 'The Receiver row reads Demod locked, FEC failing, which step 3 explains. Raise Link C/N, in the Simulation box, 0.5 dB at a time to see the Marginal state again.';
   if (v.rx.state !== 'degraded') return `The Receiver row reads ${STATE(v)} again, because raising Link C/N brought the margin back. Lower Link C/N until the Receiver row reads Marginal to see this step’s state again.`;
-  return `The margin is now ${margin(v)}, Link C/N less the 6.6 dB needed, so the Receiver row reads Marginal. In the Signal chain box the bar under the FEC decoder turned amber, yet the Decoded video box still shows a clean picture. LDPC, the inner code, sits nearest the channel and is nearly error-free above threshold. BCH, the outer code, then cleans up the few errors LDPC leaves. So the picture gives no warning, and only the margin does. Step 3 explains the label in the Received IQ box, and step 6 the Monitoring position box.`;
+  return `The margin is now ${margin(v)}, Link C/N less the 6.6 dB needed, so the Receiver row reads Marginal. In the Signal chain box the bar under the FEC decoder turned amber, yet the Decoded video box still shows a clean picture. LDPC sits nearest the channel and is nearly error-free above the Needed to decode value. BCH then cleans up the few errors LDPC leaves. So the picture gives no warning, and only the margin does. Step 3 explains the label in the Received IQ box, and step 6 the Monitoring position box.`;
 }
 
 // Step 3 reads the margin, which the Receiver row follows within one frame.
@@ -99,7 +99,7 @@ function levelAfter(v) {
   if (!cn16(v)) return cnLine(v);
   const r = v.p.ratioDb, where = r < 0 ? `${num(-r)} below the carrier` : r > 0 ? `${num(r)} above the carrier` : 'at the carrier’s level';
   const first = v.m.levelAlarm ? `Total output vs normal reads +${v.l.totalDb.toFixed(1)} dB ⚠, with the overlay ${where}.` : 'Total output vs normal no longer shows the alarm sign.';
-  return `${first} The level alarm, at +1.0 dB in this model, needed 4.5 dB more overlay than the 7 dB below the carrier that took the service down. Near saturation the satellite’s tube compresses the added power, so the total hardly moves, and the overlay robs some tube output, so Real carrier vs normal fell, as in power robbing. MER fell far below the normal 16.0 dB in step 5, before the level alarm. So a monitoring position must watch MER and decoding, not only the level.`;
+  return `${first} In step 5 the service went down with the overlay 7 dB below the carrier. The level alarm, set at +1.0 dB in this model, came only with the overlay 2.5 dB below, 4.5 dB later. Near saturation the satellite’s tube compresses the added power, so the total hardly moves, and the overlay robs some tube output, so Real carrier vs normal fell, as in power robbing. MER fell far below the normal 16.0 dB in step 5, before the level alarm. So a monitoring position must watch MER and decoding, not only the level.`;
 }
 
 const hardenDone = (v) => isDecoding(v.rx) && v.rx.source === 'carrier' && near(v.p.ratioDb, -3) && cn16(v);
@@ -132,7 +132,7 @@ function lostAfter(v) {
   // The model steps from Carrier lock to the next state at 2.64 s on either branch, and picks the branch by the overlay's margin, as here.
   const [next, end] = v.l.overlayEs >= v.l.need ? ['FEC lock', 'Until FEC decodes, the Tracking row reads Unknown signal. FEC can decode the overlay, which step 9 explains.']
     : ['Demod locked, FEC failing', 'The Tracking row reads Unknown signal: nothing tells whose signal the receiver follows until FEC decodes.'];
-  return `${fell} The Receiver row then reads Lost, and the dots in the Received IQ box smear into one large ring, without a phase lock, unlike the small ring a tone draws round each point. Then come Searching, Frame sync on the strongest headers, the overlay’s, Carrier lock about 2.2 s after Lost, then ${next} at about 2.6 s. ${end}`;
+  return `${fell} The Receiver row then reads Lost, and the dots in the Received IQ box smear into one large ring, and the label in the Received IQ box reads No phase lock. Then come Searching, Frame sync on the strongest headers, the overlay’s, Carrier lock about 2.2 s after Lost, then ${next} at about 2.6 s. ${end}`;
 }
 
 // Step 9 reads the overlay live, because the step passes anywhere from +7.5 dB. Marginal and FEC lock turn only the Demodulator's bar pink.
@@ -142,7 +142,7 @@ function captureAfter(v) {
   const pic = v.video.mode === 'overlay' ? 'the Decoded video box shows the overlay’s picture' : 'the overlay’s picture reaches the Decoded video box a moment later';
   const chain = v.rx.state === 'locked' ? `The Receiver row reads Locked, in the Signal chain box the bars from the Demodulator to the Video decoder turned pink, and ${pic}.`
     : `The Receiver row reads ${STATE(v)}. In the Signal chain box the Demodulator’s bar is pink and the FEC decoder’s bar amber, and ${pic}.`;
-  return `The Es/(N+I) overlay row reads ${num(v.l.overlayEs)}, above the ${num(v.l.need)} needed, so FEC decodes the overlay. ${chain} The Tracking row reads Unexpected service, the Service identity row UNEXPECTED, and the alert line tells the operator to escalate. DVB-S2 alone does not prove who sent a valid signal. A receiver follows only a signal that matches the receiver’s settings, so most interference on your frequency just denies service.`;
+  return `The Es/(N+I) overlay row reads ${num(v.l.overlayEs)}, above the ${num(v.l.need)} needed, so FEC decodes the overlay. ${chain} The Tracking row reads Unexpected service, the Service identity row UNEXPECTED, and the alert line tells the operator to escalate. DVB-S2 alone does not prove who sent a valid signal. A receiver follows only a signal with the receiver’s symbol rate and DVB-S2 framing, so most interference just denies service.`;
 }
 
 // Step 10 records the hold, at the level it was seen, then the release by the overlay's own weakness, never by a lowered Link C/N.
@@ -170,15 +170,17 @@ function holdAfter(v) {
   if (!cn16(v)) return cnLine(v);
   // The first level recorded: a Set keeps the order of insertion. Before a hold the part is never shown.
   const at = [...v.seen].find((e) => e.startsWith('hold:')), r = at ? Number(at.slice(5)) : -2, l = levels({ ...v.p, ratioDb: r });
-  const release = v.rx.source === 'carrier' && v.l.overlayEs < DEMOD_HOLD_DB ? `The Es/(N+I) overlay row now reads ${num(v.l.overlayEs)}, under −3.0 dB, so the demodulator lost the overlay, searched, and found the carrier.${v.l.carrierEs < v.l.need
-    ? ` The Receiver row settles on Demod locked, FEC failing, now on the carrier, because the carrier’s ${num(v.l.carrierEs)} is under the ${num(v.l.need)} needed.`
-    : ` The carrier’s ${num(v.l.carrierEs)} is above the ${num(v.l.need)} needed, so the carrier decodes again.`}`
+  // The ending follows the raw model, as the Receiver row does: a tie on screen (32APSK 3/4 at −15.5 dB, 12.7 against 12.7) reads just under.
+  const release = v.rx.source === 'carrier' && v.l.overlayEs < DEMOD_HOLD_DB ? `The Es/(N+I) overlay row now reads ${num(v.l.overlayEs)}, under −3.0 dB, so the demodulator lost lock, searched, and found the carrier.${v.l.carrierEs < v.l.need
+    ? ` The Receiver row ends on Demod locked, FEC failing, as the carrier’s ${num(v.l.carrierEs)} is ${diff1(v.l.carrierEs, v.l.need) < 0 ? 'under' : 'just under'} the ${num(v.l.need)} needed.`
+    : ` The carrier’s ${num(v.l.carrierEs)} reaches the ${num(v.l.need)} needed, so the carrier decodes again.`}`
     : 'When the Es/(N+I) overlay row fell under −3.0 dB, the demodulator lost the overlay, searched, and found the carrier.';
-  return `At ${dbAt(r)} the Es/(N+I) overlay row read ${num(l.overlayEs)} and the Es/(N+I) carrier row read ${num(l.carrierEs)}, so the carrier was stronger, yet the demodulator kept the overlay. In this model, keeping lock takes −3.0 dB and acquiring a signal takes −1.5 dB. That gap is hysteresis. ${release} A receiver switched on at ${dbAt(r)} would have taken the carrier at once.`;
+  // "Did not search" is this run's fact, not a rule: the model also searches from FEC failing when the other signal could decode.
+  return `At ${dbAt(r)} the Es/(N+I) rows read ${num(l.overlayEs)} for the overlay and ${num(l.carrierEs)} for the carrier, yet the demodulator kept the weaker overlay. In this model, a demodulator acquires at −1.5 dB and keeps lock down to −3.0 dB, a gap called hysteresis. Lock on the overlay held, so the demodulator did not search, but a receiver switched on at ${dbAt(r)} would have taken the carrier. ${release}`;
 }
 
 const authDone = (v) => v.p.authOn && v.video.mode === 'blocked' && v.p.modcod === SETUP_MODCOD && cn16(v);
-const authFixed = fixed(['authOn'], 'The Content signature row, in the Monitoring position box, reads FAILED, and the Decoded video box shows BLOCKED: NOT AUTHENTIC, so viewers never see the injected picture. The Signal being tracked row, in the Simulator truth box, still reads Overlay: the receiver still decodes the overlay, and viewers still have no programme. Content authentication protects the content, not the link. DVB-S2 does not authenticate content by itself. Restoring the service needs the other uplink to stop.', authDone, { cn: true });
+const authFixed = fixed(['authOn'], 'The Content signature row, in the Monitoring position box, reads FAILED. In the Signal chain box the bars under Demux + auth, which does the check, and the Video decoder turned red, and the Decoded video box shows BLOCKED: NOT AUTHENTIC, so viewers never see the injected picture. The Signal being tracked row, in the Simulator truth box, reads Overlay: the receiver still decodes the overlay, and viewers still have no programme. Content authentication protects the content, not the link.', authDone, { cn: true });
 function authDo(v) {
   if (!cn16(v)) return cnLine(v);
   if (v.p.modcod !== SETUP_MODCOD) return modcodLine(v);
@@ -207,7 +209,7 @@ function restoreAfter(v) {
   if (!cn16(v)) return cnLine(v);
   if (!carrierBack(v)) return leftLine(v, 'decodes the carrier', 'Lower', '−15 dB or lower to see the restore again');
   const sig = v.p.authOn ? 'Content signature reads verified' : 'Content signature reads off';
-  return `Service identity read waiting for FEC through Searching, Frame sync and Carrier lock, then SATLAB-1 / CH 1, and ${sig}. The Receiver row went from Lost to Locked in about 3 s, the reacquisition time in the Interference Lab. The identity sits inside the decoded stream, so the identity is evidence, not proof. A Carrier ID (CID) names a cooperating transmitter, and a hostile signal will not usefully name itself. Report the time, frequency, identity and levels to the satellite operator, who can geolocate the uplink. Unauthorized transmission to a satellite is illegal.`;
+  return `Service identity read waiting for FEC through Searching, Frame sync and Carrier lock, then SATLAB-1 / CH 1, and ${sig}. The Receiver row takes about 2 s from Searching to Locked, the reacquisition time in the Interference Lab. The identity sits inside the decoded stream, so the identity is evidence, not proof. A Carrier ID (CID) names a cooperating transmitter, and a hostile signal will not usefully name itself. Report the time, frequency, identity and levels to the satellite operator, who can geolocate the uplink. Unauthorized transmission to a satellite is illegal.`;
 }
 
 // Steps 5 to 10 hide the transmit row, both sent videos, the block note and the pink-uplink key line, which their texts never name,
@@ -231,7 +233,7 @@ export const STEPS = [
   {
     id: 'receive',
     title: 'The receive chain',
-    what: 'The Signal chain box’s bottom row, Receive site, undoes the top row. Dish + LNB receives the downlink. The Demodulator finds frames by the PLHEADER, recovers phase, and draws the Received IQ plot: crosses where 8PSK symbols should land, dots where symbols landed. The FEC decoder corrects errors, Demux + auth picks the channel, and the Video decoder rebuilds the picture. Each block’s bar shows the block’s health. Link C/N, in the Simulation box, reads 16 dB, the Es/N0 while nothing else is on the link. Needed to decode, in the Monitoring position box, reads 6.6 dB.',
+    what: 'The Signal chain box’s bottom row, Receive site, undoes the top row. Dish + LNB receives the downlink. The Demodulator finds frames by the PLHEADER, recovers phase, and draws the Received IQ plot: crosses where 8PSK symbols should land, dots where symbols landed. The FEC decoder corrects errors, Demux + auth picks the channel, and the Video decoder rebuilds the picture. Each block’s bar shows the block’s health. Link C/N, in the Simulation box, reads 16 dB, the Es/N0 with no interference. Needed to decode, in the Monitoring position box, reads 6.6 dB for 8PSK 2/3.',
     do: receiveDo,
     after: receiveAfter,
     setup: {},
@@ -243,7 +245,7 @@ export const STEPS = [
   {
     id: 'fec',
     title: 'When FEC fails',
-    what: 'Link C/N, in the Simulation box, reads 7.0 dB, which leaves 0.4 dB of margin. The Receiver row, in the Decoded video box, reads Marginal, and the picture is still clean. The label in the Received IQ box reads Expected service, because the receiver reads the channel’s identity from the decoded stream. Without FEC, the label can only read Unknown signal. Watch the bars under the Demodulator and the FEC decoder, in the Signal chain box, and the Decoded video box.',
+    what: 'Link C/N, in the Simulation box, reads 7.0 dB, which leaves 0.4 dB of margin. The Receiver row, in the Decoded video box, reads Marginal, and the picture is still clean. The label in the Received IQ box reads Expected service, because the receiver reads the channel’s identity from the decoded stream. Until FEC decodes, the label can only read Unknown signal. Watch the bars under the Demodulator and the FEC decoder, in the Signal chain box, and the Decoded video box.',
     do: 'Lower Link C/N, in the Simulation box, by 0.5 dB, to 6.5 dB.',
     after: fecAfter,
     setup: { p: { cnDb: 7 } },
@@ -270,7 +272,7 @@ export const STEPS = [
   {
     id: 'cliff',
     title: 'The overlay’s cliff',
-    what: 'The new Es/(N+I) over time box plots the last seconds. Carrier, in green, follows the Es/(N+I) carrier row, and Overlay, in pink, the overlay’s Es/(N+I). The new MER row, in the Decoded video box, is the measured MER, as in the Link Budget Lab, and Measured MER, in grey, follows the MER row. The grey line runs above the green one, because MER measures each dot against the nearest cross. The dashed line is the FEC threshold, the Needed to decode value, and the dotted line is a demodulator level that step 10 explains.',
+    what: 'The new Es/(N+I) over time box plots the last seconds. Carrier, in green, follows the Es/(N+I) carrier row, and Overlay, in pink, the overlay’s Es/(N+I). The new MER row, in the Decoded video box, is the measured MER, as in the Link Budget Lab, and Measured MER, in grey, follows that row. Near the cliff the grey line runs above the green one, because MER measures each dot against the nearest cross, even a wrong one. The dashed line is the FEC threshold, the Needed to decode value, and step 10 explains the dotted line.',
     do: (v) => (!cn16(v) ? cnLine(v) : leftCarrier(v) ? takenLine(v) : `Raise ${OVERLAY} 0.5 dB at a time until the Receiver row, in the Decoded video box, no longer reads Locked or Marginal.`),
     after: (v) => (cn16(v) && leftCarrier(v) ? takenLine(v) : cliffFixed.after(v)),
     own: cliffFixed.own,
@@ -284,7 +286,7 @@ export const STEPS = [
   {
     id: 'level',
     title: 'Service died, but the level barely moved',
-    what: 'The overlay is 6.5 dB below the carrier, and the picture is gone. In the Monitoring position box, Total output vs normal reads +0.5 dB. Total output is what a level meter sees at a monitoring position, where an operator watches the downlink: the carrier and the overlay together. The alert line, at the bottom of the Monitoring position box, says the service is down. In the Simulator truth box, Real carrier vs normal reads −0.4 dB. The MER row, in the Monitoring position box, shows the measured MER beside the normal 16.0 dB.',
+    what: 'The overlay is 6.5 dB below the carrier, and the picture is gone. In the Monitoring position box, Total output vs normal reads +0.5 dB. Total output is what a level meter sees at a monitoring position, where an operator watches the downlink: the carrier and the overlay together. The alert line, at the bottom of the Monitoring position box, says the service is down. In the Simulator truth box, Real carrier vs normal reads −0.4 dB. The MER row, in the Monitoring position box, shows the Decoded video box’s MER beside the normal 16.0 dB.',
     do: (v) => (cn16(v) ? `Raise ${OVERLAY} until the Total output vs normal row, in the Monitoring position box, shows the alarm sign ⚠.` : cnLine(v)),
     after: levelAfter,
     setup: O(-6.5),
@@ -310,7 +312,7 @@ export const STEPS = [
   {
     id: 'lost',
     title: 'Lost, and found again',
-    what: 'MODCOD is back at 8PSK 2/3. At equal power, both Es/(N+I) rows, in the Simulator truth box, read −0.2 dB, so FEC decodes neither signal. Yet the Receiver row reads Demod locked, FEC failing, because in this model the PLHEADER keeps the demodulator locked until Es/(N+I) drops under −3.0 dB. The new Tracking row, Unknown signal now and None before Carrier lock, is what a real receiver knows, and the Signal being tracked row is the truth.',
+    what: 'MODCOD is back at 8PSK 2/3. At equal power, both Es/(N+I) rows, in the Simulator truth box, read −0.2 dB, so FEC decodes neither signal. Yet the Receiver row reads Demod locked, FEC failing, because in this model the PLHEADER keeps the demodulator locked until Es/(N+I) drops under −3.0 dB. The new Tracking row, Unknown signal now and None while the receiver has no lock, is what a real receiver knows, and the Signal being tracked row is the truth.',
     do: (v) => (!cn16(v) ? cnLine(v) : v.p.modcod !== SETUP_MODCOD ? modcodLine(v) : ['lost', 'searching', 'frameSync'].includes(v.rx.state) ? SEARCHING : LOST_DO),
     after: lostAfter,
     setup: O(0),
@@ -318,7 +320,7 @@ export const STEPS = [
     show: ['esOverlay', 'rxSource', 'trueSource', 'pause'],
     hide: PLOT_UP,
     introduces: ['acquisition'],
-    uses: ['plheader', 'reacquisition', 'lock-state', 'iq', 'cw'],
+    uses: ['plheader', 'reacquisition', 'lock-state', 'iq'],
   },
   {
     id: 'capture',
@@ -331,7 +333,7 @@ export const STEPS = [
     show: ['monId', 'key:taken'],
     hide: PLOT_UP,
     introduces: ['capture', 'service-identity'],
-    uses: ['acquisition', 'overlay', 'modcod', 'transport-stream'],
+    uses: ['acquisition', 'overlay', 'modcod', 'transport-stream', 'symbol-rate'],
   },
   {
     id: 'hold',

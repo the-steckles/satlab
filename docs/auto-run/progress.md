@@ -67,7 +67,7 @@ The owner's request (2026-12-04): finish the analyzer, then rework every remaini
 - DVB-S2 Overlay Lab, experiment text cut to fit 600 characters (build): experiment 2 no longer says why a denser MODCOD needs more Es/(N+I), and experiment 11 reads only "Geolocation finds uplinks."
 - DVB-S2 Overlay Lab, phone dock (build): the Video jump in Learn now goes to the Decoded video box, because the Learn phone layout flattens the video row and the jump did nothing below 1180 px.
 - Test time (build): `npm test` takes 192 to 218 s across the build's runs, at or over the 200 s budget. The DVB-S2 tests take about 2 s. The long pole is the existing Mixer test "every experiment reads clean with each option flipped", about 182 s alone. You might want that sweep trimmed.
-- DVB-S2 Overlay Lab, step 12 timing (QA 1): step 12 quotes "about 3 s" to the whole second. The pass comes at about 2.7 s and Locked at 3.1 s.
+- DVB-S2 Overlay Lab, step 12 timing (QA 1): resolved in clarity Learn 3. Step 12 now says the Receiver row takes "about 2 s from Searching to Locked", which is 2.24 s on every path and matches the Interference Lab's 2.1 s reacquisition.
 - DVB-S2 Overlay Lab, experiment wording (QA 1): the box-naming rule trimmed filler from 10 experiments.
 - All reworked labs (DVB-S2 QA 1): Back clears the step's pass, so after Back the learner must do the step again before Next is enabled. The behaviour comes from the shared lib/learn.js. Keep it, or keep a passed step passed?
 

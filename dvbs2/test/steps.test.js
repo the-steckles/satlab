@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { part } from '../../lib/learn.js';
-import { throughputMbps } from '../../lib/modcods.js';
+import { RELOCK_S, throughputMbps } from '../../lib/modcods.js';
 import { DEFAULTS, DEMOD_ACQUIRE_DB, DEMOD_HOLD_DB, iqSamples, isDecoding, levels, MODCODS, monitor, NORMAL_MER_DB, settle, videoState } from '../src/model.js';
 import { lessonParams, lessonRx, LESSONS } from '../src/lessons.js';
-import { alertLine, BLOCKS, iqLabel, tracking } from '../src/readouts.js';
+import { alertLine, blockHealth, BLOCKS, iqLabel, tracking } from '../src/readouts.js';
 import { diff1, run, stripNames, t1 } from '../pins.js';
 import { SLIDERS } from '../src/controls.js';
 import { ALWAYS, cnLine, fixed, fullSetup, LEARN_BASE, learnView, mergeState, NEVER_IN_LEARN, O, shownRows, STEPS } from '../src/steps.js';
@@ -122,7 +122,7 @@ const PINNED = {
   capture: ['+3 dB', '+10 dB', '9.3 dB', '6.6 dB', '7.1 dB'],
   hold: ['+10 dB', '−3.0 dB', '−1.5 dB', '−2 dB', '−3 dB', '−2.1 dB', '1.8 dB', '−3.1 dB', '−2.5 dB', '−2.6 dB', '2.3 dB', '2.7 dB', '6.6 dB', '−8.1 dB', '7.3 dB'],
   auth: ['+10 dB'],
-  restore: ['−15 dB', 'about 3 s', '15 dB', '−20 dB'],
+  restore: ['−15 dB', 'about 2 s', '15 dB', '−20 dB'],
 };
 test('every number a step states is pinned to the model', () => {
   for (const s of STEPS) {
@@ -206,29 +206,32 @@ test('step 2 asks for one step back when overshot to FEC failing', () => {
 // QA 2 fix 3, shortened by clarity 1. Clarity sim 1 named the Receiver row's box, and trimmed What's happening to 570 characters to pay: 700 characters together.
 const STEP2_OVER = 'Too far. Raise Link C/N, in the Simulation box, 0.5 dB at a time until the Receiver row, in the Decoded video box, reads Marginal.';
 test('step 5 introduces the MER row, and step 6 points back to step 5 (clarity 1, Important 2 and 6)', () => {
-  assert.ok(part(by('cliff').what, arrive(by('cliff'))).includes('The new MER row, in the Decoded video box, is the measured MER, as in the Link Budget Lab, and Measured MER, in grey, follows the MER row. The grey line runs above the green one, because MER measures each dot against the nearest cross. The dashed line'));
-  assert.equal(part(by('cliff').what, arrive(by('cliff'))).length, 521); // 521 + the 176-character TAKEN Do, so the clarity 2 sentence paid with "own"
+  assert.ok(part(by('cliff').what, arrive(by('cliff'))).includes('The new MER row, in the Decoded video box, is the measured MER, as in the Link Budget Lab, and Measured MER, in grey, follows that row. Near the cliff the grey line runs above the green one, because MER measures each dot against the nearest cross, even a wrong one. The dashed line'));
+  assert.equal(part(by('cliff').what, arrive(by('cliff'))).length, 523); // 523 + the 176-character TAKEN Do = 699 (clarity 3, Important 3)
   assert.match(part(by('cliff').after, moved(by('cliff'), PASS.cliff)), /Demod locked, FEC failing from −7 dB, with −0\.2 dB of margin, as the Carrier line crossed the dashed line\./);
   // The sampled MER sits above the Es/(N+I) carrier row at every 0.5 dB from −10 to +2.5 dB (clarity 2, Minor 8).
   for (let r = -10; r <= 2.5; r += 0.5) {
     const p = { ...LEARN_BASE, overlayOn: true, ratioDb: r }, rx = settle(p), rand = seeded(7);
     assert.ok(iqSamples(p, rx, 1100, rand).merDb > levels(p).carrierEs, r);
   }
-  assert.ok(part(by('cliff').what, arrive(by('cliff'))).includes('and the dotted line is a demodulator level that step 10 explains.'));
+  assert.ok(part(by('cliff').what, arrive(by('cliff'))).endsWith('and step 10 explains the dotted line.'));
   assert.match(part(by('cliff').do, arrive(by('cliff'))), /^Raise Overlay relative to carrier, in the Simulation box, 0\.5 dB at a time until/);
-  const tail = ' The level alarm, at +1.0 dB in this model, needed 4.5 dB more overlay than the 7 dB below the carrier that took the service down. Near saturation the satellite’s tube compresses the added power, so the total hardly moves, and the overlay robs some tube output, so Real carrier vs normal fell, as in power robbing. MER fell far below the normal 16.0 dB in step 5, before the level alarm. So a monitoring position must watch MER and decoding, not only the level.';
+  const tail = ' In step 5 the service went down with the overlay 7 dB below the carrier. The level alarm, set at +1.0 dB in this model, came only with the overlay 2.5 dB below, 4.5 dB later. Near saturation the satellite’s tube compresses the added power, so the total hardly moves, and the overlay robs some tube output, so Real carrier vs normal fell, as in power robbing. MER fell far below the normal 16.0 dB in step 5, before the level alarm. So a monitoring position must watch MER and decoding, not only the level.';
   for (const cs of [PASS.level, [{ p: { ratioDb: 3 } }], BRANCHES.level[0]]) assert.ok(part(by('level').after, moved(by('level'), cs)).endsWith(tail), JSON.stringify(cs));
-  assert.ok(part(by('level').after, moved(by('level'), PASS.level)).length <= 550);
+  assert.deepEqual([PASS.level, [{ p: { ratioDb: 10 } }]].map((cs) => part(by('level').after, moved(by('level'), cs)).length), [588, 589]);
+  assert.ok(part(by('level').after, moved(by('level'), PASS.level)).length <= 600);
 });
 test('steps 1 to 4 and 7 to 12 carry the clarity 1 wording', () => {
   const what = (id) => part(by(id).what, arrive(by(id))), after = (id, cs) => part(by(id).after, moved(by(id), cs)), d = (id, cs = []) => part(by(id).do, moved(by(id), cs));
   assert.ok(what('channel').endsWith('Video encoder compresses the picture from Video source.\nTransport stream packs video, audio and the channel’s name into packets.\nBCH + LDPC is the FEC.\nSymbol mapper places bits on the constellation.\nPulse shaping is the transmit filter, with the 20% roll-off from the Spectrum Analyzer Lab.\nUpconvert + HPA sends the carrier up, and the Satellite relays the carrier down.'));
   assert.match(what('channel'), /^In the Link Budget Lab a carrier carried data\. /);
   assert.equal(what('channel').length, 584);
-  assert.match(what('receive'), /^The Signal chain box’s bottom row, Receive site, undoes the top row\. .*recovers phase, and draws the Received IQ plot: crosses where 8PSK symbols should land, dots where symbols landed\. .*Demux \+ auth picks the channel, .*Each block’s bar shows the block’s health\. Link C\/N, in the Simulation box, reads 16 dB, the Es\/N0 while nothing else is on the link\./);
+  assert.match(what('receive'), /^The Signal chain box’s bottom row, Receive site, undoes the top row\. .*recovers phase, and draws the Received IQ plot: crosses where 8PSK symbols should land, dots where symbols landed\. .*Demux \+ auth picks the channel, .*Each block’s bar shows the block’s health\. Link C\/N, in the Simulation box, reads 16 dB, the Es\/N0 with no interference\. Needed to decode, in the Monitoring position box, reads 6\.6 dB for 8PSK 2\/3\.$/);
   assert.equal(what('receive').length, 570);
-  assert.ok(after('receive', PASS.receive).endsWith('LDPC, the inner code, sits nearest the channel and is nearly error-free above threshold. BCH, the outer code, then cleans up the few errors LDPC leaves. So the picture gives no warning, and only the margin does. Step 3 explains the label in the Received IQ box, and step 6 the Monitoring position box.'));
-  assert.ok(what('fec').includes('and the picture is still clean. The label in the Received IQ box reads Expected service, because the receiver reads the channel’s identity from the decoded stream. Without FEC, the label can only read Unknown signal.'));
+  assert.ok(after('receive', PASS.receive).endsWith('LDPC sits nearest the channel and is nearly error-free above the Needed to decode value. BCH then cleans up the few errors LDPC leaves. So the picture gives no warning, and only the margin does. Step 3 explains the label in the Received IQ box, and step 6 the Monitoring position box.'));
+  assert.equal(after('receive', PASS.receive).length, 502);
+  assert.ok(what('fec').includes('and the picture is still clean. The label in the Received IQ box reads Expected service, because the receiver reads the channel’s identity from the decoded stream. Until FEC decodes, the label can only read Unknown signal.'));
+  assert.equal(what('fec').length, 470);
   assert.deepEqual([iqLabel(arrive(by('fec')).rx), iqLabel(moved(by('fec'), PASS.fec).rx), iqLabel(moved(by('fec'), [{ p: { cnDb: 6 } }, { frames: 0.08 }]).rx)], ['Expected service', 'Unknown signal', 'Unknown signal']);
   assert.equal(d('fec'), 'Lower Link C/N, in the Simulation box, by 0.5 dB, to 6.5 dB.');
   assert.match(after('fec', PASS.fec), /reads Demod locked, FEC failing, and the label in the Received IQ box reads Unknown signal\. In the Signal chain box, the bar under the FEC decoder turned red, but the bar under the Demodulator kept the Working colour, because the PLHEADER still marks every frame\./);
@@ -239,15 +242,22 @@ test('steps 1 to 4 and 7 to 12 carry the clarity 1 wording', () => {
   assert.match(after('overlay', PASS.overlay), /as the modulated signal in the Interference Lab did\. The overlay’s symbols do not line up with your symbols, so each of your symbols gets a random piece of the overlay added\./);
   assert.match(what('harden'), /A more robust MODCOD needs less, as in the Interference Lab\./);
   assert.match(what('level'), /Total output is what a level meter sees at a monitoring position, where an operator watches the downlink: the carrier and the overlay together\. The alert line, at the bottom of the Monitoring position box, says the service is down\. /);
-  assert.equal(what('level').length, 528);
+  assert.match(what('level'), /The MER row, in the Monitoring position box, shows the Decoded video box’s MER beside the normal 16\.0 dB\.$/);
+  assert.equal(what('level').length, 539);
   assert.match(after('harden', PASS.harden), /QPSK 3\/4 still fails, with −1\.3 dB of margin\. In the Received IQ box four crosses replace the eight\./);
-  assert.match(what('lost'), /^MODCOD is back at 8PSK 2\/3\. At equal power, both Es\/\(N\+I\) rows, .*keeps the demodulator locked until Es\/\(N\+I\) drops under −3\.0 dB\. The new Tracking row, Unknown signal now and None before Carrier lock, is what a real receiver knows/);
-  assert.deepEqual([what('lost').length, tracking(arrive(by('lost')).rx)], [439, 'Unknown signal']);
+  assert.match(what('lost'), /^MODCOD is back at 8PSK 2\/3\. At equal power, both Es\/\(N\+I\) rows, .*keeps the demodulator locked until Es\/\(N\+I\) drops under −3\.0 dB\. The new Tracking row, Unknown signal now and None while the receiver has no lock, is what a real receiver knows/);
+  assert.deepEqual([what('lost').length, tracking(arrive(by('lost')).rx)], [450, 'Unknown signal']);
+  // None shows exactly in the states with no lock, and No phase lock labels the IQ box there (clarity 3, Minor 7 and 8).
+  for (const state of ['lost', 'searching', 'frameSync', 'carrierLock', 'fecFail']) {
+    const rx = { state, source: state === 'searching' ? null : 'overlay', timer: 0 };
+    assert.deepEqual([tracking(rx) === 'None', iqLabel(rx) === 'No phase lock'], Array(2).fill(['lost', 'searching', 'frameSync'].includes(state)), state);
+  }
+  assert.match(after('lost', PASS.lost), /The Receiver row then reads Lost, and the dots in the Received IQ box smear into one large ring, and the label in the Received IQ box reads No phase lock\. Then come Searching/);
   assert.equal(d('lost'), 'Raise Overlay relative to carrier, in the Simulation box, to +3 dB, and watch the Receiver and Tracking rows, in the Decoded video box, and the Signal being tracked row, in the Simulator truth box. Pause, in the Simulation box, freezes the screen.');
   assert.match(after('lost', PASS.lost), /Carrier lock about 2\.2 s after Lost, then Demod locked, FEC failing at about 2\.6 s\./);
   assert.match(after('lost', BRANCHES.lost[1]), /Carrier lock about 2\.2 s after Lost, then FEC lock at about 2\.6 s\./);
-  assert.match(after('restore', PASS.restore), /^Service identity read waiting for FEC through Searching, Frame sync and Carrier lock, then SATLAB-1 \/ CH 1, and Content signature reads verified\. The Receiver row went from Lost to Locked in about 3 s, the reacquisition time in the Interference Lab\. /);
-  assert.deepEqual([after('restore', PASS.restore).length, after('restore', BRANCHES.restore[1]).length], [596, 591]);
+  assert.match(after('restore', PASS.restore), /^Service identity read waiting for FEC through Searching, Frame sync and Carrier lock, then SATLAB-1 \/ CH 1, and Content signature reads verified\. The Receiver row takes about 2 s from Searching to Locked, the reacquisition time in the Interference Lab\. /);
+  assert.deepEqual([after('restore', PASS.restore).length, after('restore', BRANCHES.restore[1]).length], [599, 594]);
   assert.match(after('capture', BRANCHES.capture[2]), /The Receiver row reads FEC lock\./);
   assert.match(what('auth'), /ATSC 3\.0, a US TV standard, signs the data that tells a receiver what is on air\./);
   assert.match(d('restore'), /^Lower Overlay relative to carrier, in the Simulation box, to −15 dB or lower, as when the other uplink is turned well down\. Watch/);
@@ -344,8 +354,8 @@ const HIDE = { overlay: ['blockNote'], cliff: PLOT_UP, level: PLOT_UP, harden: [
 // Clarity 1 moved the MER row from step 2 to step 5, so steps 2 to 4 show one row fewer in the Decoded video box, and set these lengths:
 // step 2 591 + 104, step 4 592 + 99, step 8 450 + 247, step 11 392 + 114, step 12 304 + 210. Clarity sim 1 trimmed step 2 to 570 + 104.
 // Step 4's rows ended at 786 px on 7e65d04, so step 4 now hides the block note (HIDE) and keeps its 691 characters.
-// Clarity 2 set step 4 to 591 + 99 and step 8 to 439 + 247.
-const FIT = { receive: 674, overlay: 690, lost: 686, capture: 496, hold: 587, auth: 506, restore: 514 };
+// Clarity 2 set step 4 to 591 + 99 and step 8 to 439 + 247. Clarity 3 set step 8 to 450 + 247.
+const FIT = { receive: 674, overlay: 690, lost: 697, capture: 496, hold: 587, auth: 506, restore: 514 };
 test('steps 2 to 7 show the rows and carry the tags from the plan table', () => {
   const TABLE = [
     ['receive', ['chainRx', 'key:ok', 'key:warn', 'key:bad', 'decoded', 'rxState', 'iq', 'cnDb', 'esNeed'], ['ldpc', 'bch'], ['lnb', 'iq', 'constellation', 'es-n0', 'cn', 'link-margin', 'lock-state', 'transport-stream', 'plheader'], HIDE.receive],
@@ -412,8 +422,8 @@ test('steps on the fit list fit What\'s happening and Do above the rows they nam
 // Steps 8 to 12.
 test('steps 8 to 12 show the rows and carry the tags from the plan table', () => {
   const TABLE = [
-    ['lost', ['esOverlay', 'rxSource', 'trueSource', 'pause'], ['acquisition'], ['plheader', 'reacquisition', 'lock-state', 'iq', 'cw']],
-    ['capture', ['monId', 'key:taken'], ['capture', 'service-identity'], ['acquisition', 'overlay', 'modcod', 'transport-stream']],
+    ['lost', ['esOverlay', 'rxSource', 'trueSource', 'pause'], ['acquisition'], ['plheader', 'reacquisition', 'lock-state', 'iq']],
+    ['capture', ['monId', 'key:taken'], ['capture', 'service-identity'], ['acquisition', 'overlay', 'modcod', 'transport-stream', 'symbol-rate']],
     ['hold', [], ['hysteresis'], ['acquisition', 'reacquisition', 'lock-state', 'es-n-i']],
     ['auth', ['authOn', 'monAuth'], ['content-authentication'], ['capture', 'service-identity']],
     ['restore', [], ['cid'], ['service-identity', 'service-monitoring', 'reacquisition', 'geolocation', 'content-authentication']],
@@ -466,29 +476,35 @@ test('step 10 records the hold on the input event even when the frames skip −2
 });
 test('step 10 quotes the level where the hold was first recorded', () => {
   const after = (cs) => part(by('hold').after, moved(by('hold'), cs));
-  assert.match(after(PASS.hold), /^At −2 dB the Es\/\(N\+I\) overlay row read −2\.1 dB and the Es\/\(N\+I\) carrier row read 1\.8 dB, /);
-  assert.match(after(holdAt(-2.5)), /^At −2\.5 dB the Es\/\(N\+I\) overlay row read −2\.6 dB and the Es\/\(N\+I\) carrier row read 2\.3 dB, /);
-  // The last sentence quotes the recorded level too.
-  assert.match(after(PASS.hold), /A receiver switched on at −2 dB would have taken the carrier at once\./);
-  assert.match(after(holdAt(-2.5)), /A receiver switched on at −2\.5 dB would have taken the carrier at once\./);
+  assert.match(after(PASS.hold), /^At −2 dB the Es\/\(N\+I\) rows read −2\.1 dB for the overlay and 1\.8 dB for the carrier, yet the demodulator kept the weaker overlay\. /);
+  assert.match(after(holdAt(-2.5)), /^At −2\.5 dB the Es\/\(N\+I\) rows read −2\.6 dB for the overlay and 2\.3 dB for the carrier, /);
+  // The head quotes the recorded level twice, and says for this run why the demodulator did not take the carrier (clarity 3, Important 1).
+  assert.match(after(PASS.hold), /Lock on the overlay held, so the demodulator did not search, but a receiver switched on at −2 dB would have taken the carrier\. The Es/);
+  assert.match(after(holdAt(-2.5)), /but a receiver switched on at −2\.5 dB would have taken the carrier\. /);
   // First recorded: −2 dB, then −2.5 dB, then the release. −1.5 dB on the way records nothing.
   assert.match(after([{ p: { ratioDb: -1.5 } }, { p: { ratioDb: -2 } }, { p: { ratioDb: -2.5 } }, { frames: 0.16 }, { p: { ratioDb: -3 } }, { frames: 3 }]), /^At −2 dB /);
   // The release sentence reads the overlay row live, and falls back to the past once the row is back above −3.0 dB.
-  assert.match(after(PASS.hold), /The Es\/\(N\+I\) overlay row now reads −3\.1 dB, under −3\.0 dB, so the demodulator lost the overlay/);
+  assert.match(after(PASS.hold), /The Es\/\(N\+I\) overlay row now reads −3\.1 dB, under −3\.0 dB, so the demodulator lost lock, searched, and found the carrier\./);
   assert.match(after([...PASS.hold, { p: { ratioDb: -20 } }]), /overlay row now reads −20\.1 dB/);
-  assert.match(after([...PASS.hold, { p: { ratioDb: -2 } }]), /When the Es\/\(N\+I\) overlay row fell under −3\.0 dB, the demodulator lost the overlay, searched, and found the carrier\. A receiver switched on/);
+  assert.match(after([...PASS.hold, { p: { ratioDb: -2 } }]), /When the Es\/\(N\+I\) overlay row fell under −3\.0 dB, the demodulator lost the overlay, searched, and found the carrier\.$/);
 });
 test('step 10 ends on the carrier\'s margin, the model\'s own test, from the first frame the step passes (clarity 2, Important 1)', () => {
   const s = by('hold'), after = (cs) => part(s.after, moved(s, cs));
-  const fails = ' The Receiver row settles on Demod locked, FEC failing, now on the carrier, because the carrier’s 2.7 dB is under the 6.6 dB needed. A receiver switched on at ';
-  assert.ok(after(PASS.hold).includes(`found the carrier.${fails}`));
-  // Passed at Frame sync, before the row settles: the ending already reads the carrier's margin.
+  const fails = ' The Receiver row ends on Demod locked, FEC failing, as the carrier’s 2.7 dB is under the 6.6 dB needed.';
+  assert.ok(after(PASS.hold).endsWith(`found the carrier.${fails}`));
+  assert.equal(after(PASS.hold), 'At −2 dB the Es/(N+I) rows read −2.1 dB for the overlay and 1.8 dB for the carrier, yet the demodulator kept the weaker overlay. In this model, a demodulator acquires at −1.5 dB and keeps lock down to −3.0 dB, a gap called hysteresis. Lock on the overlay held, so the demodulator did not search, but a receiver switched on at −2 dB would have taken the carrier. The Es/(N+I) overlay row now reads −3.1 dB, under −3.0 dB, so the demodulator lost lock, searched, and found the carrier. The Receiver row ends on Demod locked, FEC failing, as the carrier’s 2.7 dB is under the 6.6 dB needed.');
+  // Passed at Frame sync, before the row ends there: the ending already reads the carrier's margin.
   const early = moved(s, [{ p: { ratioDb: -2 } }, { frames: 0.16 }, { p: { ratioDb: -3 } }, { frames: 1.68 }]);
-  assert.deepEqual([early.rx.state, s.done(early, early.seen)], ['frameSync', true]); assert.ok(part(s.after, early).includes(fails));
+  assert.deepEqual([early.rx.state, s.done(early, early.seen)], ['frameSync', true]); assert.ok(part(s.after, early).endsWith(fails));
   const again = moved(s, BRANCHES.hold[5]);
   assert.equal(s.done(again, again.seen), true);
-  assert.match(part(s.after, again), /overlay row now reads −8\.1 dB, under −3\.0 dB, so the demodulator lost the overlay, searched, and found the carrier\. The carrier’s 7\.3 dB is above the 6\.6 dB needed, so the carrier decodes again\. A receiver switched on at −2 dB would have taken the carrier at once\.$/);
-  assert.deepEqual([after(PASS.hold).length, after(holdAt(-2.5)).length, part(s.after, again).length], [590, 594, 537]);
+  assert.match(part(s.after, again), /overlay row now reads −8\.1 dB, under −3\.0 dB, so the demodulator lost lock, searched, and found the carrier\. The carrier’s 7\.3 dB reaches the 6\.6 dB needed, so the carrier decodes again\.$/);
+  assert.deepEqual([after(PASS.hold).length, after(holdAt(-2.5)).length, part(s.after, again).length], [587, 591, 561]);
+  // The ending follows the raw model, so a tie on screen still names the Receiver row's state: 32APSK 3/4 at −15.5 dB shows 12.7 dB against 12.7 dB and fails (ponytail 13, Nice 3).
+  const tie = moved(s, [...holdAt(-2.5), { p: { modcod: '32APSK 3/4', ratioDb: -15.5 } }, { frames: 4 }]), lt = tie.l;
+  assert.deepEqual([t1(lt.carrierEs), t1(lt.need), lt.carrierEs < lt.need, tie.rx.state, tie.rx.source], ['12.7', '12.7', true, 'fecFail', 'carrier']);
+  assert.ok(part(s.after, tie).endsWith(' The Receiver row ends on Demod locked, FEC failing, as the carrier’s 12.7 dB is just under the 12.7 dB needed.'));
+  assert.equal(part(s.after, tie).length, 599);
   assert.doesNotMatch(after(PASS.hold), /FEC has no such memory|dotted line/);
 });
 test('step 10 has a Do line for each place the learner can stop', () => {
@@ -515,6 +531,11 @@ test('step 11\'s What happened takes the Restart note while the receiver re-acqu
   const back = moved(s, [...PASS.auth, { p: { ratioDb: -15 } }, { frames: 3.2 }, { p: { ratioDb: 10 } }, { frames: 1 }]);
   assert.notEqual(back.video.mode, 'blocked'); assert.match(part(s.after, back), note);
   assert.ok(part(s.after, moved(s, PASS.auth)).length <= 493);
+  // The bars the text names turn red with the picture blocked (clarity 3, Minor 10).
+  const v = moved(s, PASS.auth);
+  assert.deepEqual(['demux', 'display'].map((id) => blockHealth(id, 'rx', v.rx, v.p)), ['bad', 'bad']);
+  assert.equal(part(s.after, v), 'The Content signature row, in the Monitoring position box, reads FAILED. In the Signal chain box the bars under Demux + auth, which does the check, and the Video decoder turned red, and the Decoded video box shows BLOCKED: NOT AUTHENTIC, so viewers never see the injected picture. The Signal being tracked row, in the Simulator truth box, reads Overlay: the receiver still decodes the overlay, and viewers still have no programme. Content authentication protects the content, not the link.');
+  assert.equal(part(s.after, v).length, 489);
 });
 test('step 12 passes at −15 and −30 dB from FEC lock, not before, and not at −8 dB', () => {
   const s = by('restore'), at = (r, sec) => s.done(moved(s, [{ p: { ratioDb: r } }, { frames: sec }]), new Set());
@@ -576,14 +597,14 @@ test('steps 8 and 9 read the live receiver', () => {
   // The ending follows the overlay's margin, the model's own test for leaving Carrier lock, so Carrier lock at +10 dB already tells of FEC lock (ponytail 12, Should 1).
   const lock = (r) => part(by('lost').after, { ...moved(by('lost'), [{ p: { ratioDb: r } }]), rx: { state: 'carrierLock', source: 'overlay', timer: 0 } });
   assert.match(lock(10), /then FEC lock at about 2\.6 s\. Until FEC decodes/); assert.match(lock(3), /then Demod locked, FEC failing at about 2\.6 s\. The Tracking row reads Unknown signal:/);
-  assert.deepEqual([lock(10).length, lock(3).length], [566, 579]);
+  assert.deepEqual([lock(10).length, lock(3).length], [549, 562]);
   assert.match(after('lost', BRANCHES.lost[3]), /no longer tracks the overlay/);
   assert.match(part(by('lost').do, moved(by('lost'), BRANCHES.lost[2])), /^The receiver is re-acquiring\. Keep watching/);
   assert.match(after('capture', PASS.capture), /overlay row reads 9\.3 dB.*the bars from the Demodulator to the Video decoder turned pink/); // Dish + LNB keeps the plain bar
   const marginal = after('capture', BRANCHES.capture[0]);
   assert.match(marginal, /overlay row reads 7\.1 dB.*reads Marginal.*FEC decoder’s bar amber/); assert.doesNotMatch(marginal, /Video decoder turned pink|every bar/);
   assert.match(after('capture', BRANCHES.capture[1]), /no longer decodes the overlay/);
-  for (const t of [after('capture', PASS.capture), marginal, after('capture', BRANCHES.capture[2])]) assert.match(t, /Unexpected service.*UNEXPECTED.*alert line.*escalate.*DVB-S2 alone does not prove who sent a valid signal.*matches the receiver’s settings, so most interference on your frequency just denies service\./);
+  for (const t of [after('capture', PASS.capture), marginal, after('capture', BRANCHES.capture[2])]) assert.match(t, /Unexpected service.*UNEXPECTED.*alert line.*escalate.*DVB-S2 alone does not prove who sent a valid signal.*a signal with the receiver’s symbol rate and DVB-S2 framing, so most interference just denies service\.$/);
 });
 test('there are 12 steps in the spec order, and the last opens the Simulator', () => {
   assert.deepEqual(STEPS.map((s) => s.id), ['channel', 'receive', 'fec', 'overlay', 'cliff', 'level', 'harden', 'lost', 'capture', 'hold', 'auth', 'restore']);
@@ -651,10 +672,12 @@ test('steps 8 to 12 quote the model', () => {
   for (const r of [-1.5, -2, -2.5]) assert.deepEqual(timeline(10, r, 3).map((x) => x[1]), ['fecFail/overlay'], r); // the demodulator holds the overlay
   // Released at −8 dB, the carrier clears the need, so the carrier decodes again: Marginal.
   assert.deepEqual([t1(L(-8).overlayEs), t1(L(-8).carrierEs), L(-8).carrierEs >= L(-8).need, timeline(10, -8, 4).at(-1)[1]], ['−8.1', '7.3', true, 'degraded/carrier']);
-  // Step 12: Lost to Locked takes about 3 s whether the overlay drops at once or 0.5 dB every 0.24 s.
-  const lostToLocked = (rs) => { let M = fullSetup(O(10, { authOn: true })), t = 0, lost = null; for (const r of rs) for (let k = 0; k < 3; k++) { M = run({ ...M, p: ov(r, { authOn: true }) }, 0.08); t += 0.08; if (M.rx.state === 'lost' && lost === null) lost = t; if (M.rx.state === 'locked' && lost !== null) return (t - lost).toFixed(2); } return null; };
+  // Step 12: Searching to Locked takes about 2 s whether the overlay drops at once, 0.5 dB every 0.24 s, or 0.5 dB at a time on QPSK 1/2,
+  // which goes from FEC failing to Searching with no Lost (ponytail 13, Nice 4). The Interference Lab's reacquisition is the same span.
+  const searchToLocked = (rs, x = { authOn: true }) => { let M = fullSetup(O(10, x)), t = 0, from = null, states = new Set(); for (const r of rs) for (let k = 0; k < 3; k++) { M = run({ ...M, p: ov(r, x) }, 0.08); t += 0.08; states.add(M.rx.state); if (M.rx.state === 'searching' && from === null) from = t; if (M.rx.state === 'locked' && from !== null) return [(t - from).toFixed(2), states.has('lost')]; } return null; };
   const slow = Array.from({ length: 51 }, (_, k) => 10 - k / 2), hold = (r, n) => Array(n).fill(r);
-  assert.deepEqual([lostToLocked([...slow, ...hold(-15, 20)]), lostToLocked(hold(-15, 30))], ['2.96', '2.96']);
+  assert.deepEqual([searchToLocked([...slow, ...hold(-15, 20)]), searchToLocked(hold(-15, 30)), searchToLocked([...slow, ...hold(-15, 20)], { authOn: true, modcod: 'QPSK 1/2' })], [['2.24', true], ['2.24', true], ['2.24', false]]);
+  assert.equal(RELOCK_S.toFixed(1), '2.1');
   assert.deepEqual(timeline(10, -3, 3).map((x) => x[0] + x[1]), ['0.08fecFail/overlay', '0.16lost/overlay', '0.88searching/null', '1.76frameSync/carrier', '2.32carrierLock/carrier', '2.72fecFail/carrier']);
   // Step 11.
   const a = ov(10, { authOn: true }), ra = settle(a);
