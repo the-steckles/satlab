@@ -72,7 +72,7 @@ export const LESSONS = [
   },
   {
     title: 'Swept interference', show: ['sweepS', 'specBox', 'siteBox'], set: I({ kind: 'swept', icDb: 0, offsetMHz: 0, spanMHz: 32, sweepS: 8 }), view: 'A',
-    see: { href: '/dvbs2/?lesson=8', text: 'See the steps a receiver takes to reacquire: DVB-S2 Overlay Lab' },
+    see: { href: '/dvbs2/?tab=simulator&lesson=8', text: 'See the steps a receiver takes to reacquire: DVB-S2 Overlay Lab' },
     text: () => { const p = lessonParams(5);
       return `This is Learn step 9 again. At the start a swept tone as strong as your carrier crosses the transponder and back every 8 s, a diagonal track on the Spectrum box’s waterfall, and the note under the Site comparison table reads ${pct(lockShare(p))} above threshold and ${pct(usableShare(p))} usable. Above threshold means Es/N0 meets the MODCOD’s need. Usable is less, as after each hit a receiver needs relock time to find the carrier. Sweep span, in the Simulated interference box, sets how far the tone travels, and Sweep period the time for one round trip. ${TRY}set only Sweep period to 16 s. What happens to each share?`; },
     introduces: [], uses: ['swept-interference', 'reacquisition', 'waterfall', 'lock-state'],

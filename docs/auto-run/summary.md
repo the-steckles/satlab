@@ -138,3 +138,21 @@ The Interference Lab is now lab 5 in the part 3 shape: a Learn tab first, then t
 **Model fixes found on the way:** another station's cross-polarised uplink no longer crosses your own carriers, and a downlink cross-pol leak shows at Site A only. Negative margins keep their sign ("−0.0 dB" beside FEC failing). The Other carrier row now reads Reacquiring during a sweep.
 
 **Calls the stand-in made that you may want to check:** the model fixes and the "no leak" label, which experts see; the hide lists that keep Learn on one screen; step 14 as a two-part step without the 83% input share; the Pause and Polarization reset on entering a tool tab; and what was left at each clarity cap. See "For the owner" in `progress.md`.
+
+## DVB-S2 Overlay Lab
+
+Branch `auto/dvbs2`, merged into `overnight/simulators-auto`. Preview: https://auto-dvbs2-qa-satlab.restless-rice-0a8b.workers.dev/dvbs2/
+
+The DVB-S2 Overlay Lab is now lab 6 in the part 3 shape: a Learn tab first, then today's page as the Simulator (Learn | Simulator).
+
+**Learn** (`?lesson=1` to `?lesson=12`), on one carrier and the learner's own overlay slider:
+- The steps: a TV channel inside a carrier (1), the receive chain (2), when FEC fails (3), a second signal on your frequency (4), the overlay's cliff (5), service died, but the level barely moved (6), harden the carrier (7), lost, and found again (8), capture (9), why the demodulator stays on the overlay (10), defend the content (11) and restore and report (12).
+- Learn uses three columns and per-step hide lists, so every row a step's text names stays on screen at 1280×800 with What happened open (measured by the controller after every fix: 781 px or less). A step passes only after the receiver has stepped at the new settings, never on arrival or on leftover state.
+- Capture is taught as how it is recognised and answered: the learner moves the overlay on the slider only, the Ramp buttons stay out of Learn, and no step lists what an overlay must match to capture a receiver. Content authentication is shown as not part of DVB-S2, with ATSC 3.0 named.
+- Every number a step quotes is pinned to the model, and live texts are checked in every reachable state, including the one-decimal display (a text never claims a difference the rows do not show).
+
+**Simulator** (`?tab=simulator&lesson=N`): the 11 guided experiments were rewritten for a learner who has done Learn. Each rings the controls it talks about and ends with one "Try this yourself" question whose answer shows on screen, walked in the model's 80 ms frames. Seeded sweeps keep every text at 600 characters or less. The block notes, alert lines, chain key, IQ labels and ramp captions were rewritten to the same standard, which changes text experts see.
+
+**Fixes found on the way:** stale receiver state on the first frame after a change, notes claiming "Locked" during reacquisition, the IQ label overlapping the Q letter (moved into a band above the plot, in the shared `lib/constellation.js`), and the Learn footer being rebuilt every frame (shared `lib/learn.js`, every lab).
+
+**Calls the stand-in made that you may want to check:** the bookmark change (`?lesson=N` now opens Learn), the glossary rewordings shown in every lab's Terms dialog, the safety framing, experiment 1 now resetting Link C/N and MODCOD, "0.0 dB" instead of "−0.0 dB" (the Interference Lab kept the sign), experiment 5's below-the-fold row, and what was left at each clarity cap (step 5's squashed history plot, experiment 9's missing way back). See "For the owner" in `progress.md`.
