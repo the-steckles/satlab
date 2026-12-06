@@ -156,3 +156,22 @@ The DVB-S2 Overlay Lab is now lab 6 in the part 3 shape: a Learn tab first, then
 **Fixes found on the way:** stale receiver state on the first frame after a change, notes claiming "Locked" during reacquisition, the IQ label overlapping the Q letter (moved into a band above the plot, in the shared `lib/constellation.js`), and the Learn footer being rebuilt every frame (shared `lib/learn.js`, every lab).
 
 **Calls the stand-in made that you may want to check:** the bookmark change (`?lesson=N` now opens Learn), the glossary rewordings shown in every lab's Terms dialog, the safety framing, experiment 1 now resetting Link C/N and MODCOD, "0.0 dB" instead of "−0.0 dB" (the Interference Lab kept the sign), experiment 5's below-the-fold row, and what was left at each clarity cap (step 5's squashed history plot, experiment 9's missing way back). See "For the owner" in `progress.md`.
+
+## Field Troubleshooter
+
+Branch `auto/troubleshoot`, merged into `overnight/simulators-auto`. Preview: https://auto-troubleshoot-qa-satlab.restless-rice-0a8b.workers.dev/troubleshoot/ The lab stays marked "Still in work": both roadmap bugs are fixed, but clearing the flag is yours.
+
+The capstone now has three tabs: a short Learn tab on the method, then today's tickets and report as Tickets and Interference report (Learn | Tickets | Interference report).
+
+**Learn** (`?lesson=1` to `?lesson=6`), on one made-up site, Training Site L:
+- The steps: read the symptom (1), test the cause at the front of the chain, LNB power (2), frequency and the search range (3), the symbol rate (4), rain and a MODCOD request (5), and write the report (6).
+- The method is taught by doing it: the learner chooses the cause in Your diagnosis before each fix. A fix made first, a switched diagnosis, or a detour through LNB power is refused with a line that says why and how to recover. No step passes on arrival.
+- Every row a step's text names ends at 785 px or less at 1280×800 with What happened open, except step 6, which scrolls about 170 px by ruling.
+
+**Tickets** (`?tab=tickets&lesson=N`): all 7 kept, 3 rewritten (they dropped ideas no earlier lab teaches), all tagged. A diagnosis must now name each fault as that fault clears, which changes ticket 7, and tickets 2 to 6 on one LNB-power path, for experts.
+
+**Interference report** (`?tab=report`): labels and checks were reworded (Carrier downlink RF, What to do, in order, CW accepted for bandwidth, a GHz warning, only the failing hints shown), and the fictional example now really shows interference on the carrier.
+
+**Bug fixes:** throughput includes DVB-S2 framing in this lab only (`framedThroughputMbps`), and the analyzer keeps one −50 to −100 dBm scale for every ticket and step.
+
+**Calls the stand-in made that you may want to check:** whether every lab should show framed rates, the strict diagnosis-first rule in Learn, the per-fault rule's effect on ticket 7 and on tickets 2 to 6, the reworded checklist and report labels experts see, the step 6 scroll, the phone order, and what was left at each clarity cap. See "For the owner" in `progress.md`.
