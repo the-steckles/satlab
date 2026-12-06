@@ -18,9 +18,9 @@ export const isInverted = (rfMHz, loMHz) => loMHz > rfMHz;
 export const CHECKS = [
   ['power', 'LNB power and signal level', `Is the LNB powered, and is the input above the modem’s minimum level, ${String(MIN_LEVEL_DBM).replace('-', '−')} dBm in this model?`],
   ['frequency', 'Frequency', 'Does L-band equal the difference between the RF and the LNB LO? Is the carrier inside the shaded search band?'],
-  ['symbolRate', 'Symbol rate', 'Does the configured rate match the carrier? The carrier’s −3 dB width is about the symbol rate at any roll-off. Confirm the value against the carrier plan.'],
-  ['inversion', 'Spectral sense', 'Is the LNB LO above the RF? If so, the spectrum is inverted (spectral inversion).'],
-  ['quality', 'Demod and FEC', 'Once the demodulator locks, is Es/N0 above the threshold for the MODCOD the modem read from the PLHEADER?'],
+  ['symbolRate', 'Symbol rate', 'Does the configured rate match the carrier? The −3 dB width is about the symbol rate at any roll-off. Confirm against the carrier plan.'],
+  ['inversion', 'Spectral sense', 'Is the LNB LO above the RF? Then the spectrum is inverted (spectral inversion).'],
+  ['quality', 'Demod and FEC', 'Once locked, is Es/N0 above the threshold for the MODCOD read from the PLHEADER?'],
 ];
 export const CHECK_IDS = CHECKS.map(([id]) => id);
 export const CHECK_NAMES = Object.fromEntries(CHECKS.map(([id, name]) => [id, name]));

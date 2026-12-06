@@ -239,9 +239,10 @@ const EXPERT = [
   ['Also confirm the satellite, polarization, any 10 MHz reference and the carrier identity, because a modem can lock to the wrong carrier.',
     'Teaching view with automatic span. On a real line that carries LNB power, put a DC block before the analyzer. Also confirm the satellite, the polarization and the service identity once FEC locks, because a modem can lock to the wrong carrier.', 242],
   ['Is the LNB powered, and is the input above the modem’s minimum level?', 'Is the LNB powered, and is the input above the modem’s minimum level, −75 dBm in this model?', 92],
-  ['Its −3 dB width is about the symbol rate at any roll-off.', 'Does the configured rate match the carrier? The carrier’s −3 dB width is about the symbol rate at any roll-off. Confirm the value against the carrier plan.', 155],
-  ['Is the LNB LO above the RF? If so, the spectrum is inverted.', 'Is the LNB LO above the RF? If so, the spectrum is inverted (spectral inversion).', 81],
-  ['the MODCOD it detected?', 'Once the demodulator locks, is Es/N0 above the threshold for the MODCOD the modem read from the PLHEADER?', 105],
+  // The three below were cut back to the ef8ce29 checklist height after QA 1 measured the 1280×800 fit.
+  ['Its −3 dB width is about the symbol rate at any roll-off.', 'Does the configured rate match the carrier? The −3 dB width is about the symbol rate at any roll-off. Confirm against the carrier plan.', 135],
+  ['Is the LNB LO above the RF? If so, the spectrum is inverted.', 'Is the LNB LO above the RF? Then the spectrum is inverted (spectral inversion).', 79],
+  ['the MODCOD it detected?', 'Once locked, is Es/N0 above the threshold for the MODCOD read from the PLHEADER?', 80],
   ['It is not saved or sent anywhere.', 'What you type stays in this browser tab. The text is not saved or sent anywhere.', 80],
   ['They can confirm your carrier’s status', 'The NOC can confirm your carrier’s status and whether other customers are affected.', 83],
   ['If every site is affected, it is probably on the satellite.', 'If every site is affected, the cause is probably on the satellite.', null],
