@@ -47,8 +47,11 @@ const VALUES = {
   modcod: Object.keys(MODCODS), diagnosis: ['', ...CHECK_IDS],
 };
 const ROW = { modcod: 'requestModcod' }; // the control whose row takes another name
-// The seen events each step's texts can meet. Later tasks add steps 2 to 6.
-const SEENS = { symptom: [[]] };
+// The seen events each step's texts can meet. Later tasks add steps 5 and 6.
+const SEENS = {
+  symptom: [[]], power: [[], ['cleared:power'], ['missed:power']],
+  frequency: [[], ['cleared:frequency'], ['missed:frequency'], ['missed:power']], symbolrate: [[], ['cleared:symbolRate'], ['missed:symbolRate'], ['missed:power']],
+};
 const product = (lists) => lists.reduce((all, [id, vs]) => all.flatMap((c) => vs.map((x) => ({ ...c, [id]: x }))), [{}]);
 
 test('every Learn state reads clean, within the length caps', (t) => {
