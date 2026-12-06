@@ -64,13 +64,14 @@ const carrier = (over) => {
   return { ...sig, levelDbm: analyzerLevels(sig).totalDbm };
 };
 const config = (over) => ({ lnbPower: true, freqMHz: 1750, rsMsps: 5, inverted: false, modcod: '8PSK 2/3', ...over });
+const dbm = (x) => x.toFixed(1).replace('-', '−');
 const STORM = carrier({ esN0Db: 9.5, floorDbm: SITE_FLOOR_DBM + 1 }); // ticket 6, whose note names the MODCOD the fix asks for
 
 export const TICKETS = [
   {
     title: 'New site, nothing on the modem', show: ['modemState', 'spectrum'],
     story: 'An installer finished a new site and reports that the dish is peaked. The modem has never locked. Start from the state at the top of the Modem box.',
-    signal: carrier(), start: config({ lnbPower: false, freqMHz: 1751 }),
+    signal: carrier(), start: config({ lnbPower: false }),
     fixed: `The LNB draws power up the coax from the modem. With LNB power off, nothing arrives, so nothing else can be judged yet. With LNB power on, the noise floor on the analyzer rose about ${UNPOWERED_DROP_DB} dB, the sign that the LNB has power. Check LNB power first, because the check is quick and the fault is common.`,
     introduces: [], uses: ['lnb-power', 'lnb', 'noise-floor', 'dc-block', 'troubleshooting-method'],
   },
@@ -85,7 +86,7 @@ export const TICKETS = [
     title: 'The modem worked until the LNB was replaced', show: ['spectrum', 'modemState'],
     story: 'A narrow carrier locked for months, then dropped the day a technician swapped the LNB. Compare the carrier on the analyzer with the shaded search band.',
     signal: carrier({ freqMHz: 1751.5, rsMsps: 2 }), start: config({ rsMsps: 2 }),
-    fixed: 'A new LNB’s LO can sit a megahertz or more from the LO printed on the LNB’s label, here the 10750 MHz in the Site record box. The carrier then moves by the same amount at L-band. At 2 Msym/s the search range is ±0.5 MHz in this model, so 1.5 MHz is too far. Retuning to Carrier center, in the What you can measure box, fixed the fault. If the carrier wanders later, the LO is drifting and the LNB needs replacing.',
+    fixed: 'A new LNB’s LO can sit a megahertz or more from the LO printed on the LNB’s label, here the 10750 MHz in the Site record box. The carrier then moves by the same amount at L-band. At 2 Msym/s the search range is ±0.5 MHz in this model, so Carrier center, in the What you can measure box, sat 1.5 MHz from the 1750 MHz in Receive frequency, in the Modem box, too far to find. Retuning to Carrier center fixed the fault. If the carrier wanders later, the LO is drifting and the LNB needs replacing.',
     introduces: [], uses: ['lo', 'lnb', 'search-range', 'symbol-rate'],
   },
   {
@@ -106,12 +107,12 @@ export const TICKETS = [
     title: 'No data during a storm', show: ['modemState', 'mEs', 'mModcod'],
     story: 'Rain is falling hard at this site, and customers report no data. Find what the Modem box and the What you can measure box can still tell you.',
     signal: STORM, start: config({ modcod: '16APSK 3/4' }),
-    fixed: `The modem reads the MODCOD from the PLHEADER, so only the transmit side can change the MODCOD. Es/N0 fell below the threshold of 16APSK 3/4, so FEC failed. Rain lowers Total carrier power and adds noise, so Es/N0 falls. A second signal on the same frequency, as in the DVB-S2 Overlay Lab, also lowers Es/N0, but Total carrier power barely moves. You asked for ${bestModcod(STORM.esN0Db, STORM.rsMsps)}, the fastest MODCOD that keeps ${MARGINAL_DB} dB of margin. When the rain passes, ask for 16APSK 3/4 again. Demod lock does not prove the right carrier, so now that FEC has locked, check the service identity.`,
+    fixed: `The modem reads the MODCOD from the PLHEADER, so only the transmit side can change the MODCOD. Es/N0 fell below the threshold of 16APSK 3/4, so FEC failed. Rain lowers Total carrier power, here ${dbm(analyzerLevels(STORM).totalDbm)} dBm against ${dbm(analyzerLevels(carrier()).totalDbm)} dBm in clear sky in ticket 2, and adds noise, so Es/N0 falls. A second signal on the same frequency also lowers Es/N0, but Total carrier power barely moves. You asked for ${bestModcod(STORM.esN0Db, STORM.rsMsps)}, the fastest MODCOD that keeps ${MARGINAL_DB} dB of margin. When the rain passes, ask for 16APSK 3/4 again. Demod lock does not prove the right carrier, so check the service identity.`,
     introduces: [], uses: ['rain-fade', 'es-n0', 'modcod', 'fec', 'plheader', 'link-margin', 'throughput', 'lock-state', 'overlay', 'service-identity', 'noise-floor', 'channel-power'],
   },
   {
     title: 'Two things wrong', show: ['checkBox', 'modemState'],
-    story: 'A C-band site was rebuilt from an old Ku-band configuration. Work down the Work the checks in this order box, and choose Your diagnosis before each fix.',
+    story: 'A C-band site was rebuilt from an old Ku-band configuration. Follow the Work the checks in this order box from the top, and choose Your diagnosis before each fix.',
     signal: carrier({ rfMHz: 3950, loMHz: 5150, freqMHz: 1200 }), start: config({ freqMHz: 1100 }),
     fixed: 'After the frequency fix, the carrier sat inside the shaded band, but the Modem box still read Searching, so a later check failed: Spectral sense. The Modem box shows Searching for several checks, so you work the checks in order.',
     introduces: [], uses: ['lo', 'l-band', 'spectral-inversion', 'high-side-lo', 'troubleshooting-method'],
@@ -182,8 +183,8 @@ export const REJECTED = {
 export const REPORT_FIELDS = [
   ['start', 'Interference start time (UTC)', true, '2026-03-14 09:20'], ['end', 'End time, or ongoing', true, 'ongoing'], ['satellite', 'Satellite and transponder', true, 'SatLab-1, transponder 7'],
   ['carrier', 'Affected carrier', true, 'Carrier ID or service name'], ['location', 'Receive location', true, 'Site name, lat/long'],
-  ['frequency', 'Carrier downlink RF (MHz)', true, '12500.0, not L-band'], ['polarization', 'Polarization', true, 'H or V'], ['bandwidth', 'Interfering signal bandwidth (MHz)', true, '6'], ['type', 'Signal type', true, 'Modulated, 6 MHz wide, centered about 12499 MHz'],
-  ['level', 'Level, or C/I', false, 'C/I 6 dB'], ['pattern', 'Time pattern', false, 'steady, or every 8 s'], ['sites', 'Sites affected and not affected', true, 'Site A yes, Site B yes'], ['beacon', 'Beacon behavior', false, 'steady'],
+  ['frequency', 'Carrier downlink RF (MHz)', true, '12500.0, not L-band'], ['polarization', 'Polarization', true, 'H (horizontal) or V (vertical)'], ['bandwidth', 'Interfering signal bandwidth (MHz)', true, '6'], ['type', 'Signal type and center RF', true, 'Modulated, 6 MHz wide, centered about 12499 MHz'],
+  ['level', 'Level, or C/I', false, 'C/I 6 dB'], ['pattern', 'Time pattern', false, 'steady, or every 8 s'], ['sites', 'Sites affected and not affected', true, 'Site A yes, Site B no'], ['beacon', 'Beacon behavior', false, 'steady'],
   ['checks', 'Checks already done', true, 'pointing, cabling, LNB'], ['impact', 'Service impact', true, 'FEC failing, no traffic'], ['capture', 'Spectrum capture file names', true, 'tp7_0920.png'],
   ['captureSettings', 'Capture span and RBW', true, 'span 50 MHz, RBW 100 kHz'], ['contact', 'Your name and 24-hour contact', true, 'NOC desk phone'],
 ];
@@ -192,7 +193,7 @@ export const REPORT_TAGS = { introduces: [], uses: ['interference-path', 'geoloc
 export const ALL_FILLED = 'All required fields are filled in.';
 
 export const REPORT_EXAMPLE = {
-  start: '2026-03-14 09:20', end: 'ongoing', satellite: 'SatLab-1 (fictional), transponder 7', carrier: 'SATLAB CH 1', location: 'Training Site A', frequency: '12500.0', polarization: 'H',
+  start: '2026-03-14 09:20', end: 'ongoing', satellite: 'SatLab-1 (fictional), transponder 7', carrier: 'SATLAB CH 1', location: 'Training Site A', frequency: '12500.0', polarization: 'H (horizontal)',
   bandwidth: '6', type: 'Modulated raised block, 6 MHz wide, centered about 12499 MHz, covering most of the carrier', level: 'C/I about 6 dB', pattern: 'Steady since onset', sites: 'Sites A and B both affected', beacon: 'Steady at both sites',
   checks: 'Weather clear, pointing and cabling verified, own transmit chain off', impact: 'Demod locked, FEC failing, no traffic', capture: 'example_tp7_0920.png', captureSettings: 'Span 50 MHz, RBW 100 kHz',
   contact: 'Training NOC, 24-hour desk',
