@@ -2,7 +2,7 @@
 import { part } from '../../lib/learn.js';
 import { BITS, framedThroughputMbps, MODCODS, throughputMbps } from '../../lib/modcods.js';
 import { MARGINAL_DB } from '../../lib/receiver.js';
-import { ALL_FILLED, analyzerLevels, bestModcod, buildReport, captureRangeMHz, CHECK_NAMES, lBandMHz, LEARN_REPORT, LEARN_SIGNALS, LEARN_START, MIN_LEVEL_DBM, modemState, REPORT_FIELDS, SITE_FLOOR_DBM, UNPOWERED_DROP_DB } from './model.js';
+import { ALL_FILLED, analyzerLevels, bestModcod, buildReport, captureRangeMHz, CHECK_IDS, CHECK_NAMES, lBandMHz, LEARN_REPORT, LEARN_SIGNALS, LEARN_START, MIN_LEVEL_DBM, modemState, REPORT_FIELDS, SITE_FLOOR_DBM, UNPOWERED_DROP_DB } from './model.js';
 
 // The learner's controls in Learn. Spectrum inverted is never shown, but a view still carries the setting.
 export const IDS = ['lnbPower', 'freqMHz', 'rsMsps', 'inverted', 'modcod', 'diagnosis'];
@@ -71,7 +71,7 @@ function powerDo(v) {
 }
 
 // Step 3: the retune tests the cause only while Your diagnosis reads Frequency. LNB power is hidden at step 3 and set on, so no line covers power.
-const FREQUENCY_DO = 'Part 1: choose Frequency in Your diagnosis, in the Modem box, while the Modem box reads Searching. Part 2: work out the L-band frequency from the Carrier RF and the LNB LO in the Site record box, check the answer against Carrier center, in the What you can measure box, and type the answer into Receive frequency, in the Modem box.';
+const FREQUENCY_DO = 'Part 1: choose Frequency in Your diagnosis, in the Modem box. Part 2: work out the L-band frequency from the Carrier RF and the LNB LO in the Site record box, check the answer against Carrier center, in the What you can measure box, and type the answer into Receive frequency, in the Modem box.';
 function frequencyDo(v) {
   const d = v.diagnosis, inside = 'The carrier now sits inside the shaded band, but', again = RESTART('Frequency', 'retune');
   if (v.seen.has('cleared:frequency')) return FREQUENCY_DO;
@@ -126,20 +126,20 @@ const overhead = Math.round(100 * (1 - framedThroughputMbps(BEST, RAIN.rsMsps) /
 
 // Step 6: the last sentence reads the note under the Report box, as main.js writes the note.
 const FREQUENCY_LABEL = REPORT_FIELDS.find(([id]) => id === 'frequency')[1];
-const wrongRf = (v) => Math.abs(Number((v.values.frequency ?? '').trim()) - SIG.rfMHz) > 0.05;
+const rfOk = (v) => Math.abs(Number((v.values.frequency ?? '').trim()) - SIG.rfMHz) <= 0.05;
 function reportAfter(v) {
   const r = v.report, field = r.missing[0] ?? r.invalid[0] ?? (r.warning ? FREQUENCY_LABEL : null);
   return `The operator does not know your LNB’s LO, so an L-band frequency points the operator to the wrong place. UTC lines up reports from sites in other time zones, and the capture span and RBW let the operator compare levels. Capture evidence before you change anything, and never transmit anything to counter interference. Unauthorized transmission to a satellite is illegal. ${field
     ? `The note under the Report box still lists a problem: fix ${field}, in the Report details box.`
-    : wrongRf(v) ? `The note under the Report box shows no problem, but ${FREQUENCY_LABEL}, in the Report details box, no longer reads the Carrier RF, ${SIG.rfMHz} MHz.`
+    : !rfOk(v) ? `The note under the Report box shows no problem, but ${FREQUENCY_LABEL}, in the Report details box, no longer reads the Carrier RF, ${SIG.rfMHz} MHz.`
     : `The note under the Report box now reads “${ALL_FILLED}”`}`;
 }
 
 // Live once the note shows no problem but the RF is still wrong, since the note then names nothing to correct (QA 1, M2).
-const REPORT_DO = `Correct the two problems the note under the Report box names. Part 1: type the start time into Interference start time (UTC), in the Report details box, as a UTC date and time such as 2026-03-14 09:20, or press Started just now, in the same box. Part 2: replace ${LEARN_REPORT.frequency} in Downlink RF center (MHz) with the Carrier RF from the Site record, ${SIG.rfMHz} MHz.`;
+const REPORT_DO = `Fix the two problems the note under the Report box names. Part 1: in the Report details box, type the start time into Interference start time (UTC), such as 2026-03-14 09:20, or press Started just now, which writes the time in UTC. Part 2: replace ${LEARN_REPORT.frequency} in Downlink RF center (MHz) with the Carrier RF, ${SIG.rfMHz} MHz.`;
 function reportDo(v) {
   const r = v.report, typed = (v.values.frequency ?? '').trim();
-  if (r.missing.length || r.invalid.length || r.warning || Math.abs(Number(typed) - SIG.rfMHz) <= 0.05) return REPORT_DO;
+  if (r.missing.length || r.invalid.length || r.warning || rfOk(v)) return REPORT_DO;
   const shown = typed.length > 20 ? `${typed.slice(0, 20)}…` : typed; // a long entry would break the 600 cap
   return `The note under the Report box shows no problem, but ${FREQUENCY_LABEL}, in the Report details box, reads ${shown}. The Carrier RF from the Site record is ${SIG.rfMHz} MHz. Replace ${shown} with ${SIG.rfMHz}.`;
 }
@@ -156,16 +156,16 @@ export const STEPS = [
   },
   {
     id: 'power', title: 'Test the cause, front of the chain first', setup: { diagnosis: 'power' },
-    what: 'The Modem box reads No signal, and Your diagnosis reads LNB power and signal level, the cause step 1 chose. The LNB, at the dish, takes DC up the coax from the modem, as the Station’s LNA took DC up the LNA’s receive cable in lab 1. With LNB power off, the LNB has no gain. The analyzer taps the same line through a DC block, as the note under the analyzer says. Total carrier power, new in the What you can measure box, has no reading without a carrier.',
+    what: 'The Modem box reads No signal, and Your diagnosis reads LNB power and signal level, the cause step 1 chose. The LNB, at the dish, takes DC up the coax from the modem, as the LNA on the Station tab of the Spectrum Analyzer Lab took DC up the LNA’s receive cable. With LNB power off, the LNB has no gain. A real analyzer on this line needs a DC block, as the note under the analyzer says. Total carrier power, new in the What you can measure box, has no reading without a carrier.',
     do: powerDo,
-    ...fixed(['lnbPower'], `The noise floor on the analyzer rose about ${UNPOWERED_DROP_DB} dB, from about ${sign(SITE_FLOOR_DBM - UNPOWERED_DROP_DB)} to about ${sign(SITE_FLOOR_DBM)} dBm: the powered LNB’s gain lifts the LNB’s own noise above the analyzer’s, a quick sign the LNB has power. A carrier appeared, and Total carrier power, in the What you can measure box, reads ${d1(SIG.levelDbm)} dBm, far above the ${sign(MIN_LEVEL_DBM)} dBm minimum the checklist gives, so the level check passes. The Modem box now reads Searching: fixing the first fault showed the next one.`,
+    ...fixed(['lnbPower'], `The noise floor on the analyzer rose about ${UNPOWERED_DROP_DB} dB, from about ${sign(SITE_FLOOR_DBM - UNPOWERED_DROP_DB)} to about ${sign(SITE_FLOOR_DBM)} dBm: the LNB’s gain lifts the LNB’s own noise above the analyzer’s noise, the sign the LNB has power. A carrier appeared. Total carrier power, in the What you can measure box, sums all ${SIG.rsMsps} MHz, like channel power in the Spectrum Analyzer Lab, so the reading, ${d1(SIG.levelDbm)} dBm, sits above the trace’s peak and above the checklist’s ${sign(MIN_LEVEL_DBM)} dBm minimum. The level check passes, and the Modem box reads Searching, the next fault.`,
       (v, seen) => v.cfg.lnbPower && seen.has('cleared:power')),
     show: ['lnbPower', 'specNote', 'mLevel'],
     introduces: ['lnb-power'], uses: ['lnb', 'lna', 'dc-block', 'gain', 'noise-floor', 'channel-power', 'power-db'],
   },
   {
     id: 'frequency', title: 'The next check: frequency and the search range', setup: { cfg: { lnbPower: true } },
-    what: `The Modem box reads Searching. Frequency is next in the Work the checks in this order box. The Site record box gives Carrier RF ${SIG.rfMHz} MHz and LNB LO ${SIG.loMHz} MHz. On the analyzer, the modem searches the shaded band, ±${captureRangeMHz(LEARN_START.rsMsps).toFixed(1)} MHz around the dashed line, the tuned frequency: a quarter of the ${LEARN_START.rsMsps} Msym/s the modem was told, in this model. The carrier sits far outside the band.`,
+    what: `The Modem box reads Searching. Frequency is next in the Work the checks in this order box. The Site record box gives Carrier RF ${SIG.rfMHz} MHz and LNB LO ${SIG.loMHz} MHz. The dashed line on the analyzer is the tuned frequency, ${LEARN_START.freqMHz} MHz. The modem searches only the shaded band around the dashed line, ±${captureRangeMHz(LEARN_START.rsMsps).toFixed(1)} MHz, a quarter of the ${LEARN_START.rsMsps} Msym/s the modem was told, in this model. The carrier sits far outside the band.`,
     do: frequencyDo,
     ...fixed(['freqMHz', 'diagnosis'], `${SIG.rfMHz} − ${SIG.loMHz} = ${lBandMHz(SIG.rfMHz, SIG.loMHz)} MHz, and Carrier center, in the What you can measure box, agrees. When the two disagree, as after an LNB swap, the measurement wins. The analyzer zoomed in, because this view sets the span to show the carrier and the search band. The carrier sits inside the shaded band, yet the Modem box still reads Searching, so the next check fails. The old ${LEARN_START.freqMHz} MHz was right for a ${SIG.rfMHz - LEARN_START.freqMHz} MHz LO: a copied template.`,
       (v, seen) => seen.has('cleared:frequency') && !['power', 'frequency'].includes(v.r.failing)),
@@ -175,28 +175,28 @@ export const STEPS = [
   },
   {
     id: 'symbolrate', title: 'Measure, do not trust the paperwork', setup: { cfg: { lnbPower: true, freqMHz: 1500 } },
-    what: `The carrier sits inside the shaded band, and the Modem box still reads Searching. The next check in the Work the checks in this order box is Symbol rate. Symbol rate, in the Modem box, reads ${LEARN_START.rsMsps} Msym/s, from an old work order. The −3 dB width, in the What you can measure box, reads ${SIG.rsMsps.toFixed(1)} MHz, and lab 1 showed that the −3 dB width equals the symbol rate at any roll-off. The new Es/N0, Detected MODCOD and Ideal threshold rows, in the same box, read needs demod lock until the demodulator locks.`,
+    what: `The Modem box still reads Searching, and Symbol rate is the next check. Symbol rate, in the Modem box, reads ${LEARN_START.rsMsps} Msym/s, from an old work order. The −3 dB width, in the What you can measure box, reads ${SIG.rsMsps.toFixed(1)} MHz, and the Spectrum Analyzer Lab showed that the −3 dB width equals the symbol rate at any roll-off. The new Es/N0, Detected MODCOD and Ideal threshold rows, in the same box, read “needs demod lock” until the modem locks. Ideal threshold is the Link Budget Lab’s Needed, the Es/N0 the MODCOD needs.`,
     do: symbolDo,
-    ...fixed(['rsMsps', 'diagnosis'], `The Modem box reads Locked. Es/N0, in the What you can measure box, reads ${SIG.esN0Db.toFixed(1)} dB against an Ideal threshold of ${MODCODS[LEARN_START.modcod].toFixed(1)} dB for ${LEARN_START.modcod}, the Detected MODCOD the modem read from the PLHEADER, so the link has ${margin} dB of margin. On the analyzer, the shaded band widened to ±${captureRangeMHz(SIG.rsMsps).toFixed(1)} MHz, a quarter of the new symbol rate. The work order was wrong: confirm the measured value with whoever transmits the carrier, and correct the order.`,
+    ...fixed(['rsMsps', 'diagnosis'], `The Modem box reads Locked, so ${CHECK_NAMES.inversion}, check ${CHECK_IDS.indexOf('inversion') + 1}, passed too: the LNB LO, in the Site record box, is below the Carrier RF. Es/N0, in the What you can measure box, reads ${SIG.esN0Db.toFixed(1)} dB against an Ideal threshold of ${MODCODS[LEARN_START.modcod].toFixed(1)} dB for ${LEARN_START.modcod}, the Detected MODCOD read from the PLHEADER, so the link has ${margin} dB of margin. On the analyzer, the shaded band widened to ±${captureRangeMHz(SIG.rsMsps).toFixed(1)} MHz, a quarter of the new symbol rate. Confirm the rate with whoever transmits the carrier, and fix the work order.`,
       (v, seen) => seen.has('cleared:symbolRate') && v.r.state === 'locked'),
     show: ['rsMsps', 'mWidth', 'mEs', 'mModcod', 'mNeed'],
     introduces: [], uses: ['symbol-rate', '3db-bandwidth', 'roll-off', 'es-n0', 'modcod', 'link-margin', 'plheader'],
   },
   {
     id: 'quality', title: 'Settings right, data failing', setup: { sig: 'rain', cfg: { lnbPower: true, freqMHz: SIG.freqMHz, rsMsps: SIG.rsMsps } },
-    what: `Weeks later, in heavy rain, the Modem box reads Demod locked, FEC failing. The earlier checks pass: Total carrier power, in the What you can measure box, reads ${d1(RAIN.levelDbm)} dBm, ${(SIG.levelDbm - RAIN.levelDbm).toFixed(1)} dB under step 4 but far above ${sign(MIN_LEVEL_DBM)} dBm, and the carrier sits in the shaded band. Es/N0, in the same box, reads ${es} dB, under the ${MODCODS[LEARN_START.modcod].toFixed(1)} dB that ${LEARN_START.modcod} needs, and the noise floor on the analyzer rose about ${analyzerLevels(RAIN).floorDbm - analyzerLevels(SIG).floorDbm} dB. Only the transmit side can change the MODCOD, through the Request to the transmit side box, in the Modem box.`,
+    what: `Weeks later, in heavy rain, the Modem box reads Demod locked, FEC failing. The earlier checks pass: Total carrier power, in the What you can measure box, reads ${d1(RAIN.levelDbm)} dBm, far above ${sign(MIN_LEVEL_DBM)} dBm, and the carrier sits in the shaded band. Rain absorbed ${(SIG.levelDbm - RAIN.levelDbm).toFixed(1)} dB of the carrier and wet air lifted the noise floor on the analyzer about ${analyzerLevels(RAIN).floorDbm - analyzerLevels(SIG).floorDbm} dB, so Es/N0, in the same box, reads ${es} dB, under the ${MODCODS[LEARN_START.modcod].toFixed(1)} dB ${LEARN_START.modcod} needs. Only the transmit side can change the MODCOD, through the Request to the transmit side box.`,
     do: qualityDo,
-    ...fixed(['modcod', 'diagnosis'], `The Modem box reads Locked on ${BEST}. ${BEST} needs ${MODCODS[BEST].toFixed(1)} dB, so the Es/N0 of ${es} dB leaves ${(RAIN.esN0Db - MODCODS[BEST]).toFixed(1)} dB of margin. The data rate fell from about ${mbps(LEARN_START.modcod)} to about ${mbps(BEST)} Mbit/s. ${RAIN.rsMsps} Msym/s × ${BITS[BEST_MOD]} bits × ${BEST_RATE} is ${throughputMbps(BEST, RAIN.rsMsps).toFixed(1)} Mbit/s, and the PLHEADER, the BCH check bits and a short header on each frame’s data take about ${overhead}%. QPSK 1/2 would also lock, but carries only about ${mbps('QPSK 1/2')} Mbit/s. When the rain passes, ask the transmit side for ${LEARN_START.modcod} again.`,
+    ...fixed(['modcod', 'diagnosis'], `The Modem box reads Locked on ${BEST}. ${BEST} needs ${MODCODS[BEST].toFixed(1)} dB, so the Es/N0 of ${es} dB leaves ${(RAIN.esN0Db - MODCODS[BEST]).toFixed(1)} dB of margin. ${RAIN.rsMsps} Msym/s × ${BITS[BEST_MOD]} bits × ${BEST_RATE} is ${throughputMbps(BEST, RAIN.rsMsps).toFixed(1)} Mbit/s. The PLHEADER, the BCH check bits and a short header on each frame’s data take about ${overhead}%, so the data rate fell to about ${mbps(BEST)} Mbit/s, from about ${mbps(LEARN_START.modcod)}. QPSK 1/2 would also lock, but carries only about ${mbps('QPSK 1/2')} Mbit/s. When the rain passes, ask the transmit side for ${LEARN_START.modcod} again.`,
       (v, seen) => seen.has('cleared:quality') && v.r.state === 'locked' && v.cfg.modcod === BEST),
     show: ['requestBox', 'requestNote', 'requestModcod', 'sendRequest'],
     introduces: [], uses: ['rain-fade', 'es-n0', 'modcod', 'fec', 'plheader', 'link-margin', 'throughput', 'lock-state', 'noise-floor', 'bch'],
   },
   {
     id: 'report', title: 'Write the report', setup: {}, tab: 'tickets',
-    what: 'Suppose a week later this carrier fails in clear sky, and the NOC, the network operations center, finds another site fails too. The cause is on the satellite, not your site, so the last part of the method is a report to the satellite operator. The Report box shows the report as the operator reads the report. Who to call, in order, is the escalation.',
+    what: 'A week later, this carrier fails in clear sky, and the NOC, the network operations center, finds another site failing too. As the Interference Lab showed, a signal that hurts every site is interference on the satellite, so the method ends with a report to the satellite operator. Reports give times in UTC, one world clock for every time zone. Who to call, in order, is the escalation.',
     do: reportDo,
     after: reportAfter, // live, so never the Restart note (Correction 9)
-    done: (v) => v.report.missing.length === 0 && v.report.invalid.length === 0 && Math.abs(Number(v.values.frequency) - SIG.rfMHz) <= 0.05,
+    done: (v) => v.report.missing.length === 0 && v.report.invalid.length === 0 && rfOk(v),
     show: ['reportFields', ...REPORT_FIELDS.map(([id]) => `f-${id}`), 'useNow', 'reportNote', 'reportText', 'reportMissing', 'escalation'],
     // The report view alone, without the field rows the texts never name (the Report box still lists their values). Measured in the steps test's HIDE comment.
     hide: [...MODEM_ROWS, ...REPORT_FIELDS.filter(([id]) => !['start', 'frequency', 'captureSettings'].includes(id)).map(([id]) => `f-${id}`)],

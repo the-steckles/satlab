@@ -18,7 +18,7 @@ const NAMES = ['Es/N0', 'DVB-S2', 'L-band', 'Ku-band', 'C-band', '−3 dB width'
 
 // The text with those names and the step, part and ticket references removed, so any digit left is an unpinned number.
 export function stripNames(t) {
-  t = t.replace(/\b([Ss]tep|Part|Ticket) \d+|\blab 1\b/g, '');
+  t = t.replace(/\b([Ss]tep|Part|Ticket|check) \d+|\blab 1\b/g, '');
   for (const n of NAMES) t = t.split(n).join('');
   return t;
 }
