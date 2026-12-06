@@ -34,7 +34,7 @@ export function fixed(own, text, done) {
 export const ALWAYS = ['modemNote'];
 export const NEVER_IN_LEARN = ['lessonBox', 'restart', 'hint', 'inverted', 'fillExample', 'clearReport', 'copyReport', 'copyNote'];
 // Every row in the modem view, for the step that shows the report view alone.
-export const MODEM_ROWS = ['modemBox', 'modemState', 'lnbPower', 'freqMHz', 'rsMsps', 'inverted', 'diagnosis', 'requestNote', 'requestModcod', 'sendRequest', 'restart',
+export const MODEM_ROWS = ['modemBox', 'modemState', 'lnbPower', 'freqMHz', 'rsMsps', 'inverted', 'diagnosis', 'requestBox', 'requestNote', 'requestModcod', 'sendRequest', 'restart',
   'siteBox', 'sRf', 'sLo', 'siteNote', 'modemNote', 'specBox', 'legendSignal', 'legendSearch', 'specNote', 'measureBox', 'mCenter', 'mWidth', 'mLevel', 'mEs', 'mModcod', 'mNeed',
   'lessonBox', 'checkBox', 'hint'];
 

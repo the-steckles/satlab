@@ -14,7 +14,7 @@ const fake = (w, h, log) => {
   return { clientWidth: w, clientHeight: h, width: 0, height: 0, getContext: () => ctx };
 };
 
-const ROWS_ON_PAGE = ['modemBox', 'modemState', 'lnbPower', 'freqMHz', 'rsMsps', 'inverted', 'diagnosis', 'requestNote', 'requestModcod', 'sendRequest', 'restart',
+const ROWS_ON_PAGE = ['modemBox', 'modemState', 'lnbPower', 'freqMHz', 'rsMsps', 'inverted', 'diagnosis', 'requestBox', 'requestNote', 'requestModcod', 'sendRequest', 'restart',
   'siteBox', 'sRf', 'sLo', 'siteNote', 'modemNote', 'specBox', 'legendSignal', 'legendSearch', 'specNote', 'measureBox', 'mCenter', 'mWidth', 'mLevel', 'mEs', 'mModcod', 'mNeed',
   'lessonBox', 'checkBox', 'hint', 'reportFields', 'useNow', 'fillExample', 'clearReport', 'reportNote', 'reportText', 'reportMissing', 'copyReport', 'copyNote', 'escalation'];
 test('every planned row is on the page', () => { for (const r of ROWS_ON_PAGE) assert.match(html, new RegExp(`data-row="${r}"`), r); });
@@ -59,4 +59,10 @@ test('each step begins with nothing seen and Learn\'s own report values', () => 
 test('tickets keep their tab in the address, and the dock hides where the report view shows alone', () => {
   assert.ok(main.includes("writeLesson(i, { tab: 'tickets' })"));
   assert.match(main, /function dock\(\) \{[^}]*\.suiteJump[^}]*S\.tab === 'report'[^}]*step\.id === 'report'/);
+});
+test('on a phone, Learn puts the checklist under the Modem box and before the analyzer', () => {
+  const phone = html.slice(html.indexOf('@media (max-width:1180px)')), order = (id) => +phone.match(new RegExp(`body\\[data-tab=learn\\] #${id} \\{ order:(\\d+)`))[1];
+  const ids = ['learnBox', 'modemBox', 'checkBox', 'specBox', 'measureBox', 'siteBox'];
+  assert.deepEqual(ids.map(order), [1, 2, 3, 4, 5, 6]);
+  assert.doesNotMatch(html.slice(html.indexOf('@media (min-width:1181px)'), html.indexOf('@media (max-width:1180px)')), /order:/); // the 1280 layout sets no order
 });

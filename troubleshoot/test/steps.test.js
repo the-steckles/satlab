@@ -64,7 +64,7 @@ test('MODEM_ROWS is every row in the modem view, and nothing in the report view'
 });
 // The named section that holds each row, read from index.html by hand.
 const BOX = {
-  modemState: 'modemBox', lnbPower: 'modemBox', freqMHz: 'modemBox', rsMsps: 'modemBox', diagnosis: 'modemBox', requestNote: 'modemBox', requestModcod: 'modemBox', sendRequest: 'modemBox',
+  modemState: 'modemBox', lnbPower: 'modemBox', freqMHz: 'modemBox', rsMsps: 'modemBox', diagnosis: 'modemBox', requestBox: 'modemBox', requestNote: 'requestBox', requestModcod: 'requestBox', sendRequest: 'requestBox',
   sRf: 'siteBox', sLo: 'siteBox', siteNote: 'siteBox', legendSignal: 'specBox', legendSearch: 'specBox', specNote: 'specBox',
   useNow: 'reportFields', reportNote: 'reportFields', reportMissing: 'reportText',
 };
@@ -114,4 +114,10 @@ test('every number a step states is pinned to the model', () => {
 test('stripNames removes the names and step references, and leaves every reading', () => {
   assert.equal(stripNames('Step 3 and step 12, Part 1, Ticket 7, lab 1, Es/N0 on 8PSK 2/3, a Ku-band LNB and the −3 dB width.').replace(/\D/g, ''), '');
   assert.equal(stripNames('Total carrier power reads −49.2 dBm at 1500 MHz.').replace(/\D/g, ''), '4921500');
+});
+// A wrapper without a row name stays on screen in Learn even when every row inside the wrapper hides (browser check of e282d64: the request box at step 1).
+test('every named wrapper in the modem view, other than a column, has a row name', () => {
+  const view = html.slice(html.indexOf('id="modemView"'), html.indexOf('id="reportView"')), wrappers = [...view.matchAll(/<div(?![^>]*class="col")[^>]*id="[^"]*"[^>]*>/g)].map((m) => m[0]);
+  assert.ok(wrappers.some((w) => w.includes('id="requestBox"')));
+  for (const w of wrappers) assert.match(w, /data-row="/, w);
 });

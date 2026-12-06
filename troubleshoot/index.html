@@ -88,11 +88,11 @@
     #lessonBox { order:1 !important; } #specBox { order:2 !important; } #modemBox { order:3 !important; }
     input:not([type=checkbox]), select { font-size:16px; }
     button { min-height:40px; }
-    /* Learn: the Learn panel, the Modem box, the analyzer, What you can measure, the checklist, then the Site record. Step 6: Report details, Report, Who to call. */
+    /* Learn: the Learn panel, the Modem box, the checklist, the analyzer, What you can measure, then the Site record. Step 6: Report details, Report, Who to call. */
     body[data-tab=learn] main { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; padding:10px 16px; }
     body[data-tab=learn] .view, body[data-tab=learn] #colLearn { display:contents; }
-    body[data-tab=learn] #learnBox { order:1; } body[data-tab=learn] #modemBox { order:2 !important; } body[data-tab=learn] #specBox { order:3 !important; }
-    body[data-tab=learn] #measureBox { order:4; } body[data-tab=learn] #checkBox { order:5; } body[data-tab=learn] #siteBox { order:6; } body[data-tab=learn] #modemView .col > p { order:7; }
+    body[data-tab=learn] #learnBox { order:1; } body[data-tab=learn] #modemBox { order:2 !important; } body[data-tab=learn] #checkBox { order:3; } body[data-tab=learn] #specBox { order:4 !important; }
+    body[data-tab=learn] #measureBox { order:5; } body[data-tab=learn] #siteBox { order:6; } body[data-tab=learn] #modemView .col > p { order:7; }
     body[data-tab=learn] #reportView > section[data-row=reportFields] { order:6; } body[data-tab=learn] #reportView > section[data-row=reportText] { order:7; } body[data-tab=learn] #reportView > section[data-row=escalation] { order:8; }
   }
 </style>
@@ -111,7 +111,7 @@
         <label data-row="rsMsps">Symbol rate (Msym/s)<input id="rsMsps" type="number" min="0.1" max="60" step="any" /></label>
         <label data-row="inverted"><input id="inverted" type="checkbox" />Spectrum inverted</label>
         <label data-row="diagnosis">Your diagnosis, before you fix it: which check failed first?<select id="diagnosis"></select></label>
-        <div id="requestBox">
+        <div id="requestBox" data-row="requestBox">
           <h2 data-row="requestNote" style="margin-top:10px">Request to the transmit side</h2>
           <p class="note" data-row="requestNote" style="margin:0 0 6px">A DVB-S2 receiver detects the MODCOD from the PLHEADER. Only the transmit side can change it.</p>
           <label data-row="requestModcod">Ask for MODCOD<select id="requestModcod"></select></label>
