@@ -30,9 +30,9 @@ test('the experiment count, order, sets and links stay', () => {
   assert.deepEqual([LESSONS.filter((l) => 'only' in l).length, LESSONS[8].peakDb], [0, 12]);
   assert.equal(LESSONS[2].see.href, '/interference/?tab=experiments&lesson=2'); assert.equal(LESSONS[4].see.href, '/troubleshoot/?lesson=6'); assert.equal(LESSONS[8].see.href, '/interference/?tab=experiments&lesson=6');
   assert.deepEqual(LESSONS.map((l, k) => (l.see ? k : -1)).filter((k) => k >= 0), [2, 4, 8]);
-  assert.match(rendered(10), /A content signature protects the content, not the link: the service returns only when the other uplink stops or is turned well down\. The satellite operator can geolocate that uplink\./); assert.doesNotMatch(rendered(10), /Encryption/); assert.match(rendered(10), /Unauthorized transmission to a satellite is illegal\./); assert.match(rendered(6), /experiment 9/);
+  assert.match(rendered(10), /A content signature protects the content, not the link: the service returns only when the other uplink stops or is turned well down\. Satellite operators can geolocate that uplink\./); assert.doesNotMatch(rendered(10), /Encryption/); assert.match(rendered(10), /Unauthorized transmission to satellites is illegal\./); assert.match(rendered(6), /experiment 9/);
   assert.doesNotMatch(rendered(0), /This lab sets C\/N directly|Pause/);
-  assert.match(rendered(0), /^Click a Signal chain block for a note under the chain\. The Monitoring position box shows what an operator knows, such as Needed to decode, 6\.6 dB\. The Simulator truth box shows the rest, such as Es\/\(N\+I\) carrier, 16\.0 dB\. In the Simulation box, Overlay signal present adds the overlay, and Ramp up and Ramp down sweep Overlay relative to carrier from −25 to \+12 dB\. Captions replace this text until that slider moves\. Reset lab starts over\. Try/);
+  assert.match(rendered(0), /^Click a Signal chain block for a note under the chain\. The Monitoring position box shows what an operator knows, such as Needed to decode, 6\.6 dB\. The Simulator truth box shows the rest, such as Es\/\(N\+I\) carrier, 16\.0 dB\. In the Simulation box, Overlay signal present adds the overlay\. Ramp up sweeps Overlay relative to carrier to \+12 dB, Ramp down to −25 dB\. Ramp captions replace this text until you move that slider\. Reset lab restarts\. Try/);
   assert.match(rendered(1), /A denser MODCOD packs the crosses closer, and a higher code rate leaves FEC less redundancy, so Needed to decode, in the Monitoring position box, rises\. At Link C\/N 16 dB, in the Simulation box, with no overlay,/);
   assert.match(rendered(1), /has 5\.8 dB of margin over the 10\.2 dB needed\./); assert.doesNotMatch(rendered(1), /32APSK 3\/4 /);
   assert.match(rendered(2), /Because the overlay’s symbols do not line up with the carrier’s, the overlay spreads/); assert.doesNotMatch(rendered(2), /Ramp up|symbol clock/);
@@ -42,8 +42,17 @@ test('the experiment count, order, sets and links stay', () => {
   assert.match(rendered(7, { p: P({ overlayOn: false, ratioDb: 10 }), rx: settle(P({ overlayOn: false })) }), /^Overlay signal present, in the Simulation box, is unticked\. /);
   assert.doesNotMatch(rendered(9), /alarms on MER/); assert.match(rendered(9), /hidden from a real monitor\. Service identity, in the Monitoring position box, reads UNEXPECTED\. A matching identity would be evidence, not proof\..*at the first level where that row shows no ⚠\?$/);
   assert.match(rendered(9, { p: P({ ratioDb: -15 }), rx: settle(P({ ratioDb: -15 })) }), /reads SATLAB-1 \/ CH 1, which is evidence, not proof\./);
-  assert.match(rendered(6), /^This is the start of Learn step 8, where Es\/\(N\+I\) carrier and Es\/\(N\+I\) overlay, in the Simulator truth box, read/);
-  assert.match(rendered(6), /Es\/\(N\+I\) carrier is above the −1\.5 dB to acquire, so the carrier would hold even without the earlier lock\. No hysteresis is needed yet \(experiment 9\)\./);
+  assert.match(rendered(6), /^At the start of Learn step 8, Es\/\(N\+I\) carrier and Es\/\(N\+I\) overlay, in the Simulator truth box, read/);
+  assert.match(rendered(6), /not Lost: lock holds down to −3\.0 dB\. Es\/\(N\+I\) carrier is above the −1\.5 dB needed to acquire, so the carrier would hold even without the earlier lock\. No hysteresis is needed yet \(experiment 9\)\./);
+  // Ponytail-13, Should 2: held on the overlay above the acquire level, a fresh receiver would take the carrier, so the text says the earlier lock holds the overlay.
+  const heldOverlay = settle({ ...P(), ratioDb: -1 }, 12), t7 = rendered(6, { p: P({ ratioDb: -1 }), rx: heldOverlay });
+  assert.deepEqual([heldOverlay.state, heldOverlay.source], ['fecFail', 'overlay']);
+  assert.ok(t7.includes('yet a receiver switched on now would take the carrier. Only the earlier lock holds the overlay'), t7); assert.ok(!t7.includes('would hold even without'), t7);
+  // Clarity sim 3, Important 1: a noisier receive site, not a fade.
+  assert.doesNotMatch(rendered(5), /fade/); assert.ok(rendered(5).includes('reads +0.5 dB. Real carrier vs normal, in the Simulator truth box, reads −0.4 dB.'));
+  assert.ok(rendered(5).includes('set Link C/N to 6.5 dB: a noisier receive site takes the same service down.'));
+  // Clarity sim 3, Minor 3: each level is a minimum.
+  assert.ok(rendered(8).includes('Lock holds down to −3.0 dB. Acquiring needs −1.5 dB, the dotted line in the Es/(N+I) over time box.')); assert.doesNotMatch(rendered(8), /Holding takes/);
   assert.deepEqual(LESSONS.map((l) => l.title), ['A healthy broadcast', 'Denser constellations', 'A second signal appears', 'Near the cliff', 'Demod locked, FEC failing',
     'Service died, but the level barely moved', 'Neither signal decodes', 'Capture', 'Why the demodulator stays on the overlay', 'What monitoring sees', 'Defense: authenticate content']);
 });
@@ -72,7 +81,7 @@ test('variants name their Learn step', () => {
 
 // Every number string each experiment states at the start, the Try's named values included.
 const PINS = [
-  ['16.0 dB', '6.6 dB', '−25', '+12 dB'],
+  ['16.0 dB', '6.6 dB', '−25 dB', '+12 dB'],
   ['16 dB', '16.0 dB', '5.8 dB', '10.2 dB', '12 dB'],
   ['−15.0 dB', '12.4 dB', '5.8 dB', '6.6 dB', '16 dB', '−15 dB'],
   ['−8.0 dB', '7.3 dB', '0.7 dB', '6.6 dB', '16 dB'],
@@ -80,8 +89,8 @@ const PINS = [
   ['−6.5 dB', '+0.5 dB', '−0.4 dB', '6.5 dB'],
   ['0 dB', '−0.2 dB', '6.6 dB', '−3.0 dB', '−1.5 dB', '20 dB'],
   ['9.3 dB', '2.7 dB', '6.6 dB', '16 dB', '+10 dB', '+12 dB', '−25 dB'],
-  ['−2.5 dB', '−2.6 dB', '2.3 dB', '−3.0 dB', '−1.5 dB', '16 dB'],
-  ['+10 dB', '+1.9 dB', '−8.5 dB'],
+  ['−2.5 dB', '−2.6 dB', '2.3 dB', '−3.0 dB', '−1.5 dB', '16 dB', '3 s'], // 3 s covers the 1.6 s from the move to Frame sync on the carrier
+  ['+10 dB', '+1.9 dB', '−8.5 dB', '0 dB'],
   ['16 dB', '−15 dB'],
 ];
 test('every number an experiment states is pinned to the model', () => {
@@ -122,7 +131,7 @@ test('every Try answer holds in the model under exactly the conditions the Try n
     assert.ok(['lost', 'searching'].includes(s.at(-1)[1].state)); assert.equal(t1(levels(P({ ratioDb: 3 })).carrierEs), '−3.1');
   }
   assert.notEqual(stepped(P({ modcod: 'QPSK 1/2', ratioDb: -6.5 }), settle(P({ modcod: 'QPSK 1/2', ratioDb: -6.5 })), range(-6.5, 3)).find(([, rx]) => rx.state !== 'fecFail')[0], 3);
-  // 6: a fade to 6.5 dB takes the service down with the level unmoved.
+  // 6: a noisier receive site at 6.5 dB takes the service down with the level unmoved.
   assert.equal(levels(P({ overlayOn: false, cnDb: 6.5 })).totalDb.toFixed(1), '0.0'); assert.equal(settle(P({ overlayOn: false, cnDb: 6.5 })).state, 'fecFail');
   // 7: −0.1 dB at Link C/N 20 dB, on any MODCOD, from −0.2 dB at 16 dB.
   for (const modcod of Object.keys(MODCODS)) assert.equal(t1(levels(P({ modcod, ratioDb: 0, cnDb: 20 })).carrierEs), '−0.1');
@@ -144,9 +153,11 @@ test('every Try answer holds in the model under exactly the conditions the Try n
   N = { ...N, p: { ...N.p, ratioDb: -3 } }; let carrierFrom = null;
   for (let f = 0; f < 75; f++) { N = run(N, 0.08); if (N.rx.source === 'carrier') carrierFrom ??= N.rx.state; else assert.equal(carrierFrom, null, `frame ${f} leaves Carrier`); }
   assert.deepEqual([carrierFrom, N.rx.state, N.rx.source], ['frameSync', 'fecFail', 'carrier']);
-  // 10: the first 0.5 dB step down from +10 dB without the alarm sign is −3 dB, reading +0.9 dB, at any Link C/N and MODCOD.
+  // 9, with 3 s at each level as the Try says (clarity sim 3, Minor 4): still the overlay at −2.5 dB, the carrier at −3 dB.
+  assert.deepEqual(stepped(lessonParams(8), lessonRx(8), [-2.5, -3], 3).map(([, rx]) => rx.source), ['overlay', 'carrier']);
+  // 10: the first 0.5 dB step down from 0 dB (clarity sim 3, Minor 5) without the alarm sign is −3 dB, reading +0.9 dB, at any Link C/N and MODCOD.
   for (const cnDb of [6, 16, 24]) for (const modcod of Object.keys(MODCODS)) {
-    const r = range(10, -30).find((x) => !monitor(P({ cnDb, modcod, ratioDb: x }), lessonRx(9)).levelAlarm);
+    const r = range(0, -30).find((x) => !monitor(P({ cnDb, modcod, ratioDb: x }), lessonRx(9)).levelAlarm);
     assert.deepEqual([r, `+${levels(P({ cnDb, modcod, ratioDb: r })).totalDb.toFixed(1)}`], [-3, '+0.9']);
   }
   // 11: from the capture with authentication, −15 dB reaches FEC lock on the carrier at 2.72 s, SATLAB-1 / CH 1 and verified. On 32APSK 3/4, or at Link C/N 6 dB, Content signature never reads verified.
@@ -160,7 +171,7 @@ test('each experiment ends in at most one Try question, and every Try names the 
   const NAMED = [/Overlay signal present unticked.*MODCOD 8PSK 2\/3/, /Overlay signal present unticked.*Link C\/N at 12 dB/, /Overlay signal present ticked.*Link C\/N 16 dB on 8PSK 2\/3.*from −15 dB/,
     /Overlay signal present ticked.*Link C\/N 16 dB on 16APSK 3\/4/, /Overlay signal present ticked.*Link C\/N 16 dB on 8PSK 2\/3.*from −6\.5 dB/, /Overlay signal present unticked.*MODCOD 8PSK 2\/3.*Link C\/N to 6\.5 dB/,
     /Overlay signal present ticked.*Overlay relative to carrier at 0 dB.*Link C\/N to 20 dB/, /Overlay signal present ticked.*Link C\/N 16 dB on 8PSK 2\/3.*from \+10 dB/,
-    /Overlay signal present ticked.*Link C\/N 16 dB on 8PSK 2\/3.*from −2\.5 dB, waiting a few seconds at each level\..*Signal being tracked.*change to Carrier\?/, /Overlay signal present ticked.*from \+10 dB/, /Overlay signal present and Content authentication ticked.*Link C\/N 16 dB on 8PSK 2\/3.*−15 dB/];
+    /Overlay signal present ticked.*Link C\/N 16 dB on 8PSK 2\/3.*from −2\.5 dB, waiting 3 s at each level\..*Signal being tracked.*change to Carrier\?/, /Overlay signal present ticked.*from 0 dB\./, /Overlay signal present and Content authentication ticked.*Link C\/N 16 dB on 8PSK 2\/3.*−15 dB/];
   LESSONS.forEach((l, k) => {
     const t = rendered(k), q = t.slice(t.indexOf('Try this yourself: '));
     assert.match(t, /Try this yourself: [^?]*\?$/, `experiment ${k + 1}`); assert.equal(t.split('?').length, 2, `experiment ${k + 1}`); assert.match(q, NAMED[k], `experiment ${k + 1}`);
@@ -210,7 +221,7 @@ test('every experiment introduces nothing and uses only concepts the text relies
   LESSONS.forEach((l) => { assert.deepEqual(l.introduces, []); assert.ok(l.uses.length > 0); });
   assert.deepEqual(LESSONS.map((l) => l.uses), [['carrier', 'modcod', 'es-n0', 'cn', 'fec', 'lock-state', 'iq'], ['constellation', 'modcod', 'iq', 'es-n0', 'link-margin', 'lock-state'],
     ['overlay', 'es-n-i', 'interference', 'modulated-interference', 'iq', 'cw', 'link-margin'], ['overlay', 'es-n-i', 'link-margin', 'lock-state', 'modcod', 'ldpc'], ['lock-state', 'plheader', 'mer', 'es-n-i', 'fec'],
-    ['service-monitoring', 'compression', 'saturation', 'twta', 'mer', 'cn', 'rain-fade'], ['es-n-i', 'plheader', 'lock-state', 'iq', 'cw', 'hysteresis', 'acquisition'], ['capture', 'acquisition', 'service-identity', 'overlay', 'iq'],
+    ['service-monitoring', 'compression', 'saturation', 'twta', 'mer', 'cn'], ['es-n-i', 'lock-state', 'iq', 'cw', 'hysteresis', 'acquisition'], ['capture', 'acquisition', 'service-identity', 'overlay', 'iq'],
     ['hysteresis', 'acquisition', 'reacquisition', 'es-n-i', 'lock-state'], ['service-monitoring', 'service-identity', 'cid', 'compression', 'twta', 'mer'], ['content-authentication', 'capture', 'service-identity', 'geolocation']]);
 });
 
@@ -233,14 +244,14 @@ const NOTES = {
 };
 const KEY = ['Working', 'Marginal or acquiring', 'Failed, with red arrows after the failed block', 'Following the overlay', 'Pink line into the Satellite block: the overlay’s uplink'];
 const RAMP = {
-  overlayAuth: 'The receiver decodes the stronger signal, the overlay, but the overlay’s content failed authentication, so nothing is displayed. Viewers are still off air.',
+  overlayAuth: 'The receiver decodes the stronger signal, the overlay, but the overlay’s content failed authentication, so nothing is displayed. Viewers still have no programme.',
   overlay: 'Captured. The Received IQ plot is sharp again, but around the overlay, and the overlay’s picture is on screen.',
   locked: 'The receiver follows the carrier. A second signal spreads the IQ dots, but FEC still corrects every error, so the picture stays clean.',
   degraded: 'The margin is under 1 dB. The picture is still clean, but almost no margin is left.',
   fecFail: 'The demodulator tracks the frame headers, but the errors are more than FEC can correct. The picture breaks up, freezes, then goes blank. Technicians call this state demod locked, FEC failing.',
   lost: 'The interference is now too strong for the demodulator to hold the frame headers and the phase. Without a phase reference every point spins around the centre, so the constellation smears into one large ring. A tone, by contrast, draws a small ring around each point.',
   searching: 'The receiver searches for frame headers to lock to, and no picture is decoded.',
-  frameSync: 'The receiver found frame headers. Until FEC decodes the stream, the receiver cannot tell whose signal the receiver follows.',
+  frameSync: 'The receiver found frame headers. Until FEC decodes the stream, nothing tells whose signal is being followed.',
   carrierLock: 'Carrier frequency and phase are recovered, so the constellation snaps back into points.',
   fecLock: 'FEC corrects the stream, so the stream’s service information can finally be read.',
 };

@@ -5,7 +5,7 @@ import { drawConstellation } from '../../lib/constellation.js';
 import { SLIDERS } from '../src/controls.js';
 import { DEFAULTS, settle, STATES } from '../src/model.js';
 import { drawHistory } from '../src/plots.js';
-import { alertLine, BLOCKS, blockHealth, blockNote, IQ_RESERVE, iqLabel, tracking } from '../src/readouts.js';
+import { alertLine, BLOCKS, blockHealth, blockNote, IQ_RESERVE, iqLabel, num, tracking } from '../src/readouts.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const html = read('../index.html'), main = read('../src/main.js');
@@ -108,6 +108,10 @@ test('the readouts keep today\'s texts', () => {
   for (const [name, p, rx, rows] of ACQUIRING) assert.deepEqual([BLOCKS.map(([id, zone]) => blockHealth(id, zone, rx, p)), tracking(rx), iqLabel(rx)], rows, name);
   assert.equal(BLOCKS.length, 14);
   assert.equal(blockNote('sat'), 'The Satellite is a bent-pipe transponder, which amplifies everything in the transponder’s band and shifts the band to the downlink. A transponder cannot tell one uplink from another.');
+});
+// Clarity sim 3, Minor 8: a value that rounds to 0.0 never shows a minus sign, and every other value rounds as toFixed does.
+test('num never shows −0.0', () => {
+  assert.equal(num(-0.017), '0.0 dB'); assert.equal(num(-0.06), '−0.1 dB'); assert.equal(num(-2.64), '−2.6 dB'); assert.equal(num(0.04), '0.0 dB');
 });
 test('before a phase lock the Tracking row reads None and the IQ plot reads No phase lock', () => {
   for (const state of ['searching', 'lost', 'frameSync']) assert.deepEqual([tracking({ state, source: 'carrier' }), iqLabel({ state, source: 'carrier' })], ['None', 'No phase lock'], state);

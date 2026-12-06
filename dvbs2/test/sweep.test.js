@@ -149,11 +149,12 @@ test('boxNamed catches a row named without the box', () => {
   assert.throws(() => boxNamed('Set Link C/N to 6 dB. The Simulation box holds the controls.', 'sample'));
   assert.throws(() => boxNamed('Ramp up shows each state. The Simulation box holds the controls.', 'sample'));
 });
-// Every experiment, each control at each value and at random, over every receiver state met from the experiment's start.
+// Every experiment, each control at each value and at random, over every receiver state met from the experiment's start,
+// and from a receiver settled after a +12 dB peak, which holds the overlay at levels the start never reaches (ponytail-13, Should 2).
 test('every experiment reads clean with each control at each value, in every receiver state reached', (t) => {
   LESSONS.forEach((l, k) => {
     const base = lessonParams(k), from = lessonRx(k); let longest = ['', null];
-    for (const p of [...grid(base, IDS, false), ...randomStates(base, IDS, 40, 100 + k)]) for (const rx of receivers(from, p)) {
+    for (const p of [...grid(base, IDS, false), ...randomStates(base, IDS, 40, 100 + k)]) for (const rx of [...receivers(from, p), ...receivers(settle(p, 12), p)]) {
       const text = l.text({ p, l: levels(p), rx });
       cleanLearn(text, `experiment ${k + 1} ${JSON.stringify({ p, rx })}`); boxNamed(text, `experiment ${k + 1} ${JSON.stringify({ p, rx })}`);
       assert.doesNotMatch(text, /injected/, `experiment ${k + 1}: Learn says the overlay’s picture`); // clarity sim 2, Minor 7
