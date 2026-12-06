@@ -1,7 +1,7 @@
 // The block colours, the Tracking row, the IQ label and the alert line as pure text, so tests can read them without a page.
 import { isDecoding, isTracking, levels, monitor, videoState } from './model.js';
 
-export const num = (v, unit = 'dB') => (Number.isFinite(v) ? `${v.toFixed(1).replace(/^-(?=0\.0$)/, '').replace('-', '−')} ${unit}` : '–');
+export const num = (v, unit = 'dB') => (Number.isFinite(v) ? `${(Math.abs(v) < 0.05 ? 0 : v).toFixed(1).replace('-', '−')} ${unit}` : '–');
 
 // [id, zone, name, note] for each block of the signal chain. Each note is a whole sentence that names the block.
 export const BLOCKS = [

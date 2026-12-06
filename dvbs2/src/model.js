@@ -120,7 +120,7 @@ export function iqSamples(p, rx, count = 1100, rand = Math.random) {
     const s = ideal[Math.floor(rand() * ideal.length)], x = other > 0 ? unsyncedSymbol(ideal, rand) : { i: 0, q: 0 }, phase = 2 * Math.PI * rand();
     let i = s.i + other * (x.i * Math.cos(phase) - x.q * Math.sin(phase)) + sigma * gaussian(rand);
     let q = s.q + other * (x.i * Math.sin(phase) + x.q * Math.cos(phase)) + sigma * gaussian(rand);
-    // Without carrier recovery the constellation has no fixed rotation, so it smears into rings.
+    // Without carrier recovery the constellation has no fixed rotation, so the constellation smears round the origin.
     if (!tracking) {
       const spin = 2 * Math.PI * rand(), c = Math.cos(spin), d = Math.sin(spin);
       [i, q] = [i * c - q * d, i * d + q * c];
