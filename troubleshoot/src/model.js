@@ -18,7 +18,7 @@ export const isInverted = (rfMHz, loMHz) => loMHz > rfMHz;
 export const CHECKS = [
   ['power', 'LNB power and signal level', `Is the LNB powered, and is the input above the modem’s ${String(MIN_LEVEL_DBM).replace('-', '−')} dBm minimum in this model?`],
   ['frequency', 'Frequency', 'Does L-band equal the difference between the RF and the LNB LO? Is the carrier inside the shaded search band?'],
-  ['symbolRate', 'Symbol rate', 'Does the set rate match the carrier? The −3 dB width is about the symbol rate at any roll-off. Check the carrier plan.'],
+  ['symbolRate', 'Symbol rate', 'Does the set rate match the carrier? The −3 dB width equals the symbol rate at any roll-off. Confirm the rate with whoever transmits the carrier.'],
   ['inversion', 'Spectral sense', 'Is the LNB LO above the RF? Then the spectrum is inverted (spectral inversion).'],
   ['quality', 'Demod and FEC', 'Once locked, is Es/N0 above the threshold for the MODCOD read from the PLHEADER?'],
 ];
@@ -64,6 +64,7 @@ const carrier = (over) => {
   return { ...sig, levelDbm: analyzerLevels(sig).totalDbm };
 };
 const config = (over) => ({ lnbPower: true, freqMHz: 1750, rsMsps: 5, inverted: false, modcod: '8PSK 2/3', ...over });
+const STORM = carrier({ esN0Db: 9.5, floorDbm: SITE_FLOOR_DBM + 1 }); // ticket 6, whose note names the MODCOD the fix asks for
 
 export const TICKETS = [
   {
@@ -84,19 +85,19 @@ export const TICKETS = [
     title: 'The modem worked until the LNB was replaced', show: ['spectrum', 'modemState'],
     story: 'A narrow carrier locked for months, then dropped the day a technician swapped the LNB. Compare the carrier on the analyzer with the shaded search band.',
     signal: carrier({ freqMHz: 1751.5, rsMsps: 2 }), start: config({ rsMsps: 2 }),
-    fixed: 'A new LNB’s LO can sit a megahertz or more from the label, which moves the carrier as much at L-band. At 2 Msym/s the search range is ±0.5 MHz in this model, so 1.5 MHz is too far. Retune to Carrier center, in the What you can measure box. If the carrier wanders later, the LO is drifting and the LNB needs replacing.',
+    fixed: 'A new LNB’s LO can sit a megahertz or more from the label, which moves the carrier by the same amount at L-band. At 2 Msym/s the search range is ±0.5 MHz in this model, so 1.5 MHz is too far. Retuning to Carrier center, in the What you can measure box, fixed the fault. If the carrier wanders later, the LO is drifting and the LNB needs replacing.',
     introduces: [], uses: ['lo', 'lnb', 'search-range', 'symbol-rate'],
   },
   {
     title: 'Right frequency, still searching', show: ['freqMHz', 'rsMsps', 'spectrum'],
     story: 'The modem matches the work order, and the carrier sits inside the shaded search band on the analyzer.',
     signal: carrier({ rsMsps: 7.5 }), start: config(),
-    fixed: 'The −3 dB width, in the What you can measure box, equals the symbol rate at any roll-off, here 7.5 MHz. Occupied width depends on roll-off, so occupied width is a weaker estimate. Confirm the value with whoever transmits the carrier.',
+    fixed: 'The −3 dB width, in the What you can measure box, equals the symbol rate at any roll-off, here 7.5 MHz. Occupied bandwidth, the full width of the carrier on the analyzer, depends on roll-off, so occupied bandwidth is a weaker estimate. Confirm the value with whoever transmits the carrier.',
     introduces: [], uses: ['symbol-rate', '3db-bandwidth', 'roll-off', 'occupied-bandwidth', 'search-range'],
   },
   {
     title: 'A C-band site that will not lock', show: ['freqMHz', 'rsMsps', 'mLevel'],
-    story: 'Frequency and symbol rate match the work order for this C-band carrier, and Total carrier power, in the What you can measure box, is healthy. The Site record box gives the RF and the LNB LO.',
+    story: 'Frequency and symbol rate match the work order for this C-band carrier, and Total carrier power, in the What you can measure box, is healthy. The Site record box gives the RF and the LNB LO. Spectrum inverted, in the Modem box, sets the spectral sense.',
     signal: carrier({ rfMHz: 3950, loMHz: 5150, freqMHz: 1200 }), start: config({ freqMHz: 1200 }),
     fixed: 'When the LO is above the RF, L-band equals LO minus RF, so higher RF becomes lower L-band and the spectrum is flipped. C-band LNBs commonly use a 5150 MHz LO. Many modems detect the flip automatically, but a modem set by hand must match.',
     introduces: [], uses: ['spectral-inversion', 'high-side-lo', 'l-band', 'lnb'],
@@ -104,15 +105,15 @@ export const TICKETS = [
   {
     title: 'No data during a storm', show: ['modemState', 'mEs', 'mModcod'],
     story: 'Rain is falling hard at this site, and customers report no data. Find what the Modem box and the What you can measure box can still tell you.',
-    signal: carrier({ esN0Db: 9.5, floorDbm: SITE_FLOOR_DBM + 1 }), start: config({ modcod: '16APSK 3/4' }),
-    fixed: 'The demodulator reads the MODCOD from the PLHEADER, so the MODCOD is not set here. Es/N0 fell below the threshold of 16APSK 3/4, so FEC fails. Rain lowers Total carrier power and lifts the noise floor, as here. A second signal under the carrier, as in the DVB-S2 Overlay Lab, also lowers Es/N0, but Total carrier power barely moves. Ask the transmit side for a more robust MODCOD until the rain passes. Demod lock does not prove the right carrier, so check the service identity once FEC locks.',
+    signal: STORM, start: config({ modcod: '16APSK 3/4' }),
+    fixed: `The demodulator reads the MODCOD from the PLHEADER, so the modem does not set the MODCOD. Es/N0 fell below the threshold of 16APSK 3/4, so FEC failed. Rain lowers Total carrier power and adds noise, so Es/N0 falls. A second signal under the carrier, as in the DVB-S2 Overlay Lab, also lowers Es/N0, but Total carrier power barely moves. You asked for ${bestModcod(STORM.esN0Db, STORM.rsMsps)}, the fastest MODCOD that keeps ${MARGINAL_DB} dB of margin. When the rain passes, ask for 16APSK 3/4 again. Demod lock does not prove the right carrier, so now that FEC has locked, check the service identity.`,
     introduces: [], uses: ['rain-fade', 'es-n0', 'modcod', 'fec', 'plheader', 'link-margin', 'throughput', 'lock-state', 'overlay', 'service-identity', 'noise-floor', 'channel-power'],
   },
   {
     title: 'Two things wrong', show: ['checkBox', 'modemState'],
-    story: 'A C-band site was rebuilt from an old Ku-band configuration. Work the checks in the order the Work the checks in this order box gives, and choose Your diagnosis before each fix.',
+    story: 'A C-band site was rebuilt from an old Ku-band configuration. Work down the Work the checks in this order box, and choose Your diagnosis before each fix.',
     signal: carrier({ rfMHz: 3950, loMHz: 5150, freqMHz: 1200 }), start: config({ freqMHz: 1100 }),
-    fixed: 'The modem can only report the first thing stopping the modem. Fixing the frequency revealed the spectral sense problem. That is why you work the checks in order.',
+    fixed: 'After the frequency fix, the carrier sat inside the shaded band, but the Modem box still read Searching, so a later check failed: Spectral sense. The Modem box shows Searching for several checks, so you work the checks in order.',
     introduces: [], uses: ['lo', 'l-band', 'spectral-inversion', 'high-side-lo', 'troubleshooting-method'],
   },
 ];
@@ -157,12 +158,12 @@ export function ticketVerdict(ticket, cfg, cleared) {
   const restart = 'Press Restart this ticket, in the Modem box,';
   if (f !== undefined) {
     const by = cleared[f];
-    if (by === undefined) return { solved: false, text: `Locked, but ${CHECK_NAMES[f]} was set right while the Modem box reported another check, so no diagnosis tested that fix. ${restart} and fix one reported check at a time.` };
+    if (by === undefined) return { solved: false, text: `Locked, but ${CHECK_NAMES[f]} was set right while an earlier check was still failing, so no diagnosis tested that fix. ${restart} and fix the checks one at a time, in order.` };
     if (by === '') return { solved: false, text: `Locked, but no diagnosis was chosen before the fix. ${restart} and choose Your diagnosis before you fix the fault.` };
-    return { solved: false, text: `Locked, but ${CHECK_NAMES[f]} was fixed while Your diagnosis read ${CHECK_NAMES[by]}. Choose the check the Modem box reports before each fix. ${restart} and work the checks again.` };
+    return { solved: false, text: `Locked, but ${CHECK_NAMES[f]} was fixed while Your diagnosis read ${CHECK_NAMES[by]}. Before each fix, choose the first check that fails in the Work the checks in this order box. ${restart} and work the checks again.` };
   }
   if (faults.includes('quality') && cfg.modcod !== best) {
-    return { solved: false, text: `Locked, but this gives up throughput. ${best} is the fastest MODCOD that keeps ${MARGINAL_DB} dB of margin, at ${mbps(best, sig.rsMsps)} Mbit/s against ${mbps(cfg.modcod, sig.rsMsps)}. Ask for ${best} in the Request to the transmit side box, in the Modem box, and press Send request.` };
+    return { solved: false, text: `Locked, but this gives up throughput. ${best} is the fastest MODCOD that keeps ${MARGINAL_DB} dB of margin, at ${mbps(best, sig.rsMsps)} Mbit/s, against ${mbps(cfg.modcod, sig.rsMsps)} Mbit/s for ${cfg.modcod}. Ask for ${best} in the Request to the transmit side box, in the Modem box, and press Send request.` };
   }
   return { solved: true, text: `Solved. ${ticket.fixed}` };
 }
@@ -179,9 +180,9 @@ export const REJECTED = {
 };
 
 export const REPORT_FIELDS = [
-  ['start', 'Interference start time (UTC)', true, '2026-03-14 09:20'], ['end', 'End time, or ongoing', true, 'ongoing'], ['satellite', 'Satellite and transponder', true, 'SatLab-1, TP 7'],
+  ['start', 'Interference start time (UTC)', true, '2026-03-14 09:20'], ['end', 'End time, or ongoing', true, 'ongoing'], ['satellite', 'Satellite and transponder', true, 'SatLab-1, transponder 7'],
   ['carrier', 'Affected carrier', true, 'Carrier ID or service name'], ['location', 'Receive location', true, 'Site name, lat/long'],
-  ['frequency', 'Downlink RF center (MHz)', true, '12500.0, not L-band'], ['polarization', 'Polarization', true, 'H or V'], ['bandwidth', 'Interfering signal bandwidth (MHz)', true, '6'], ['type', 'Signal type', true, 'CW, modulated, swept'],
+  ['frequency', 'Carrier downlink RF (MHz)', true, '12500.0, not L-band'], ['polarization', 'Polarization', true, 'H or V'], ['bandwidth', 'Interfering signal bandwidth (MHz)', true, '6'], ['type', 'Signal type', true, 'CW, modulated, swept'],
   ['level', 'Level, or C/I', false, 'C/I 8 dB'], ['pattern', 'Time pattern', false, 'steady, or every 8 s'], ['sites', 'Sites affected and not affected', true, 'Site A yes, Site B yes'], ['beacon', 'Beacon behavior', false, 'steady'],
   ['checks', 'Checks already done', true, 'pointing, cabling, LNB'], ['impact', 'Service impact', true, 'FEC failing, no traffic'], ['capture', 'Spectrum capture file names', true, 'tp7_0920.png'],
   ['captureSettings', 'Capture span and RBW', true, 'span 50 MHz, RBW 100 kHz'], ['contact', 'Your name and 24-hour contact', true, 'NOC desk phone'],
@@ -191,8 +192,8 @@ export const REPORT_TAGS = { introduces: [], uses: ['interference-path', 'geoloc
 export const ALL_FILLED = 'All required fields are filled in.';
 
 export const REPORT_EXAMPLE = {
-  start: '2026-03-14 09:20', end: 'ongoing', satellite: 'SatLab-1 (fictional), TP 7', carrier: 'SATLAB CH 1', location: 'Training Site A', frequency: '12492.0', polarization: 'H',
-  bandwidth: '6', type: 'Modulated, raised block with width', level: 'C/I about 8 dB', pattern: 'Steady since onset', sites: 'Sites A and B both affected', beacon: 'Steady at both sites',
+  start: '2026-03-14 09:20', end: 'ongoing', satellite: 'SatLab-1 (fictional), transponder 7', carrier: 'SATLAB CH 1', location: 'Training Site A', frequency: '12500.0', polarization: 'H',
+  bandwidth: '6', type: 'Modulated raised block, 6 MHz wide, centered about 12492 MHz', level: 'C/I about 8 dB', pattern: 'Steady since onset', sites: 'Sites A and B both affected', beacon: 'Steady at both sites',
   checks: 'Weather clear, pointing and cabling verified, own transmit chain off', impact: 'Demod locked, FEC failing, no traffic', capture: 'example_tp7_0920.png', captureSettings: 'Span 50 MHz, RBW 100 kHz',
   contact: 'Training NOC, 24-hour desk',
 };
@@ -205,7 +206,8 @@ export const LEARN_SIGNALS = {
 // The modem as an old template left it: LNB power off, the L-band of a 10750 MHz LO, and an old work order's symbol rate.
 export const LEARN_START = config({ lnbPower: false, freqMHz: 1350, rsMsps: 4 });
 // The example report for Training Site L, with an L-band frequency and a start time that is not UTC for step 6 to correct.
-export const LEARN_REPORT = { ...REPORT_EXAMPLE, location: 'Training Site L', sites: 'Site L and one other site both affected', frequency: '1500', start: 'this morning' };
+// The interferer sits 8 MHz below Learn's carrier, as the example's sits 8 MHz below 12500 MHz.
+export const LEARN_REPORT = { ...REPORT_EXAMPLE, type: `Modulated raised block, 6 MHz wide, centered about ${LEARN_SIGNALS.clear.rfMHz - 8} MHz`, location: 'Training Site L', sites: 'Site L and one other site both affected', frequency: '1500', start: 'this morning' };
 
 const NUMERIC = new Set(['frequency', 'bandwidth']);
 
@@ -233,5 +235,5 @@ export const ESCALATION = [
   ['Call your NOC or service provider', 'The NOC can confirm your carrier’s status and whether other customers are affected.'],
   ['Compare another site', 'With the NOC, compare sites. If only you are affected, suspect your site, pointing or local terrestrial interference. If every site is affected, the cause is probably on the satellite.'],
   ['Report to the satellite operator', 'Send this report to the operator’s control center. Operators can characterize and geolocate an uplink signal.'],
-  ['Let the operator involve regulators', 'For persistent or intentional interference, the operator or the licensee works with the national regulator. Do not transmit anything to counter the interference.'],
+  ['Let the operator involve regulators', 'For persistent or intentional interference, the operator or the company licensed to transmit the carrier works with the national regulator. Do not transmit anything to counter the interference.'],
 ];

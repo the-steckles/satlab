@@ -69,7 +69,7 @@ function renderTicket() {
 function renderReport() {
   const r = buildReport(fieldsOf());
   $('reportText').textContent = r.text;
-  const problems = [r.missing.length ? `Still needed: ${r.missing.join(', ')}.` : '', r.invalid.length ? `Check the format of: ${r.invalid.join(', ')}.` : '', r.warning].filter(Boolean).join(' ');
+  const problems = [r.missing.length ? `Still needed: ${r.missing.map((l) => `“${l}”`).join(', ')}.` : '', r.invalid.length ? `Check the format of: ${r.invalid.map((l) => `“${l}”`).join(', ')}. MHz fields take a number only, such as 12500.0, and the start time takes a UTC date and time, such as 2026-03-14 09:20.` : '', r.warning].filter(Boolean).join(' ');
   $('reportMissing').textContent = problems || ALL_FILLED;
   $('reportMissing').classList.toggle('warn', !!problems);
   $('reportMissing').classList.toggle('good', !problems);

@@ -241,6 +241,12 @@ test('steps 2 to 4 give a Do line for each way past the pass', () => {
   assert.match(doOf('symbolrate', 1), /back to 1500 MHz/);
   assert.match(doOf('symbolrate', 4), /Your diagnosis read Frequency/);
   assert.equal(doOf('symbolrate', 5), doOf('symbolrate', 6));
+  // clarity-tickets-1, I1: the Modem box shows a state, so the detour lines name no check the box "reports"
+  assert.equal(doOf('symbolrate', 5), 'Symbol rate was set while an earlier check was still failing, so the fix tested no cause. Press Restart step, choose Symbol rate in Your diagnosis, then set Symbol rate.');
+  assert.equal(part(by('quality').do, moved(by('quality'), BRANCHES.quality[5])), 'The request was sent while an earlier check was still failing, so the request tested no cause. Press Restart step, choose Demod and FEC in Your diagnosis, then send the request.');
+  // clarity-tickets-1, M8: the problems note quotes each label and gives the formats
+  assert.ok(read('../src/main.js').includes("`Still needed: ${r.missing.map((l) => `“${l}”`).join(', ')}.`"));
+  assert.ok(read('../src/main.js').includes("`Check the format of: ${r.invalid.map((l) => `“${l}”`).join(', ')}. MHz fields take a number only, such as 12500.0, and the start time takes a UTC date and time, such as 2026-03-14 09:20.`"));
   assert.equal(part(by('frequency').do, arrive(by('frequency'))).length, 294); // the spec's sample, less the while clause (clarity-learn-1, M5)
   assert.ok(part(by('frequency').what, arrive(by('frequency'))).length <= 406);
   for (const id of ['power', 'frequency', 'symbolrate']) assert.ok(part(by(id).after, moved(by(id), PASS[id])).length <= 493, id); // room for the Restart note
@@ -364,9 +370,9 @@ test('step 6 What happened reads the note live', () => {
     const t = after({ ...PASS.report[0].report, [id]: '' }); // emptied after the pass
     assert.ok(t.endsWith(`fix ${label}, in the Report details box.`), t); assert.ok(!t.includes(FILLED), t);
   }
-  assert.match(after({ start: '2026-03-14 09:20', frequency: '1500' }), /fix Downlink RF center \(MHz\), in the Report details box\.$/); // F7: the L-band warning alone
+  assert.match(after({ start: '2026-03-14 09:20', frequency: '1500' }), /fix Carrier downlink RF \(MHz\), in the Report details box\.$/); // F7: the L-band warning alone
   for (const frequency of ['12101', '12100.06', '12345678901234567890']) { // QA 2, M2: a valid but wrong RF names the RF too
-    const t = after({ ...PASS.report[0].report, frequency }); assert.ok(t.endsWith('The note under the Report box shows no problem, but Downlink RF center (MHz), in the Report details box, no longer reads the Carrier RF, 12100 MHz.'), t); assert.ok(!t.includes(FILLED), t);
+    const t = after({ ...PASS.report[0].report, frequency }); assert.ok(t.endsWith('The note under the Report box shows no problem, but Carrier downlink RF (MHz), in the Report details box, no longer reads the Carrier RF, 12100 MHz.'), t); assert.ok(!t.includes(FILLED), t);
   }
   assert.ok(after({ ...PASS.report[0].report, frequency: '12100.05' }).endsWith(`now reads “${FILLED}”`));
   assert.match(after({ frequency: '12100' }), /fix Interference start time \(UTC\), in the Report details box\.$/); // this morning is invalid
@@ -375,14 +381,14 @@ test('step 6 What happened reads the note live', () => {
 });
 test('step 6 What\'s happening and Do fit the plan\'s caps', () => {
   const s = by('report'), v = arrive(s);
-  assert.equal(part(s.do, v), 'Fix the two problems the note under the Report box names. Part 1: in the Report details box, type the start time into Interference start time (UTC), such as 2026-03-14 09:20, or press Started just now, which writes the time in UTC. Part 2: replace 1500 in Downlink RF center (MHz) with the Carrier RF, 12100 MHz.');
-  assert.equal(part(s.do, v).length, 312); assert.ok(part(s.what, v).length <= 388, `${part(s.what, v).length}`);
+  assert.equal(part(s.do, v), 'Fix the two problems in the note under the Report box. Part 1: in the Report details box, type the start time into Interference start time (UTC), such as 2026-03-14 09:20, or press Started just now, which writes the time in UTC. Part 2: replace 1500 in Carrier downlink RF (MHz) with the Carrier RF, 12100 MHz.');
+  assert.equal(part(s.do, v).length, 310); assert.ok(part(s.what, v).length <= 388, `${part(s.what, v).length}`);
   assert.equal(part(s.do, moved(s, PASS.report)), part(s.do, v)); // one Do, the note names what is left
 });
 // QA 1, M2: when the note shows no problem but the RF is wrong, the Do names the field and the typed value, trimmed and capped.
-test('step 6 names a valid but wrong Downlink RF center when the note shows no problem', () => {
+test('step 6 names a valid but wrong Carrier downlink RF when the note shows no problem', () => {
   const s = by('report'), doOf = (report) => part(s.do, moved(s, [{ report }])), base = part(s.do, arrive(s)), start = '2026-03-14 09:20';
-  assert.equal(doOf({ start, frequency: ' 12101 ' }), 'The note under the Report box shows no problem, but Downlink RF center (MHz), in the Report details box, reads 12101. The Carrier RF from the Site record is 12100 MHz. Replace 12101 with 12100.');
+  assert.equal(doOf({ start, frequency: ' 12101 ' }), 'The note under the Report box shows no problem, but Carrier downlink RF (MHz), in the Report details box, reads 12101. The Carrier RF from the Site record is 12100 MHz. Replace 12101 with 12100.');
   for (const frequency of ['12100', '12100.04', '1500', 'banana', '']) assert.equal(doOf({ start, frequency }), base, frequency);
   assert.equal(doOf({ start: 'this morning', frequency: '12101' }), base); // the note still shows a problem
   const long = doOf({ start, frequency: '1'.repeat(700) });

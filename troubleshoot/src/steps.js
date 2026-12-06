@@ -93,7 +93,7 @@ function symbolDo(v) {
   if (v.diagnosisFrozen) {
     if (d === '') return `Your diagnosis was still empty when the modem locked, and a lock freezes Your diagnosis. ${again}`;
     if (v.seen.has('missed:symbolRate')) return `Symbol rate was set while Your diagnosis read ${CHECK_NAMES[d]}, so the fix tested no cause. ${again}`;
-    return `Symbol rate was set while the Modem box reported another check, so the fix tested no cause. ${again}`;
+    return `Symbol rate was set while an earlier check was still failing, so the fix tested no cause. ${again}`;
   }
   return d && d !== 'symbolRate' ? `Your diagnosis reads ${CHECK_NAMES[d]}, but the carrier sits inside the shaded band, so Symbol rate is the check that fails. Choose Symbol rate in Your diagnosis.` : SYMBOL_DO;
 }
@@ -112,7 +112,7 @@ function qualityDo(v) {
   if (v.diagnosisFrozen && !tested) {
     if (d === '') return `Your diagnosis was still empty when the modem locked, and a lock freezes Your diagnosis. ${again}`;
     if (v.seen.has('missed:quality')) return `The request was sent while Your diagnosis read ${CHECK_NAMES[d]}, so the request tested no cause. ${again}`;
-    return `The modem locked while the Modem box reported another check, so the request tested no cause. ${again}`;
+    return `The request was sent while an earlier check was still failing, so the request tested no cause. ${again}`;
   }
   if (v.r.state === 'locked') return m === BEST || !tested ? QUALITY_DO : `${m} locks, but ${m} is not the fastest MODCOD that keeps ${MARGINAL_DB} dB of margin. Ask for a faster MODCOD in the Request to the transmit side box, and press Send request.`;
   if (d && d !== 'quality') return `Your diagnosis reads ${CHECK_NAMES[d]}, but Demod and FEC is the check that fails. Choose Demod and FEC in Your diagnosis.`;
@@ -136,7 +136,7 @@ function reportAfter(v) {
 }
 
 // Live once the note shows no problem but the RF is still wrong, since the note then names nothing to correct (QA 1, M2).
-const REPORT_DO = `Fix the two problems the note under the Report box names. Part 1: in the Report details box, type the start time into Interference start time (UTC), such as 2026-03-14 09:20, or press Started just now, which writes the time in UTC. Part 2: replace ${LEARN_REPORT.frequency} in Downlink RF center (MHz) with the Carrier RF, ${SIG.rfMHz} MHz.`;
+const REPORT_DO = `Fix the two problems in the note under the Report box. Part 1: in the Report details box, type the start time into Interference start time (UTC), such as 2026-03-14 09:20, or press Started just now, which writes the time in UTC. Part 2: replace ${LEARN_REPORT.frequency} in ${FREQUENCY_LABEL} with the Carrier RF, ${SIG.rfMHz} MHz.`;
 function reportDo(v) {
   const r = v.report, typed = (v.values.frequency ?? '').trim();
   if (r.missing.length || r.invalid.length || r.warning || rfOk(v)) return REPORT_DO;
