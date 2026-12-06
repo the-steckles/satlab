@@ -76,7 +76,7 @@ export const LESSONS = [
   },
   {
     title: 'Demod locked, FEC failing', show: ['rxState', 'esCarrier', 'mer', 'iq', 'ratioDb', 'trueSource'], set: { overlayOn: true, ratioDb: -6.5 },
-    see: { href: '/troubleshoot/?lesson=6', text: 'Practice this fault: Field Troubleshooter' },
+    see: { href: '/troubleshoot/?tab=tickets&lesson=6', text: 'Practice this fault: Field Troubleshooter' },
     text: ({ l, rx }) => ask(`${rx.source === 'overlay' ? `The receiver now follows the overlay. Es/(N+I) overlay, in the Simulator truth box, reads ${num(l.overlayEs)}, ${versus(l.overlayEs, l.need)}.` : carrierLine(l)} ${rx.state === 'fecFail' ? `${RX(rx)}: the PLHEADER lock holds.${rx.source === 'carrier' ? ' The MER row, in the same box, reads above Es/(N+I) carrier, as MER measures from the nearest cross, even a wrong one.' : ''}` : `${RX(rx)}, not Demod locked, FEC failing.`}${rx.source === 'overlay' ? ' To repeat the Try, press Back, then Next, in the Guided experiment box.' : ''}`,
       `with Overlay signal present ticked, at Link C/N 16 dB on 8PSK 2/3, raise ${OVERLAY} step by step from −6.5 dB, waiting 3 s at each level. At what level does Signal being tracked, in the Simulator truth box, change to Overlay?`),
     introduces: [], uses: ['lock-state', 'plheader', 'mer', 'es-n-i', 'fec'],

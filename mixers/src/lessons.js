@@ -98,7 +98,7 @@ export const LESSONS = {
     },
     {
       title: 'High-side LO flips the spectrum', show: ['loMHz', 'product', 'unevenTones', 'chain:input', 'chain:last', 'mSense'], set: { twoTone: true, unevenTones: true, loMHz: 2300, product: 'loMinusRf', rfDbm: -20, filtersOn: true }, span: 'near',
-      see: { href: '/troubleshoot/?lesson=5', text: 'Practice this fault: Field Troubleshooter' },
+      see: { href: '/troubleshoot/?tab=tickets&lesson=5', text: 'Practice this fault: Field Troubleshooter' },
       introduces: [], uses: ['high-side-lo', 'spectral-inversion', 'lo', 'two-tone-test'],
       text: ({ r }) => `Learn step 13 again. The ${mhz(r.params.loMHz)} LO sits ${r.params.loMHz > r.params.rfMHz ? 'above F1, a high-side LO' : 'below F1, a low-side LO'}, so the wanted product is ${PRODUCTS[r.params.product]} at ${mhz(r.wantedMHz)}. ${unevenText(r.params, `In this two-tone test F2 sits above F1 at RF in and ${r.inverted ? 'below' : 'above'} F1 at the Output filter.`)} ${r.params.twoTone && r.params.unevenTones ? 'There' : 'At the Output filter'}, Spectrum, in the Measured at this point box, reads ${r.inverted ? 'Inverted. That flip is spectral inversion' : 'Normal'}. Click RF in, then Output filter, in the Signal chain box, to compare. Try this yourself: set LO frequency, in the Mixer box, to 1700 MHz, a low-side LO. Does Spectrum still read Inverted?`,
     },

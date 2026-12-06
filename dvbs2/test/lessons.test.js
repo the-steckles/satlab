@@ -28,7 +28,7 @@ const SETS_TODAY = [{ overlayOn: false, ratioDb: -25, authOn: false, cnDb: 16, m
 test('the experiment count, order, sets and links stay', () => {
   assert.equal(LESSONS.length, 11); assert.deepEqual(LESSONS.map((l) => l.set), SETS_TODAY);
   assert.deepEqual([LESSONS.filter((l) => 'only' in l).length, LESSONS[8].peakDb], [0, 12]);
-  assert.equal(LESSONS[2].see.href, '/interference/?tab=experiments&lesson=2'); assert.equal(LESSONS[4].see.href, '/troubleshoot/?lesson=6'); assert.equal(LESSONS[8].see.href, '/interference/?tab=experiments&lesson=6');
+  assert.equal(LESSONS[2].see.href, '/interference/?tab=experiments&lesson=2'); assert.equal(LESSONS[4].see.href, '/troubleshoot/?tab=tickets&lesson=6'); assert.equal(LESSONS[8].see.href, '/interference/?tab=experiments&lesson=6');
   assert.deepEqual(LESSONS.map((l, k) => (l.see ? k : -1)).filter((k) => k >= 0), [2, 4, 8]);
   assert.match(rendered(10), /A content signature protects the content, not the link: the service returns only when the other uplink stops or is turned well down\. Satellite operators can geolocate that uplink\./); assert.doesNotMatch(rendered(10), /Encryption/); assert.match(rendered(10), /Unauthorized transmission to satellites is illegal\./); assert.match(rendered(6), /experiment 9/);
   assert.doesNotMatch(rendered(0), /This lab sets C\/N directly|Pause/);

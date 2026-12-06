@@ -16,8 +16,8 @@
   header span { color:var(--muted); font-size:12px; }
   .home { font-size:13px; text-decoration:none; }
   a { color:var(--accent); }
-  nav[aria-label=Mode] { display:flex; flex-wrap:wrap; gap:6px; padding:8px 16px; border-bottom:1px solid var(--line); }
-  nav[aria-label=Mode] button { width:auto; margin:0; }
+  nav[aria-label=Tabs] { display:flex; flex-wrap:wrap; gap:6px; padding:8px 16px; border-bottom:1px solid var(--line); }
+  nav[aria-label=Tabs] button { width:auto; margin:0; }
   .view { display:grid; grid-template-columns:280px minmax(0,1fr) 370px; gap:10px; padding:10px; align-items:start; }
   .col { display:flex; flex-direction:column; gap:10px; min-width:0; }
   section { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px; }
@@ -46,12 +46,43 @@
   .list b { color:var(--text); font-weight:600; }
   .list li.fail { color:var(--text); background:#3a1f1d; outline:1px solid var(--bad); border-radius:3px; padding:2px 4px; }
   .note { font-size:12px; color:var(--muted); margin:6px 0 0; }
+  .entryNote { margin:0; } /* no space when empty, so no Learn step moves */
+  .entryNote:not(:empty) { margin-bottom:7px; }
   .legend { display:flex; flex-wrap:wrap; gap:3px 12px; margin-top:6px; font-size:11px; color:var(--muted); }
   .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
   #reportView { grid-template-columns:minmax(0,1fr) minmax(0,1fr) 340px; }
   #reportText { margin:0; padding:8px; min-height:320px; max-width:100%; overflow-x:auto; white-space:pre-wrap; overflow-wrap:anywhere; background:#0a0f14; border-radius:3px; font:12px/1.5 ui-monospace, Consolas, monospace; }
   .buttons { display:flex; gap:6px; margin-top:8px; }
   .buttons button { margin:0; }
+  /* Learn shows only the rows its steps have introduced, and a view with none of them hides. */
+  body[data-tab=learn] [data-row]:not(.shown) { display:none !important; }
+  body[data-tab=learn] section:not(.shown):not(:has(.shown)) { display:none !important; }
+  body[data-tab=learn] .view:not(:has(.shown)) { display:none !important; }
+  body:not([data-tab=learn]) #colLearn { display:none; }
+  #learnBox { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px; display:flex; flex-direction:column; gap:8px; font-size:13px; }
+  #lBody { display:flex; flex-direction:column; gap:4px; }
+  #lBody > p { margin:0; }
+  #lTitle { font-size:15px; }
+  #lAfterBox { color:var(--accent); }
+  #lWhat { white-space:pre-line; }
+  #lFoot { min-height:19px; display:flex; align-items:center; gap:8px; color:var(--accent); }
+  #lFoot > button { width:auto; padding:0 8px; font-size:12px; }
+  #lBtns { display:flex; gap:6px; }
+  #lBtns button { margin:0; }
+  #lNext.ready { background:#1d6b4f; border-color:#2c9a73; }
+  /* Learn at full width: the open view in two columns beside the Learn panel, which stays put when step 6 swaps the views. Tickets and the report keep their layout. */
+  @media (min-width:1181px) {
+    body[data-tab=learn] main { display:grid; grid-template-columns:minmax(0,1fr) 370px; gap:10px; padding:10px; align-items:start; }
+    body[data-tab=learn] .view { grid-column:1; padding:0; }
+    body[data-tab=learn] #colLearn { grid-column:2; grid-row:1; }
+    body[data-tab=learn] #modemView { grid-template-columns:280px minmax(0,1fr); }
+    body[data-tab=learn] #colTicket { display:none; }
+    body[data-tab=learn] #spectrum { height:240px; }
+    body[data-tab=learn] #reportView { grid-template-columns:280px minmax(0,1fr); grid-template-areas:"fields text" "calls text"; }
+    body[data-tab=learn] #reportView > section[data-row=reportFields] { grid-area:fields; }
+    body[data-tab=learn] #reportView > section[data-row=reportText] { grid-area:text; }
+    body[data-tab=learn] #reportView > section[data-row=escalation] { grid-area:calls; }
+  }
   @media (max-width:1180px) {
     .view, #reportView { grid-template-columns:minmax(0,1fr); padding:10px 16px; }
     #modemView .col { display:contents; }
@@ -59,57 +90,67 @@
     #lessonBox { order:1 !important; } #specBox { order:2 !important; } #modemBox { order:3 !important; }
     input:not([type=checkbox]), select { font-size:16px; }
     button { min-height:40px; }
+    /* Learn: the Learn panel, the Modem box, the checklist, the analyzer, What you can measure, then the Site record. Step 6: Report details, Report, What to do. */
+    body[data-tab=learn] main { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; padding:10px 16px; }
+    body[data-tab=learn] .view, body[data-tab=learn] #colLearn { display:contents; }
+    body[data-tab=learn] #learnBox { order:1; } body[data-tab=learn] #modemBox { order:2 !important; } body[data-tab=learn] #checkBox { order:3; } body[data-tab=learn] #specBox { order:4 !important; }
+    body[data-tab=learn] #measureBox { order:5; } body[data-tab=learn] #siteBox { order:6; } body[data-tab=learn] #modemView .col > p { order:7; }
+    body[data-tab=learn] #reportView > section[data-row=reportFields] { order:6; } body[data-tab=learn] #reportView > section[data-row=reportText] { order:7; } body[data-tab=learn] #reportView > section[data-row=escalation] { order:8; }
   }
 </style>
 </head>
-<body>
+<body data-tab="learn">
 <header><a href="/" class="home">SatLab</a><h1>Field Troubleshooter</h1><span>Find why a carrier will not lock, then report interference clearly</span></header>
-<nav aria-label="Mode"><button id="modeModem">Carrier won’t lock</button><button id="modeReport">Interference report</button></nav>
+<nav aria-label="Tabs"><button id="tab-learn" class="active" aria-pressed="true">Learn</button><button id="tab-tickets" aria-pressed="false">Tickets</button><button id="tab-report" aria-pressed="false">Interference report</button></nav>
 <main>
   <div class="view" id="modemView">
-    <div class="col">
-      <section id="modemBox">
+    <div class="col" id="colModem">
+      <section id="modemBox" data-row="modemBox">
         <h2>Modem</h2>
-        <p id="modemState" role="status"></p>
-        <label><input id="lnbPower" type="checkbox" />LNB power on</label>
-        <label>Receive frequency (L-band MHz)<input id="freqMHz" type="number" min="900" max="2200" step="any" /></label>
-        <label>Symbol rate (Msym/s)<input id="rsMsps" type="number" min="0.1" max="60" step="any" /></label>
-        <label><input id="inverted" type="checkbox" />Spectrum inverted</label>
-        <label>Your diagnosis, before you fix it: which check failed first?<select id="diagnosis"></select></label>
-        <h2 style="margin-top:10px">Request to the transmit side</h2>
-        <p class="note" style="margin:0 0 6px">A DVB-S2 receiver detects the MODCOD from the PLHEADER. Only the transmit side can change it.</p>
-        <label>Ask for MODCOD<select id="requestModcod"></select></label>
-        <button id="sendRequest" style="margin-bottom:7px">Send request</button>
-        <button id="restart">Restart this ticket</button>
+        <p id="modemState" data-row="modemState" role="status"></p>
+        <label data-row="lnbPower"><input id="lnbPower" type="checkbox" />LNB power on</label>
+        <label data-row="freqMHz">Receive frequency (L-band MHz)<input id="freqMHz" type="number" min="900" max="2200" step="any" /></label>
+        <p class="note entryNote" id="freqMHzNote" data-row="freqMHz" role="status"></p>
+        <label data-row="rsMsps">Symbol rate (Msym/s)<input id="rsMsps" type="number" min="0.1" max="60" step="any" /></label>
+        <p class="note entryNote" id="rsMspsNote" data-row="rsMsps" role="status"></p>
+        <label data-row="inverted"><input id="inverted" type="checkbox" />Spectrum inverted</label>
+        <label data-row="diagnosis">Your diagnosis, before each fix: which check fails?<select id="diagnosis"></select></label>
+        <div id="requestBox" data-row="requestBox">
+          <h2 data-row="requestNote" style="margin-top:10px">Request to the transmit side</h2>
+          <p class="note" data-row="requestNote" style="margin:0 0 6px">A DVB-S2 receiver detects the MODCOD from the PLHEADER. Only the transmit side can change the MODCOD.</p>
+          <label data-row="requestModcod">Ask for MODCOD<select id="requestModcod"></select></label>
+          <button id="sendRequest" data-row="sendRequest" style="margin-bottom:7px">Send request</button>
+        </div>
+        <button id="restart" data-row="restart">Restart this ticket</button>
       </section>
-      <section>
+      <section id="siteBox" data-row="siteBox">
         <h2>Site record</h2>
-        <dl><dt>Carrier RF</dt><dd id="sRf">–</dd><dt>LNB LO</dt><dd id="sLo">–</dd></dl>
-        <p class="note">You configure frequency, symbol rate, LNB supply and spectral sense when it is not automatic. Some links also need a stream or scrambling setting. The receiver detects MODCOD, frame size and pilots.</p>
+        <dl><dt data-row="sRf">Carrier RF</dt><dd id="sRf" data-row="sRf">–</dd><dt data-row="sLo">LNB LO</dt><dd id="sLo" data-row="sLo">–</dd></dl>
+        <p class="note" data-row="siteNote">You set the frequency, the symbol rate, LNB power, and the spectral sense when the modem does not detect the spectral sense. The receiver reads the MODCOD from each frame’s PLHEADER.</p>
       </section>
-      <p class="note">A simplified modem with fictional sites. Search ranges and thresholds are illustrative and vary by model.</p>
+      <p class="note" data-row="modemNote">A simplified modem with fictional sites. Search ranges and thresholds are illustrative and vary by model.</p>
     </div>
-    <div class="col">
-      <section id="specBox">
+    <div class="col" id="colSpec">
+      <section id="specBox" data-row="specBox">
         <h2>Analyzer on the receive line</h2>
         <canvas id="spectrum" role="img" aria-label="Spectrum of the receive line, with the band the modem is searching marked"></canvas>
-        <div class="legend"><span><i style="background:#4fe0c0"></i>Received signal</span><span><i style="background:#5f7df0"></i>Where the modem is searching</span></div>
-        <p class="note">Teaching view with automatic span. On a real line that carries LNB power, put a DC block before the analyzer. Also confirm the satellite, polarization, any 10 MHz reference and the carrier identity, because a modem can lock to the wrong carrier.</p>
+        <div class="legend"><span data-row="legendSignal"><i style="background:#4fe0c0"></i>Received signal</span><span data-row="legendSearch"><i style="background:#5f7df0"></i>Where the modem is searching</span></div>
+        <p class="note" data-row="specNote">Teaching view with automatic span. On a real line that carries LNB power, put a DC block before the analyzer. Also confirm the satellite, the polarization and the service identity once FEC locks, because a modem can lock to the wrong carrier.</p>
       </section>
-      <section>
+      <section id="measureBox" data-row="measureBox">
         <h2>What you can measure</h2>
         <dl>
-          <dt>Carrier center</dt><dd id="mCenter">–</dd>
-          <dt>−3 dB width</dt><dd id="mWidth">–</dd>
-          <dt>Total carrier power</dt><dd id="mLevel">–</dd>
-          <dt>Es/N0</dt><dd id="mEs">–</dd>
-          <dt>Detected MODCOD</dt><dd id="mModcod">–</dd>
-          <dt>Ideal threshold</dt><dd id="mNeed">–</dd>
+          <dt data-row="mCenter">Carrier center</dt><dd id="mCenter" data-row="mCenter">–</dd>
+          <dt data-row="mWidth">−3 dB width</dt><dd id="mWidth" data-row="mWidth">–</dd>
+          <dt data-row="mLevel">Total carrier power</dt><dd id="mLevel" data-row="mLevel">–</dd>
+          <dt data-row="mEs">Es/N0</dt><dd id="mEs" data-row="mEs">–</dd>
+          <dt data-row="mModcod">Detected MODCOD</dt><dd id="mModcod" data-row="mModcod">–</dd>
+          <dt data-row="mNeed">Ideal threshold</dt><dd id="mNeed" data-row="mNeed">–</dd>
         </dl>
       </section>
     </div>
-    <div class="col">
-      <section id="lessonBox">
+    <div class="col" id="colTicket">
+      <section id="lessonBox" data-row="lessonBox">
         <h2>Trouble ticket</h2>
         <h3 id="lessonTitle"></h3>
         <p id="lessonText" aria-live="polite"></p>
@@ -119,33 +160,44 @@
           <button id="lessonNext">Next</button>
         </div>
       </section>
-      <section id="checkBox">
+      <section id="checkBox" data-row="checkBox">
         <h2>Work the checks in this order</h2>
         <ol class="list" id="checks"></ol>
-        <button id="hint"></button>
+        <button id="hint" data-row="hint"></button>
       </section>
     </div>
   </div>
 
-  <div class="view" id="reportView" hidden>
-    <section>
+  <div class="view" id="reportView">
+    <section data-row="reportFields">
       <h2>Report details</h2>
       <div id="reportFields"></div>
-      <div class="buttons"><button id="useNow">Started just now</button><button id="fillExample">Fill fictional example</button><button id="clearReport">Clear</button></div>
-      <p class="note">What you type stays in this browser tab. It is not saved or sent anywhere.</p>
+      <div class="buttons"><button id="useNow" data-row="useNow">Started just now</button><button id="fillExample" data-row="fillExample">Fill fictional example</button><button id="clearReport" data-row="clearReport">Clear</button></div>
+      <p class="note" data-row="reportNote">Fields marked * are required. What you type stays in this browser tab. The text is not saved or sent anywhere.</p>
     </section>
-    <section>
+    <section data-row="reportText">
       <h2>Report</h2>
       <pre id="reportText"></pre>
-      <p class="note" id="reportMissing"></p>
-      <div class="buttons"><button id="copyReport">Copy report</button></div>
-      <p class="note" id="copyNote" role="status"></p>
+      <p class="note" id="reportMissing" data-row="reportMissing"></p>
+      <div class="buttons" data-row="copyReport"><button id="copyReport" data-row="copyReport">Copy report</button></div>
+      <p class="note" id="copyNote" data-row="copyNote" role="status"></p>
     </section>
-    <section>
-      <h2>Who to call, in order</h2>
+    <section data-row="escalation">
+      <h2>What to do, in order</h2>
       <ol class="list" id="escalation"></ol>
     </section>
   </div>
+
+  <aside class="col" id="colLearn">
+    <div id="learnBox">
+      <div id="lBody" aria-live="polite"><b id="lTitle"></b>
+        <p><b>What&rsquo;s happening:</b> <span id="lWhat"></span></p>
+        <p><b>Do:</b> <span id="lDo"></span></p>
+        <p id="lAfterBox" hidden><b>What happened:</b> <span id="lAfter"></span></p>
+        <div id="lFoot"></div></div>
+      <div id="lBtns"><button id="lRestart">Restart step</button><button id="lBack">Back</button><button id="lNext">Next</button></div>
+    </div>
+  </aside>
 </main>
 <script type="module" src="./src/main.js"></script>
 </body>
