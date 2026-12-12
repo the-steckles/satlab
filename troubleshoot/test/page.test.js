@@ -15,8 +15,8 @@ const fake = (w, h, log) => {
   return { clientWidth: w, clientHeight: h, width: 0, height: 0, getContext: () => ctx };
 };
 
-const ROWS_ON_PAGE = ['modemBox', 'modemState', 'lnbPower', 'freqMHz', 'rsMsps', 'inverted', 'diagnosis', 'requestBox', 'requestNote', 'requestModcod', 'sendRequest', 'restart',
-  'siteBox', 'sRf', 'sLo', 'siteNote', 'modemNote', 'specBox', 'legendSignal', 'legendSearch', 'specNote', 'measureBox', 'mCenter', 'mWidth', 'mLevel', 'mEs', 'mModcod', 'mNeed',
+const ROWS_ON_PAGE = ['modemBox', 'modemState', 'lnbPower', 'freqMHz', 'rsMsps', 'inverted', 'diagnosis', 'requestBox', 'requestNote', 'requestModcod', 'sendRequest',
+  'siteBox', 'sRf', 'sLo', 'siteNote', 'modemNote', 'specBox', 'searchBand', 'tunedLine', 'legendSignal', 'legendSearch', 'specNote', 'measureBox', 'mCenter', 'mWidth', 'mLevel', 'mEs', 'mModcod', 'mNeed',
   'lessonBox', 'checkBox', 'hint', 'reportFields', 'useNow', 'fillExample', 'clearReport', 'reportNote', 'reportText', 'reportMissing', 'copyReport', 'copyNote', 'escalation'];
 test('every planned row is on the page', () => { for (const r of ROWS_ON_PAGE) assert.match(html, new RegExp(`data-row="${r}"`), r); });
 test('each measured pair and the request heading carry the row name twice', () => { for (const r of ['mCenter', 'mWidth', 'mLevel', 'mEs', 'mModcod', 'mNeed', 'sRf', 'sLo', 'requestNote']) assert.equal((html.match(new RegExp(`data-row="${r}"`, 'g')) ?? []).length, 2, r); });
@@ -29,16 +29,16 @@ test('the report field labels take their row names', () => assert.match(main, /d
 test('no code overwrites the class of a row element', () => assert.deepEqual(main.match(/\S+\.className =/g), ['li.className ='])); // \S+, so $('modemState').className = is caught too
 
 // Node has no DOM, so the Learn wiring is pinned by its hook names and CSS rules (ruling F12). The steps test checks the behaviour behind them.
-test('Learn hides every row no step up to the current one shows, and the panel outside Learn', () => {
+test('Learn hides every row no step up to the current one shows, and the card outside Learn', () => {
   for (const rule of ['body[data-tab=learn] [data-row]:not(.shown) { display:none !important; }', 'body[data-tab=learn] section:not(.shown):not(:has(.shown)) { display:none !important; }',
-    'body[data-tab=learn] .view:not(:has(.shown)) { display:none !important; }', 'body:not([data-tab=learn]) #colLearn { display:none; }']) assert.ok(html.includes(rule), rule);
+    'body[data-tab=learn] .view:not(:has(.shown)) { display:none !important; }', 'body:not([data-tab=learn]) #learnBox { display:none; }']) assert.ok(html.includes(rule), rule);
   assert.match(html, /<body data-tab="learn">/);
 });
 test('the three tabs replace the two modes', () => {
   for (const [id, name] of [['learn', 'Learn'], ['tickets', 'Tickets'], ['report', 'Interference report']]) assert.match(html, new RegExp(`<button id="tab-${id}"[^>]*aria-pressed="(true|false)"[^>]*>${name}</button>`), id);
   assert.doesNotMatch(html + main, /modeModem|modeReport/);
-  for (const id of ['colModem', 'colSpec', 'colTicket', 'learnBox', 'lBody', 'lTitle', 'lWhat', 'lDo', 'lAfterBox', 'lAfter', 'lFoot', 'lBtns', 'lRestart', 'lBack', 'lNext']) assert.match(html, new RegExp(`id="${id}"`), id);
-  assert.ok(html.indexOf('id="colLearn"') > html.indexOf('id="reportView"'), 'the Learn panel sits after both views');
+  for (const id of ['colModem', 'colSpec', 'rightCol', 'learnBox', 'lTitle', 'lWhat', 'lDo', 'lAfterBox', 'lAfter', 'lFoot', 'lRestart', 'lBack', 'lNext']) assert.match(html, new RegExp(`id="${id}"`), id);
+  assert.ok(html.indexOf('id="rightCol"') > html.indexOf('id="reportView"'), 'the right column sits after both views');
 });
 test('Learn keeps its own state and report values, and the controls write the open tab\'s', () => {
   assert.ok(main.includes("const st = () => (S.tab === 'learn' ? S.learn : S);"));
@@ -95,7 +95,7 @@ test('Ask for MODCOD keeps the learner\'s pick until Send request', () => {
   assert.match(fresh, /sentModcod = null/); assert.match(fresh, /Note`\)\.textContent = ''/);
   assert.match(main.match(/\nfunction applyTicket[\s\S]*?\n\}/)[0], /fresh\(\);/);
   assert.match(main.match(/\nfunction show[\s\S]*?\n\}/)[0], /fresh\(\);/);
-  assert.match(main.match(/begin: \(l\) => \{[^\n]*\}/)[0], /fresh\(\)/); // a step opens, and Restart step runs begin too
+  assert.match(main.match(/begin: \(l\) => \{[^\n]*\}/)[0], /fresh\(\)/); // a step opens, and Restart runs begin too
 });
 test('on a phone, Learn puts the checklist under the Modem box and before the analyzer', () => {
   const phone = html.slice(html.indexOf('@media (max-width:1180px)')), order = (id) => +phone.match(new RegExp(`body\\[data-tab=learn\\] #${id} \\{ order:(\\d+)`))[1];

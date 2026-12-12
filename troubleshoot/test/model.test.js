@@ -174,9 +174,9 @@ test('a check clears only on a move to a later check or to Locked', () => {
 const D = (diagnosis) => ({ diagnosis }), C = (cfg) => ({ cfg }), POWER_OFF = C({ lnbPower: false }), POWER_ON = C({ lnbPower: true });
 const play = (t, changes) => changes.reduce((st, change) => advance(st, t.signal, change).st, { cfg: t.start, diagnosis: '', diagnosisFrozen: false, failing: firstFault(t), cleared: {} });
 const verdict = (t, changes) => { const st = play(t, changes); return ticketVerdict(t, st.cfg, st.cleared); };
-const none = (fault) => `Locked, but ${fault} was fixed while Your diagnosis was empty. Press Restart this ticket, in the Modem box, and choose Your diagnosis before each fix.`;
-const other = (fault, diagnosis) => `Locked, but ${fault} was fixed while Your diagnosis read ${diagnosis}. Before each fix, choose the first check that fails in the Work the checks in this order box. Press Restart this ticket, in the Modem box, and work the checks again.`;
-const unreported = (fault) => `Locked, but ${fault} was set right while an earlier check was still failing, so no diagnosis tested that fix. Press Restart this ticket, in the Modem box, and fix the checks one at a time, in order.`;
+const none = (fault) => `Locked, but ${fault} was fixed while Your diagnosis was empty. Press Restart and choose Your diagnosis before each fix.`;
+const other = (fault, diagnosis) => `Locked, but ${fault} was fixed while Your diagnosis read ${diagnosis}. Before each fix, choose the first check that fails in the Work the checks in this order box. Press Restart and work the checks again.`;
+const unreported = (fault) => `Locked, but ${fault} was set right while an earlier check was still failing, so no diagnosis tested that fix. Press Restart and fix the checks one at a time, in order.`;
 
 test('tickets 1 to 6 solve with the first fault chosen, and name a missing or wrong diagnosis', () => {
   TICKETS.slice(0, 6).forEach((t) => {
@@ -247,7 +247,7 @@ test('the tickets keep their order, signals and starts, and every check is pract
   TICKETS.forEach((t, k) => {
     const [title, over, start] = TODAY[k], s = { rfMHz: 12500, loMHz: 10750, freqMHz: 1750, rsMsps: 5, esN0Db: 14, ...over };
     assert.deepEqual([t.title, t.signal, t.start], [title, { ...s, levelDbm: analyzerLevels(s).totalDbm }, { ...good, ...start }], title);
-    for (const key of ['title', 'story', 'fixed']) assert.doesNotMatch(t[key], /\bTry\b/, `${title} ${key}`);
+    for (const key of ['title', 'what', 'do', 'fixed']) if (key in t) assert.doesNotMatch(t[key], /\bTry\b/, `${title} ${key}`);
   });
   assert.deepEqual([...new Set(TICKETS.flatMap(faultsOf))].sort(), CHECKS.map(([id]) => id).sort());
 });
@@ -329,7 +329,7 @@ const EXPERT = [
   ["'H or V'", null, null],
   ["'Site A yes, Site B yes'", null, null],
   ['Downlink RF center', null, null],
-  ['Locked, but no diagnosis was recorded first. Restart this ticket and choose your diagnosis before you fix it.', none('Frequency'), 151],
+  ['Locked, but no diagnosis was recorded first. Restart this ticket and choose your diagnosis before you fix it.', none('Frequency'), 120],
   ['Locked, but no diagnosis was chosen before the fix.', null, null], // clarity tickets 2, I1
   // Clarity tickets 2, M6 and M7: the escalation's plain words and the L-band warning.
   ['Make non-invasive local checks', 'Make local checks that change nothing', 37],
@@ -337,15 +337,17 @@ const EXPERT = [
   ['Operators can characterize and geolocate an uplink signal.', 'Operators can measure and geolocate an uplink signal.', 53],
   ['Report the downlink RF unless this really is an L-band satellite.', null, null],
   ['centered about 12492 MHz', null, null], // clarity tickets 2, I2
-  ['Locked, but that diagnosis is not what stopped this modem first. Restart the ticket and watch which check fails.', other('Spectral sense', 'Frequency'), 238],
-  [null, unreported('Spectral sense'), 204],
+  ['Locked, but that diagnosis is not what stopped this modem first. Restart the ticket and watch which check fails.', other('Spectral sense', 'Frequency'), 207],
+  [null, unreported('Spectral sense'), 173],
   [null, 'Locked, but this gives up throughput. 8PSK 3/4 is the fastest MODCOD that keeps 1 dB of margin, at 11.1 Mbit/s, against 9.9 Mbit/s for 8PSK 2/3. Ask for 8PSK 3/4 in the Request to the transmit side box, in the Modem box, and press Send request.', null],
 ];
+// What's happening and Do joined: a ticket's whole text before the answer.
+const storyOf = (t) => [t.what, t.do].filter(Boolean).join(' ');
 test('the text experts see is the approved table', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const t6 = TICKETS[5], t7 = TICKETS[6], freq = C(fixFor('frequency', t7.signal)), sense = C(fixFor('inversion', t7.signal));
   const verdicts = [[t7, [freq, D('frequency'), D('inversion'), sense]], [t7, [D('frequency'), freq, sense]], [t7, [sense, D('frequency'), freq]], [t6, [D('quality'), C({ modcod: '8PSK 2/3' })]]].map(([t, cs]) => verdict(t, cs).text);
-  const given = [html, ...TICKETS.flatMap((t) => [t.title, t.story, t.fixed]), ...CHECKS.map(([, , q]) => q), ...ESCALATION.flat(), ...verdicts];
+  const given = [html, ...TICKETS.flatMap((t) => [t.title, storyOf(t), t.fixed]), ...CHECKS.map(([, , q]) => q), ...ESCALATION.flat(), ...verdicts];
   for (const [, now, n] of EXPERT) if (now !== null) {
     assert.ok(given.some((g) => g.includes(now)), now);
     if (n !== null) assert.equal(now.length, n, now);
@@ -354,14 +356,14 @@ test('the text experts see is the approved table', () => {
   const src = new URL('../src/', import.meta.url);
   let rest = [html, ...readdirSync(src).map((f) => readFileSync(new URL(f, src), 'utf8'))].join('\n');
   for (const [, now] of EXPERT) if (now !== null) rest = rest.split(now).join('');
+  for (const part of TICKETS.flatMap((t) => [t.what, t.do])) if (part) rest = rest.split(part).join(''); // the source holds a story in its two parts
   for (const [old] of EXPERT) if (old !== null) assert.ok(!rest.includes(old), old);
 });
 test('ticket 6 tells rain from a second signal by the level, as the model gives', () => {
   assert.ok(TICKETS[5].signal.levelDbm < TICKETS[0].signal.levelDbm - 3); assert.ok(analyzerLevels(TICKETS[5].signal).floorDbm > analyzerLevels(TICKETS[0].signal).floorDbm);
   assert.match(TICKETS[5].fixed, /Total carrier power barely moves/);
-  // Clarity tickets 4, M5 and M6: the note ends on the MODCOD, and the spotlight adds Ideal threshold, the reading the Demod and FEC check compares with Es/N0.
+  // Clarity tickets 4, M5 and M6: the note ends on the MODCOD.
   assert.ok(TICKETS[5].fixed.endsWith('When the rain passes, ask for 16APSK 3/4 again.'));
-  assert.deepEqual(TICKETS[5].show, ['modemState', 'mEs', 'mModcod', 'mNeed']);
   assert.ok(TICKETS[5].fixed.includes(`here ${t1(analyzerLevels(TICKETS[5].signal).totalDbm)} dBm against ${t1(analyzerLevels(TICKETS[1].signal).totalDbm)} dBm in clear sky in ticket 2`)); assert.doesNotMatch(TICKETS[5].fixed, /stream|scrambling/);
 });
 test('the numbers the tickets state are the model\'s', () => {
@@ -376,7 +378,7 @@ test('the numbers the tickets state are the model\'s', () => {
   ];
   assert.deepEqual([UNPOWERED_DROP_DB, a.levelDbm < -47, captureRangeMHz(2), 1751.5 - 1750, t1(7.5), e.loMHz], [8, true, 0.5, 1.5, '7.5', 5150]);
   TICKETS.forEach((t, k) => {
-    let text = [t.title, t.story, t.fixed].join(' ');
+    let text = [t.title, storyOf(t), t.fixed].join(' ');
     for (const p of PINS[k]) { assert.ok(text.includes(p), `ticket ${k + 1}: ${p}`); text = text.split(p).join(''); }
     assert.equal(stripNames(text).replace(/\D/g, ''), '', `ticket ${k + 1}: ${text}`);
   });

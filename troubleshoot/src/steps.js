@@ -24,9 +24,9 @@ export function learnView(L, start = null, seen = new Set()) {
   return { sig, cfg, diagnosis: L.diagnosis, diagnosisFrozen: L.diagnosisFrozen, r: modemState(cfg, sig), a: analyzerLevels(sig), values, report: buildReport(values), start, seen };
 }
 
-const RESTART_NOTE = 'These readings are from the step’s setup with the Do done. Restart step and do the step again to see them.';
+const RESTART_NOTE = 'These readings are from the step’s setup with the Do done. Press Restart and do the step again to see them.';
 
-// A What happened that quotes the setup's readings. Once a control outside the step's own list has moved, or the Do has left the pass,
+// A What you’ll see that quotes the setup's readings. Once a control outside the step's own list has moved, or the Do has left the pass,
 // the screen shows other readings, so the text says so.
 export function fixed(own, text, done) {
   const other = (v) => v.start && IDS.some((id) => !own.includes(id) && valueOf(v, id) !== valueOf(v.start, id));
@@ -34,10 +34,10 @@ export function fixed(own, text, done) {
 }
 
 export const ALWAYS = ['modemNote'];
-export const NEVER_IN_LEARN = ['lessonBox', 'restart', 'hint', 'inverted', 'fillExample', 'clearReport', 'copyReport', 'copyNote', 'useNow'];
-// Every row in the modem view, for the step that shows the report view alone.
-export const MODEM_ROWS = ['modemBox', 'modemState', 'lnbPower', 'freqMHz', 'rsMsps', 'inverted', 'diagnosis', 'requestBox', 'requestNote', 'requestModcod', 'sendRequest', 'restart',
-  'siteBox', 'sRf', 'sLo', 'siteNote', 'modemNote', 'specBox', 'legendSignal', 'legendSearch', 'specNote', 'measureBox', 'mCenter', 'mWidth', 'mLevel', 'mEs', 'mModcod', 'mNeed',
+export const NEVER_IN_LEARN = ['lessonBox', 'hint', 'inverted', 'fillExample', 'clearReport', 'copyReport', 'copyNote', 'useNow'];
+// Every row in the modem view, and the ticket's card and checklist, for the step that works the report.
+export const MODEM_ROWS = ['modemBox', 'modemState', 'lnbPower', 'freqMHz', 'rsMsps', 'inverted', 'diagnosis', 'requestBox', 'requestNote', 'requestModcod', 'sendRequest',
+  'siteBox', 'sRf', 'sLo', 'siteNote', 'modemNote', 'specBox', 'searchBand', 'tunedLine', 'legendSignal', 'legendSearch', 'specNote', 'measureBox', 'mCenter', 'mWidth', 'mLevel', 'mEs', 'mModcod', 'mNeed',
   'lessonBox', 'checkBox', 'hint'];
 
 export function shownRows(steps, i) {
@@ -54,7 +54,7 @@ const symptomDo = (v) => (v.diagnosis && v.diagnosis !== 'power'
 // Learn's carrier, and a level or reading signed as the screen signs it.
 const SIG = LEARN_SIGNALS.clear, sign = (x) => `${x}`.replace('-', '−'), d1 = (x) => sign(x.toFixed(1));
 const POWER_OFF = 'LNB power is off, so the Modem box reads No signal. Tick LNB power on again, in the Modem box.';
-const RESTART = (check, fix) => `Press Restart step, choose ${check} in Your diagnosis, then ${fix}.`;
+const RESTART = (check, fix) => `Press Restart, choose ${check} in Your diagnosis, then ${fix}.`;
 
 // Step 2: the tick tests the cause only while Your diagnosis reads LNB power and signal level.
 const POWER_DO = 'Tick LNB power on, in the Modem box, and watch the noise floor on the analyzer.';
@@ -66,7 +66,7 @@ function powerDo(v) {
     return `LNB power is on, but ${why}, so the tick tested no cause. ${again}`;
   }
   if (d === 'power') return POWER_DO;
-  const first = 'with No signal, no carrier reaches the modem, so LNB power comes first. Choose LNB power and signal level again in Your diagnosis, or press Restart step.';
+  const first = 'with No signal, no carrier reaches the modem, so LNB power comes first. Choose LNB power and signal level again in Your diagnosis, or press Restart.';
   return d ? `${CHECK_NAMES[d]} comes later: ${first}` : `Your diagnosis is empty, but ${first}`;
 }
 
@@ -78,7 +78,7 @@ function frequencyDo(v) {
   if (v.r.failing === 'frequency') {
     return d && d !== 'frequency' ? `Your diagnosis reads ${CHECK_NAMES[d]}, but the carrier’s center sits outside the shaded band, so Frequency is the check that fails. Choose Frequency in Your diagnosis, in the Modem box.` : FREQUENCY_DO;
   }
-  if (d === '') return `${inside} Your diagnosis did not read Frequency then. Press Restart step, choose Frequency, then retune.`; // also after a wrong pick emptied again
+  if (d === '') return `${inside} Your diagnosis did not read Frequency then. Press Restart, choose Frequency, then retune.`; // also after a wrong pick emptied again
   if (d === 'frequency') return `${inside} Frequency was chosen after the retune, so the retune tested no cause. ${again}`;
   return `${inside} Your diagnosis reads ${CHECK_NAMES[d]}, not Frequency, so the retune tested no cause. ${again}`;
 }
@@ -160,11 +160,11 @@ function reportDo(v) {
 export const STEPS = [
   {
     id: 'symptom', title: 'Read the symptom', setup: {},
-    what: 'A new site has never locked. The method starts with the symptom, the state at the top of the Modem box, which reads No signal: nothing reaches the modem above the modem’s minimum level. Searching would mean a carrier arrives but a setting does not match. Demod locked, FEC failing means frames are found but data fails. Locked means data flows. The Work the checks in this order box, under the Modem box, lists the checks from the dish end to the decoder. In the What you can measure box, Carrier center reads no carrier. The analyzer shows only the noise floor. Step 3 explains the shaded band.',
+    what: 'A new site has never locked. The method starts with the symptom, the state at the top of the Modem box, which reads No signal: nothing reaches the modem above the modem’s minimum level. Searching would mean a carrier arrives but a setting does not match. Demod locked, FEC failing means frames are found but data fails. Locked means data flows. The Work the checks in this order box lists the checks from the dish end to the decoder. In the What you can measure box, Carrier center reads no carrier. The analyzer shows only the noise floor. Step 3 explains the shaded band.',
     do: symptomDo,
     after: 'No signal points to the front of the chain, the first check. Choosing the cause before touching anything is the habit, because the next change then tests that cause.',
     done: (v) => v.diagnosis === 'power',
-    show: ['modemBox', 'modemState', 'diagnosis', 'checkBox', 'specBox', 'legendSignal', 'legendSearch', 'measureBox', 'mCenter'],
+    show: ['modemBox', 'modemState', 'diagnosis', 'checkBox', 'specBox', 'searchBand', 'tunedLine', 'legendSignal', 'legendSearch', 'measureBox', 'mCenter'],
     introduces: ['troubleshooting-method'], uses: ['lock-state', 'acquisition', 'fec', 'plheader', 'carrier', 'noise-floor', 'spectrum'],
   },
   {

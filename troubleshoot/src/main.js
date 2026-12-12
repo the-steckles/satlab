@@ -1,14 +1,16 @@
-import { mountLearn, rowEls } from '../../lib/learn.js';
+import { mountLearn } from '../../lib/learn.js';
+import { writeParts } from '../../lib/card.js';
 import { ROW_NAMES } from './rownames.js';
 import { MODCODS } from '../../lib/modcods.js';
 import { mountSuite, writeLesson } from '../../lib/suite.js';
 import { startFromSearch, TABS } from './address.js';
-import { advance, ALL_FILLED, buildReport, CHECKS, copiedNote, ESCALATION, firstFault, LEARN_SIGNALS, modemState, parseEntry, REJECTED, REPORT_EXAMPLE, REPORT_FIELDS, reportProblems, STATE_NAMES, ticketVerdict, TICKETS } from './model.js';
-import { drawAnalyzer } from './plots.js';
+import { advance, ALL_FILLED, buildReport, CHECKS, copiedNote, ESCALATION, firstFault, LEARN_SIGNALS, modemState, parseEntry, REJECTED, REPORT_EXAMPLE, REPORT_FIELDS, reportProblems, STATE_NAMES, TICKET_SHOW, ticketParts, ticketVerdict, TICKETS } from './model.js';
+import { drawAnalyzer, searchMarks } from './plots.js';
 import { eventsOf, fullSetup, learnView, shownRows, STEPS } from './steps.js';
 
 const start = startFromSearch(location.search); // read before anything rewrites the address
-const suite = mountSuite('troubleshoot', { jumps: [[['learnBox', 'lessonBox'], 'Lesson'], ['specBox', 'Analyzer'], ['modemBox', 'Modem'], ['checkBox', 'Checklist']] });
+const suite = mountSuite('troubleshoot', { jumps: [[['learnBox', 'lessonBox'], 'Lesson'], ['specBox', 'Analyzer'], ['modemBox', 'Modem'], ['checkBox', 'Checklist']],
+  names: ROW_NAMES, nameFlags: '' }); // names as the screen writes them
 const $ = (id) => document.getElementById(id);
 // Tickets keep the top-level keys. Learn keeps its own settings, diagnosis, freeze, cleared record and report values, and the report tab its own values, so nothing crosses between tabs.
 const S = { tab: 'learn', ticket: 0, cfg: null, diagnosis: '', diagnosisFrozen: false, hint: false, solved: new Set(), failing: null, cleared: {}, learn: fullSetup(), report: {} };
@@ -50,21 +52,25 @@ function renderModemView(sig, cfg, diagnosis, frozen, hint) {
     return li;
   }));
   $('hint').textContent = hint ? 'Hide hint' : 'Show which check fails';
-  drawAnalyzer($('spectrum'), sig, cfg);
+  const plot = $('spectrum');
+  drawAnalyzer(plot, sig, cfg);
+  // The targets over the plot, wide enough to outline when the band is a thin strip.
+  const m = searchMarks(plot.clientWidth, plot.clientHeight, sig, cfg), width = Math.max(6, m.right - m.left);
+  for (const [id, center, w] of [['bandMark', (m.left + m.right) / 2, width], ['lineMark', m.tuned, 4]]) Object.assign($(id).style, { left: `${center - w / 2}px`, width: `${w}px`, top: `${m.top}px`, height: `${m.height}px` });
   return r;
 }
 
 function renderTicket() {
   const t = TICKETS[S.ticket], verdict = ticketVerdict(t, S.cfg, S.cleared);
   if (verdict.solved) S.solved.add(S.ticket);
-  $('lessonTitle').textContent = `Ticket ${S.ticket + 1}: ${t.title}`;
-  suite.text($('lessonText'), verdict.text ?? t.story);
+  $('lessonTitle').replaceChildren(Object.assign(document.createElement('span'), { className: 'tcard-kind', textContent: `Ticket ${S.ticket + 1} ·` }), ` ${t.title}`);
+  const { what, do: todo, after } = ticketParts(t, verdict);
+  writeParts($('lessonText'), [{ label: 'What’s happening', text: what }, { label: 'Do', text: todo }, { label: 'What you’ll see', text: after, see: true }], suite.text);
   suite.related(null, false);
   $('lessonPos').textContent = `${S.ticket + 1} of ${TICKETS.length}, ${S.solved.size} solved`;
   $('lessonBack').disabled = S.ticket === 0;
   $('lessonNext').disabled = S.ticket === TICKETS.length - 1;
-  const r = renderModemView(t.signal, S.cfg, S.diagnosis, S.diagnosisFrozen, S.hint);
-  suite.spotlight(r.state === 'locked' ? [] : t.show); // Evidence the story mentions, never the fix.
+  renderModemView(t.signal, S.cfg, S.diagnosis, S.diagnosisFrozen, S.hint);
 }
 
 function renderReport() {
@@ -98,20 +104,27 @@ function render() {
 // The jump dock's targets are all in the modem view, so the dock hides where the report view shows alone.
 function dock() { document.querySelector('.suiteJump').hidden = S.tab === 'report' || (S.tab === 'learn' && lesson.step.id === 'report'); }
 
+// Learn's step 6 fills in the report from under its card. The report tab keeps the form beside the report, and its list is the card.
+function place() {
+  const report = S.tab === 'report';
+  if (report) { $('reportView').prepend($('fieldsBox')); $('rightCol').prepend($('escalationBox')); } else $('under').append($('fieldsBox'), $('escalationBox'));
+  $('rightCol').classList.toggle('full', report);
+}
+
 // Each tab comes back as the learner left it.
 function show(t) {
   if (t === S.tab) return;
   S.tab = t;
   document.body.dataset.tab = t;
   for (const x of TABS) { $(`tab-${x}`).setAttribute('aria-pressed', String(x === t)); $(`tab-${x}`).classList.toggle('active', x === t); }
-  // In Learn the checklist sits under the Modem box, because under the Learn panel the checklist would fall below the fold.
-  if (t === 'learn') $('modemBox').after($('checkBox')); else $('lessonBox').after($('checkBox'));
+  place();
   $('modemView').hidden = t === 'report';
   $('reportView').hidden = t === 'tickets';
   writeFields(fieldsOf());
   fresh();
   dock();
-  if (t === 'learn') { suite.spotlight(); suite.related(null, false); writeLesson(lesson.i); render(); }
+  suite.open(t === 'tickets' ? TICKET_SHOW : null);
+  if (t === 'learn') { suite.related(null, false); writeLesson(lesson.i); render(); }
   else if (t === 'tickets') { writeLesson(S.ticket, { tab: 'tickets' }); renderTicket(); }
   else { history.replaceState(null, '', '?tab=report'); renderReport(); }
 }
@@ -128,7 +141,7 @@ function applyTicket(i, write = true) {
   S.hint = false;
   fresh();
   if (write) writeLesson(i, { tab: 'tickets' });
-  if (S.tab === 'tickets') renderTicket();
+  if (S.tab === 'tickets') { suite.open(TICKET_SHOW); renderTicket(); }
 }
 
 function wire() {
@@ -152,7 +165,7 @@ function wire() {
   for (const id of ['freqMHz', 'rsMsps']) $(id).addEventListener('input', () => { $(`${id}Note`).textContent = ''; });
   $('sendRequest').addEventListener('click', () => apply({ cfg: { modcod: $('requestModcod').value } }));
   $('hint').addEventListener('click', () => { S.hint = !S.hint; renderTicket(); });
-  $('restart').addEventListener('click', () => applyTicket(S.ticket));
+  $('lessonRestart').addEventListener('click', () => applyTicket(S.ticket));
   $('lessonBack').addEventListener('click', () => applyTicket(S.ticket - 1));
   $('lessonNext').addEventListener('click', () => applyTicket(S.ticket + 1));
   for (const t of TABS) $(`tab-${t}`).addEventListener('click', () => show(t));
@@ -192,7 +205,7 @@ function wire() {
 
 const lesson = mountLearn({
   steps: STEPS, text: suite.text,
-  names: ROW_NAMES, nameFlags: 'i', spot: (rows) => suite.spotlight(rowEls(rows)), // box what the step names
+  opening: () => suite.open(null), // a new step starts with no outline, and may point at any row it shows
   active: () => S.tab === 'learn',
   apply: (setup) => { S.learn = fullSetup(setup); },
   snapshot: () => structuredClone(S.learn),
@@ -205,6 +218,5 @@ const lesson = mountLearn({
 wire();
 applyTicket(start.tab === 'tickets' ? start.lesson : 0, false);
 document.body.dataset.tab = 'learn';
-$('modemBox').after($('checkBox')); // the checklist's Learn place, as show() sets it
 lesson.open(start.tab === 'learn' ? start.lesson : 0);
 if (start.tab !== 'learn') show(start.tab);

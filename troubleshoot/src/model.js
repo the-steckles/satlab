@@ -67,52 +67,60 @@ const config = (over) => ({ lnbPower: true, freqMHz: 1750, rsMsps: 5, inverted: 
 const dbm = (x) => x.toFixed(1).replace('-', '−');
 const STORM = carrier({ esN0Db: 9.5, floorDbm: SITE_FLOOR_DBM + 1 }); // ticket 6, whose note names the MODCOD the fix asks for
 
+// Where every ticket's text may point: the boxes every ticket is worked from, and Your diagnosis. Never a control, a reading or a mark on the analyzer,
+// and the same list for every ticket, so no shaded or plain word tells which check fails.
+export const TICKET_SHOW = ['modemBox', 'siteBox', 'specBox', 'measureBox', 'checkBox', 'diagnosis'];
+
 export const TICKETS = [
   {
-    title: 'New site, nothing on the modem', show: ['modemState', 'spectrum'],
-    story: 'An installer finished a new site and reports that the dish is peaked. The modem has never locked. Start from the state at the top of the Modem box.',
+    title: 'New site, nothing on the modem',
+    what: 'An installer finished a new site and reports that the dish is peaked. The modem has never locked.',
+    do: 'Start from the state at the top of the Modem box. Work the checks in order, and before each fix choose which check fails in Your diagnosis.',
     signal: carrier(), start: config({ lnbPower: false }),
     fixed: `The LNB draws power up the coax from the modem. With LNB power off, nothing arrives, so nothing else can be judged yet. With LNB power on, the noise floor on the analyzer rose about ${UNPOWERED_DROP_DB} dB, the sign that the LNB has power. Check LNB power first, because the check is quick and the fault is common.`,
     introduces: [], uses: ['lnb-power', 'lnb', 'noise-floor', 'dc-block', 'troubleshooting-method'],
   },
   {
-    title: 'Carrier is on the analyzer, modem is searching', show: ['sRf', 'spectrum', 'modemState'],
-    story: 'The work order gives the Carrier RF, in the Site record box. The modem was set up from a template used at another site.',
+    title: 'Carrier is on the analyzer, modem is searching',
+    what: 'The work order gives the Carrier RF, in the Site record box. The modem was set up from a template used at another site.',
     signal: carrier(), start: config({ freqMHz: 1250 }),
     fixed: 'L-band is RF minus LO: 12500 − 10750 = 1750 MHz. An L-band value worked out for another site’s LO, here 1250 MHz, is one of the most common reasons a carrier will not lock.',
     introduces: [], uses: ['l-band', 'lo', 'sum-difference', 'search-range'],
   },
   {
-    title: 'The modem worked until the LNB was replaced', show: ['spectrum', 'modemState'],
-    story: 'A narrow carrier locked for months, then dropped the day a technician swapped the LNB. Compare the carrier on the analyzer with the shaded search band.',
+    title: 'The modem worked until the LNB was replaced',
+    what: 'A narrow carrier locked for months, then dropped the day a technician swapped the LNB.',
+    do: 'Compare the carrier on the analyzer with the shaded search band.',
     signal: carrier({ freqMHz: 1751.5, rsMsps: 2 }), start: config({ rsMsps: 2 }),
     fixed: 'A new LNB’s LO can sit a megahertz or more from the LO printed on the LNB’s label, here the 10750 MHz in the Site record box. The carrier then moves by the same amount at L-band. Carrier center, in the What you can measure box, sat 1.5 MHz from the 1750 MHz in Receive frequency, in the Modem box. At 2 Msym/s the search range is only ±0.5 MHz in this model, so the modem could not find the carrier. Retuning to within ±0.5 MHz of Carrier center fixed the fault. If the carrier wanders later, the LO is drifting and the LNB needs replacing.',
     introduces: [], uses: ['lo', 'lnb', 'search-range', 'symbol-rate'],
   },
   {
-    title: 'Right frequency, still searching', show: ['freqMHz', 'rsMsps', 'spectrum'],
-    story: 'The modem matches the work order, and the carrier sits inside the shaded search band on the analyzer.',
+    title: 'Right frequency, still searching',
+    what: 'The modem matches the work order, and the carrier sits inside the shaded search band on the analyzer.',
     signal: carrier({ rsMsps: 7.5 }), start: config(),
     fixed: 'The −3 dB width, in the What you can measure box, equals the symbol rate at any roll-off, here 7.5 MHz. Occupied bandwidth, the full width of the carrier on the analyzer, depends on roll-off, so occupied bandwidth is a weaker estimate. Confirm the value with whoever transmits the carrier.',
     introduces: [], uses: ['symbol-rate', '3db-bandwidth', 'roll-off', 'occupied-bandwidth', 'search-range'],
   },
   {
-    title: 'A C-band site that will not lock', show: ['freqMHz', 'rsMsps', 'mLevel'],
-    story: 'Frequency and symbol rate match the work order for this C-band carrier, and Total carrier power, in the What you can measure box, is healthy. The Site record box gives the RF and the LNB LO. Spectrum inverted, in the Modem box, sets the spectral sense.',
+    title: 'A C-band site that will not lock',
+    what: 'Frequency and symbol rate match the work order for this C-band carrier, and Total carrier power, in the What you can measure box, is healthy. The Site record box gives the RF and the LNB LO. Spectrum inverted, in the Modem box, sets the spectral sense.',
     signal: carrier({ rfMHz: 3950, loMHz: 5150, freqMHz: 1200 }), start: config({ freqMHz: 1200 }),
     fixed: 'When the LO is above the RF, L-band equals LO minus RF, so higher RF becomes lower L-band and the spectrum is flipped. C-band LNBs commonly use a 5150 MHz LO. Many modems detect the flip automatically, but a modem set by hand must match.',
     introduces: [], uses: ['spectral-inversion', 'high-side-lo', 'l-band', 'lnb'],
   },
   {
-    title: 'No data during a storm', show: ['modemState', 'mEs', 'mModcod', 'mNeed'],
-    story: 'Rain is falling hard at this site, and customers report no data. Find what the Modem box and the What you can measure box can still tell you.',
+    title: 'No data during a storm',
+    what: 'Rain is falling hard at this site, and customers report no data.',
+    do: 'Find what the Modem box and the What you can measure box can still tell you.',
     signal: STORM, start: config({ modcod: '16APSK 3/4' }),
     fixed: `The modem reads the MODCOD from the PLHEADER, so only the transmit side can change the MODCOD. Es/N0 fell below the threshold of 16APSK 3/4, so FEC failed. Rain lowers Total carrier power, here ${dbm(analyzerLevels(STORM).totalDbm)} dBm against ${dbm(analyzerLevels(carrier()).totalDbm)} dBm in clear sky in ticket 2, and adds noise, so Es/N0 falls. A second signal on the same frequency also lowers Es/N0, but Total carrier power barely moves, so the fall in Total carrier power here points to rain. You asked for ${bestModcod(STORM.esN0Db, STORM.rsMsps)}, the fastest MODCOD that keeps ${MARGINAL_DB} dB of margin. When the rain passes, ask for 16APSK 3/4 again.`,
     introduces: [], uses: ['rain-fade', 'es-n0', 'modcod', 'fec', 'plheader', 'link-margin', 'throughput', 'lock-state', 'overlay', 'service-identity', 'noise-floor', 'channel-power'],
   },
   {
-    title: 'Two things wrong', show: ['checkBox', 'modemState'],
-    story: 'A C-band site was rebuilt from an old Ku-band configuration. Follow the Work the checks in this order box from the top, and choose Your diagnosis before each fix.',
+    title: 'Two things wrong',
+    what: 'A C-band site was rebuilt from an old Ku-band configuration.',
+    do: 'Follow the Work the checks in this order box from the top, and choose Your diagnosis before each fix.',
     signal: carrier({ rfMHz: 3950, loMHz: 5150, freqMHz: 1200 }), start: config({ freqMHz: 1100 }),
     fixed: 'After the frequency fix, the carrier sat inside the shaded band, but the Modem box still read Searching, so a later check failed: Spectral sense. The Modem box shows Searching for several checks, so you work the checks in order.',
     introduces: [], uses: ['lo', 'l-band', 'spectral-inversion', 'high-side-lo', 'troubleshooting-method'],
@@ -156,7 +164,7 @@ export function ticketVerdict(ticket, cfg, cleared) {
   const sig = ticket.signal;
   if (modemState(cfg, sig).state !== 'locked') return { solved: false, text: null };
   const faults = faultsOf(ticket), best = bestModcod(sig.esN0Db, sig.rsMsps), f = faults.find((c) => cleared[c] !== c);
-  const restart = 'Press Restart this ticket, in the Modem box,';
+  const restart = 'Press Restart';
   if (f !== undefined) {
     const by = cleared[f];
     if (by === undefined) return { solved: false, text: `Locked, but ${CHECK_NAMES[f]} was set right while an earlier check was still failing, so no diagnosis tested that fix. ${restart} and fix the checks one at a time, in order.` };
@@ -168,6 +176,9 @@ export function ticketVerdict(ticket, cfg, cleared) {
   }
   return { solved: true, text: `Solved. ${ticket.fixed}` };
 }
+
+// The ticket's card: the Do until the modem locks, then the verdict. Until then nothing in it depends on what the learner set.
+export const ticketParts = (ticket, verdict) => (verdict.text === null ? { what: ticket.what, do: ticket.do } : { what: ticket.what, after: verdict.text });
 
 // A typed number, or null for empty, non-finite or out-of-range text.
 export function parseEntry(raw, min, max) {

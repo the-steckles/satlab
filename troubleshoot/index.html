@@ -11,14 +11,17 @@
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
   body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 system-ui, "Segoe UI", sans-serif; }
-  header { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; padding:10px 16px; border-bottom:1px solid var(--line); }
+  header { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:10px 16px; border-bottom:1px solid var(--line); }
   h1 { font-size:18px; margin:0; }
   header span { color:var(--muted); font-size:12px; }
+  /* The subtitle wraps inside its own column, so the suite bar stays on the first row. */
+  header > span { flex:1 1 0; min-width:12em; line-height:1.25; }
   .home { font-size:13px; text-decoration:none; }
   a { color:var(--accent); }
-  nav[aria-label=Tabs] { display:flex; flex-wrap:wrap; gap:6px; padding:8px 16px; border-bottom:1px solid var(--line); }
-  nav[aria-label=Tabs] button { width:auto; margin:0; }
-  .view { display:grid; grid-template-columns:280px minmax(0,1fr) 370px; gap:10px; padding:10px; align-items:start; }
+  nav[aria-label=Tabs] { display:flex; flex-wrap:wrap; gap:4px; }
+  nav[aria-label=Tabs] button { width:auto; margin:0; padding:3px 12px; }
+  main { display:grid; grid-template-columns:minmax(0,1fr) 370px; gap:10px; padding:10px; align-items:start; }
+  .view { display:grid; grid-template-columns:280px minmax(0,1fr); gap:10px; align-items:start; min-width:0; }
   .col { display:flex; flex-direction:column; gap:10px; min-width:0; }
   section { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px; }
   h2 { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 8px; }
@@ -32,17 +35,16 @@
   :focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
   canvas { display:block; width:100%; border-radius:3px; }
   #spectrum { height:330px; }
+  /* The search band and the tuned frequency, as targets over the plot that the text card can outline. */
+  .plotWrap { position:relative; }
+  .plotMark { position:absolute; }
   dl { display:grid; grid-template-columns:1fr auto; gap:3px 10px; margin:0; font:12px ui-monospace, Consolas, monospace; }
   dt { color:var(--muted); } dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
   .good { color:var(--accent); } .warn { color:var(--warn); } .bad { color:var(--bad); }
   #modemState { font-size:17px; font-weight:600; margin:0 0 8px; }
-  #lessonTitle { font-size:15px; margin:0 0 4px; }
-  #lessonText { margin:0 0 8px; font-size:13px; min-height:120px; }
-  .lessonNav { display:flex; align-items:center; gap:6px; }
-  .lessonNav button { width:auto; margin:0; }
-  #lessonPos { flex:1; text-align:center; color:var(--muted); font-size:12px; }
   .list { margin:0 0 8px; padding-left:18px; font-size:12px; color:var(--muted); }
   .list li { margin-bottom:6px; }
+  .tcard .list { margin:0; font-size:inherit; color:inherit; max-width:68ch; }
   .list b { color:var(--text); font-weight:600; }
   .list li.fail { color:var(--text); background:#3a1f1d; outline:1px solid var(--bad); border-radius:3px; padding:2px 4px; }
   .note { font-size:12px; color:var(--muted); margin:6px 0 0; }
@@ -50,7 +52,8 @@
   .entryNote:not(:empty) { margin-bottom:7px; }
   .legend { display:flex; flex-wrap:wrap; gap:3px 12px; margin-top:6px; font-size:11px; color:var(--muted); }
   .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
-  #reportView { grid-template-columns:minmax(0,1fr) minmax(0,1fr) 340px; }
+  #reportView { grid-template-columns:minmax(0,1fr); }
+  body[data-tab=report] #reportView { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
   #reportText { margin:0; padding:8px; min-height:320px; max-width:100%; overflow-x:auto; white-space:pre-wrap; overflow-wrap:anywhere; background:#0a0f14; border-radius:3px; font:12px/1.5 ui-monospace, Consolas, monospace; }
   .buttons { display:flex; gap:6px; margin-top:8px; }
   .buttons button { margin:0; }
@@ -58,50 +61,36 @@
   body[data-tab=learn] [data-row]:not(.shown) { display:none !important; }
   body[data-tab=learn] section:not(.shown):not(:has(.shown)) { display:none !important; }
   body[data-tab=learn] .view:not(:has(.shown)) { display:none !important; }
-  body:not([data-tab=learn]) #colLearn { display:none; }
-  #learnBox { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px; display:flex; flex-direction:column; gap:8px; font-size:13px; }
-  #lBody { display:flex; flex-direction:column; gap:4px; }
-  #lBody > p { margin:0; }
-  #lTitle { font-size:15px; }
-  #lAfterBox { color:var(--accent); }
+  body:not([data-tab=learn]) #learnBox { display:none; }
+  body[data-tab=learn] #spectrum { height:240px; }
+  /* Each tab's boxes in the right column. In the report tab the form and the list have left the area under the card. */
+  body[data-tab=tickets] :is(#fieldsBox, #escalationBox), body[data-tab=report] :is(#lessonBox, #under) { display:none; }
   #lWhat { white-space:pre-line; }
-  #lFoot { min-height:19px; display:flex; align-items:center; gap:8px; color:var(--accent); }
-  #lFoot > button { width:auto; padding:0 8px; font-size:12px; }
-  #lBtns { display:flex; gap:6px; }
-  #lBtns button { margin:0; }
+  #lFoot { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  #lFoot:empty { display:none; }
+  #lFoot > button { width:auto; margin:0; padding:0 8px; font-size:12px; }
   #lNext.ready { background:#1d6b4f; border-color:#2c9a73; }
-  /* Learn at full width: the open view in two columns beside the Learn panel, which stays put when step 6 swaps the views. Tickets and the report keep their layout. */
-  @media (min-width:1181px) {
-    body[data-tab=learn] main { display:grid; grid-template-columns:minmax(0,1fr) 370px; gap:10px; padding:10px; align-items:start; }
-    body[data-tab=learn] .view { grid-column:1; padding:0; }
-    body[data-tab=learn] #colLearn { grid-column:2; grid-row:1; }
-    body[data-tab=learn] #modemView { grid-template-columns:280px minmax(0,1fr); }
-    body[data-tab=learn] #colTicket { display:none; }
-    body[data-tab=learn] #spectrum { height:240px; }
-    body[data-tab=learn] #reportView { grid-template-columns:280px minmax(0,1fr); grid-template-areas:"fields text" "calls text"; }
-    body[data-tab=learn] #reportView > section[data-row=reportFields] { grid-area:fields; }
-    body[data-tab=learn] #reportView > section[data-row=reportText] { grid-area:text; }
-    body[data-tab=learn] #reportView > section[data-row=escalation] { grid-area:calls; }
-  }
+  /* The Still in work line, 30px tall, sits between the header and the column, so the column is shorter by as much and its end stays in the window. */
+  @media (min-width:1181px) { main > .pinCol { height:calc(100vh - var(--headH, 50px) - 50px); } }
   @media (max-width:1180px) {
-    .view, #reportView { grid-template-columns:minmax(0,1fr); padding:10px 16px; }
-    #modemView .col { display:contents; }
-    #modemView .col > * { order:4; min-width:0; }
-    #lessonBox { order:1 !important; } #specBox { order:2 !important; } #modemBox { order:3 !important; }
+    main { grid-template-columns:minmax(0,1fr); padding:10px 16px; }
+    .view, .col, main > .pinCol, main .pinUnder { display:contents; }
+    .col > *, .view > *, .pinUnder > * { order:4; min-width:0; }
+    #lessonBox, #escalationBox { order:1; } #specBox { order:2; } #modemBox { order:3; }
     input:not([type=checkbox]), select { font-size:16px; }
     button { min-height:40px; }
-    /* Learn: the Learn panel, the Modem box, the checklist, the analyzer, What you can measure, then the Site record. Step 6: Report details, Report, What to do. */
-    body[data-tab=learn] main { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; padding:10px 16px; }
-    body[data-tab=learn] .view, body[data-tab=learn] #colLearn { display:contents; }
-    body[data-tab=learn] #learnBox { order:1; } body[data-tab=learn] #modemBox { order:2 !important; } body[data-tab=learn] #checkBox { order:3; } body[data-tab=learn] #specBox { order:4 !important; }
+    /* Learn: the card, the Modem box, the checklist, the analyzer, What you can measure, then the Site record. Step 6: Report details, Report, What to do. */
+    body[data-tab=learn] #learnBox { order:1; } body[data-tab=learn] #modemBox { order:2; } body[data-tab=learn] #checkBox { order:3; } body[data-tab=learn] #specBox { order:4; }
     body[data-tab=learn] #measureBox { order:5; } body[data-tab=learn] #siteBox { order:6; } body[data-tab=learn] #modemView .col > p { order:7; }
-    body[data-tab=learn] #reportView > section[data-row=reportFields] { order:6; } body[data-tab=learn] #reportView > section[data-row=reportText] { order:7; } body[data-tab=learn] #reportView > section[data-row=escalation] { order:8; }
+    body[data-tab=learn] #fieldsBox { order:6; } body[data-tab=learn] #reportView > section { order:7; } body[data-tab=learn] #escalationBox { order:8; }
   }
 </style>
 </head>
 <body data-tab="learn">
-<header><a href="/" class="home">SatLab</a><h1>Field Troubleshooter</h1><span>Find why a carrier will not lock, then report interference clearly</span></header>
-<nav aria-label="Tabs"><button id="tab-learn" class="active" aria-pressed="true">Learn</button><button id="tab-tickets" aria-pressed="false">Tickets</button><button id="tab-report" aria-pressed="false">Interference report</button></nav>
+<header><a href="/" class="home">SatLab</a><h1>Field Troubleshooter</h1>
+  <nav aria-label="Tabs"><button id="tab-learn" class="active" aria-pressed="true">Learn</button><button id="tab-tickets" aria-pressed="false">Tickets</button><button id="tab-report" aria-pressed="false">Interference report</button></nav>
+  <span>Find why a carrier will not lock, then report interference clearly</span>
+</header>
 <main>
   <div class="view" id="modemView">
     <div class="col" id="colModem">
@@ -121,7 +110,6 @@
           <label data-row="requestModcod">Ask for MODCOD<select id="requestModcod"></select></label>
           <button id="sendRequest" data-row="sendRequest" style="margin-bottom:7px">Send request</button>
         </div>
-        <button id="restart" data-row="restart">Restart this ticket</button>
       </section>
       <section id="siteBox" data-row="siteBox">
         <h2>Site record</h2>
@@ -133,7 +121,7 @@
     <div class="col" id="colSpec">
       <section id="specBox" data-row="specBox">
         <h2>Analyzer on the receive line</h2>
-        <canvas id="spectrum" role="img" aria-label="Spectrum of the receive line, with the band the modem is searching marked"></canvas>
+        <div class="plotWrap"><canvas id="spectrum" role="img" aria-label="Spectrum of the receive line, with the band the modem is searching marked"></canvas><div class="plotMark" id="bandMark" data-row="searchBand" aria-hidden="true"></div><div class="plotMark" id="lineMark" data-row="tunedLine" aria-hidden="true"></div></div>
         <div class="legend"><span data-row="legendSignal"><i style="background:#4fe0c0"></i>Received signal</span><span data-row="legendSearch"><i style="background:#5f7df0"></i>Where the modem is searching</span></div>
         <p class="note" data-row="specNote">Teaching view with automatic span. On a real line that carries LNB power, put a DC block before the analyzer. Also confirm the satellite, the polarization and the service identity once FEC locks, because a modem can lock to the wrong carrier.</p>
       </section>
@@ -149,32 +137,9 @@
         </dl>
       </section>
     </div>
-    <div class="col" id="colTicket">
-      <section id="lessonBox" data-row="lessonBox">
-        <h2>Trouble ticket</h2>
-        <h3 id="lessonTitle"></h3>
-        <p id="lessonText" aria-live="polite"></p>
-        <div class="lessonNav">
-          <button id="lessonBack">Back</button>
-          <span id="lessonPos"></span>
-          <button id="lessonNext">Next</button>
-        </div>
-      </section>
-      <section id="checkBox" data-row="checkBox">
-        <h2>Work the checks in this order</h2>
-        <ol class="list" id="checks"></ol>
-        <button id="hint" data-row="hint"></button>
-      </section>
-    </div>
   </div>
 
   <div class="view" id="reportView">
-    <section data-row="reportFields">
-      <h2>Report details</h2>
-      <div id="reportFields"></div>
-      <div class="buttons"><button id="useNow" data-row="useNow">Started just now</button><button id="fillExample" data-row="fillExample">Fill fictional example</button><button id="clearReport" data-row="clearReport">Clear</button></div>
-      <p class="note" data-row="reportNote">Fields marked * are required. What you type stays in this browser tab. The text is not saved or sent anywhere.</p>
-    </section>
     <section data-row="reportText">
       <h2>Report</h2>
       <pre id="reportText"></pre>
@@ -182,22 +147,41 @@
       <div class="buttons" data-row="copyReport"><button id="copyReport" data-row="copyReport">Copy report</button></div>
       <p class="note" id="copyNote" data-row="copyNote" role="status"></p>
     </section>
-    <section data-row="escalation">
-      <h2>What to do, in order</h2>
-      <ol class="list" id="escalation"></ol>
-    </section>
   </div>
 
-  <aside class="col" id="colLearn">
-    <div id="learnBox">
-      <div id="lBody" aria-live="polite"><b id="lTitle"></b>
-        <p><b>What&rsquo;s happening:</b> <span id="lWhat"></span></p>
-        <p><b>Do:</b> <span id="lDo"></span></p>
-        <p id="lAfterBox" hidden><b>What happened:</b> <span id="lAfter"></span></p>
-        <div id="lFoot"></div></div>
-      <div id="lBtns"><button id="lRestart">Restart step</button><button id="lBack">Back</button><button id="lNext">Next</button></div>
+  <div class="pinCol" id="rightCol">
+    <div class="tcard" id="learnBox" aria-live="polite">
+      <h3 class="tcard-title" id="lTitle"></h3>
+      <div class="tcard-part"><div class="tcard-tag">What’s happening</div><p id="lWhat"></p></div>
+      <div class="tcard-part"><div class="tcard-tag">Do</div><p id="lDo"></p></div>
+      <div class="tcard-part see" id="lAfterBox" hidden>
+        <div class="tcard-tag">What you’ll see</div><p id="lAfter"></p></div>
+      <div class="tcard-foot" id="lFoot"></div>
+      <div class="tcard-nav"><button id="lRestart">Restart</button><button id="lBack">Back</button><button id="lNext">Next</button></div>
     </div>
-  </aside>
+    <div class="tcard" id="lessonBox" data-row="lessonBox">
+      <h3 class="tcard-title" id="lessonTitle"></h3>
+      <div id="lessonText" aria-live="polite"></div>
+      <div class="tcard-nav"><button id="lessonRestart">Restart</button><button id="lessonBack">Back</button><span id="lessonPos" class="tcard-kind"></span><button id="lessonNext">Next</button></div>
+    </div>
+    <div class="pinUnder" id="under">
+      <section id="checkBox" data-row="checkBox">
+        <h2>Work the checks in this order</h2>
+        <ol class="list" id="checks"></ol>
+        <button id="hint" data-row="hint"></button>
+      </section>
+      <section id="fieldsBox" data-row="reportFields">
+        <h2>Report details</h2>
+        <div id="reportFields"></div>
+        <div class="buttons"><button id="useNow" data-row="useNow">Started just now</button><button id="fillExample" data-row="fillExample">Fill fictional example</button><button id="clearReport" data-row="clearReport">Clear</button></div>
+        <p class="note" data-row="reportNote">Fields marked * are required. What you type stays in this browser tab. The text is not saved or sent anywhere.</p>
+      </section>
+      <div class="tcard" id="escalationBox" data-row="escalation">
+        <h3 class="tcard-title">What to do, in order</h3>
+        <ol class="list" id="escalation"></ol>
+      </div>
+    </div>
+  </div>
 </main>
 <script type="module" src="./src/main.js"></script>
 </body>

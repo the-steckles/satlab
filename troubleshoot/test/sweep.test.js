@@ -75,11 +75,11 @@ test('every Learn state reads clean, within the length caps', (t) => {
       count++;
     }
   });
-  t.diagnostic(`${count} states. Longest What happened: ${longest}`);
+  t.diagnostic(`${count} states. Longest What you’ll see: ${longest}`);
 });
 
 test('the tickets read clean', () => {
-  for (const [k, t] of TICKETS.entries()) for (const key of ['title', 'story', 'fixed']) cleanLearn(t[key], `ticket ${k + 1} ${key}`);
+  for (const [k, t] of TICKETS.entries()) for (const key of ['title', 'what', 'do', 'fixed']) if (key in t) cleanLearn(t[key], `ticket ${k + 1} ${key}`);
 });
 
 // The line under Receive frequency or Symbol rate after a rejected entry, built from the input's own limits (QA 1, I1).
