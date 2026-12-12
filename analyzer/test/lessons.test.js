@@ -6,9 +6,8 @@ import { DEFAULTS, couple, POINTS } from '../src/settings.js';
 import { BENCH_DEFAULTS } from '../src/bench.js';
 import { noiseDbm, mulberry32, signalDbmAt } from '../src/engine.js';
 import { floorCheck } from '../src/learn.js';
-import { SPOT_IDS } from '../src/screen.js';
-import { CASES as STATION_CASES } from '../src/station.js';
-import { readFileSync } from 'node:fs';
+import { CASES as STATION_CASES, HOWTO } from '../src/station.js';
+import { WATCH_PARTS } from '../src/watch.js';
 import { learnerTextFaults } from '../../lib/learner-text.js';
 
 const F = 1.0312e9;
@@ -314,37 +313,23 @@ test('steps before fftspeed run Swept, so FFT stays off screen until it is taugh
   LESSONS.slice(0, k).forEach((l, i) => assert.equal(couple({ ...DEFAULTS, ...setupOf(i)().s, ...l.target }).type, 'swept', l.id));
 });
 
-// Measured at 1536x740: the Learn text column is 951 px wide (about 145 characters a line) and holds the title,
-// the text lines and the foot. 600 characters stay within about four lines with the label, and the browser walk checks that every step fits.
-test('each step text fits the lesson row', () => {
+test('each step text stays within the card’s 600 characters', () => {
   for (const l of LESSONS) for (const k of ['what', 'do', 'after']) assert.ok(l[k].length <= 600, `${l.id} ${k}: ${l[k].length} chars`);
 });
 
 const texts = (l) => ['what', 'do', 'after'].map((k) => [k, l[k]]);
 
-// Station case texts and the How-to and Watch paragraphs in index.html follow the same writing rules.
-const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const htmlText = (re) => html.match(re)[1].replace(/<[^>]+>/g, '').replace(/&rsquo;/g, '’');
+// The Station and Watch texts follow the same writing rules.
 const learnerTexts = () => [
   ...LESSONS.flatMap((l) => texts(l).map(([k, t]) => [`${l.id} ${k}`, t])),
-  ...STATION_CASES.map((c) => [`station case ${c.id}`, c.text]),
-  ['station how-to', htmlText(/<summary>How to work a case<\/summary><p>([\s\S]*?)<\/p>/)],
-  ['watch instructions', htmlText(/<div id="wCaseCol">[\s\S]*?<p[^>]*>([\s\S]*?)<\/p>/)],
+  ...STATION_CASES.map((c) => [`station case ${c.id}`, [c.what, c.do, c.see].join(' ')]),
+  ...[...HOWTO, ...WATCH_PARTS].map((p) => [p.label, p.text]),
 ];
 
 test('learner text has no semicolons, no grid or middle line, and never says just "the floor" or "the noise"', () => {
   for (const [name, t] of learnerTexts()) {
     assert.deepEqual(learnerTextFaults(t), [], name);
     assert.doesNotMatch(t, /\bgrid\b|middle line/i, name);
-  }
-});
-
-test('every step points at screen elements that exist', () => {
-  const view = make();
-  for (const l of LESSONS) {
-    const spots = typeof l.spots === 'function' ? l.spots(view) : l.spots;
-    assert.ok(Array.isArray(spots), `${l.id} has spots`);
-    for (const id of spots) assert.ok(SPOT_IDS.includes(id), `${l.id}: ${id}`);
   }
 });
 

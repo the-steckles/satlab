@@ -1,7 +1,8 @@
 import { mulberry32 } from './engine.js';
 import { DEFAULTS, FREQ_MIN_HZ, FREQ_MAX_HZ, DC_BLOCK_LOSS_DB, POINTS, displayDbm } from './settings.js';
 import { freqOf } from './markers.js';
-import { addReading, CHAIN, TEST_POINTS, PICKS, CASES, expectedLevels, makeCase, connect, checkAnswer, freshSweep, pointLabel, meterVolts, readingProblem, hpaOutputDbm, checkHpa, levelPlotPoints, isInputPort, INPUT_NOTE } from './station.js';
+import { writeParts } from '../../lib/card.js';
+import { addReading, CHAIN, TEST_POINTS, PICKS, CASES, HOWTO, expectedLevels, makeCase, connect, checkAnswer, freshSweep, pointLabel, meterVolts, readingProblem, hpaOutputDbm, checkHpa, levelPlotPoints, isInputPort, INPUT_NOTE } from './station.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const $ = (id) => document.getElementById(id);
@@ -35,7 +36,7 @@ for (let i = 0, right = 12 + 7 * STEP + BOX_W; i < CHAIN.length; i++) {
 // Coupled ports leave the coupler off its main line: the HPA sample port above it, the LNA inject port below.
 const dyRight = (id) => ({ cpl: -12, lci: 12 }[id] ?? 0);
 
-export function mountStation({ state, panel, setInputSource, onAction }) {
+export function mountStation({ state, panel, setInputSource, onAction, suite }) {
   const st = { caseIdx: 0, caseObj: null, point: null, note: '', dcBlock: false, meter: false, meterMsg: '', visited: false, mark: false, picks: new Set(), typed: new Map() };
   const specs = $('stSpec'), status = $('stStatus');
   const ring = new Map(), partEls = new Map();
@@ -249,10 +250,15 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
     // init runs on another tab, which keeps its own settings. UNDO stops at the new case's start.
     if (state.tab === 'station') { panel.commit({ ...DEFAULTS }); panel.clearUndo('station'); }
     $('stMsg').textContent = '';
-    $('stText').textContent = t.text;
     $('stMsg').textContent = '';
     $('stResult').textContent = '';
     $('stHpaRow').hidden = !t.askHpa;
+    suite.open(null); // after the HPA output box shows or hides, so the text's references match
+    const kind = document.createElement('span');
+    kind.className = 'tcard-kind';
+    kind.textContent = `Case ${t.id} ·`;
+    $('stTitle').replaceChildren(kind, ` ${t.name}`);
+    writeParts($('stParts'), [{ label: 'What’s happening', text: t.what }, { label: 'Do', text: t.do }, { label: 'What you’ll see', text: t.see, see: true }], suite.text);
     $('stHpa').value = '';
     $('stHpaRes').textContent = '';
     renderLog(); renderStatus();
@@ -277,7 +283,6 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
   }
 
   function plug(id) {
-    $('stHow').open = false; // the open how-to covers the bottom of the screen
     if (st.meter) {
       st.meterMsg = `Meter at ${pointName(id)}: ${meterVolts(st.caseObj, id).toFixed(1)} V DC`;
       return renderStatus();
@@ -319,7 +324,6 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
 
   return {
     enter() {
-      // The how-to starts closed, because open it floats over the analyzer screen. Case 1 points to it.
       if (!st.visited) panel.commit({ ...DEFAULTS }); // the first visit starts from preset, not from Learn's or Bench's settings
       st.visited = true;
       setInputSource(source); renderStatus(); drawPlot(); // the plot is sized from its box, hidden until now
@@ -335,6 +339,7 @@ export function mountStation({ state, panel, setInputSource, onAction }) {
     },
     init() {
       draw();
+      writeParts($('stHowParts'), HOWTO, suite.text);
       $('stCase').innerHTML = CASES.map((c, i) => `<option value="${i}">${c.id} · ${c.name}</option>`).join('');
       $('stCase').addEventListener('change', (e) => { st.caseIdx = Number(e.target.value); newCase(() => st.caseIdx * 1000 + 1); });
       $('stNew').addEventListener('click', () => newCase(() => Math.floor(Math.random() * 2 ** 32)));

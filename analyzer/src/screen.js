@@ -43,8 +43,8 @@ export function channelBand(s, meas) {
   return { fromFrac: f(s.centerHz - meas.bwHz / 2), toFrac: f(s.centerHz + meas.bwHz / 2) };
 }
 
-// Screen elements a Learn step can point at with an outline.
-export const SPOT_IDS = ['ref', 'atten', 'dbdiv', 'pa', 'offset', 'avg', 'det', 'trace', 'readout', 'notes', 'amp', 'freq', 'center', 'span', 'rbw', 'vbw', 'sweep', 'centerline'];
+// Labels drawn on the screen that a text can point at.
+export const SPOT_IDS = ['ref', 'atten', 'dbdiv', 'pa', 'offset', 'avg', 'det', 'trace', 'readout', 'overload', 'uncal', 'realsweep', 'amp', 'freq', 'center', 'span', 'rbw', 'vbw', 'sweep', 'centerline'];
 
 const ANN_X = PLOT.right; // the annotation may use the amplitude-label margin too
 const box = (x, y, w) => ({ x, y: y - 7, w, h: 14 });
@@ -55,28 +55,31 @@ export function annotationLayout(items, measure, W) {
   const rows = measure(one) <= W - 2 * ANN_X ? [[items, 12, '   ']] : [[items.slice(0, 3), 6, '  '], [items.slice(3), 18, '  ']];
   const rects = {}, lines = [];
   for (const [row, y, sep] of rows) {
-    let x = ANN_X;
+    const t = row.map((r) => r.t).join(sep), left = y > 12 && measure(t) <= W - PLOT.left - ANN_X ? PLOT.left : ANN_X; // a second line sits beside the top amplitude label
+    let x = left;
     for (const it of row) { rects[it.id] = join(rects[it.id], box(x, y, measure(it.t))); x += measure(it.t + sep); }
-    lines.push({ t: row.map((r) => r.t).join(sep), y });
+    lines.push({ t, x: left, y });
   }
   return { lines, rects };
 }
 
-const SPOT_PAD = 3;
-// The outline around a label box, padded, and clamped so its top edge stays on the canvas (the phone's wrapped first line).
-export const outlineRect = (r) => {
-  const y = Math.max(1, r.y - SPOT_PAD);
-  return { x: r.x - SPOT_PAD, y, w: r.w + 2 * SPOT_PAD, h: r.y + r.h + SPOT_PAD - y };
-};
-// White, so a pointer never looks like the teal Ch BW band or a yellow trace.
-const drawSpots = (g, rects, spots) => {
-  g.save(); g.strokeStyle = '#ffffff'; g.lineWidth = 1.5;
-  for (const id of spots) { if (rects[id]) { const o = outlineRect(rects[id]); g.beginPath(); g.roundRect(o.x, o.y, o.w, o.h, 4); g.stroke(); } }
-  g.restore();
-};
+// One see-through element per label that shows, over the canvas, so a reference has an element to outline and scroll to.
+// Returns which labels show.
+export function placeSpots(layer, rects) {
+  if (!layer.children.length) layer.append(...SPOT_IDS.map((id) => { const el = document.createElement('div'); el.dataset.row = `spot:${id}`; el.hidden = true; return el; }));
+  SPOT_IDS.forEach((id, i) => {
+    const el = layer.children[i], r = rects[id];
+    if (el.hidden === !!r) el.hidden = !r;
+    const css = r && `left:${Math.round(r.x)}px;top:${Math.round(r.y)}px;width:${Math.round(r.w)}px;height:${Math.round(r.h)}px`;
+    if (r && el.box !== css) el.style.cssText = el.box = css; // runs every frame, so the DOM is touched only on a change
+  });
+  return SPOT_IDS.filter((id) => rects[id]).join();
+}
 
+const SPOT_PAD = 3; // an outline's gap around a label
+// Draws the screen and returns the rectangle of each label on it, by SPOT_IDS.
 export function drawScreen(canvas, view) {
-  const { s, c, traces, sweepIdx, markers = [], readout = [], notes = [], segments, box: drag, selected, avg, spots = [], labels: signalLabels = null } = view;
+  const { s, c, traces, sweepIdx, markers = [], readout = [], notes = [], segments, box: drag, selected, avg, labels: signalLabels = null } = view;
   const rects = {};
   const dpr = window.devicePixelRatio || 1;
   const W = canvas.clientWidth, H = canvas.clientHeight;
@@ -173,7 +176,7 @@ export function drawScreen(canvas, view) {
   s.traces.forEach((t, k) => { if (t.show) top.push(['trace', `Tr${k + 1} ${t.mode}`]); });
   // A narrow screen (phone) wraps the annotation onto two lines above the graticule.
   const ann = annotationLayout(top.map(([id, t]) => ({ id, t })), (t) => g.measureText(t).width, W);
-  ann.lines.forEach((l) => text(l.t, ANN_X, l.y, MUTED));
+  ann.lines.forEach((l) => text(l.t, l.x, l.y, MUTED));
   Object.assign(rects, ann.rects);
   // The amp box starts under the annotation. On a phone, where the two-line annotation meets the top label, it starts under that label, so the outline crosses no text.
   const under = Math.max(...ann.lines.map((l) => l.y)) + 7 + SPOT_PAD + 1;
@@ -182,12 +185,15 @@ export function drawScreen(canvas, view) {
 
   // Right-aligned top-right readout and amber notes, one per line, inside the graticule.
   // When a note and a readout line would meet (a narrow screen), the readout moves below the notes.
+  const noteTexts = notes.map((n) => n.t);
   const widest = (lines) => Math.max(0, ...lines.map((l) => g.measureText(l).width));
-  const skip = widest(notes) + widest(readout) + 24 > pw ? notes.length : 0;
+  const skip = widest(noteTexts) + widest(readout) + 24 > pw ? notes.length : 0;
   readout.forEach((r, i) => text(r, x1 - 6, y0 + 12 + (i + skip) * 15, READOUT, 'right'));
-  notes.forEach((n, i) => text(n, x0 + 6, y0 + 12 + i * 15, AMBER));
+  notes.forEach(({ id, t }, i) => {
+    text(t, x0 + 6, y0 + 12 + i * 15, AMBER);
+    if (id) rects[id] = box(x0 + 6, y0 + 12 + i * 15, g.measureText(t).width);
+  });
   if (readout.length) rects.readout = { x: x1 - 6 - widest(readout), y: y0 + 5 + skip * 15, w: widest(readout), h: readout.length * 15 - 1 };
-  if (notes.length) rects.notes = { x: x0 + 6, y: y0 + 5, w: widest(notes), h: notes.length * 15 - 1 };
   if (s.meas) {
     const { fromFrac, toFrac } = channelBand(s, s.meas), bx = x0 + ((fromFrac + toFrac) / 2) * pw;
     // Below the readout where they would meet (a narrow screen).
@@ -207,5 +213,5 @@ export function drawScreen(canvas, view) {
   left('rbw', rbw, x0, yB);
   left('vbw', `${hash(s.vbwAuto)}VBW ${fmtHz(c.vbwHz)}`, x0 + w(`${rbw}   `), yB);
   right('sweep', `${hash(s.sweepAuto)}Sweep ${fmtTime(c.sweepS)} (${type})`, yB);
-  drawSpots(g, rects, spots);
+  return rects;
 }

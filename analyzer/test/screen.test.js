@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULTS } from '../src/settings.js';
-import { gridLabels, channelBand, annotationLayout, outlineRect, SPOT_IDS, fitFreqLabels } from '../src/screen.js';
+import { gridLabels, channelBand, annotationLayout, SPOT_IDS, fitFreqLabels } from '../src/screen.js';
 
 test('gridLabels gives a dBm value per division from the displayed Ref Level', () => {
   const s = { ...DEFAULTS, refDbm: -20, dbPerDiv: 10, centerHz: 1e9, spanHz: 10e6 };
@@ -26,7 +26,7 @@ test('the top annotation line gives each spot id its own box, on one line or wra
   const items = [['ref', 'Ref -20 dBm'], ['atten', 'Atten 10 dB'], ['dbdiv', '10 dB/div'], ['det', 'Det Peak'], ['trace', 'Tr1 write'], ['trace', 'Tr2 max']].map(([id, t]) => ({ id, t }));
   const measure = (t) => t.length * 6;
   const wide = annotationLayout(items, measure, 1000);
-  assert.deepEqual(wide.lines, [{ t: items.map((x) => x.t).join('   '), y: 12 }]);
+  assert.deepEqual(wide.lines, [{ t: items.map((x) => x.t).join('   '), x: 12, y: 12 }]);
   assert.deepEqual(wide.rects.ref, { x: 12, y: 5, w: 66, h: 14 });
   assert.equal(wide.rects.atten.x, 12 + measure('Ref -20 dBm   '));
   // both Tr items fall in one box
@@ -35,13 +35,10 @@ test('the top annotation line gives each spot id its own box, on one line or wra
   const narrow = annotationLayout(items, measure, 300);
   assert.equal(narrow.lines.length, 2);
   assert.equal(narrow.rects.dbdiv.y, 6 - 7);
-  assert.deepEqual(narrow.rects.det, { x: 12, y: 18 - 7, w: measure('Det Peak'), h: 14 });
+  // the second line starts at the plot's edge, clear of the top amplitude label, unless it needs the whole width
+  assert.deepEqual(narrow.rects.det, { x: 44, y: 18 - 7, w: measure('Det Peak'), h: 14 });
+  assert.equal(annotationLayout(items, measure, 190).rects.det.x, 12);
   for (const id of ['ref', 'atten', 'dbdiv', 'det', 'trace']) assert.ok(SPOT_IDS.includes(id), id);
-});
-
-test('an outline never starts above the canvas top', () => {
-  assert.deepEqual(outlineRect({ x: 12, y: -1, w: 50, h: 14 }), { x: 9, y: 1, w: 56, h: 15 });
-  assert.deepEqual(outlineRect({ x: 12, y: 20, w: 50, h: 14 }), { x: 9, y: 17, w: 56, h: 20 });
 });
 
 test('channel power band', () => {

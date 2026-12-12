@@ -22,8 +22,26 @@
   button[aria-pressed=true] { border-color:var(--accent); color:var(--accent); }
   :focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
   main { flex:1; min-height:0; display:grid; grid-template-columns:1fr 120px 300px; grid-template-rows:1fr auto; gap:10px; padding:10px 16px; }
-  body[data-tab=station] main { grid-template-rows:200px 1fr auto; }
-  #stationBar { display:none; grid-column:1 / 4; grid-row:1; min-height:0; background:var(--panel); border:1px solid var(--line); border-radius:6px; }
+  /* Learn: the card is a strip over the screen and softkeys. Station and Watch: the card is a left column. Bench has no card. */
+  body[data-tab=learn] main { grid-template-rows:auto minmax(0,1fr); }
+  body[data-tab=station] main { grid-template-columns:340px minmax(0,1fr) 120px 300px; grid-template-rows:200px minmax(0,1fr) auto; }
+  body[data-tab=watch] main { grid-template-columns:340px minmax(0,1fr) 120px 300px; grid-template-rows:minmax(0,1fr) auto; }
+  body:not([data-tab=learn]) #learnBox, body:not([data-tab=station]) #stCol, body:not([data-tab=watch]) #wCol { display:none; }
+  /* As tall as its text, but a screen of at least 300 px stays: past that the card scrolls inside itself, under its title row. */
+  #learnBox { grid-column:1 / 3; grid-row:1; max-height:calc(100vh - var(--headH, 50px) - 330px); overflow-y:auto; }
+  #learnTop { position:sticky; top:-10px; z-index:1; display:flex; align-items:baseline; gap:10px; margin:-10px 0 0; padding:10px 0 6px; background:var(--panel); }
+  #learnTop .tcard-title { margin:0; } #learnTop .tcard-nav { margin-left:auto; }
+  #learnCols { display:grid; grid-template-columns:minmax(0,68ch) minmax(0,56ch); gap:28px; }
+  #learnCols :is(a, button) { scroll-margin:44px 0 14px; } /* keyboard focus stops clear of the title row */
+  #lFoot:empty { display:none; }
+  #stCol, #wCol { grid-column:1; grid-row:2 / 4; height:auto; align-self:stretch; min-height:0; } /* this page fits the window, so the column is as tall as its rows */
+  #wCol { grid-row:1 / 3; }
+  #stCard { flex:0 1 auto; max-height:none; min-height:0; } /* the whole column, less the answer box under it */
+  #stHow { margin:0 0 9px; } #stHow summary { cursor:pointer; color:var(--accent); } #stHow[open] summary { margin-bottom:6px; }
+  .tcard-nav select { max-width:100%; padding:2px 6px; background:#1b2732; color:var(--text); border:1px solid var(--line); border-radius:4px; font:inherit; font-size:13px; }
+  #stCol .pinUnder { flex:none; padding:8px 14px; background:var(--panel); border:1px solid var(--line); border-radius:6px; gap:6px; font-size:13px; }
+  #stCol .pinUnder:not(:has(> :not([hidden], :empty))) { display:none; }
+  #stationBar { display:none; grid-column:1 / 5; grid-row:1; min-height:0; background:var(--panel); border:1px solid var(--line); border-radius:6px; }
   body[data-tab=station] #stationBar { display:flex; flex-direction:column; overflow:hidden; }
   #stSvg { flex:1; min-height:0; width:100%; }
   #stSvg .wire { fill:none; stroke:var(--line); stroke-width:2; }
@@ -62,26 +80,23 @@
   #stDcNote { white-space:nowrap; }
   #stSpec { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text); }
   #stStatus { color:var(--accent); white-space:nowrap; min-width:0; overflow:hidden; text-overflow:ellipsis; }
-  #screenBox { grid-column:1; grid-row:1; min-height:0; display:flex; background:#0a0f14; border:2px solid #2b323b; border-radius:4px; }
-  #screen { flex:1; width:100%; min-width:0; min-height:0; display:block; }
+  #screenBox { grid-column:1; grid-row:1; min-height:0; position:relative; background:#0a0f14; border:2px solid #2b323b; border-radius:4px; }
+  #screen { position:absolute; inset:0; width:100%; height:100%; }
+  #spots { position:absolute; inset:0; pointer-events:none; overflow:clip; overflow-clip-margin:12px; } #spots > div { position:absolute; border-radius:3px; }
   #softkeys { grid-column:2; grid-row:1; min-height:0; display:flex; flex-direction:column; gap:6px; }
   #lessonRow { grid-column:1 / 3; grid-row:2; height:90px; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:7px 14px; }
   #genBox { height:100%; }
   #stationBox { height:100%; display:none; gap:14px; font-size:12px; line-height:1.3; }
   body[data-tab=station] #stationBox { display:flex; }
-  body[data-tab=station] #genBox, body[data-tab=station] #learnBox { display:none; }
+  body[data-tab=station] #genBox { display:none; }
   #stationBox > div { min-width:0; min-height:0; display:flex; flex-direction:column; gap:3px; }
-  #stCaseCol { flex:0 0 440px; position:relative; } #stLogCol { flex:1; flex-direction:row !important; gap:6px !important; }  #stationBox button, #stationBox select { padding:1px 8px; font-size:12px; }
-  #stationBox select { background:#1b2732; color:var(--text); border:1px solid var(--line); border-radius:4px; }
+  #stLogCol { flex:1; flex-direction:row !important; gap:10px !important; }  #stationBox button { padding:1px 8px; font-size:12px; }
   .stRow { display:flex; gap:6px; align-items:center; }
-  #stText { margin:0; overflow-y:auto; min-height:0; flex:1; }
-  #stHow { flex:none; } #stHow summary { cursor:pointer; color:var(--accent); } /* the open how-to floats over the bottom of the screen, so the case text keeps its room */
-  #stHow p { position:absolute; left:-8px; bottom:calc(100% + 16px); z-index:5; width:100%; margin:0; padding:8px 10px; background:var(--panel); border:1px solid var(--accent); border-radius:6px; }
   #stHpaRow { flex-wrap:wrap; row-gap:0; } #stHpaRow[hidden] { display:none; }
   #stHpa { width:64px; padding:1px 4px; background:#0a0f14; color:var(--text); border:1px solid var(--line); border-radius:3px; font:inherit; }
   #stHpaRes { min-width:0; color:var(--accent); }
   #stMsg { color:var(--warn); min-height:15px; }
-  #stLogRow { flex:0 0 214px; min-height:0; display:flex; flex-direction:column; gap:3px; } /* the message sits over the table only, so the plot gets the full height */
+  #stLogRow { flex:0 0 46%; min-height:0; display:flex; flex-direction:column; gap:3px; }
   #stLogBox { flex:1; overflow-x:hidden; min-height:0; overflow-y:auto; border:1px solid var(--line); border-radius:4px; }
   #stLog input { width:44px; padding:0 3px; background:#0a0f14; color:var(--text); border:1px solid var(--line); border-radius:3px; font:inherit; }
   #stPlot { flex:1; min-width:0; height:100%; border:1px solid var(--line); border-radius:4px; }
@@ -96,16 +111,14 @@
   #stLog th, #stLog td { padding:0 6px; white-space:nowrap; }
   #stLog td:nth-child(2) { white-space:normal; } /* an intermittent min … max wraps instead of widening the table */
   #stLog td:first-child { max-width:170px; overflow:hidden; text-overflow:ellipsis; } /* the full name is in its title */
-  #stResult { flex:none; margin:0; color:var(--accent); max-height:32px; overflow-y:auto; }
+  #stResult { margin:0; color:var(--accent); }
   #stResult:empty { display:none; }
   #watchBox { height:100%; display:none; gap:14px; font-size:12px; line-height:1.3; }
   body[data-tab=watch] #watchBox { display:flex; }
-  body[data-tab=watch] #lessonRow { height:292px; } /* the four-part Watch instructions, one line each, with little scrolling */
+  body[data-tab=watch] #lessonRow { grid-column:2 / 4; height:200px; }
   body[data-tab=watch] #genBox { display:none; }
   #watchBox > div { min-width:0; min-height:0; display:flex; flex-direction:column; gap:3px; }
-  /* Desktop: the instructions take the left, and the report list sits above the results in one column on the right, so all three get real width. */
-  body[data-tab=watch] #watchBox { display:grid; grid-template-columns:minmax(0, 1fr) 360px; grid-template-rows:minmax(0, 1fr) minmax(0, 1fr); column-gap:14px; row-gap:6px; }
-  #wCaseCol { grid-row:1 / 3; overflow:auto; }
+  #wListCol { flex:0 0 52%; } #wResCol { flex:1; }
   #watchBox button, #watchBox select, #watchBox input { padding:1px 6px; font-size:12px; }
   #watchBox select, #watchBox input { background:#1b2732; color:var(--text); border:1px solid var(--line); border-radius:4px; font:inherit; font-size:12px; }
   #wTime { width:52px; } #wClock { font:600 15px ui-monospace, Consolas, monospace; color:var(--accent); }
@@ -115,26 +128,19 @@
   #wList button { padding:0 5px; margin-left:6px; }
   #wResult { flex:1; min-height:0; overflow-y:auto; }
   #wResult .ok { color:var(--accent); } #wResult .bad { color:var(--bad); } #wResult .hd { color:var(--muted); margin-top:2px; }
-  #learnBox { height:100%; display:flex; align-items:flex-start; gap:14px; font-size:13px; line-height:1.3; }
-  body[data-tab=watch] #learnBox, body:not([data-tab=learn]) #learnBox { display:none; }
-  #lBody { flex:1; min-width:0; max-height:100%; overflow-y:auto; display:flex; flex-direction:column; gap:1px; }
-  body[data-tab=learn] #lessonRow { height:262px; } /* the longest step (bw3db, three long blocks) fits without a scrollbar at 1536x740 */
-  #lBody > p { margin:0; }
-  #lAfterBox { color:var(--accent); }
-  #lFoot { min-height:19px; display:flex; align-items:center; gap:8px; color:var(--accent); }
-  #lFoot > button, #lFoot > label { padding:0 8px; font-size:12px; color:var(--text); }
-  #lBtns { flex:none; display:flex; gap:6px; }
+  body[data-tab=learn] #lessonRow { display:none; }
   #lNext.ready { background:#1d6b4f; border-color:#2c9a73; }
   button:disabled { opacity:.45; cursor:default; }
-  #panel { grid-column:3; grid-row:1 / 3; min-height:0; background:#1c2026; border:1px solid #3a414b; border-radius:8px; padding:10px 12px; display:flex; flex-direction:column; gap:6px; }
+  #panel { grid-column:-2; grid-row:1 / 3; min-height:0; background:#1c2026; border:1px solid #3a414b; border-radius:8px; padding:10px 12px; display:flex; flex-direction:column; gap:6px; }
   .gen { display:grid; grid-template-columns:1fr 1fr; gap:4px 16px; align-content:center; font-size:12px; }
   body:not([data-tab=bench]) .gen { display:none; }
   .genTry { grid-column:1 / -1; color:var(--muted); } .genTry a { color:var(--accent); }
   .genRow { display:flex; align-items:center; gap:4px 10px; }
   .genRow > label:first-child { width:78px; font-weight:600; }
   .genRow input[type=number] { width:76px; padding:1px 4px; background:#0a0f14; color:var(--text); border:1px solid var(--line); border-radius:3px; font:inherit; }
-  body[data-tab=station] #screenBox, body[data-tab=station] #softkeys { grid-row:2; }
-  body[data-tab=station] #lessonRow { grid-row:3; height:246px; } /* the case text fits without scrolling at 1500x1100 */
+  body[data-tab=learn] :is(#screenBox, #softkeys), body[data-tab=station] :is(#screenBox, #softkeys) { grid-row:2; }
+  body:is([data-tab=station], [data-tab=watch]) #screenBox { grid-column:2; } body:is([data-tab=station], [data-tab=watch]) #softkeys { grid-column:3; }
+  body[data-tab=station] #lessonRow { grid-column:2 / 4; grid-row:3; height:200px; }
   body[data-tab=station] #panel { grid-row:2 / 4; }
   /* the key panel is shorter here, under the 200 px diagram */
   body[data-tab=station] #hardkeys { min-height:0; }
@@ -149,10 +155,21 @@
   #aboutDialog h2 { margin:0 0 6px; font-size:16px; } #aboutDialog h3 { margin:10px 0 2px; font-size:13px; color:var(--accent); } #aboutDialog ul { margin:0; padding-left:20px; } #aboutDialog p { margin:0; } #aboutClose { margin-top:12px; }
   #lessonToggle { display:none; }
   #damageDialog h2 { margin:0 0 8px; font-size:16px; color:var(--bad); }
+  /* Narrow: nothing is pinned. The card goes first at full width, the instruments follow, and the page scrolls. */
+  @media (max-width:1180px) {
+    body:not([data-tab=bench]) main { flex:none; grid-template-columns:minmax(0,1fr) 120px 300px; grid-template-rows:auto; }
+    #learnBox, #stCol, #wCol { grid-column:1 / -1; grid-row:1; max-height:none; overflow:visible; }
+    #learnTop { position:static; }
+    body:not([data-tab=bench]) #screenBox { grid-column:1; min-height:420px; } body:not([data-tab=bench]) #softkeys { grid-column:2; }
+    body[data-tab=watch] :is(#screenBox, #softkeys) { grid-row:2; } body[data-tab=watch] #lessonRow { grid-column:1 / 3; grid-row:3; }
+    body[data-tab=learn] #panel { grid-row:2; } body[data-tab=watch] #panel { grid-row:2 / 4; }
+    #stationBar { grid-column:1 / -1; } body[data-tab=station] #stationBar { grid-row:2; height:200px; }
+    body[data-tab=station] :is(#screenBox, #softkeys) { grid-row:3; } body[data-tab=station] #lessonRow { grid-column:1 / 3; grid-row:4; } body[data-tab=station] #panel { grid-row:3 / 5; }
+  }
   @media (max-width:720px) {
     html, body { height:auto; }
-    main { display:flex; flex-direction:column; padding:10px 16px; }
-    #stationBar { height:auto; } body[data-tab=station] #stationBar { overflow:visible; }
+    main, body:not([data-tab=bench]) main { display:flex; flex-direction:column; padding:10px 16px; }
+    body[data-tab=station] #stationBar { height:auto; overflow:visible; }
     #stSvg { display:none; }
     #stList { display:block; padding:4px 8px; }
     #stList > div { display:flex; flex-wrap:wrap; align-items:center; gap:4px; padding:3px 0 3px 108px; /* wrapped buttons line up under the first one */ border-bottom:1px solid var(--line); }
@@ -167,21 +184,18 @@
     #stSpec { flex:1 1 100%; order:1; white-space:normal; }
     #stStatus { flex:1 1 100%; white-space:normal; }
     #stLogCol { flex-wrap:wrap; } #stLogRow { flex:1 1 100%; max-width:none; } #stPlot { flex:1 1 100%; height:140px; }
-    #screenBox { height:300px; }
+    #screenBox, body:not([data-tab=bench]) #screenBox { flex:none; height:300px; min-height:0; }
+    #learnTop { flex-wrap:wrap; } #learnTop .tcard-nav { margin-left:0; } #learnCols { display:block; }
     #softkeys { flex-direction:row; height:60px; overflow-x:auto; }
     #softkeys button.sk { flex:0 0 108px; max-height:none; }
     .gen { grid-template-columns:1fr; } .genRow { flex-wrap:wrap; }
-    #lessonRow { order:-1; height:auto; min-height:0; }
-    body[data-tab=learn] #lessonRow, body[data-tab=station] #lessonRow, body[data-tab=watch] #lessonRow { height:auto; }
-    #lessonToggle { display:block; width:100%; text-align:left; }
-    #lessonRow.collapsed > :not(#lessonToggle) { display:none !important; }
-    #lessonRow:not(.collapsed) > #lessonToggle { margin-bottom:6px; }
-    #wCaseCol, #wListCol, #wResCol, #stCaseCol, #stLogCol { flex:1 1 100%; }
-    #watchBox, #stationBox, #learnBox { flex-wrap:wrap; }
-    body[data-tab=watch] #watchBox { display:flex; } /* the phone stacks the three parts */
-    #lBody { flex:1 1 100%; } /* full width, so the step buttons wrap below instead of squeezing the text */
+    #lessonRow { height:auto; min-height:0; } body[data-tab=station] #lessonRow, body[data-tab=watch] #lessonRow { height:auto; }
+    body[data-tab=bench] #lessonRow { order:-1; }
+    #lessonToggle { display:block; order:-2; width:100%; text-align:left; }
+    body.collapsed :is(#learnBox, #stCol, #wCol), body.collapsed[data-tab=bench] #lessonRow { display:none; }
+    #wListCol, #wResCol, #stLogCol { flex:1 1 100%; }
+    #watchBox, #stationBox { flex-wrap:wrap; }
     #wListBox, #stLogBox { max-height:140px; }
-    #stHow p { position:static; width:auto; border:0; padding:0; }
   }
 </style>
 </head>
@@ -198,50 +212,61 @@
   <button id="aboutBtn">About this analyzer</button>
 </header>
 <main>
-  <div id="stationBar" aria-label="Station diagram">
-    <div id="stFoot"><svg id="stHook" viewBox="0 0 130 22" role="img" aria-label="Analyzer lead from RF IN, the analyzer input rated under the keys"></svg><label title="A DC block passes RF and stops DC. It adds a small loss, shown while it is in."><input type="checkbox" id="stDcBlock"> DC block</label><button id="stMeter" aria-pressed="false" title="Multimeter: reads DC volts only. Click a test point to read the test point's DC volts without connecting the analyzer.">Meter</button><button id="stMark" aria-pressed="false" title="Mark fault: click a part on the station diagram to mark the part faulty, or click a part's input point to mark the part's input connector. Click again to unmark.">Mark fault</button><button id="stCheck">Check</button><span id="stDcNote"></span><span id="stSpec"></span><b id="stStatus"></b></div>
+  <button id="lessonToggle" aria-expanded="true">Hide lesson</button>
+  <div class="tcard" id="learnBox">
+    <div id="learnTop"><h3 class="tcard-title" id="lTitle" aria-live="polite"></h3>
+      <div class="tcard-nav"><button id="lRestart">Restart</button><button id="lBack">Back</button><button id="lNext">Next</button></div></div>
+    <div id="learnCols">
+      <div class="tcard-part"><div class="tcard-tag">What’s happening</div><p id="lWhat"></p></div>
+      <div>
+        <div class="tcard-part"><div class="tcard-tag">Do</div><p id="lDo"></p></div>
+        <div aria-live="polite">
+          <div class="tcard-part see" id="lAfterBox" hidden><div class="tcard-tag">What you’ll see</div><p id="lAfter"></p></div>
+          <div class="tcard-foot" id="lFoot"></div></div>
+      </div>
+    </div>
   </div>
-  <div id="screenBox"><canvas id="screen" aria-label="Analyzer screen"></canvas></div>
+  <div class="pinCol" id="stCol">
+    <div class="tcard" id="stCard">
+      <h3 class="tcard-title" id="stTitle"></h3>
+      <details id="stHow" data-row="st:how"><summary>How to work a case</summary><div id="stHowParts"></div></details>
+      <div id="stParts" aria-live="polite"></div>
+      <div class="tcard-nav"><select id="stCase" aria-label="Case"></select><button id="stNew">New variant</button></div>
+    </div>
+    <div class="pinUnder">
+      <div class="stRow" id="stHpaRow" data-row="st:hpa" hidden><label for="stHpa">HPA output (dBm)</label><input id="stHpa" type="number" step="0.1"><button id="stHpaBtn">Check HPA</button><span id="stHpaRes" aria-live="polite"></span></div>
+      <p id="stResult" aria-live="polite"></p>
+    </div>
+  </div>
+  <div class="pinCol full" id="wCol">
+    <div class="tcard" id="wCard">
+      <h3 class="tcard-title">Watch the carriers</h3>
+      <div id="wParts"></div>
+      <div class="tcard-nav"><button id="wStart" data-row="wt:start">Start</button><span id="wClock" data-row="wt:clock">--:--</span></div>
+    </div>
+  </div>
+  <div id="stationBar" data-row="st:diagram" aria-label="Station diagram">
+    <div id="stFoot" data-row="st:bar"><svg id="stHook" viewBox="0 0 130 22" role="img" aria-label="Analyzer lead from RF IN, the analyzer input rated under the keys"></svg><label data-row="st:dc" title="A DC block passes RF and stops DC. It adds a small loss, shown while it is in."><input type="checkbox" id="stDcBlock"> DC block</label><button id="stMeter" data-row="st:meter" aria-pressed="false" title="Multimeter: reads DC volts only. Click a test point to read the test point's DC volts without connecting the analyzer.">Meter</button><button id="stMark" data-row="st:mark" aria-pressed="false" title="Mark fault: click a part on the station diagram to mark the part faulty, or click a part's input point to mark the part's input connector. Click again to unmark.">Mark fault</button><button id="stCheck" data-row="st:check">Check</button><span id="stDcNote"></span><span id="stSpec"></span><b id="stStatus"></b></div>
+  </div>
+  <div id="screenBox"><canvas id="screen" aria-label="Analyzer screen"></canvas><div id="spots" aria-hidden="true"></div></div>
   <div id="softkeys" aria-label="Softkeys"></div>
   <div id="lessonRow">
-    <button id="lessonToggle" aria-expanded="true">Hide lesson</button>
-    <div id="learnBox">
-      <div id="lBody" aria-live="polite"><b id="lTitle"></b>
-        <p><b>What&rsquo;s happening:</b> <span id="lWhat"></span></p>
-        <p><b>Do:</b> <span id="lDo"></span></p>
-        <p id="lAfterBox" hidden><b>What happened:</b> <span id="lAfter"></span></p>
-        <div id="lFoot"></div></div>
-      <div id="lBtns"><button id="lRestart">Restart step</button><button id="lBack">Back</button><button id="lNext">Next</button></div>
-    </div>
     <div id="genBox"></div>
     <div id="watchBox">
-      <!-- concept tags: WATCH_TAGS in src/watch.js -->
-      <div id="wCaseCol">
-        <div class="stRow"><button id="wStart">Start</button><span id="wClock">--:--</span></div>
-        <p style="margin:0"><b>Set up:</b> Press Start. Trace 1 (yellow) is live, Trace 2 (blue) averages 20 sweeps, and Trace 3 (purple) is Max Hold. After Start, wait until the Avg label, at the top-left of the analyzer screen, shows Avg 20/20. Then press TRACE, the Trace 2 softkey, then View to freeze Trace 2 as the normal level. Trace 3 restarts. Then press TRACE, the Trace 1 softkey, then Average. Trace 1&rsquo;s Avg Count is already 20. Unlike in Learn, average Trace 1 too. After View, the Auto detector goes back to Normal, which reads 5 to 10 dB higher than an average, so an averaged Trace 1 is the fair comparison with Trace 2. Trace 3 restarts again. Wait for Trace 1 to settle before you watch. Carriers 1–5 are the five carriers on screen at Start, numbered at the top of the analyzer screen. A carrier that appears later has no number.<br><b>Watch for:</b> Carrier dropped: a carrier falls to the noise floor on Trace 1. Level dropped: Trace 1 sits about 3 to 6 dB below Trace 2. New carrier: a new signal appears. Short burst: a brief signal that stays on Trace 3. Judge both kinds of drop against Trace 2, because Max Hold sits about 10 dB above the average.<br><b>Report:</b> As soon as you see an event, pick the event type in the event-type menu to the right of these instructions (below them on a phone), check the time box next to the menu (the box follows the clock until you type in it, and shows typed while it holds your time), pick the carrier for a Carrier dropped or a Level dropped, then press Add. A report up to 20 s before an event, or any time after the event, counts. A report more than 20 s after the event is marked (late). More reports of one event show as Seen again, and Seen again lines do not count against you.<br><b>Check:</b> Check unlocks at 03:00, and the results show to the right (below on a phone). Extra means a report that matches no event. Right event, wrong carrier means the time and type match but the carrier does not.</p>
-      </div>
       <div id="wListCol">
-        <div class="stRow"><select id="wType" aria-label="Event type"></select><input id="wTime" aria-label="Time (mm:ss)" placeholder="mm:ss"><span id="wTyped" aria-live="polite"></span><select id="wCarrier" aria-label="Carrier"></select><button id="wAdd">Add</button></div><div id="wAddMsg" aria-live="polite"></div>
+        <div class="stRow"><select id="wType" data-row="wt:type" aria-label="Event type"></select><input id="wTime" data-row="wt:time" aria-label="Time (mm:ss)" placeholder="mm:ss"><span id="wTyped" aria-live="polite"></span><select id="wCarrier" data-row="wt:carrier" aria-label="Carrier"></select><button id="wAdd" data-row="wt:add">Add</button></div><div id="wAddMsg" aria-live="polite"></div>
         <div id="wListBox"><ol id="wList"></ol></div>
       </div>
-      <div id="wResCol"><div class="stRow"><button id="wCheck" disabled>Check</button><span id="wMsg" aria-live="polite"></span></div><div id="wResult" aria-live="polite"></div></div>
+      <div id="wResCol"><div class="stRow"><button id="wCheck" data-row="wt:check" disabled>Check</button><span id="wMsg" aria-live="polite"></span></div><div id="wResult" aria-live="polite"></div></div>
     </div>
     <div id="stationBox">
-      <div id="stCaseCol">
-        <div class="stRow"><select id="stCase" aria-label="Case"></select><button id="stNew">New variant</button><button id="stLogBtn">Log reading</button></div>
-        <!-- concept tags: HOWTO_TAGS in src/station.js -->
-        <details id="stHow"><summary>How to work a case</summary><p><b>Diagram:</b> The station diagram, at the top of the page, shows the transmit (Tx) path on the top row and the receive (Rx) path on the bottom row. The loop translator, at the right end, turns the transmit signal around into the receive path, so the station can test itself. Antenna / load marks where the transmit path would go to the dish, and here a load takes the power. Feed marks where the dish would bring signals into the receive path. IF means intermediate frequency, the lower frequency between the modem and the RF parts. CW means continuous wave, a single steady tone.<br><b>Reading:</b> Click a ○ test point on the station diagram to connect the analyzer there. A ⚠ point would damage the analyzer. A ○ test point turns green once you log a reading at that test point. An input port has no signal coming out of the input port, so the analyzer shows only the noise floor there. To read what reaches a part, connect to the end of the cable that feeds the part. A test tee, on the Rx cable, has a test port 20 dB below the line, and the main line passes straight through. A cable&rsquo;s loss is the cable&rsquo;s length in feet, divided by 100, times the loss per 100 ft at the frequency the cable carries. For example, 36 ft at 14.25 GHz loses 36 ÷ 100 × 11.1 = 4.0 dB. Find the tone, then press the <b>Log reading</b> button, in the row at the bottom-left of the page next to New variant. Log reading runs a peak search and logs the tone&rsquo;s level. A range such as −99.3 … −95.1 in the Read column means the reading wobbled from sweep to sweep.<br><b>DC:</b> A DC block passes the signal and stops DC, at a cost of 0.5 dB. To read DC volts, turn on the <b>Meter</b> button, in the bar under the station diagram, then click a ○. The meter reads DC volts without connecting the analyzer. Tick <b>DC block</b>, next to the Meter button, before you connect to a line that carries DC.<br><b>Strong points:</b> Points near the HPA are strong, up to about +6 dBm, so raise the Ref Level to about +10 dBm there before you log. The <b>Ref Lvl Offset</b> softkey, in the AMPTD menu, adds a known loss back, such as a coupler&rsquo;s 40 dB, when you want the real line level. The offset only relabels the screen, so with a 40 dB offset on, raise the Ref Level to about +50 dBm on screen at those points.<br><b>Answering:</b> To answer, turn on the <b>Mark fault</b> button, next to the Meter button. Then click each faulty part on the station diagram. To mark a bad input connector, click the part&rsquo;s ○ input point instead. A marked part gets a red outline, and a second click unmarks the part. On a phone, tap the part&rsquo;s name in the list instead. Then press <b>Check</b>, next to the Mark fault button. The result shows under the case text, at the bottom-left of the page.</p></details>
-        <p id="stText"></p>
-        <div class="stRow" id="stHpaRow" hidden><label for="stHpa">HPA output (dBm)</label><input id="stHpa" type="number" step="0.1"><button id="stHpaBtn">Check HPA</button><span id="stHpaRes" aria-live="polite"></span></div>
-        <p id="stResult" aria-live="polite"></p>
-      </div>
-      <div id="stLogCol"><div id="stLogRow"><div id="stMsg" aria-live="polite"></div><div id="stLogBox"><table id="stLog"></table></div></div><svg id="stPlot" role="img" aria-label="Level plot: expected level along the chain as a line, your logged readings as dots"></svg></div>
+      <div id="stLogCol"><div id="stLogRow"><div class="stRow"><button id="stLogBtn" data-row="st:logbtn">Log reading</button></div><div id="stMsg" aria-live="polite"></div><div id="stLogBox" data-row="st:log"><table id="stLog"></table></div></div><svg id="stPlot" data-row="st:plot" role="img" aria-label="Level plot: expected level along the chain as a line, your logged readings as dots"></svg></div>
     </div>
   </div>
-  <div id="panel">
+  <div id="panel" data-row="panel">
     <div id="hardkeys" aria-label="Hard keys"></div>
-    <div id="knob" role="slider" aria-label="Knob" tabindex="0"></div>
-    <div id="keypad" aria-label="Keypad"></div>
+    <div id="knob" data-row="knob" role="slider" aria-label="Knob" tabindex="0"></div>
+    <div id="keypad" data-row="keypad" aria-label="Keypad"></div>
   </div>
 </main>
 <dialog id="aboutDialog" aria-labelledby="aboutTitle">

@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { mulberry32 } from '../src/engine.js';
 import { DC_BLOCK_LOSS_DB } from '../src/settings.js';
-import { addReading, CHAIN, TEST_POINTS, PICKS, CASES, expectedLevels, makeCase, connect, checkAnswer, freshSweep, meterVolts, pointLabel, readingProblem, hpaOutputDbm, checkHpa, levelPlotPoints, INPUT_NOTE } from '../src/station.js';
+import { addReading, CHAIN, TEST_POINTS, PICKS, CASES, expectedLevels, makeCase, connect, checkAnswer, freshSweep, meterVolts, pointLabel, readingProblem, hpaOutputDbm, checkHpa, levelPlotPoints, INPUT_NOTE, HOWTO } from '../src/station.js';
+import { WATCH_PARTS } from '../src/watch.js';
+
+const textOf = (c) => [c.what, c.do, c.see].filter(Boolean).join(' ');
+const pageText = [...HOWTO, ...WATCH_PARTS].map((p) => p.text).join(' ');
 
 const base = (extra = {}) => ({ id: 0, faults: [], lnaType: 'separate', showExpected: true, seed: 1, ...extra });
 const level = (c, id, t = 0) => connect(c, id, { dcBlock: true }, t).input.signals[0].dbm + 0.5;
@@ -226,7 +230,7 @@ test('cases: six templates, deterministic from the random source', () => {
   assert.equal(makeCase(CASES[4], mulberry32(5)).showExpected, false);
   assert.deepEqual(CASES.map((t) => !!t.autoTune), [true, true, false, false, false, false]);
   assert.deepEqual(CASES.map((t) => !!t.askHpa), [false, true, false, false, false, false]);
-  assert.ok(CASES.every((t) => !/add it back/i.test(t.text)));
+  assert.ok(CASES.every((t) => !/add it back/i.test(textOf(t))));
 });
 
 test('a reading needs a whole sweep since the restart', () => {
@@ -251,7 +255,7 @@ test('levelPlotPoints gives measured min and max in chain order, with the offset
 test('case 4: the two test tees tell an Rx cable fault from a low-gain downconverter', () => {
   const c = makeCase(CASES[3], mulberry32(5));
   assert.equal(c.lnaType, 'dcOverCoax');
-  assert.match(CASES[3].text, /compare the two test tees/);
+  assert.match(textOf(CASES[3]), /compare the two test tees/i);
   // The readable points on a DC-over-coax station, with the DC block in.
   const readable = ids.filter((id) => connect(c, id, { dcBlock: true }, 0).input.signals.length && !connect(c, id, { dcBlock: true }, 0).damage);
   const reads = (faults) => readable.map((id) => level({ ...c, faults }, id).toFixed(2)).join();
@@ -313,7 +317,7 @@ test('the coupler input point, on the 40 W line, is not drawn', () => {
 });
 
 test('case texts say how to work the case', () => {
-  const t = (id) => CASES.find((c) => c.id === id).text;
+  const t = (id) => textOf(CASES.find((c) => c.id === id));
   assert.match(t(1), /narrow the Res BW/);
   assert.match(t(2), /raise the Ref Level/);
   assert.match(t(3), /no longer tunes the analyzer/);
@@ -329,7 +333,7 @@ test('readingProblem allows the peak half a Res BW off, since a tone top is abou
 });
 
 test('third clarity round: case texts', () => {
-  const t = (id) => CASES.find((c) => c.id === id).text;
+  const t = (id) => textOf(CASES.find((c) => c.id === id));
   assert.match(t(1), /starts from preset, with no Ref Lvl Offset/);
   assert.match(t(1), /about 300 Hz or less/);
   assert.match(t(2), /Points near the HPA can overload the analyzer at preset/); // round 5 replaced "When the HPA is healthy"
@@ -344,13 +348,13 @@ test('fourth clarity round: open-line and input-port notes, case and how-to text
   const dc = base({ lnaType: 'dcOverCoax' });
   assert.match(connect(dc, 'lna:out', { dcBlock: true }, 0).note, /Read the two test tees, with the DC block in, instead/);
   assert.equal(INPUT_NOTE, 'Input port: only noise here. Read the cable end that feeds the part');
-  const t = (id) => CASES.find((c) => c.id === id).text;
+  const t = (id) => textOf(CASES.find((c) => c.id === id));
   assert.match(t(1), /orange dot marks a reading more than 3 dB below Expected/);
   assert.match(t(2), /moves the Ref Level label from \+10 to \+50 dBm by itself/);
   assert.match(t(3), /Find the first part whose output jumps while the cable end feeding the part is steady/);
   assert.match(t(5), /as in case 4. Tune as in case 3/);
   assert.match(t(6), /Hover over the LNA/);
-  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const html = pageText;
   assert.match(html, /A test tee, on the Rx cable, has a test port 20 dB below the line/);
   assert.ok(html.includes('A DC block passes the signal and stops DC, at a cost of ' + DC_BLOCK_LOSS_DB + ' dB'));
   assert.match(html, /press TRACE, the Trace 1 softkey, then Average/);
@@ -369,13 +373,13 @@ test('a reading log row keeps min and max, and starts again on a new offset or R
 });
 
 test('fifth clarity round: case, how-to and Watch text', () => {
-  const t = (id) => CASES.find((c) => c.id === id).text;
+  const t = (id) => textOf(CASES.find((c) => c.id === id));
   assert.match(t(2), /The box has its own check, separate from Case solved/);
   assert.match(t(2), /Points near the HPA can overload the analyzer at preset/);
   assert.match(t(3), /^The level keeps jumping\. From this case on, connecting no longer tunes/);
   assert.match(t(4), /inject coupler’s −30 dB port/);
   assert.match(t(6), /compare how much each part changes the level/);
-  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const html = pageText;
   assert.match(html, /the transmit \(Tx\) path on the top row and the receive \(Rx\) path on the bottom row/);
   assert.match(html, /Unlike in Learn, average Trace 1 too/);
   assert.match(html, /Right event, wrong carrier means the time and type match but the carrier does not/);

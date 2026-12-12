@@ -9,11 +9,12 @@ import { mountPanel, PARAMS } from './panel.js';
 import { LESSONS, mergeGen, floorDb } from './lessons.js';
 import { sweepEvents, restartPlan, TABS } from './learn.js';
 import { lessonFromSearch, mountLearn, tabFromSearch } from '../../lib/learn.js';
+import { ROW_NAMES } from './rownames.js';
 import { mountStation } from './stationui.js';
 import { mountWatch, carrierLabels } from './watch.js';
-import { drawScreen, PLOT, fmtCenter, fmtHz, fmtTime } from './screen.js';
+import { drawScreen, placeSpots, PLOT, fmtCenter, fmtHz, fmtTime } from './screen.js';
 
-const suite = mountSuite('analyzer');
+const suite = mountSuite('analyzer', { names: ROW_NAMES, nameFlags: '' });
 const $ = (id) => document.getElementById(id);
 const gen = structuredClone(BENCH_DEFAULTS);
 const benchSource = (t, w) => benchInput(gen, t, w);
@@ -41,19 +42,19 @@ const show = (tab) => {
   if (tab === 'watch') watch.enter();
   if (tab === 'station') station.enter();
   if (tab === 'bench' || tab === 'learn') setInputSource(tab === 'learn' ? learnSource : benchSource);
-  panel.highlight(tab === 'learn' ? lesson.step.keys : []);
+  suite.open(null); // the new tab's own controls can be referenced, with no outline left from the last tab
 };
 for (const t of TABS) $(`tab-${t}`).addEventListener('click', () => show(t));
 $('aboutBtn').addEventListener('click', () => $('aboutDialog').showModal());
 $('aboutClose').addEventListener('click', () => $('aboutDialog').close());
-// Phone layout (<= 720 px): the lesson collapses, and the keypad entry line moves down to sit just above the keypad.
-const TOGGLE_NOUN = { learn: 'lesson', bench: 'generator', station: 'case', watch: 'report' };
+// Phone layout (<= 720 px): the text card (Bench: the generator) collapses, and the keypad entry line moves down to sit just above the keypad.
+const TOGGLE_NOUN = { learn: 'lesson', bench: 'generator', station: 'case', watch: 'instructions' };
 const setToggle = () => {
-  const c = $('lessonRow').classList.contains('collapsed');
+  const c = document.body.classList.contains('collapsed');
   $('lessonToggle').textContent = `${c ? 'Show' : 'Hide'} ${TOGGLE_NOUN[document.body.dataset.tab]}`;
   $('lessonToggle').setAttribute('aria-expanded', String(!c));
 };
-$('lessonToggle').addEventListener('click', () => { $('lessonRow').classList.toggle('collapsed'); setToggle(); });
+$('lessonToggle').addEventListener('click', () => { document.body.classList.toggle('collapsed'); setToggle(); });
 const phone = matchMedia('(max-width:720px)');
 const placeEntry = () => { const e = document.querySelector('.entry'); if (phone.matches) $('panel').insertBefore(e, $('keypad')); else $('softkeys').prepend(e); };
 phone.addEventListener('change', placeEntry);
@@ -125,14 +126,21 @@ function onAction(name, n = 0) {
 const panel = mountPanel({ getState: () => ({ s: state.s, c: state.c, tab: state.tab }), onChange, onAction });
 placeEntry();
 
-const station = mountStation({ state, panel, setInputSource, onAction });
+const station = mountStation({ state, panel, setInputSource, onAction, suite });
 station.init();
-const watch = mountWatch({ state, panel, setInputSource });
+const watch = mountWatch({ state, panel, setInputSource, suite });
 
 attachPlotPointer($('screen'), { left: PLOT.left, right: PLOT.right }, {
   click: (f) => panel.commit({ ...state.s, centerHz: freqAt(f, state.s.centerHz, state.s.spanHz) }),
   box: (a, b) => panel.commit({ ...state.s, ...boxView(a, b, state.s.centerHz, state.s.spanHz, MIN_SPAN_HZ, FREQ_MAX_HZ - FREQ_MIN_HZ) }),
   drag: (a, b) => { state.box = b == null ? null : { fromFrac: a, toFrac: b }; },
+});
+
+// The label overlays let the pointer through to the canvas, so a pointer that reaches the outlined one is passed on to it:
+// that is how visiting a target clears its outline (lib/refs.js). The margin catches the 4 px center line.
+for (const type of ['pointermove', 'pointerdown']) $('screen').addEventListener(type, (e) => {
+  const el = $('spots').querySelector('.refMarked'), r = el?.getBoundingClientRect(), { clientX: x, clientY: y } = e;
+  if (r && x >= r.left - 4 && x <= r.right + 4 && y >= r.top && y <= r.bottom) el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, clientX: x, clientY: y }));
 });
 
 // First point of FFT segment k (segment k holds the points whose frequency falls in its 10 MHz).
@@ -201,19 +209,20 @@ function readout() {
 
 function notes() {
   const { c, sweep } = state, out = [];
-  if (state.overload) { out.push('IF OVERLOAD: raise the attenuation'); see('overload'); }
-  if (c.uncal) { out.push('MEAS UNCAL: sweeping faster than the RBW allows'); see('uncal'); }
-  if (c.capped) out.push(`Real sweep: ${fmtTime(c.sweepS)}. Shown in ${DISPLAY_CAP_S} s`);
+  if (state.overload) { out.push({ id: 'overload', t: 'IF OVERLOAD: raise the attenuation' }); see('overload'); }
+  if (c.uncal) { out.push({ id: 'uncal', t: 'MEAS UNCAL: sweeping faster than the RBW allows' }); see('uncal'); }
+  if (c.capped) out.push({ id: 'realsweep', t: `Real sweep: ${fmtTime(c.sweepS)}. Shown in ${DISPLAY_CAP_S} s` });
   const segS = c.displaySweepS / c.segments;
   if (c.type === 'fft' && sweep.running && segS > 0.05) {
-    out.push(`FFT: capturing segment ${Math.min(c.segments, Math.floor(sweep.elapsed / segS) + 1)} of ${c.segments}`);
+    out.push({ t: `FFT: capturing segment ${Math.min(c.segments, Math.floor(sweep.elapsed / segS) + 1)} of ${c.segments}` });
   }
   return out.slice(0, 2); // two lines at most, so they never reach the right-aligned readout
 }
 
+let shownRows = '';
 function draw() {
   const { s, c, sweep } = state, fft = c.type === 'fft';
-  drawScreen($('screen'), {
+  const rects = drawScreen($('screen'), {
     s, c,
     traces: state.traces.map((t, k) => (s.traces[k].show ? t : null)),
     // a sweep line only where the eye can follow it
@@ -222,9 +231,11 @@ function draw() {
     box: state.box, markers: s.markers, readout: readout(), notes: notes(),
     selected: panel.selection().marker,
     avg: (() => { const t = s.traces.find((x) => x.show && x.mode === 'avg'); return t && { n: Math.min(sweep.done, t.count), N: t.count }; })(),
-    spots: state.tab === 'learn' ? spotsOf(lesson.step) : [],
     labels: state.tab === 'watch' ? carrierLabels() : null,
   });
+  // A label or softkey that appears or goes turns the words that name it into a reference, or back to plain text.
+  const rows = `${panel.shown()} ${placeSpots($('spots'), rects)}`;
+  if (rows !== shownRows) { shownRows = rows; suite.refresh(); }
 }
 
 // ---- Learn ---------------------------------------------------------------
@@ -240,7 +251,7 @@ const lessonView = () => ({
 const lesson = mountLearn({
   steps: LESSONS, text: suite.text,
   active: () => state.tab === 'learn',
-  opening: () => panel.clearUndo('learn'), // UNDO stops at the step's start
+  opening: () => { suite.open(null); panel.clearUndo('learn'); }, // a new step starts with no outline, and UNDO stops at its start
   apply: (setup, visit) => {
     const p = setup(state, visit); // the visit number seeds any random placement
     onChange({ ...DEFAULTS, ...p.s }); // not through commit: the step's start is not an UNDO entry
@@ -258,15 +269,13 @@ const lesson = mountLearn({
     state.seen.clear();
     state.traces.forEach((t) => t.fill(NaN)); // View traces too
     if (unfreeze(state.s) !== state.s) { onChange(unfreeze(state.s)); panel.refresh(); } // so no frozen, empty trace rides into the step
-    if (state.tab === 'learn') { setInputSource(learnSource); panel.highlight(l.keys); }
+    if (state.tab === 'learn') setInputSource(learnSource);
     panel.resetUi(l.keys[0] ?? 'FREQ');
   },
   view: lessonView,
   openTab: show,
   hinting: () => learn.hint,
 });
-
-const spotsOf = (l) => (typeof l.spots === 'function' ? l.spots(lessonView()) : l.spots ?? []);
 
 // Only Station can damage the analyzer now. Reset here, not on the dialog's async close event,
 // which can land after a quick reconnect and undo it. Esc fires cancel synchronously, so it resets the same way as OK.

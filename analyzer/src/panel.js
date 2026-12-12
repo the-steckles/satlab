@@ -234,7 +234,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const UNIT_SLOTS = ['GHz', 'MHz', 'kHz', 'Hz', 'dBm'];
 const STYLE = `
 .entry{flex:none;min-height:34px;padding:4px 8px;background:#0a0f14;border:1px solid var(--line);border-radius:4px;font:12px ui-monospace,Consolas,monospace;color:var(--accent)}
-#softkeys .sk{flex:1;min-height:0;max-height:58px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:2px 8px;text-align:left;line-height:1.2}
+#softkeys .sk{flex:1;min-height:0;max-height:58px;overflow:hidden;display:flex;flex-flow:column wrap;column-gap:8px;place-content:flex-start center;align-items:flex-start;padding:2px 8px;text-align:left;line-height:1.2}
 #softkeys .sk small{color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 #softkeys .sk[aria-pressed=true]{border-color:var(--accent)}
 #softkeys .sk[hidden]{display:none}
@@ -243,7 +243,6 @@ const STYLE = `
 #hardkeys .grp>span{grid-column:1/-1;color:var(--muted);font-size:10px;letter-spacing:.06em;text-transform:uppercase;margin-top:3px}
 #hardkeys button,#keypad button{padding:3px 4px;font-size:12px;background:#2a313a}
 #hardkeys button{height:30px}
-#hardkeys button.spot{outline:2px solid #ffd35c;outline-offset:1px}
 #hardkeys,#keypad,#pu{flex:none}
 #knob{touch-action:none;cursor:ns-resize;width:88px!important;height:88px!important;margin:6px auto!important}
 #steps{flex:none;display:flex;justify-content:center;gap:8px;margin:-2px 0 6px}#steps button{width:44px;height:28px;padding:0;font-size:13px;background:#2a313a}
@@ -274,6 +273,7 @@ export function mountPanel({ getState, onChange, onAction }) {
 
   // ---- softkeys
   const entry = el('div', 'entry'); const skButtons = [];
+  entry.dataset.row = 'entry'; // data-row: what a text's shaded words point at (rownames.js)
   softkeys.replaceChildren(entry);
   const fmtVal = (p, v) => (p.unit === 'Hz' ? fmtHz(v) : p.unit === 's' ? fmtTime(v) : `${+v.toFixed(3)}${p.unit ? ' ' + p.unit : ''}`);
   function render() {
@@ -283,6 +283,7 @@ export function mountPanel({ getState, onChange, onAction }) {
     skButtons.forEach((b, i) => {
       const k = menu[i]; b.hidden = !k;
       if (!k) { b.onclick = null; b.children[0].textContent = b.children[1].textContent = ''; return; }
+      b.dataset.row = `sk:${ui.menu}:${k.label}`;
       b.children[0].textContent = k.label; b.children[1].textContent = k.show(s, c, ui);
       b.setAttribute('aria-pressed', String(k.pressed(s, c, ui)));
       b.onclick = () => press(k);
@@ -297,6 +298,7 @@ export function mountPanel({ getState, onChange, onAction }) {
     unitBtns.forEach((b, i) => {
       const on = live[i] != null;
       b.textContent = on ? live[i] : UNIT_SLOTS[i]; b.disabled = !on; b.setAttribute('aria-disabled', String(!on));
+      b.dataset.row = `key:${b.textContent}`;
     });
   }
 
@@ -348,16 +350,15 @@ export function mountPanel({ getState, onChange, onAction }) {
   // ▲/▼ step keys under the knob: big steps, the knob does the fine ones.
   const steps = el('div'); steps.id = 'steps';
   for (const [label, dir, name] of [['▼', -1, 'Step down'], ['▲', 1, 'Step up']]) {
-    const b = el('button', null, label); b.setAttribute('aria-label', name); b.onclick = () => turn(dir, true); steps.append(b);
+    const b = el('button', null, label); b.setAttribute('aria-label', name); b.dataset.row = `key:${label}`; b.onclick = () => turn(dir, true); steps.append(b);
   }
   knob.after(steps);
 
   // ---- hard keys
-  const hardBtns = {};
   for (const [name, keys] of HARD_KEYS) {
     const g = el('div', 'grp'); g.append(el('span', null, name));
     for (const key of keys) {
-      const b = el('button', null, key); b.dataset.key = key; hardBtns[key] = b;
+      const b = el('button', null, key); b.dataset.row = `key:${key}`;
       b.onclick = () => {
         const { s } = getState();
         Object.assign(ui, afterHardKey(key, ui, s));
@@ -378,7 +379,9 @@ export function mountPanel({ getState, onChange, onAction }) {
   UNIT_SLOTS.forEach((u, i) => { unitBtns.push(kb(u, () => endEntry(unitBtns[i].textContent), 'unit')); });
   kb('Bk Sp', () => { ui.entry = ui.entry.slice(0, -1); render(); }, 'unit');
   kb('Esc', () => { ui.entry = ''; render(); });
-  kb('Enter', () => endEntry(null)).style.gridColumn = 'span 2';
+  const enter = kb('Enter', () => endEntry(null));
+  enter.style.gridColumn = 'span 2';
+  enter.dataset.row = 'key:Enter';
 
   const pu = el('div'); pu.id = 'pu';
   const preset = el('button', null, 'PRESET'), un = el('button', null, 'UNDO');
@@ -408,12 +411,13 @@ export function mountPanel({ getState, onChange, onAction }) {
       render();
     },
     selection: () => ({ marker: ui.marker, trace: ui.trace }),
+    // Which softkeys and unit keys show now.
+    shown: () => `${ui.menu} ${ui.active.unit}`,
     resetUi(menuKey) {
       Object.assign(ui, { marker: 0, trace: 0, menu: menuKey, active: firstParam(menuKey) ?? PARAMS.center, entry: '', flash: '' });
       render();
     },
     clearUndo: (tab) => undo.clear(tab),
-    highlight(names) { for (const [k, b] of Object.entries(hardBtns)) b.classList.toggle('spot', names.includes(k)); },
     refresh: render,
     flash,
     commit, // the one path for settings changes, so screen clicks and marker moves are undoable too

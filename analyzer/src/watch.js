@@ -1,6 +1,7 @@
 import { mulberry32 } from './engine.js';
 import { DEFAULTS } from './settings.js';
 import { setTraceMode } from './traces.js';
+import { writeParts } from '../../lib/card.js';
 
 const MHz = 1e6;
 // Carriers are numbered 1-5 left to right. Offsets are from the center, chosen so the 1.2x-wide spectra never touch.
@@ -14,8 +15,14 @@ const NEW_CARRIER = { kind: 'carrier', freqHz: 1168 * MHz + 5.15 * MHz, dbm: -45
 const BURST = { kind: 'cw', freqHz: 1168 * MHz - 10.85 * MHz, dbm: -35 };
 
 const TYPES = ['drop', 'slip', 'new', 'burst'];
-// Concept tags for the Watch tab's instructions (#wCaseCol in index.html), walked by lib/concepts.test.js after the Station cases.
+// Concept tags for WATCH_PARTS, walked by lib/concepts.test.js after the Station cases.
 export const WATCH_TAGS = { introduces: [], uses: ['trace', 'trace-mode', 'max-hold', 'trace-average', 'burst', 'carrier'] };
+export const WATCH_PARTS = [
+  { label: 'Set up', text: 'Press Start. Trace 1 (yellow) is live, Trace 2 (blue) averages 20 sweeps, and Trace 3 (purple) is Max Hold. Wait until the Avg label shows Avg 20/20. Then press TRACE, the Trace 2 softkey, then View to freeze Trace 2 as the normal level. Trace 3 restarts. Then press TRACE, the Trace 1 softkey, then Average. Trace 1’s Avg Count is already 20. Unlike in Learn, average Trace 1 too. After View, the Auto detector goes back to Normal, which reads 5 to 10 dB higher than an average, so an averaged Trace 1 is the fair comparison with Trace 2. Trace 3 restarts again. Wait for Trace 1 to settle.' },
+  { label: 'Watch for', text: 'Carrier dropped: a carrier falls to the noise floor on Trace 1. Level dropped: Trace 1 sits about 3 to 6 dB below Trace 2. New carrier: a new signal appears. Short burst: a brief signal that stays on Trace 3. Judge both kinds of drop against Trace 2, because Max Hold sits about 10 dB above the average. Carriers 1–5 are the five carriers on screen at Start, numbered at the top of the analyzer screen. A carrier that appears later has no number.' },
+  { label: 'Report', text: 'As soon as you see an event, pick the event type in the event-type menu, check the time box next to the menu (the box follows the clock until you type in it, and shows typed while it holds your time), pick the carrier for a Carrier dropped or a Level dropped, then press Add. A report up to 20 s before an event, or any time after the event, counts. A report more than 20 s after the event is marked (late). More reports of one event show as Seen again, and Seen again lines do not count against you.' },
+  { label: 'Check', see: true, text: 'Check unlocks at 03:00, and the results show under the Check button. Extra means a report that matches no event. Right event, wrong carrier means the time and type match but the carrier does not.' },
+];
 // The numbers drawn over the five carriers on screen at Start. A carrier that appears later gets none.
 export const carrierLabels = () => TRANSPONDER.carriers.map((c) => ({ hz: c.freqHz, text: String(c.id) }));
 export const TYPE_LABEL = { drop: 'Carrier dropped', slip: 'Level dropped', new: 'New carrier', burst: 'Short burst' };
@@ -114,7 +121,7 @@ export function makePick(type, approxS, carrierId) {
   return { type, approxS };
 }
 
-export function mountWatch({ state, panel, setInputSource }) {
+export function mountWatch({ state, panel, setInputSource, suite }) {
   const w = { seed: 0, timeline: [], runStart: null, picks: [], opened: false };
   let shown = '';
   const elapsed = () => (w.runStart == null ? 0 : Math.min(RUN_S, Math.max(0, state.sweep.simTimeS - w.runStart)));
@@ -156,6 +163,7 @@ export function mountWatch({ state, panel, setInputSource }) {
     );
   }
 
+  writeParts($('wParts'), WATCH_PARTS, suite.text);
   $('wType').innerHTML = TYPES.map((t) => `<option value="${t}">${TYPE_LABEL[t]}</option>`).join('');
   $('wCarrier').innerHTML = `<option value="">carrier: any</option>${TRANSPONDER.carriers.map((c) => `<option value="${c.id}">carrier ${c.id}</option>`).join('')}`;
   $('wStart').addEventListener('click', start);
