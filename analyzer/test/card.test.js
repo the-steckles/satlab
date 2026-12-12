@@ -100,6 +100,12 @@ test('a bare key label resolves to that key, and a softkey is plain while its me
   assert.equal(namedRows('the Res BW became narrower, MEAS UNCAL shows', ROW_NAMES, '').some((r) => r.startsWith('key:')), false);
 });
 
+test('both Enters in the watch step are the Enter key, and no other text says Enter', () => {
+  const enters = allTexts.flatMap(([where, t]) => splitText(t, { names: ROW_NAMES, flags: '' }).filter((p) => p.row === 'key:Enter').map(() => where));
+  assert.deepEqual(enters, ['watch', 'watch']);
+  assert.equal(allTexts.flatMap(([, t]) => t.match(/\bEnter\b/g) ?? []).length, 2);
+});
+
 test('no Station reference singles out a part: only controls and panels are shaded', () => {
   const CONTROLS = new Set(['st:diagram', 'st:bar', 'st:how', 'st:log', 'st:plot', 'st:logbtn', 'st:meter', 'st:mark', 'st:check', 'st:dc', 'st:hpa']);
   for (const [where, t] of allTexts.filter(([w]) => /^(case|how-to)/.test(w))) {
@@ -135,5 +141,8 @@ test('the cards sit where the spec puts them, and the bottom strip keeps only th
   for (const id of ['learnBox', 'stCase', 'stHow', 'stNew', 'wStart']) assert.ok(!strip.includes(`id="${id}"`), id);
   const card = html.match(/<div class="tcard" id="stCard">([^]*?)<div class="pinUnder"/)[1];
   const order = ['id="stTitle"', '<details id="stHow"', 'id="stParts"', 'class="tcard-nav"', 'id="stCase"', 'id="stNew"'].map((s) => card.indexOf(s));
+  assert.match(html, /id="stTitle" aria-live="polite"/);
+  assert.match(html, /<div id="stParts"><\/div>/, 're-shading a word must not read the case out again');
+  assert.match(CASES[3].do, /^Compare the two test tees/);
   assert.ok(order.every((x, i) => x >= 0 && (!i || x > order[i - 1])), `${order}`);
 });

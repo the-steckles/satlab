@@ -238,6 +238,9 @@ const STYLE = `
 #softkeys .sk small{color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 #softkeys .sk[aria-pressed=true]{border-color:var(--accent)}
 #softkeys .sk[hidden]{display:none}
+/* Short keys under a long Learn step: an Auto/Man label keeps to one line, so its value still shows. */
+@media (min-width:721px){#softkeys{container-type:size}}
+@container (max-height:380px){#softkeys .sk.autoMan{padding:2px 4px}#softkeys .sk.autoMan span{font-size:11px;white-space:nowrap}}
 #hardkeys{display:flex;flex-direction:column;gap:2px}
 #hardkeys .grp{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
 #hardkeys .grp>span{grid-column:1/-1;color:var(--muted);font-size:10px;letter-spacing:.06em;text-transform:uppercase;margin-top:3px}
@@ -283,6 +286,7 @@ export function mountPanel({ getState, onChange, onAction }) {
     skButtons.forEach((b, i) => {
       const k = menu[i]; b.hidden = !k;
       if (!k) { b.onclick = null; b.children[0].textContent = b.children[1].textContent = ''; return; }
+      b.classList.toggle('autoMan', k.label.endsWith('Auto/Man'));
       b.dataset.row = `sk:${ui.menu}:${k.label}`;
       b.children[0].textContent = k.label; b.children[1].textContent = k.show(s, c, ui);
       b.setAttribute('aria-pressed', String(k.pressed(s, c, ui)));

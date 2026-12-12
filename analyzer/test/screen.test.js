@@ -17,6 +17,12 @@ test('gridLabels gives a dBm value per division from the displayed Ref Level', (
   assert.ok(narrow.freq.every((f, i) => (i % 2 ? f === null : typeof f === 'string')));
 });
 
+test('frequency labels wider than a division drop every other one, whatever the screen width', () => {
+  const s = { ...DEFAULTS, centerHz: 1.2e9, spanHz: 1e6 };
+  for (const w of [540, 618]) assert.deepEqual([gridLabels(s, w).freq[1], gridLabels(s, w).freq[2]], [null, '1.1997'], `${w} px`); // Station at 1366 and 1440 px
+  assert.equal(gridLabels(s, 968).freq[1], '1.1996 GHz');
+});
+
 test('frequency labels resolve each division at full span', () => {
   const f = gridLabels(DEFAULTS, 1536).freq;
   assert.equal(new Set(f).size, 11, f.join(' | '));

@@ -250,7 +250,6 @@ export function mountStation({ state, panel, setInputSource, onAction, suite }) 
     // init runs on another tab, which keeps its own settings. UNDO stops at the new case's start.
     if (state.tab === 'station') { panel.commit({ ...DEFAULTS }); panel.clearUndo('station'); }
     $('stMsg').textContent = '';
-    $('stMsg').textContent = '';
     $('stResult').textContent = '';
     $('stHpaRow').hidden = !t.askHpa;
     suite.open(null); // after the HPA output box shows or hides, so the text's references match

@@ -44,7 +44,7 @@ export const ROW_NAMES = {
   'key:MKR': 'MKR key|MKR(?!→)',
   'key:▼': '▼',
   'key:▲': '▲',
-  'key:Enter': '(?<=press )Enter',
+  'key:Enter': 'Enter',
   'key:dB': 'dB key',
   ...Object.fromEntries(Object.entries(SOFTKEYS).flatMap(([menu, labels]) =>
     labels.map((l) => [`sk:${menu}:${l}`, `${l} softkeys?${BARE.has(l) ? `|${l}` : ''}`]))),

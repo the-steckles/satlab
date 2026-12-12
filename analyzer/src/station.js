@@ -198,7 +198,7 @@ export const CASES = [
     see: 'A level that jumps points to a loose connector. A level that is steadily low points to a weak part. The reading log keeps the lowest and highest reading at each point.', },
   { id: 4, name: 'No Expected column', showExpected: false, faults: [RX_CABLE], lnaType: 'dcOverCoax', introduces: [], uses: ['lna', 'dc-block', 'cable-loss'],
     what: 'No Expected column: work the levels out from the part specs. This LNA gets 15 V DC up the Rx cable. Connecting at the LNA output, the Rx cable far end or the downconverter input breaks the Rx cable, and with it the LNA’s DC.',
-    do: 'Instead, compare the two test tees on the Rx cable, with the DC block in. The Meter button shows where DC is. Type your expected level for each logged point into the Expected column of the reading log. The loop signal enters the receive path through the inject coupler’s −30 dB port, so count that 30 dB. Tune as in case 3.',
+    do: 'Compare the two test tees on the Rx cable, with the DC block in. The Meter button shows where DC is. Type your expected level for each logged point into the Expected column of the reading log. The loop signal enters the receive path through the inject coupler’s −30 dB port, so count that 30 dB. Tune as in case 3.',
     see: 'The level plot draws your expected levels as a line.', },
   { id: 5, name: 'Specs only', showExpected: false, faults: [LOW_GAIN_NOT_HPA], lnaType: 'separate', introduces: [], uses: ['gain', 'cable-loss'],
     what: 'No Expected column.',

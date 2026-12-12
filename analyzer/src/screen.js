@@ -17,7 +17,7 @@ export const fmtCenter = (hz, spanHz) =>
 export const fmtTime = (s) =>
   s > 120 ? `${trim(s / 60, 1)} min` : s >= 1 ? `${trim(s, 2)} s` : s >= 1e-3 ? `${trim(s * 1e3, 2)} ms` : `${trim(s * 1e6, 1)} µs`;
 
-const NARROW_PX = 500;
+const NARROW_PX = 500, CHAR_PX = 6.1; // one character of FONT
 // One label per division: dBm from the displayed Ref Level, and frequencies with just enough decimals to tell divisions apart.
 export function gridLabels(s, widthPx) {
   const ref = displayDbm(s.refDbm, s);
@@ -27,9 +27,10 @@ export function gridLabels(s, widthPx) {
   const [unit, name] = top >= 1e9 ? [1e9, 'GHz'] : top >= 1e6 ? [1e6, 'MHz'] : top >= 1e3 ? [1e3, 'kHz'] : [1, 'Hz'];
   let d = Math.max(0, Math.ceil(Math.log10(unit / step) - 1e-9));
   if (Math.abs((step / unit) * 10 ** d - Math.round((step / unit) * 10 ** d)) > 0.01) d++; // an uneven step needs one more digit
-  const narrow = widthPx < NARROW_PX;
-  // A narrow screen labels every other division, without the unit (the Center line carries it).
-  const freq = amp.map((_, i) => (narrow && i % 2 ? null : `${((start + i * step) / unit).toFixed(Math.min(9, d))}${narrow ? '' : ` ${name}`}`));
+  const freqText = (i) => ((start + i * step) / unit).toFixed(Math.min(9, d));
+  const narrow = widthPx < NARROW_PX || (`${freqText(DIV)} ${name}`.length + 1) * CHAR_PX > (widthPx - PLOT.left - PLOT.right) / DIV;
+  // A narrow screen, or labels wider than a division, labels every other division, without the unit (the Center line carries it).
+  const freq = amp.map((_, i) => (narrow && i % 2 ? null : `${freqText(i)}${narrow ? '' : ` ${name}`}`));
   return { amp, freq };
 }
 
