@@ -18,18 +18,18 @@ const all = (p) => PARTS.map((k) => p[k]).join(' ');
 const PRONOUNS = /\b(it|its|they|them|their)\b/i;
 const row = (r, id) => r.runs.clear.carriers.find((c) => c.id === id);
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const ui = readFileSync(new URL('../src/site/ui.js', import.meta.url), 'utf8'); // the panel creates some spotlit elements
+const ui = readFileSync(new URL('../src/site/ui.js', import.meta.url), 'utf8'); // the panel creates some of the named rows
 // The model run on the step's setup with the step's Do applied.
 const done = (i) => siteResults((SITE_LESSONS[i].apply ?? ((s) => s))(lessonSite(i)));
 
-test('seven steps, each with a title, a site, three parts and spotlight ids that exist on the page', () => {
+test('seven steps, each with a title, a site, three parts and rows that exist on the page', () => {
   assert.equal(SITE_LESSONS.length, 7);
   SITE_LESSONS.forEach((l, i) => {
     assert.ok(l.title && typeof l.set === 'function', `step ${i + 1}`);
     for (const k of PARTS) assert.equal(typeof l[k], 'function', `step ${i + 1} ${k}`);
     assert.ok(l.show.length > 0, `step ${i + 1} shows something`);
     assert.ok(['feed', 'pre', 'lna', 'cable', 'dc'].includes(l.stage), `step ${i + 1} names the stage panel to open`);
-    for (const id of l.show) assert.ok(html.includes(`id="${id}"`) || ui.includes(`.id = '${id}'`), `step ${i + 1}: ${id}`);
+    for (const row of l.show) assert.ok(html.includes(`data-row="${row}"`) || ui.includes(`'${row}'`) || /^(site|tab|field):/.test(row), `step ${i + 1}: ${row}`); // the site writes those keys by stage, tab and field
   });
 });
 
@@ -68,10 +68,7 @@ test('every step part renders at 600 characters or fewer, is complete, quotes li
 test('the page shows the step text worked out from the step setup, never from the live site', () => {
   assert.doesNotMatch(ui, /no longer in the setup/);
   assert.match(ui, /stepText\(S\.lesson\)/);
-  for (const id of ['siteWhat', 'siteDo', 'siteAfter']) assert.ok(html.includes(`id="${id}"`), id);
-  assert.match(html, /<b>What&rsquo;s happening:<\/b> <span id="siteWhat">/);
-  assert.match(html, /<b>Do:<\/b> <span id="siteDo">/);
-  assert.match(html, /<b>What you&rsquo;ll see:<\/b> <span id="siteAfter">/);
+  assert.match(ui, /writeParts\(\$\('siteLessonText'\), \[\{ label: 'What’s happening', text: t\.what \}, \{ label: 'Do', text: t\.do \}, \{ label: 'What you’ll see', text: t\.after, see: true \}\], suite\.text\)/);
 });
 
 test('step 1: a clean site, the site LO, C/(N+I), every margin, the lock states and the pass rule', () => {
@@ -226,7 +223,7 @@ test('step 5: an ASR-9 with the three states, the shares, every outage cell and 
   assert.ok(p.after.includes(`The Outage cells report the whole ${dwell} ms pass, because the model treats the pass as if the radar sent without stopping.`), p.after);
   assert.doesNotMatch(p.after, /0\.00039%/, 'the arithmetic sits in What’s happening');
   assert.ok(p.do.startsWith('The radar’s antenna has a main beam and side lobes, like the Peaker dish. With a radar present, the State column in the Carriers table splits into one column per Radar time state tab. Click each Radar time state tab and watch the LNA box’s input and badge, the Feed box’s Tsys, and C and N in the Carriers table.'), p.do);
-  assert.ok(p.do.endsWith('Then scroll the Carriers table to the right to the Outage column, which reads “Marginal” for c1 and c2 and “Demod locked, FEC failing” for c3.'), p.do);
+  assert.ok(p.do.endsWith('Then look at the Outage column in the Carriers table, where the cells read “Marginal” for c1 and c2 and “Demod locked, FEC failing” for c3.'), p.do);
   assert.equal(pctText(stateShare(s, `main:${radar.id}`)), '0.00039%');
   assert.ok(p.what.includes('0.10%'), p.what);
   // The radar sends outside the receive band, so the harm is the LNA's gain, not I.

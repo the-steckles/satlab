@@ -32,9 +32,9 @@ test('a shared site link keeps its site: Learn opens, and writes its address, on
   assert.equal(startFromSearch('?tab=site&site=abc').tab, 'site');
   assert.equal(startFromSearch('?scene=site&lesson=2&site=abc').tab, 'site');
 });
-test('leaving Scenes clears its highlight and its links line, and entering Scenes rebuilds the picker and filter list', () => {
+test('leaving Scenes clears its links line, and entering Scenes rebuilds the picker and filter list', () => {
   const leave = main.match(/function leaveScenes\(\) \{[\s\S]*?\n\}/)[0], show = main.match(/function show\(t, at\) \{[\s\S]*?\n\}/)[0];
-  assert.match(show, /if \(tab === 'scenes'\) leaveScenes\(\);[\s\S]*suite\.spotlight\(\);[\s\S]*tab = t;/);
+  assert.match(show, /if \(tab === 'scenes'\) leaveScenes\(\);[\s\S]*tab = t;/);
   assert.match(leave, /suite\.related\(null, false\)/);
   assert.match(leave, /structuredClone/);
   const enter = main.match(/function enterScenes\(\) \{[\s\S]*?\n\}/)[0];

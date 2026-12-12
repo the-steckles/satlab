@@ -2,6 +2,7 @@ import { gainDbi } from '../../../lib/antenna.js';
 import { MODCODS } from '../../../lib/modcods.js';
 import { atmosphericLossDb, fsplDb, slantRangeKm } from '../../../lib/path.js';
 import { RECEIVER_NAMES } from '../../../lib/receiver.js';
+import { writeParts } from '../../../lib/card.js';
 import { PRE_FILTERS, blockLossDb, dbmToMw, lnaOutOfBandDb, mwToDbm, overlapFraction, preFilterOf, productList } from './blocks.js';
 import { LO_HZ, runSite } from './cascade.js';
 import { SITE_KINDS, drawRadarTimeline, drawSiteSpectrum } from './plots.js';
@@ -62,6 +63,9 @@ const FIELD_NOTES = {
   crestDb: 'Crest factor: how far the interferer’s peaks rise above the interferer’s average power.',
   prfHz: 'PRF, the pulse repetition frequency: how many pulses the radar sends each second.',
 };
+// The Carriers table's headers that the step text names, so a reference scrolls the table to its column.
+const COL_ROWS = { 'C (dBm)': 'col:c', 'N (dBm)': 'col:n', 'I (dBm)': 'col:i', 'C/(N+I) (dB)': 'col:cn', 'Need (dB)': 'col:need', 'Margin (dB)': 'col:margin',
+  State: 'col:state', [KIND_NAMES.main]: 'col:main', Outage: 'col:outage' };
 const PRE_FIELDS = [['lossDb', 'Insertion loss (dB)'], ['stopDb', 'Stopband limit (dB below the passband)'], ['rejectionDb', 'Rejection at 3980 MHz (dB)']];
 const OIP3_NOTE = 'Real parts seldom have OIP3 this far from P1dB + 10 dB.';
 const OOBE_TEXT = 'A filter at your site can’t fix this. Out-of-band emission from a 5G transmitter lands inside your receive band, so the emission must be reduced at the source.';
@@ -138,6 +142,7 @@ export function mountSite({ suite, onLessonChange }) {
     const { site } = S, [L, D] = r.stages;
     const item = (id, small, stage) => {
       const b = el('button', STAGES[id].name);
+      b.dataset.row = `site:${id}`;
       b.classList.toggle('active', S.stage === id);
       b.setAttribute('aria-pressed', S.stage === id);
       b.append(el('small', small));
@@ -147,6 +152,7 @@ export function mountSite({ suite, onLessonChange }) {
     };
     const pre = el('label', 'Pre-filter', 'chainItem'), select = el('select');
     pre.classList.toggle('active', S.stage === 'pre');
+    pre.dataset.row = 'sitePreFilter';
     select.id = 'sitePreFilter';
     select.append(...Object.entries(PRE_FILTERS).map(([k, f]) => new Option(k === 'none' ? 'None' : f.name, k)));
     select.value = site.preFilter;
@@ -255,6 +261,7 @@ export function mountSite({ suite, onLessonChange }) {
     const tabs = Object.keys(KIND_NAMES).filter((k) => states.some((s) => tabOf(s) === k)), now = tabOf(S.state);
     $('siteTabs').replaceChildren(...tabs.map((k) => {
       const s = k === now ? S.state : worstOf(runs, k), b = el('button', KIND_NAMES[k]);
+      b.dataset.row = `tab:${k}`;
       b.append(el('small', `${pctText(shareOf(s))} of the time`));
       b.classList.toggle('active', k === now);
       b.setAttribute('aria-pressed', k === now);
@@ -301,7 +308,11 @@ export function mountSite({ suite, onLessonChange }) {
     const worstIn = (k, tab) => states.filter((s) => tabOf(s) === tab).map((s) => ({ key: s, row: runs[s].carriers[k] }))
       .reduce((w, x) => (w && w.row.marginDb <= x.row.marginDb ? w : x), null);
     $('siteCarrierHead').replaceChildren(row(['Carrier', 'f (MHz)', 'Rs (Msps)', 'MODCOD', 'Level', 'C (dBm)', 'N (dBm)', 'I (dBm)', 'C/(N+I) (dB)', 'Need (dB)', 'Margin (dB)',
-      ...kinds.map((k) => (kinds.length > 1 ? KIND_NAMES[k] : 'State')), 'Outage', ''].map((t) => el('th', t))));
+      ...kinds.map((k) => (kinds.length > 1 ? KIND_NAMES[k] : 'State')), 'Outage', ''].map((t) => {
+        const th = el('th', t);
+        if (COL_ROWS[t]) th.dataset.row = COL_ROWS[t];
+        return th;
+      })));
     $('siteCarrierNote').textContent = states.length > 1
       ? `C, N, I, C/(N+I) and margin show the time state chosen in the tabs above the spectrum: ${statePhrase(S.state)}. Each state column shows the worst radar or pair of radars.` : '';
     $('siteCarriers').replaceChildren(...site.carriers.map((c, k) => {
@@ -327,7 +338,7 @@ export function mountSite({ suite, onLessonChange }) {
       const levelCell = wrap(level, mode);
       if (!typed && site.carriers.findIndex((y) => y.feedDbm === undefined) === k) {
         const note = el('p', undefined, 'note');
-        suite.text(note, EIRP_NOTE);
+        suite.text(note, EIRP_NOTE, false);
         levelCell.append(note);
       }
       const remove = el('button', 'Remove');
@@ -371,6 +382,7 @@ export function mountSite({ suite, onLessonChange }) {
     $('siteInterferers').replaceChildren(...site.interferers.map((i, k) => {
       const card = el('div', undefined, 'card'), head = el('div', undefined, 'cardHead'), k0 = `int.${i.id}`;
       card.dataset.iid = i.id;
+      card.dataset.row = 'siteCard';
       const remove = el('button', 'Remove');
       remove.addEventListener('click', () => { site.interferers.splice(k, 1); commit(); });
       remove.setAttribute('aria-label', `Remove ${names.get(i.id)}`);
@@ -378,10 +390,11 @@ export function mountSite({ suite, onLessonChange }) {
       const grid = el('div', undefined, 'siteFields');
       grid.append(...[...COMMON, ...BY_TYPE[i.type]].flatMap(([key, label]) => {
         const f = field(label, numInput(i, key, `interferer.${key}`, `${k0}.${key}`));
+        f.dataset.row = `field:${key}`;
         if (!FIELD_NOTES[key]) return [f];
         // One cell holds the field and the note, so the note sits under the field in the same column.
         const note = el('p', undefined, 'note'), box = el('div');
-        suite.text(note, FIELD_NOTES[key]);
+        suite.text(note, FIELD_NOTES[key], false);
         box.append(f, note);
         return [box];
       }));
@@ -443,6 +456,7 @@ export function mountSite({ suite, onLessonChange }) {
       add('LNA output', out ? `${fmt(out.avgDbm)} dBm` : '—', outWhy);
       if (o) add('Out-of-band emission at the feed', `${fmt(o.avgDbm)} dBm`, `Emission of ${fmt(i.oobeDbmPerMHz)} dBm per MHz over 4000 to 4200 MHz, through the same path and dish gain at 4100 MHz = ${fmt(o.avgDbm)} dBm. No filter at the site removes the emission. `
         + 'Assumption: the −13 dBm per MHz default is a regulatory limit on conducted power at the transmitter, used here as if the limit were EIRP.');
+      if (o) dl.lastChild.previousSibling.dataset.row = 'field:oobe';
       card.append(head, grid, dl);
       return card;
     }));
@@ -524,19 +538,17 @@ export function mountSite({ suite, onLessonChange }) {
   const texts = {};
   function renderLesson() {
     const l = SITE_LESSONS[S.lesson], t = texts[S.lesson] ??= stepText(S.lesson);
-    $('siteLessonTitle').textContent = l.title;
-    suite.text($('siteWhat'), t.what);
-    suite.text($('siteDo'), t.do);
-    suite.text($('siteAfter'), t.after);
+    $('siteLessonTitle').replaceChildren(el('span', 'Guided experiment: C-band site ·', 'tcard-kind'), ` ${l.title}`);
+    writeParts($('siteLessonText'), [{ label: 'What’s happening', text: t.what }, { label: 'Do', text: t.do }, { label: 'What you’ll see', text: t.after, see: true }], suite.text);
     $('siteLessonChanged').hidden = matchesStep(S.lesson, S.site);
     $('siteLessonPos').textContent = `${S.lesson + 1} of ${SITE_LESSONS.length}`;
     $('siteLessonBack').disabled = S.lesson === 0;
     $('siteLessonNext').disabled = S.lesson === SITE_LESSONS.length - 1;
-    suite.spotlight(l.show);
   }
 
   function applyLesson(i) {
     Object.assign(S, { lesson: i, site: lessonSite(i), state: 'clear', stage: SITE_LESSONS[i].stage }); // open the stage panel the text names
+    suite.open(SITE_LESSONS[i].show); // the rows this step's text may point at
     onLessonChange?.(i);
     commit();
   }
@@ -597,13 +609,13 @@ export function mountSite({ suite, onLessonChange }) {
   $('siteReset').addEventListener('click', () => { S.site = structuredClone(DEFAULT_SITE); commit(); });
   $('siteLessonBack').addEventListener('click', () => applyLesson(S.lesson - 1));
   $('siteLessonNext').addEventListener('click', () => applyLesson(S.lesson + 1));
-  $('siteLessonRestore').addEventListener('click', () => applyLesson(S.lesson));
+  for (const id of ['siteLessonRestart', 'siteLessonRestore']) $(id).addEventListener('click', () => applyLesson(S.lesson));
   // Tap any number to read its formula in that section's formula line.
   const showFormula = (t) => {
     const f = t.closest('.f');
     if (!f?.title) return;
     const line = f.closest('section').querySelector('.formula');
-    if (line) suite.text(line, f.title);
+    if (line) suite.text(line, f.title, false);
   };
   $('siteBox').addEventListener('click', (e) => showFormula(e.target));
   $('siteBox').addEventListener('keydown', (e) => { if (e.key === 'Enter') showFormula(e.target); });
@@ -618,6 +630,7 @@ export function mountSite({ suite, onLessonChange }) {
       S.lesson = lessonIndex;
       S.stage = SITE_LESSONS[lessonIndex].stage; // the stage panel the step's text names
       $('siteBox').hidden = false;
+      suite.open(SITE_LESSONS[lessonIndex].show);
       onLessonChange?.(lessonIndex);
       commit();
     },

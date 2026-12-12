@@ -61,7 +61,7 @@ export const SITE_LESSONS = [
     introduces: ['c-n-i', 'link-margin', 'lock-state'],
     uses: ['lna', 'p1db', 'compression', 'carrier', 'cn', 'frequency-conversion', 'lo'],
     stage: 'lna',
-    show: ['siteChainBox', 'siteCarrierBox'],
+    show: ['siteChainBox', 'siteCarrierBox', 'sitePreFilter', 'col:need', 'col:cn', 'col:margin', 'col:state', 'col:i'],
     set: (site) => site,
     what: ({ site, results }) => `This receive site has a ${fmt(site.dish.diameterM)} m dish, a feed, a Pre-filter box set to None, an LNA, a cable and a downconverter, shown left to right in the C-band site chain box. `
       + `The downconverter mixes with a ${LO_MHZ} MHz LO, so 3400 to 4200 MHz comes out at ${3400 - LO_MHZ} to ${4200 - LO_MHZ} MHz. `
@@ -69,7 +69,7 @@ export const SITE_LESSONS = [
       + `and the Need column, the C/(N+I) the carrier’s MODCOD (modulation and coding setting) needs to decode cleanly. The LNA input is ${vsP1(results.runs.clear.stages[0])}.`,
     do: ({ results }) => {
       const c = results.runs.clear.carriers[0], below = Math.round((c.nDbm - c.iDbm) / 5) * 5;
-      return `In the Carriers table, read ${c.id}’s C/(N+I), Need, Margin and State. The I column shows only tiny products the carriers make with each other, about ${below} dB below N. Scroll the Carriers table right if the State column is off screen.`;
+      return `In the Carriers table, read ${c.id}’s C/(N+I), Need, Margin and State. The I column shows only tiny products the carriers make with each other, about ${below} dB below N.`;
     },
     after: ({ results }) => `The Margin column is C/(N+I) minus Need: ${list(results.runs.clear.carriers.map((c) => `${mdb(c.marginDb)} dB for ${c.id}`))}. `
       + `The State column, at the right end of the Carriers table, turns the margin into what the receiver does: Locked at ${MARGINAL_DB} dB or more, Marginal from 0 to ${MARGINAL_DB} dB. `
@@ -82,7 +82,7 @@ export const SITE_LESSONS = [
     introduces: ['spectral-regrowth'],
     uses: ['spur', 'noise-figure', 'lna', 'p1db', 'gain', 'compression', 'cn', 'c-n-i', 'intermodulation', 'link-margin', 'lock-state'],
     stage: 'lna',
-    show: ['siteChainBox', 'siteStage', 'siteCarrierBox', 'siteProductBox', 'siteSpecBox', 'siteInterfererBox'],
+    show: ['siteChainBox', 'siteStage', 'siteCarrierBox', 'siteProductBox', 'siteSpecBox', 'siteInterfererBox', 'site:lna', 'field:crestDb', 'siteCard', 'site:dc', 'col:c', 'col:n', 'col:cn', 'siteNode', 'siteLegend', 'col:i'],
     set: nextDoor,
     what: ({ site, results }) => {
       const g = site.interferers.find((i) => i.type === '5g'), [L, D] = results.runs.clear.stages;
@@ -113,7 +113,7 @@ export const SITE_LESSONS = [
     introduces: ['tsys'],
     uses: ['filter', 'insertion-loss', 'noise-floor', 'lna', 'p1db', 'link-margin'],
     stage: 'pre',
-    show: ['sitePreFilter', 'siteChainBox', 'siteStage', 'siteCarrierBox', 'siteSpecBox'],
+    show: ['sitePreFilter', 'siteChainBox', 'siteStage', 'siteCarrierBox', 'siteSpecBox', 'siteNode', 'site:feed', 'col:cn'],
     set: filtered,
     what: ({ site, results }) => {
       const L = results.runs.clear.stages[0], before = siteResults(nextDoor(decodeSite(''))), c1 = row(results, 'c1');
@@ -140,7 +140,7 @@ export const SITE_LESSONS = [
     introduces: ['out-of-band-emission'],
     uses: ['filter', 'lna', 'carrier', 'link-margin', 'lock-state'],
     stage: 'lna',
-    show: ['siteInterfererBox', 'siteCarrierBox', 'siteRejectionBox'],
+    show: ['siteInterfererBox', 'siteCarrierBox', 'siteRejectionBox', 'field:oobe', 'siteCard', 'field:distanceM', 'col:i'],
     set: (site) => {
       const s = filtered(site);
       return { ...s, interferers: s.interferers.map((i) => ({ ...i, distanceM: 150 })) };
@@ -168,7 +168,7 @@ export const SITE_LESSONS = [
     introduces: ['radar-time-states', 'duty-cycle', 'desensitization'],
     uses: ['main-lobe', 'side-lobe', 'lna', 'p1db', 'gain', 'lock-state', 'link-margin', 'tsys'],
     stage: 'lna',
-    show: ['siteTabsBox', 'siteChainBox', 'siteCarrierBox'],
+    show: ['siteTabs', 'siteChainBox', 'siteCarrierBox', 'siteSpecBox', 'col:i', 'col:state', 'site:lna', 'site:feed', 'col:c', 'col:n', 'col:outage'],
     set: radarAt('asr9'),
     what: ({ site }) => {
       const r9 = site.interferers.find((i) => i.type === 'radar'), dwell = radarOutage(r9).dwellMs;
@@ -184,7 +184,7 @@ export const SITE_LESSONS = [
       return 'The radar’s antenna has a main beam and side lobes, like the Peaker dish. '
         + 'With a radar present, the State column in the Carriers table splits into one column per Radar time state tab. '
         + 'Click each Radar time state tab and watch the LNA box’s input and badge, the Feed box’s Tsys, and C and N in the Carriers table. '
-        + `Then scroll the Carriers table to the right to the Outage column${quoted.length ? `, which reads ${list(quoted)}` : ''}.`;
+        + `Then look at the Outage column in the Carriers table${quoted.length ? `, where the cells read ${list(quoted)}` : ''}.`;
     },
     after: ({ site, results }) => {
       const r9 = site.interferers.find((i) => i.type === 'radar'), m = `main:${r9.id}`, main = results.runs[m].stages[0];
@@ -201,7 +201,7 @@ export const SITE_LESSONS = [
     introduces: [],
     uses: ['intermodulation', 'two-tone-test', 'ip3', 'lna', 'filter', 'link-margin', 'lock-state'],
     stage: 'lna',
-    show: ['siteProductBox', 'siteCarrierBox', 'sitePreFilter'],
+    show: ['siteProductBox', 'siteCarrierBox', 'sitePreFilter', 'prod:if', 'col:cn'],
     set: (site) => add(add(site, 'macro5g', 1, { distanceM: 8000 }), 'macro5g', 2, { distanceM: 8000, fMHz: 3925 }),
     apply: (site) => ({ ...site, preFilter: 'band40' }),
     what: ({ site, results }) => {
@@ -229,7 +229,7 @@ export const SITE_LESSONS = [
     introduces: [],
     uses: ['radar-time-states', 'duty-cycle', 'main-lobe', 'side-lobe', 'lock-state', 'link-margin'],
     stage: 'lna',
-    show: ['siteTabsBox', 'siteChainBox', 'siteCarrierBox'],
+    show: ['siteTabs', 'siteChainBox', 'siteCarrierBox', 'siteRadarPickBox', 'tab:main', 'col:margin', 'col:main', 'tab:side', 'col:c', 'site:feed'],
     set: radarAt('asr11'),
     what: ({ site }) => {
       const r11 = site.interferers.find((i) => i.type === 'radar'), r9 = radarAt('asr9')(decodeSite('')).interferers[0], [short, long] = channelsOf(r11);

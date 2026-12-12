@@ -3,7 +3,8 @@ import { fmt, plus } from './site/format.js';
 import { amplifierBackoff, filterEdges, filterLossAtDb, filterSettings, fixProduct, loForProduct, noiseFloorDbm, noiseProfile, PRODUCTS, runScene, SCENES, summarize, sweep, wantedMHz } from './model.js';
 import { drawFilter, drawPlan, drawSlope, drawSpectrum, KINDS, M } from './plots.js';
 import { mountSuite, writeLesson } from '../../lib/suite.js';
-import { mountLearn, rowEls } from '../../lib/learn.js';
+import { mountLearn } from '../../lib/learn.js';
+import { writeParts } from '../../lib/card.js';
 import { ROW_NAMES } from './rownames.js';
 import { mountSite } from './site/ui.js';
 import { startFromSearch, TABS } from './address.js';
@@ -12,7 +13,8 @@ import { crossCenterHz, fullSetup, learnView, shownRows, STEPS } from './steps.j
 const $ = (id) => document.getElementById(id);
 const start = startFromSearch(location.search); // read before anything rewrites the address
 // Each jump names Learn's, the tone scene's and the C-band site's section, and goes to whichever is showing.
-const suite = mountSuite('mixers', { jumps: [[['learnBox', 'lessonBox', 'siteLessonBox'], 'Lesson'], [['chainBox', 'siteChainBox'], 'Chain'], [['specBox', 'siteSpecBox'], 'Spectrum'], [['signalBox', 'siteCarrierBox'], 'Controls']] });
+const suite = mountSuite('mixers', { jumps: [[['learnBox', 'lessonBox', 'siteLessonBox'], 'Lesson'], [['chainBox', 'siteChainBox'], 'Chain'], [['specBox', 'siteSpecBox'], 'Spectrum'], [['signalBox', 'siteCarrierBox'], 'Controls']],
+  names: ROW_NAMES, nameFlags: '' }); // names as the screen writes them
 const S = { sceneId: 'bench', params: {}, saved: {}, filterId: null, nodeIndex: 1, span: 'all', view: null, refDbm: 0, rangeDb: 100, drag: null, rbw: 100000, lesson: 0, result: null, hoverX: null, slope: null, slopeKey: '', slopeTimer: 0, slopeMarks: { p1dB: true, p1dBTwoTone: true } };
 let tab = null, scenesSaved = null, siteLesson = start.tab === 'site' ? start.lesson : 0, learnSetup = null, learnStart = null;
 const seen = new Set(); // what the learner did in this Learn step
@@ -239,25 +241,21 @@ function renderMeasures(node, s) {
 
 function renderLesson(node, s) {
   const list = LESSONS[S.sceneId], lesson = list[S.lesson];
-  $('lessonHead').textContent = `Guided experiment: ${SCENES[S.sceneId].name}`;
-  $('lessonTitle').textContent = lesson.title;
+  const kind = document.createElement('span');
+  kind.className = 'tcard-kind';
+  kind.textContent = `Guided experiment: ${SCENES[S.sceneId].name} ·`;
+  $('lessonTitle').replaceChildren(kind, ` ${lesson.title}`);
   // Lessons describe the chain's output, so clicking another test point cannot make them false.
   const output = S.result.nodes.at(-1);
-  suite.text($('lessonText'), lesson.text({ r: S.result, s: summarize(output), node: output, slope: S.slope }));
+  const live = { r: S.result, s: summarize(output), node: output, slope: S.slope };
+  writeParts($('lessonText'), [{ label: 'What’s happening', text: lesson.what(live) }, { label: 'Do', text: lesson.do?.(live) },
+    { label: 'What you’ll see', text: lesson.after?.(live), see: true }], suite.text);
   const expected = lessonParams(S.sceneId, S.lesson);
   $('lessonChanged').hidden = Object.keys({ ...expected, ...S.params }).every((k) => k === 'filters' ? JSON.stringify(expected.filters) === JSON.stringify(S.params.filters) : !!expected[k] === !!S.params[k] && (typeof expected[k] !== 'number' || expected[k] === S.params[k]) && (typeof expected[k] !== 'string' || expected[k] === S.params[k]));
   $('lessonPos').textContent = `${S.lesson + 1} of ${list.length}`;
   $('lessonBack').disabled = S.lesson === 0;
   $('lessonNext').disabled = S.lesson === list.length - 1;
   suite.related(lesson.see, S.sceneId === 'groundDown' && S.lesson === list.length - 1);
-  // "chain:<stage id>" names a test point button. The input point is first and the last stage's output is last.
-  const points = $('chain').children, stages = S.result.scene.stages;
-  suite.spotlight((lesson.show ?? []).map((k) => {
-    if (!k.startsWith('chain:')) return k;
-    const id = k.slice(6);
-    const at = stages.findIndex((s) => s.id === id);
-    return id === 'input' ? points[0] : id === 'last' ? points[points.length - 1] : at < 0 ? null : points[at + 1];
-  }));
 }
 
 // Every slope redraw goes through here, so the marker setting cannot differ between paths.
@@ -292,7 +290,7 @@ function render() {
   renderSpectrum();
   renderFilter();
   renderTable(node, s);
-  if (tab === 'learn') markRows(); else renderLesson(node, s);
+  if (tab === 'learn') { markRows(); suite.refresh(); } else renderLesson(node, s); // refresh: Image level appears during step 7
   renderMeasures(node, s);
 }
 
@@ -314,6 +312,7 @@ function applyLesson(index) {
   S.view = null;
   S.nodeIndex = scene.stages.length;
   S.hoverX = null;
+  suite.open(lesson.show); // the rows this experiment's text may point at
   render();
 }
 
@@ -352,6 +351,7 @@ function enterScenes() {
   useScene(scenesSaved.sceneId);
   Object.assign(S, structuredClone(scenesSaved), { hoverX: null });
   writeLesson(S.lesson, { scene: S.sceneId });
+  suite.open(LESSONS[S.sceneId][S.lesson].show);
   render();
 }
 
@@ -360,7 +360,6 @@ function show(t, at) {
   if (tab === 'scenes') leaveScenes();
   if (tab === 'site') site.leave();
   clearTimeout(S.slopeTimer); S.slopeKey = ''; // a sweep left pending would render the tone page under the new tab
-  suite.spotlight(); // the tab being entered marks its own
   tab = t;
   document.body.dataset.tab = t;
   for (const x of TABS) $(`tab-${x}`).setAttribute('aria-pressed', String(x === t));
@@ -389,7 +388,7 @@ function applySetup(setup) {
 
 const lesson = mountLearn({
   steps: STEPS, text: suite.text,
-  names: ROW_NAMES, nameFlags: '', spot: (rows) => suite.spotlight(rowEls(rows)), // box what the step names
+  opening: () => suite.open(null), // a new step starts with no outline, and may point at any row it shows
   active: () => tab === 'learn',
   apply: applySetup,
   snapshot: () => learnSetup,
@@ -487,7 +486,7 @@ function wire() {
   });
   $('rbw').addEventListener('change', (e) => { S.rbw = +e.target.value; renderSpectrum(); });
   $('reset').addEventListener('click', () => applyLesson(0));
-  $('lessonRestore').addEventListener('click', () => applyLesson(S.lesson));
+  for (const id of ['lessonRestart', 'lessonRestore']) $(id).addEventListener('click', () => applyLesson(S.lesson));
   $('lessonBack').addEventListener('click', () => applyLesson(S.lesson - 1));
   $('lessonNext').addEventListener('click', () => applyLesson(S.lesson + 1));
   const canvas = $('spectrum');

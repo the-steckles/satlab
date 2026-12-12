@@ -16,8 +16,9 @@
   header span { color:var(--muted); font-size:12px; }
   .home { font-size:13px; text-decoration:none; }
   a { color:var(--accent); }
-  nav { display:flex; gap:6px; padding:8px 16px; overflow-x:auto; border-bottom:1px solid var(--line); }
-  nav button { width:auto; flex:none; margin:0; }
+  #scenes { display:flex; gap:6px; padding:8px 16px; overflow-x:auto; border-bottom:1px solid var(--line); }
+  @media (min-width:1181px) { body[data-tab=scenes] .pinCol { height:calc(100vh - var(--headH, 50px) - 70px); } } /* less the Scenes row */
+  #scenes button { width:auto; flex:none; margin:0; }
   main { display:grid; grid-template-columns:280px minmax(0,1fr) 370px; gap:10px; padding:10px; align-items:start; }
   .col { display:flex; flex-direction:column; gap:10px; min-width:0; }
   section { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px; }
@@ -55,17 +56,10 @@
   .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
   dl { display:grid; grid-template-columns:1fr auto; gap:3px 10px; margin:0; font:12px ui-monospace, Consolas, monospace; }
   dt { color:var(--muted); } dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
-  #lessonTitle, #siteLessonTitle { font-size:15px; margin:0 0 4px; }
-  #lessonText { margin:0 0 8px; font-size:13px; min-height:112px; }
-  #siteLessonText { margin:0 0 8px; font-size:13px; }
-  #siteLessonText > p { margin:0 0 4px; }
-  #siteAfterBox { color:var(--accent); }
   #siteCarriers .note { white-space:normal; min-width:16em; }
-  .lessonNav { display:flex; align-items:center; gap:6px; }
-  .lessonNav button { width:auto; margin:0; }
-  #lessonRestore, #siteLessonRestore { width:auto; margin:4px 0 8px; }
-  #lessonPos, #siteLessonPos { flex:1; text-align:center; color:var(--muted); font-size:12px; }
   .note { font-size:12px; color:var(--muted); margin:6px 0 0; }
+  .tcard > .note { margin:0 0 8px; }
+  #lessonRestore, #siteLessonRestore { width:auto; margin:4px 0 0; }
   .tableWrap { max-height:300px; overflow:auto; }
   table { width:100%; border-collapse:collapse; font:12px ui-monospace, Consolas, monospace; }
   th { position:sticky; top:0; background:var(--panel); color:var(--muted); font-weight:400; text-align:right; padding:3px 6px; border-bottom:1px solid var(--line); }
@@ -74,24 +68,22 @@
   td i { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:5px; }
   body[data-tab=site] main { display:none; }
   body:not([data-tab=scenes]) #scenes { display:none; }
-  #tabs { display:flex; gap:4px; align-self:center; margin-left:auto; }
+  #tabs { display:flex; gap:4px; align-self:center; }
   #tabs button { width:auto; margin:0; padding:3px 12px; }
   #tabs button[aria-pressed=true] { background:var(--accent); color:#06231d; border-color:var(--accent); font-weight:600; }
   /* Learn shows only the rows its steps have introduced. A box with nothing shown goes too. */
   body[data-tab=learn] [data-row]:not(.shown) { display:none !important; }
   body[data-tab=learn] section:not(.shown):not(:has(.shown)) { display:none !important; }
-  #lessonRow { margin:10px 10px 0; height:216px; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:7px 14px; }
-  body:not([data-tab=learn]) #lessonRow { display:none; }
-  #learnBox { height:100%; display:flex; align-items:flex-start; gap:14px; font-size:13px; line-height:1.3; }
-  #lBody { flex:1; min-width:0; max-height:100%; overflow-y:auto; display:flex; flex-direction:column; gap:1px; }
-  #lBody > p { margin:0; }
-  #lAfterBox { color:var(--accent); }
-  #lFoot { min-height:19px; display:flex; align-items:center; gap:8px; color:var(--accent); }
-  #lFoot > button { width:auto; padding:0 8px; font-size:12px; }
-  #lBtns { flex:none; display:flex; gap:6px; }
-  #lBtns button { width:auto; margin:0; }
+  body:not([data-tab=learn]) #learnBox { display:none; }
+  /* Learn's first steps show nothing under the card, so the card may use the whole column. */
+  body[data-tab=learn] .pinCol:not(:has(.pinUnder .shown)) > .tcard { max-height:100%; }
+  body[data-tab=learn] .pinUnder:not(:has(.shown)) { display:none; }
+  #lFoot { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  #lFoot:empty { display:none; }
+  #lFoot > button { width:auto; margin:0; padding:0 8px; font-size:12px; }
   #lNext.ready { background:#1d6b4f; border-color:#2c9a73; }
-  @media (max-width:1180px) { #lessonRow { height:auto; margin:10px 16px 0; } #learnBox { flex-wrap:wrap; } #lBody { flex:1 1 100%; } }
+  /* A column header sits against the edge of its scrolling table, which would cut an outline drawn outside it. */
+  th.refPreview, th.refMarked { outline-offset:-2px; }
   #siteBox { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:10px; padding:10px; align-items:start; background:none; border:0; border-radius:0; }
   .siteCol { display:flex; flex-direction:column; gap:10px; min-width:0; }
   #siteChain { display:flex; flex-wrap:wrap; align-items:stretch; gap:4px; }
@@ -131,13 +123,13 @@
   .cardHead button { width:auto; margin:0; }
   .card dl { margin-top:4px; }
   @media (max-width:1180px) { #siteBox { grid-template-columns:minmax(0,1fr); padding:10px 16px; } #siteSpectrum { height:280px; } }
-  @media (max-width:720px) { nav { flex-wrap:wrap; overflow-x:visible; } }
+  @media (max-width:720px) { #scenes { flex-wrap:wrap; overflow-x:visible; } }
   @media (max-width:1180px) {
     main { grid-template-columns:minmax(0,1fr); padding:10px 16px; }
     /* Keep the experiment, test points and spectrum together, ahead of the settings. */
-    .col { display:contents; }
-    .col > * { order:4; min-width:0; }
-    #lessonBox { order:1; } #chainBox { order:2; } #planBox { order:3; } #specBox { order:3; } #filterBox { order:3; }
+    .col, main > .pinCol, main .pinUnder { display:contents; }
+    .col > *, .pinUnder > * { order:4; min-width:0; }
+    .pinCol > .tcard { order:1; } #chainBox { order:2; } #planBox { order:3; } #specBox { order:3; } #filterBox { order:3; }
     #spectrum { height:340px; }
     input:not([type=checkbox]):not([type=range]), select { font-size:16px; }
     button { min-height:40px; }
@@ -154,16 +146,6 @@
   </div>
 </header>
 <nav id="scenes" aria-label="Scenes"></nav>
-<div id="lessonRow">
-  <div id="learnBox">
-    <div id="lBody" aria-live="polite"><b id="lTitle"></b>
-      <p><b>What&rsquo;s happening:</b> <span id="lWhat"></span></p>
-      <p><b>Do:</b> <span id="lDo"></span></p>
-      <p id="lAfterBox" hidden><b>What happened:</b> <span id="lAfter"></span></p>
-      <div id="lFoot"></div></div>
-    <div id="lBtns"><button id="lRestart">Restart step</button><button id="lBack">Back</button><button id="lNext">Next</button></div>
-  </div>
-</div>
 <main>
   <div class="col">
     <section id="signalBox" data-row="signalBox">
@@ -225,17 +207,17 @@
     </section>
     <section id="filterBox" data-row="filterBox">
       <h2>Filter response</h2>
-      <label>Filter<select id="filterPick"></select></label>
+      <label data-row="filterPick">Filter<select id="filterPick"></select></label>
       <canvas id="filterPlot" role="img" aria-label="Loss of the selected filter against frequency, with the products arriving at its input marked"></canvas>
       <p class="note" id="filterText"></p>
       <div class="two" style="margin-top:8px">
-        <label>Center (MHz)<input id="filterCenter" type="number" min="1" max="40000" step="any" /></label>
-        <label>3 dB bandwidth (MHz)<input id="filterBw" type="number" min="0.1" max="20000" step="any" /></label>
-        <label>Order (poles) <output id="filterPolesOut"></output><input id="filterPoles" type="range" min="1" max="9" step="1" /></label>
-        <label>Insertion loss <output id="filterLossOut"></output><input id="filterLoss" type="range" min="0" max="6" step="0.1" /></label>
+        <label data-row="filterCenter">Center (MHz)<input id="filterCenter" type="number" min="1" max="40000" step="any" /></label>
+        <label data-row="filterBw">3 dB bandwidth (MHz)<input id="filterBw" type="number" min="0.1" max="20000" step="any" /></label>
+        <label data-row="filterPoles">Order (poles) <output id="filterPolesOut"></output><input id="filterPoles" type="range" min="1" max="9" step="1" /></label>
+        <label data-row="filterLoss">Insertion loss <output id="filterLossOut"></output><input id="filterLoss" type="range" min="0" max="6" step="0.1" /></label>
       </div>
       <label><input id="filterTrack" type="checkbox" />Center follows the signal</label>
-      <label><input id="filterEnabled" type="checkbox" />This filter in circuit</label>
+      <label data-row="filterEnabled"><input id="filterEnabled" type="checkbox" />This filter in circuit</label>
       <button id="filterReset">Reset this filter</button>
     </section>
     <section id="productsBox" data-row="productsBox">
@@ -246,18 +228,23 @@
     </section>
   </div>
 
-  <div class="col lessons">
-    <section id="lessonBox" data-row="lessonBox">
-      <h2 id="lessonHead">Guided experiment</h2>
-      <h3 id="lessonTitle"></h3>
-      <p id="lessonText" aria-live="polite"></p>
+  <div class="pinCol" id="rightCol">
+    <div class="tcard" id="learnBox" aria-live="polite">
+      <h3 class="tcard-title" id="lTitle"></h3>
+      <div class="tcard-part"><div class="tcard-tag">What’s happening</div><p id="lWhat"></p></div>
+      <div class="tcard-part"><div class="tcard-tag">Do</div><p id="lDo"></p></div>
+      <div class="tcard-part see" id="lAfterBox" hidden>
+        <div class="tcard-tag">What you’ll see</div><p id="lAfter"></p></div>
+      <div class="tcard-foot" id="lFoot"></div>
+      <div class="tcard-nav"><button id="lRestart">Restart</button><button id="lBack">Back</button><button id="lNext">Next</button></div>
+    </div>
+    <div class="tcard" id="lessonBox" data-row="lessonBox">
+      <h3 class="tcard-title" id="lessonTitle"></h3>
+      <div id="lessonText" aria-live="polite"></div>
       <p class="note" id="lessonChanged" hidden>You changed this experiment’s setup. Restore lesson settings brings the experiment’s setup back. <button id="lessonRestore">Restore lesson settings</button></p>
-      <div class="lessonNav">
-        <button id="lessonBack">Back</button>
-        <span id="lessonPos"></span>
-        <button id="lessonNext">Next</button>
-      </div>
-    </section>
+      <div class="tcard-nav"><button id="lessonRestart">Restart</button><button id="lessonBack">Back</button><span id="lessonPos" class="tcard-kind"></span><button id="lessonNext">Next</button></div>
+    </div>
+    <div class="pinUnder">
     <section id="measuredBox" data-row="measuredBox">
       <h2>Measured at this point</h2>
       <dl>
@@ -281,48 +268,40 @@
       <canvas id="slope" role="img" aria-label="Output level of the carrier and third-order products against input level, with P1dB and IP3 marked"></canvas>
       <div class="legend"><span data-row="slopeLegend"><i style="background:#0f9c7e"></i>One tone</span><span data-row="slopeLegend"><i style="background:#c9780f"></i>Each of two tones</span><span data-row="slopeLegend"><i style="background:#5f7df0"></i>Third-order</span><span data-row="slopeLegend">Dashed: ideal slopes</span><span data-row="slopeLegend">White line: your level</span></div>
     </section>
+    </div>
   </div>
 </main>
 <section id="siteBox" hidden>
   <div class="siteCol">
-    <section id="siteLessonBox">
-      <h2>Guided experiment: C-band site</h2>
-      <h3 id="siteLessonTitle"></h3>
-      <div id="siteLessonText" aria-live="polite">
-        <p><b>What&rsquo;s happening:</b> <span id="siteWhat"></span></p>
-        <p><b>Do:</b> <span id="siteDo"></span></p>
-        <p id="siteAfterBox"><b>What you&rsquo;ll see:</b> <span id="siteAfter"></span></p>
-      </div>
+    <div class="tcard" id="siteLessonBox">
+      <h3 class="tcard-title" id="siteLessonTitle"></h3>
+      <div id="siteLessonText" aria-live="polite"></div>
       <p class="note" id="siteLessonChanged" hidden>You changed this setup, so the text may not match. <button id="siteLessonRestore">Restore lesson settings</button></p>
-      <div class="lessonNav">
-        <button id="siteLessonBack">Back</button>
-        <span id="siteLessonPos"></span>
-        <button id="siteLessonNext">Next</button>
-      </div>
-    </section>
-    <section id="siteChainBox">
+      <div class="tcard-nav"><button id="siteLessonRestart">Restart</button><button id="siteLessonBack">Back</button><span id="siteLessonPos" class="tcard-kind"></span><button id="siteLessonNext">Next</button></div>
+    </div>
+    <section id="siteChainBox" data-row="siteChainBox">
       <h2>C-band site chain: choose a stage to edit</h2>
       <div id="siteChain" role="group" aria-label="Site stages"></div>
       <div id="siteChainNotes"></div>
-      <div id="siteStage"></div>
+      <div id="siteStage" data-row="siteStage"></div>
       <button id="siteReset">Reset the site</button>
     </section>
-    <section id="siteSpecBox">
+    <section id="siteSpecBox" data-row="siteSpecBox">
       <div id="siteTabsBox"><h2>Radar time state</h2>
         <canvas id="siteTimeline" role="img" aria-label="One row per radar over one scan period: side-lobe pulses throughout and one main-beam dwell, then how often each pair of radars pulses together"></canvas>
-        <div id="siteTabs" role="group" aria-label="Radar time states"></div>
-        <label id="siteRadarPickBox" hidden>Radar shown <select id="siteRadarPick"></select></label></div>
+        <div id="siteTabs" data-row="siteTabs" role="group" aria-label="Radar time states"></div>
+        <label id="siteRadarPickBox" data-row="siteRadarPickBox" hidden>Radar shown <select id="siteRadarPick"></select></label></div>
       <div class="plotHead">
         <h2>Spectrum</h2>
-        <label>Point <select id="siteNode"></select></label>
+        <label data-row="siteNode">Point <select id="siteNode"></select></label>
       </div>
       <canvas id="siteSpectrum" role="img" aria-label="Spectrum at the chosen point, with each signal drawn as a band at its level per MHz"></canvas>
-      <div class="legend" id="siteLegend"></div>
+      <div class="legend" id="siteLegend" data-row="siteLegend"></div>
       <p class="note">The shaded band is the receive band. The dashed line is the noise floor in 1 MHz.</p>
     </section>
   </div>
   <div class="siteCol">
-    <section id="siteCarrierBox">
+    <section id="siteCarrierBox" data-row="siteCarrierBox">
       <h2>Carriers</h2>
       <p id="siteVerdict" class="verdict"></p>
       <div class="scrollX" tabindex="0" role="region" aria-label="Carriers">
@@ -332,21 +311,21 @@
       <p class="note formula" aria-live="polite">Tap or hover any underlined number to see its formula.</p>
       <button id="siteAddCarrier">Add a carrier</button>
     </section>
-    <section id="siteRejectionBox">
+    <section id="siteRejectionBox" data-row="siteRejectionBox">
       <h2>Rejection needed</h2>
       <ul id="siteRejection"></ul>
     </section>
-    <section id="siteInterfererBox">
+    <section id="siteInterfererBox" data-row="siteInterfererBox">
       <h2>Interferers</h2>
       <div class="addRow"><label>Preset or custom type <select id="sitePreset"></select></label><button id="siteAddInterferer">Add an interferer</button></div>
       <p class="note" id="siteNoInterferers">No interferers yet. Choose a preset or a custom type above and add it.</p>
       <div id="siteInterferers"></div>
       <p class="note formula" aria-live="polite">Tap or hover any underlined number to see its formula.</p>
     </section>
-    <section id="siteProductBox">
+    <section id="siteProductBox" data-row="siteProductBox">
       <h2>Products and spurs in the 950 to 1750 MHz IF band</h2>
       <div class="scrollX tableWrap" tabindex="0" role="region" aria-label="Products and spurs">
-        <table><thead><tr><th>Origin</th><th>Stage</th><th>When</th><th>IF (MHz)</th><th>BW (MHz)</th><th>Level (dBm)</th><th>Carrier hit</th></tr></thead><tbody id="siteProducts"></tbody></table>
+        <table><thead><tr><th>Origin</th><th>Stage</th><th>When</th><th data-row="prod:if">IF (MHz)</th><th>BW (MHz)</th><th>Level (dBm)</th><th>Carrier hit</th></tr></thead><tbody id="siteProducts"></tbody></table>
       </div>
       <p class="note formula" aria-live="polite">Tap or hover any underlined number to see its formula.</p>
     </section>

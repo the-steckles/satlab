@@ -10,12 +10,13 @@ import { STEPS } from '../src/steps.js';
 import { readFileSync } from 'node:fs';
 
 // The text as the Scenes tab renders the experiment: its own settings, read at the chain's output.
+const textOf = (l, ctx) => ['what', 'do', 'after'].map((p) => l[p]?.(ctx)).filter(Boolean).join(' '); // the card's parts, read in order
 const cache = new Map(); // each experiment's sweep is slow, and every test reads the same render
 const rendered = (scene, k) => cache.get(`${scene} ${k}`) ?? cache.set(`${scene} ${k}`, render(scene, k)).get(`${scene} ${k}`);
 function render(scene, k) {
   const params = lessonParams(scene, k), r = runScene(scene, params), out = r.nodes.at(-1);
   const slope = sweep(scene, params, r.nodes.length - 1, 21);
-  return LESSONS[scene][k].text({ r, s: summarize(out), node: out, slope });
+  return textOf(LESSONS[scene][k], { r, s: summarize(out), node: out, slope });
 }
 
 test('every experiment reads clean at its own setup', () => {
@@ -40,7 +41,7 @@ test('Bench 3 teaches the Filter response box', () => {
   assert.ok(LESSONS.bench[2].show.includes('filterBox'));
 });
 // The text an experiment shows once the learner changes a setting away from its setup.
-const renderAt = (scene, k, change) => { const r = run(scene, k, change), out = r.nodes.at(-1); return LESSONS[scene][k].text({ r, s: summarize(out), node: out }); };
+const renderAt = (scene, k, change) => { const r = run(scene, k, change), out = r.nodes.at(-1); return textOf(LESSONS[scene][k], { r, s: summarize(out), node: out }); };
 test('the live branches read right once the learner strays', () => {
   const past = renderAt('satTx', 2, { rfDbm: -30 });
   assert.match(past, /^Raising Level per tone, in the Signal box, 22 dB above experiment 2 raises each tone only 10\.2 dB\. /);
@@ -61,7 +62,7 @@ const TRIES = [['bench', 2, { filters: { ifFilter: { poles: 1 } } }], ['bench', 
   ['bench', 6, { loDbm: 17 }], ['bench', 7, { spacingMHz: 5 }], ['bench', 8, { rfDbm: -15 }], ['bench', 9, { rfDbm: 20 }], ['bench', 11, { loMHz: 1700, product: 'rfMinusLo' }],
   ['satRx', 2, { filters: { imageFilter: { on: false } } }], ['satTx', 2, { rfDbm: -40 }], ['groundDown', 0, { loMHz: 9750 }], ['groundDown', 0, { loMHz: 10600 }], ['groundDown', 1, { imageDbm: -115 }], ['groundDown', 3, { loMHz: 4900 }]];
 const renderTry = (scene, k, change) => { const params = { ...lessonParams(scene, k), ...change }, r = runScene(scene, params), out = r.nodes.at(-1);
-  return LESSONS[scene][k].text({ r, s: summarize(out), node: out, slope: sweep(scene, params, r.nodes.length - 1, 21) }); };
+  return textOf(LESSONS[scene][k], { r, s: summarize(out), node: out, slope: sweep(scene, params, r.nodes.length - 1, 21) }); };
 test('every Try reads clean within 600 characters once the learner makes the change', () => {
   for (const [scene, k, change] of TRIES) { const t = renderTry(scene, k, change), at = `${scene} ${k + 1} ${JSON.stringify(change)}`;
     assert.ok(t.length <= 600, `${at}: ${t.length}`); assert.doesNotMatch(t, /NaN|undefined|Infinity/, at); assert.deepEqual(learnerTextFaults(t), [], at); }
@@ -119,10 +120,9 @@ test('the rewrite keeps every title, set, span and see, and adds only the show i
     'Starve the LO', 'Two tones reveal linearity', 'The 3:1 rule', 'Compression and saturation', 'Two tones compress sooner', 'High-side LO flips the spectrum',
     'Up to Ku-band', 'Why the Tx filter is there', 'Overdrive the HPA', 'A high-side upconverter', 'A very weak arrival', 'Image on the satellite', 'Filters restored', 'Another translation plan',
     'What a TWTA is', 'Operating with backoff', 'Into saturation', 'Backing off', 'Inside an LNB', 'Remove the image filter', 'Restore the image filter', 'A high-side C-band LNB']);
-  assert.deepEqual(LESSONS.bench[1].show, ['product', 'holdOutput', 'filtersOn', 'specBox']);
-  assert.deepEqual(LESSONS.bench[7].show, ['twoTone', 'spacingMHz', 'specBox', 'mIm3']);
-  assert.deepEqual(LESSONS.groundDown[0].show, ['chainBox', 'loMHz', 'mCarrier', 'mNf', 'productsBox']);
-  for (const [scene, k, id] of [['bench', 3, 'mWorst'], ['bench', 5, 'productsBox'], ['groundUp', 1, 'productsBox'], ['groundUp', 2, 'mGainActual'], ['groundUp', 2, 'mGain'], ['satRx', 1, 'productsBox'], ['satRx', 3, 'unevenTones'], ['bench', 4, 'productsBox'], ['bench', 6, 'mGain'], ['bench', 6, 'mGainActual'], ['satRx', 2, 'chain:input'],
+  // card.test.js checks that each list holds every row its text names.
+  for (const [scene, k, id] of [...['product', 'holdOutput', 'filtersOn', 'specBox'].map((id) => ['bench', 1, id]), ...['twoTone', 'spacingMHz', 'specBox', 'mIm3'].map((id) => ['bench', 7, id]),
+    ...['chainBox', 'loMHz', 'mCarrier', 'mNf', 'productsBox'].map((id) => ['groundDown', 0, id]), ['bench', 3, 'mWorst'], ['bench', 5, 'productsBox'], ['groundUp', 1, 'productsBox'], ['groundUp', 2, 'mGainActual'], ['groundUp', 2, 'mGain'], ['satRx', 1, 'productsBox'], ['satRx', 3, 'unevenTones'], ['bench', 4, 'productsBox'], ['bench', 6, 'mGain'], ['bench', 6, 'mGainActual'], ['satRx', 2, 'chain:input'],
     ['groundDown', 1, 'imageDbm'], ['groundDown', 1, 'productsBox'], ['groundDown', 2, 'chain:lna'], ['groundDown', 3, 'viewNear'], ['satTx', 1, 'chain:twta']]) assert.ok(LESSONS[scene][k].show.includes(id), `${scene} ${k + 1} shows ${id}`);
   assert.equal(lessonParams('satRx', 3).unevenTones, true); assert.ok(!LESSONS.satRx[2].show.includes('chain:imageFilter'));
   assert.deepEqual(lessonParams('satTx', 2), { ...SCENES.satTx.defaults, filters: {}, rfDbm: -35 });
@@ -274,7 +274,7 @@ test('the Sat downlink caveat matches the two tube models', () => {
     im = Math.max(im, Math.abs(-summarize(r.nodes[2]).im3Dbc - carrierToImDb(d)));
   }
   assert.ok(im > 1, `the two tubes differ by ${im} dB`); // across normal backoff (IBO 3 dB and more)
-  assert.doesNotMatch(rendered('satTx', 1), /Power robbing/); assert.match(rendered('satTx', 2), / Power robbing, linked below, uses a slightly different tube, so the numbers there differ\.$/);
+  assert.doesNotMatch(rendered('satTx', 1), /Power robbing/); assert.match(rendered('satTx', 2), / Power robbing, linked below, uses a slightly different tube, so the numbers there differ\. Try this yourself: /);
   assert.match(LESSONS.satTx[2].see.text, /Power robbing$/); // the Scenes tab puts the see link in the line below the text
 });
 test('every number an experiment states is pinned to the model', () => {
@@ -302,13 +302,13 @@ test('a changed LO picks the difference product that exists before the run', () 
   const p = { ...lessonParams('bench', 11), loMHz: 1700 }, fixed = { ...p, product: fixProduct(SCENES.bench, p) };
   assert.equal(p.product, 'loMinusRf'); assert.equal(fixed.product, 'rfMinusLo');
   const r = runScene('bench', fixed);
-  assert.match(LESSONS.bench[11].text({ r, s: summarize(r.nodes.at(-1)), node: r.nodes.at(-1) }), new RegExp(PRODUCTS.rfMinusLo));
+  assert.match(textOf(LESSONS.bench[11], { r, s: summarize(r.nodes.at(-1)), node: r.nodes.at(-1) }), new RegExp(PRODUCTS.rfMinusLo));
   assert.equal(fixProduct(SCENES.bench, { ...p, product: 'sum' }), 'sum'); assert.equal(fixProduct(SCENES.bench, { ...p, loMHz: p.rfMHz }), 'loMinusRf');
 });
 test('Ground down 2 points to the row that holds the answer', () => {
   const r = run('groundDown', 1);
   assert.ok(r.nodes.at(-1).products.some((x) => x.label === 'LO − IMG'));
-  assert.match(rendered('groundDown', 1), /Which Image level brings the image down to −20 dBc\? Read the LO − IMG row in the Products at this point box, scrolling down if needed\.$/);
+  assert.match(rendered('groundDown', 1), /Which Image level brings the image down to −20 dBc\? Read the LO − IMG row in the Products at this point box\.$/);
 });
 test('the experiments use only words Learn teaches', () => {
   const all = Object.keys(LESSONS).flatMap((scene) => LESSONS[scene].map((_, k) => rendered(scene, k))).join(' ');
@@ -377,7 +377,7 @@ test('stray states: no image row without an image, and no weaker-tone sentence w
   assert.match(renderAt('satRx', img, {}), /in the IMG \+ LO row of the Products at this point box/);
   assert.match(renderAt('satRx', img, { imageOn: false }), /^With Signal at the image frequency cleared, no image signal converts onto the carrier\. With an LO this low/);
   const on = renderAt('satRx', img, { filtersOn: true });
-  assert.match(on, /^Filters in circuit is on, so the Rx band filter stops the image signal\. Turn Filters in circuit off, in the Options box, to see the image land on the carrier\./); assert.doesNotMatch(on, /rises from|^With Filters in circuit off/);
+  assert.match(on, /^Filters in circuit is on, so the Rx band filter stops the image signal\. With an LO this low/); assert.match(on, / Turn Filters in circuit off, in the Options box, to see the image land on the carrier\.$/); assert.doesNotMatch(on, /rises from|^With Filters in circuit off/);
   for (const [scene, title] of [['groundUp', 'A high-side upconverter'], ['satRx', 'Another translation plan']]) {
     const i = k(scene, title);
     assert.match(renderAt(scene, i, { twoTone: true, unevenTones: true }), /F2, the weaker tone, sits above F1 at the input/, title);
