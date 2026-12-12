@@ -7,14 +7,16 @@ import { TRANSPONDER_EIRP_DBW, atmosphericLossDb, beaconEirpDbw, computeTrace, d
 import { dailyMotion, isGeostationary, isInclinedGeo, look, makeSatrec, nextPass, orbitName } from './orbit.js';
 import { controlTicks, createAutoPeak, createStepTrack, dwellTicks } from './track.js';
 import { mountSuite, writeLesson } from '../../lib/suite.js';
-import { lessonFromSearch, mountLearn, namedRows, rowEls, tabFromSearch } from '../../lib/learn.js';
+import { lessonFromSearch, mountLearn, tabFromSearch } from '../../lib/learn.js';
+import { writeParts } from '../../lib/card.js';
+import { POPUPS } from './popups.js';
 import { ROW_NAMES } from './rownames.js';
 import { attachPlotPointer, autoRbwHz, boxView, freqAt } from '../../lib/analyzer.js';
 import { GUIDE, GUIDE_DONE, guideAfterReset, guideProgress, lobeCheck, trackingAdvice } from './guide.js';
 import { LEARN_BIAS, LEARN_MISPOINT, LEARN_NEW_MISPOINT, LEARN_SATS, LEARN_START, LEARN_STATION, offsetPoint, readPoint } from './scenario.js';
 import { STEPS, fullSetup, readingsView, record, shownRows } from './lessons.js';
 
-const suite = mountSuite('peaker');
+const suite = mountSuite('peaker', { names: ROW_NAMES, nameFlags: '' }); // names as the screen writes them
 const $ = (id) => document.getElementById(id);
 const BINS = 801;
 const SWEEP_S = 1 / 30;
@@ -241,6 +243,9 @@ function rescale() {
 
 const expectedDbm = (l) => receivedDbm({ eirpDbw: beaconEirpDbw(S.isGeo), rangeKm: l.rangeKm, freqMHz: S.beacon.freqMHz, elDeg: Math.max(l.el, 1), gainDbi: peakGainDbi(S.diameterM, freqHz()) });
 
+// Pointing's advice for a satellite the station cannot see. Learn's satellites are always up.
+const BELOW_HORIZON = 'Set Preset, in the Ground station box, back to Washington, DC, or type a satellite your station can see in Name or NORAD ID, in the Satellite box. A new satellite or station starts the experiments again, unless you are on the last one, which may ask for a new satellite.';
+
 function checkVisibility() {
   const l = look(S.satrec, S.station, simDate());
   const banner = $('banner'), jump = $('jumpPass');
@@ -253,6 +258,7 @@ function checkVisibility() {
   $('bannerText').textContent = S.passDate
     ? `Below the horizon (${l.el.toFixed(1)}°). Next pass ${S.passDate.toISOString().slice(0, 16).replace('T', ' ')}Z.`
     : `Below the horizon (${l.el.toFixed(1)}°) with no pass in the next 72 hours from this location.`;
+  if (tab === 'pointing') $('bannerText').textContent += ` ${BELOW_HORIZON}`;
 }
 
 function setPaused(paused) {
@@ -606,18 +612,26 @@ function renderGuide(cnDb, levelDbm, expected) {
   if (S.guideDone !== was) { S.guideSeen.clear(); S.guideStill = null; } // the next experiment counts only what comes after
   if (S.guideDone === S.guideShown) return;
   S.guideShown = S.guideDone;
-  $('guide').replaceChildren(...GUIDE.map((step, i) => {
-    const li = document.createElement('li');
-    li.textContent = step.title;
-    li.className = i < S.guideDone ? 'done' : i === S.guideDone ? 'now' : '';
-    return li;
-  }));
-  suite.text($('guideText'), GUIDE[S.guideDone]?.text ?? GUIDE_DONE);
-  spotGuide();
+  showGuide();
 }
 
-// Box the rows the current experiment names, as Learn boxes what a step names.
-const spotGuide = () => suite.spotlight(rowEls(namedRows(GUIDE[S.guideDone]?.text ?? '', ROW_NAMES, '')));
+// The experiment card: the picker, the parts and the Done when foot. Runs only when the experiment changes, never per frame.
+function showGuide() {
+  const g = GUIDE[S.guideDone];
+  $('guidePick').value = S.guideDone;
+  $('guidePick').lastElementChild.hidden = !!g;
+  suite.allow(null); // a new experiment starts with no outline
+  writeParts($('guideParts'), g ? [{ label: 'What’s happening', text: g.what }, { label: 'Do', text: g.do }] : [{ label: 'What’s happening', text: GUIDE_DONE }], suite.text);
+  suite.text($('guideFoot'), g?.done ?? '');
+}
+
+// Choosing an experiment starts it from scratch, as finishing the one before does.
+function pickGuide() {
+  S.guideDone = +$('guidePick').value;
+  S.guideSeen.clear(); S.guideStill = null;
+  S.guideShown = S.guideDone;
+  showGuide();
+}
 
 function render() {
   const d = S.frameData;
@@ -1003,7 +1017,7 @@ function show(t) {
   document.body.dataset.tab = t;
   for (const x of TABS) $(`tab-${x}`).setAttribute('aria-pressed', String(x === t));
   // Each tab has its own address, and the lesson rides along so a refresh returns to the same Learn step. lesson.open writes Learn's.
-  if (t === 'pointing') { enterPointing(); spotGuide(); writeLesson(lesson.i, { tab: t }); } else lesson.open(lesson.i);
+  if (t === 'pointing') { enterPointing(); showGuide(); writeLesson(lesson.i, { tab: t }); } else lesson.open(lesson.i);
 }
 
 // ---- Learn --------------------------------------------------------------------
@@ -1055,7 +1069,7 @@ function learnView() {
 
 const lesson = mountLearn({
   steps: STEPS, text: suite.text,
-  names: ROW_NAMES, nameFlags: '', spot: (rows) => suite.spotlight(rowEls(rows)), // box what the step names
+  opening: () => suite.allow(null), // a new step starts with no outline
   active: () => tab === 'learn',
   apply: applySetup,
   snapshot: () => learnSetup,
@@ -1075,6 +1089,10 @@ function start() {
   wire();
   waterfall = createWaterfall($('waterfall'), BINS);
   for (const t of TABS) $(`tab-${t}`).addEventListener('click', () => show(t));
+  $('guidePick').replaceChildren(...GUIDE.map((g, i) => new Option(`Experiment ${i + 1} of ${GUIDE.length}: ${g.title}`, i)), new Option(`All ${GUIDE.length} experiments done`, GUIDE.length));
+  $('guidePick').addEventListener('change', pickGuide);
+  suite.text($('pointingNote'), $('pointingNote').textContent);
+  for (const p of POPUPS) suite.popup($(p.id), p.title, p.text);
   defaults = pointing = saveState(); // Pointing's first visit starts from the page defaults, not from Learn
   catalog = loadCatalog();
   const startTab = tabFromSearch(location.search, TABS); // read before lesson.open rewrites the address

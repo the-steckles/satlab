@@ -1,7 +1,7 @@
 // Peaker's Learn steps. Each step names the page rows it reveals (data-row in index.html), and the rows add up step by step.
 import { LEARN_DISH_M, LEARN_SATS } from './scenario.js';
 
-export const NEVER_IN_LEARN = ['experiments', 'pointingIntro', 'satellite', 'station', 'beaconSource', 'modelWarn', 'sources', 'waterfall', 'hold', 'recenter', 'review', 'range', 'doppler', 'patternNote'];
+export const NEVER_IN_LEARN = ['satellite', 'station', 'beaconSource', 'modelWarn', 'sources', 'waterfall', 'hold', 'recenter', 'review', 'range', 'doppler', 'patternNote'];
 
 export const fullSetup = (setup) => ({
   centerMHz: LEARN_SATS[setup.sat].beacon.freqMHz, rate: 1, jog: { mode: 'hold', step: 0.1 }, program: false, fixedRef: false, dishM: LEARN_DISH_M,
@@ -79,7 +79,7 @@ export const STEPS = [
     id: 'gain',
     title: 'Antenna gain in dBi',
     what: 'This step points the dish exactly at Galaxy 16. The readouts then differ a little from Predicted Az and Predicted El, for a reason step 7 shows. Antenna gain says how much a dish strengthens a signal from straight ahead, in dB over an antenna that hears all directions equally (dBi). Peak gain, in the Antenna pattern box, is the gain of this 2.4 m dish. The Band list, next to Dish diameter (m), reads Ku, the satellite band around 12 GHz. The Beacon list, under Dish diameter (m), reads 11701.000 MHz V (Conus): V and Conus are the beacon\'s polarization and coverage area, which later labs teach.',
-    do: 'Note Peak gain, in the Antenna pattern box below (scroll down), and Beacon level. In the Antenna and beacon box, set Dish diameter (m) to 1.2 and read both again (scroll back up for Beacon level). Then set Dish diameter (m) back to 2.4.',
+    do: 'Note Peak gain, in the Antenna pattern box, and Beacon level. In the Antenna and beacon box, set Dish diameter (m) to 1.2 and read both again. Then set Dish diameter (m) back to 2.4.',
     after: 'Halving the dish cut Peak gain from 47.5 dBi to 41.6 dBi, about 6 dB, and Beacon level fell by the same amount. A dish twice as wide collects four times the power, which is 6 dB.',
     setup: { sat: 'g16', point: 'exact' },
     done: (v, seen) => seen.has('dish:1.2') && v.diameterM === 2.4,
@@ -163,7 +163,7 @@ export const STEPS = [
     id: 'inclined',
     title: 'Inclined orbits',
     what: 'The satellite is now Galaxy 13, and Simulation speed is already 600×. Galaxy 13\'s operator no longer corrects the orbit\'s tilt. Tilted about 1.8°, Galaxy 13 moves up to 1.95° either side of its average position, as seen from Denver. Galaxy 13 traces a long, thin figure-8 across the sky each day, which shows as a line on the Daily satellite motion plot. The note under the plot names program track and step-track, which the next two steps teach. Galaxy 13\'s beacon is at 11700.5 MHz, and the analyzer is centered there. The dish starts exactly on Galaxy 13.',
-    do: 'Watch Fixed dish would read, under Expected on-axis, which is what a dish left where the dish started would read. The dish does not move here, so Beacon level falls along with Fixed dish would read. Then scroll this column down to Daily satellite motion: the dot has left the circle that shows the 3 dB beamwidth. Restart step plays the step again if you want to watch the dot from the start.',
+    do: 'Watch Fixed dish would read, under Expected on-axis, which is what a dish left where the dish started would read. The dish does not move here, so Beacon level falls along with Fixed dish would read. Then look at Daily satellite motion: the dot has left the circle that shows the 3 dB beamwidth. Restart plays the step again if you want to watch the dot from the start.',
     after: 'Fixed dish would read falls about 3.5 dB in the first lab hour, 6 seconds on screen. Lobe check soon reads side lobe or far off. Lobe check reads that for anything more than 8 dB down, even on the edge of the main lobe. Beacon level keeps falling until Lobe check reads no signal, then rises and falls as Galaxy 13 crosses the side lobes. A dish on an inclined satellite has to follow the satellite.',
     setup: { sat: 'g13', point: 'exact', rate: 600, fixedRef: true },
     done: (v) => v.lobe === 'side lobe or far off',
