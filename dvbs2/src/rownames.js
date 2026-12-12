@@ -20,6 +20,7 @@ export const ROW_NAMES = {
   'block:demux': 'Demux \\+ auth',
   'block:display': 'Video decoder',
   'key:ok': 'Working(?= colour)',
+  'key:overlayUp': 'pink line',
   blockNote: 'block’s note under the chain',
   srcCarrier: 'Carrier video \\(sent\\) box',
   srcOverlay: 'Overlay video \\(sent\\) box',

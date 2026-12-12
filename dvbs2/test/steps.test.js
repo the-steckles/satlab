@@ -353,26 +353,18 @@ test('the overlay slider is enabled wherever a step shows the slider', () => {
   STEPS.forEach((s, i) => { if (shownRows(STEPS, i).has('ratioDb')) assert.equal(fullSetup(s.setup).p.overlayOn, true, s.id); });
 });
 
-// The 1280×800 fit, measured by the controller on 6b2f0cd with each step passed and the note trigger applied: named rows end at 709 px (steps 2, 3),
-// 741 (step 4), 735 or less (steps 6, 7). Step 6's history box reaches 960 px, but step 6 never names the box.
-// Step 5 hides the transmit row and both sent videos, which its text never names. With those three the Es/(N+I) over time box ended at 786 px,
-// 1 px past 785, so step 5 also hides the unnamed block note and the pink-uplink key line (whose Satellite block is hidden). Re-measured on 88f9999: 747 px.
-// Step 7 hides Link C/N, the spec's rule, so the MODCOD is the one way out.
-// Step 10 names the history plot's dotted line, so step 10 takes step 5's list. Measured on 4e04ae0: the history row ends at 747 px.
-// Step 4 passed, What happened open, measured on 7e65d04: the Overlay video (sent), IQ and Decoded video rows ended at 786 px, so step 4 hides the unnamed block note above them.
-// Clarity 2, Minor 8: steps 6 to 9 take step 5's list too, so the Es/(N+I) over time box stays above the fold from step 5 to step 10. Step 7 adds the list to Link C/N.
+// The 1280×800 fit, measured in a browser on the text-card layout, at arrival and with What you’ll see open. The card and the controls have the
+// right column, so only the left column's rows count, and the page scrolls them past the pinned card and slider.
+// Step 4: every row the step names is in the window, so step 4 hides only the block note, which the step never names, above them.
+// Steps 5 to 12 hide the transmit row, both sent videos, the block note and the pink-uplink key line, which their texts never name. The Es/(N+I) over time
+// box then ends at 684 px, and the two readout boxes start at 694 px: every named row of steps 5 to 10 is in the window, except the alert line, which needs a scroll of 32 px in step 6 and 49 px in step 9.
+// In step 11 the Content signature row ends 10 px below the window, and in step 12 the alert line 66 px below. With the five rows shown, they ended 269 and 322 px below.
+// Step 7 also hides Link C/N, the spec's rule, so the MODCOD is the one way out.
 const PLOT_UP = ['chainTx', 'srcCarrier', 'srcOverlay', 'blockNote', 'key:overlayUp'];
-const HIDE = { overlay: ['blockNote'], cliff: PLOT_UP, level: PLOT_UP, harden: ['cnDb', ...PLOT_UP], lost: PLOT_UP, capture: PLOT_UP, hold: PLOT_UP };
-// What's happening plus Do at arrival, at most this many characters. The Learn panel has its own column at 1280 px, so text length moves no named row:
-// these are the lengths measured above (step 2's rows at 709 px, step 4's at 741). Measured on 4e04ae0 with each step passed and the note applied:
-// step 8's named rows fit (history 960 and Sources 795, both unnamed), step 9's end at 753, step 10's at 747, step 12's at 754.
-// Step 11 named the Sources box, which ends at 880 px, so step 11 no longer names the box. Its other named rows end at 753 or less.
-// Clarity 1 moved the MER row from step 2 to step 5, so steps 2 to 4 show one row fewer in the Decoded video box, and set these lengths:
-// step 2 591 + 104, step 4 592 + 99, step 8 450 + 247, step 11 392 + 114, step 12 304 + 210. Clarity sim 1 trimmed step 2 to 570 + 104.
-// Step 4's rows ended at 786 px on 7e65d04, so step 4 now hides the block note (HIDE) and keeps its 691 characters.
-// Clarity 2 set step 4 to 591 + 99 and step 8 to 439 + 247. Clarity 3 set step 8 to 450 + 247. Clarity 4 set step 8 to 500 + 197.
-// Clarity 4 set step 12 to 322 + 210 at arrival.
-// Clarity 5 set step 10 to 374 + 249 and step 11 to 426 + 114.
+const HIDE = { overlay: ['blockNote'], cliff: PLOT_UP, level: PLOT_UP, harden: ['cnDb', ...PLOT_UP], lost: PLOT_UP, capture: PLOT_UP, hold: PLOT_UP, auth: PLOT_UP, restore: PLOT_UP };
+// What's happening plus Do at arrival, at most this many characters: each step's length today. The card has a column of its own and scrolls inside itself past
+// 60% of that column, so a longer text moves no row, but the learner would have to scroll the card to reach the Do. At these lengths What's happening and Do
+// fit the card at 1440×900 without a scroll. At 1280×800 steps 2, 4, 5, 6, 8 and 10 run over by at most 66 px.
 const FIT = { receive: 674, overlay: 690, lost: 697, capture: 496, hold: 623, auth: 540, restore: 532 };
 test('steps 2 to 7 show the rows and carry the tags from the plan table', () => {
   const TABLE = [
@@ -427,7 +419,7 @@ test('steps on the fit list fit What\'s happening and Do above the rows they nam
   assert.ok(part(by('lost').what, arrive(by('lost'))).length <= 503); // so the 197-character Do fits under 700
   // The MER row shows first at step 5, which explains the row.
   assert.deepEqual(STEPS.map((s, i) => shownRows(STEPS, i).has('mer')), [false, false, false, false, true, true, true, true, true, true, true, true]);
-  // The Sources box sits low in the left column (880 px at step 11), so no step from 8 on names the box.
+  // The Sources box sits at the end of the right column, under the controls, so no step from 8 on names the box.
   for (const s of STEPS.slice(7)) assert.doesNotMatch([textOf(s, PASS[s.id]), ...liveDos(s)].join(' '), /Sources box/, s.id);
 });
 

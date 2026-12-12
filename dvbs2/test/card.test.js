@@ -102,6 +102,7 @@ test('a name points at the one thing the sentence means', () => {
   assert.deepEqual(learn('channel', 'what').map(([r]) => r), ['srcCarrier', 'chainTx', 'chainBox', 'chainTx', 'block:encoder', 'block:source', 'block:mux', 'block:fec', 'block:mapper', 'block:shaping', 'block:hpa', 'block:sat']);
   assert.deepEqual(learn('channel', 'do').map(([r]) => r), ['block:framing', 'chainTx', 'chainBox', 'blockNote']);
   assert.deepEqual(rowsOf(learn('overlay', 'what'), 'Satellite block'), ['block:sat']);
+  assert.deepEqual(rowsOf(learn('overlay', 'what'), 'pink line'), ['key:overlayUp']);
   // The plot's lines point at their legend entries.
   assert.deepEqual(learn('cliff', 'what').filter(([r]) => r.startsWith('legend:')), [['legend:carrier', 'Carrier'], ['legend:overlay', 'Overlay'], ['legend:mer', 'Measured MER'], ['legend:need', 'dashed line'], ['legend:acquire', 'dotted line']]);
   assert.deepEqual(rowsOf(experiment(9, 'what'), 'dotted line'), ['legend:acquire']);
@@ -116,7 +117,7 @@ test('a name points at the one thing the sentence means', () => {
 test('a name used for the idea, or for two things, stays plain', () => {
   const list = [...everyLearn(), ...LESSONS.flatMap((_, k) => states(k).flatMap((s) => PARTS.flatMap((x) => experiment(k + 1, x, s))))];
   // Every shaded word is a name as the screen writes it, or one of these words for a row, a note or a line.
-  for (const [row, t] of list) assert.match(t, /^[A-Z]|^(top row|bottom row|block’s note under the chain|alert line|dashed line|dotted line|plot)$/, `${row}: ${t}`);
+  for (const [row, t] of list) assert.match(t, /^[A-Z]|^(top row|bottom row|block’s note under the chain|alert line|dashed line|dotted line|pink line|plot)$/, `${row}: ${t}`);
   for (const t of ['Locked', 'Marginal', 'Lost', 'Searching', 'Unknown signal', 'UNEXPECTED', 'FAILED', 'C/N', 'Es/(N+I)', 'Total output']) assert.deepEqual(rowsOf(list, t), [], t);
   assert.ok(!learn('level', 'after', { p: { ratioDb: -2.5 }, seconds: 0.16 }).some(([, t]) => t === 'MER'), '“must watch MER” is the measurement');
   assert.equal(learn('auth', 'what').some(([r]) => r === 'authOn'), false, '“Content authentication is a signature check” explains the idea');
@@ -147,10 +148,11 @@ test('every row name is a target on the page', () => {
 
 test('Learn and the Simulator share one pinned right column', () => {
   assert.doesNotMatch(html, /What happened|What&rsquo;s|Restart step|class="lessonNav"|colLearn|colSide|min-height:150px/);
-  const col = html.match(/<div class="pinCol" id="rightCol">([^]*?)<\/main>/)?.[1] ?? '';
-  const order = ['class="tcard" id="learnBox"', 'id="lTitle"', 'id="lWhat"', 'id="lDo"', 'id="lAfterBox" hidden', 'What you’ll see', 'id="lFoot"', 'id="lRestart">Restart<', 'id="lBack"', 'id="lNext"',
+  const col = html.match(/<div class="col" id="colMain">([^]*?)<\/main>/)?.[1] ?? '';
+  // The readouts sit in the left column: under the card there is no room for a slider and the readout it drives.
+  const order = ['id="chainBox"', 'id="readRow"', 'data-row="monBox"', 'data-row="truthBox"', 'id="videoRow"', 'data-row="history"', '<div class="pinCol" id="rightCol">', 'class="tcard" id="learnBox"', 'id="lTitle"', 'id="lWhat"', 'id="lDo"', 'id="lAfterBox" hidden', 'What you’ll see', 'id="lFoot"', 'id="lRestart">Restart<', 'id="lBack"', 'id="lNext"',
     'class="tcard" id="lessonBox" data-row="lessonBox"', 'id="lessonTitle"', 'id="lessonText"', 'id="lessonRestart">Restart<', 'id="lessonBack"', 'id="lessonPos"', 'id="lessonNext"',
-    'class="pinUnder"', 'id="controlBox" data-row="controlBox"', 'data-row="monBox"', 'data-row="truthBox"', 'id="safetyNote"', 'id="sourcesBox"'];
+    'class="pinUnder"', 'id="controlBox" data-row="controlBox"', 'id="safetyNote"', 'id="sourcesBox"'];
   const at = order.map((s) => col.indexOf(s));
   assert.ok(at.every((x, i) => x >= 0 && (!i || x > at[i - 1])), `order ${at}`);
 });

@@ -212,8 +212,8 @@ function restoreAfter(v) {
   return `Service identity read waiting for FEC through Searching, Frame sync and Carrier lock, then SATLAB-1 / CH 1, and ${sig}. The Receiver row takes about 2 s from Searching to Locked, the reacquisition time in the Interference Lab. The identity is evidence, not proof. A Carrier ID (CID) names a cooperating transmitter, and a hostile signal will not carry a CID that names the sender. Report the time, frequency, identity and levels to the satellite operator, who can geolocate the uplink. Unauthorized transmission to a satellite is illegal.`;
 }
 
-// Steps 5 to 10 hide the transmit row, both sent videos, the block note and the pink-uplink key line, which their texts never name,
-// so the Es/(N+I) over time box stays above the 785 px fold at 1280 by 800.
+// Steps 5 to 12 hide the transmit row, both sent videos, the block note and the pink-uplink key line, which their texts never name,
+// so the Es/(N+I) over time box and the readouts under that box show at 1280 by 800 beside the pinned card and slider.
 const PLOT_UP = ['chainTx', 'srcCarrier', 'srcOverlay', 'blockNote', 'key:overlayUp'];
 
 export const STEPS = [
@@ -265,7 +265,7 @@ export const STEPS = [
     done: overlayIn,
     setup: O(-15),
     show: ['ratioDb', 'srcOverlay', 'key:overlayUp', 'esCarrier'],
-    hide: ['blockNote'], // unnamed here, and above the rows step 4 names, which ended 1 px past the 785 px fold at 1280 by 800
+    hide: ['blockNote'], // unnamed here, and above the rows step 4 names, whose last one ends 43 px above the fold at 1280 by 800
     introduces: ['overlay', 'es-n-i'],
     uses: ['interference', 'c-n-i', 'es-n0', 'modulated-interference', 'iq'],
   },
@@ -357,6 +357,7 @@ export const STEPS = [
     ...authFixed,
     setup: O(10),
     show: ['authOn', 'monAuth'],
+    hide: PLOT_UP,
     introduces: ['content-authentication'],
     uses: ['capture', 'service-identity'],
   },
@@ -369,6 +370,7 @@ export const STEPS = [
     setup: O(10, { authOn: true }),
     done: (v) => v.rx.source === 'carrier' && isDecoding(v.rx) && v.p.ratioDb < -14.75 && cn16(v),
     show: [],
+    hide: PLOT_UP,
     tab: 'simulator',
     introduces: ['cid'],
     uses: ['service-identity', 'service-monitoring', 'reacquisition', 'geolocation', 'content-authentication'],

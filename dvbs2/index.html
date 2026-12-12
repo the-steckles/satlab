@@ -55,12 +55,18 @@
   [data-health=taken] { border-bottom-color:var(--taken); }
   .row { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
   .row section { min-width:0; }
+  /* The readouts sit beside the pinned slider that drives them. Learn puts the plot first, so the plot stays in the window. */
+  #readRow { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  #monAlert { min-height:4.2em; } /* three lines, the longest alert, so the pictures below stay put */
+  body[data-tab=learn] #readRow { order:1; }
+  body[data-tab=learn] #readRow:not(:has(.shown)) { display:none; }
   canvas { display:block; width:100%; border-radius:3px; background:#0a0f14; }
   .video { aspect-ratio:16/9; image-rendering:pixelated; }
   #iq { height:300px; }
   #history { height:170px; }
   .stack { display:flex; flex-direction:column; gap:10px; }
-  dl { display:grid; grid-template-columns:1fr auto; gap:3px 10px; margin:0; font:12px ui-monospace, Consolas, monospace; }
+  dl { display:grid; grid-template-columns:1fr auto; gap:3px 10px; margin:0; font:12px/14px ui-monospace, Consolas, monospace; }
+  :is(dt, dd):is(.refPreview, .refMarked) { outline-offset:0; } /* clear of the rows above and below */
   dt { color:var(--muted); } dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
   #rxState { font-weight:600; padding-bottom:1px; border-bottom:2px solid transparent; }
   .buttons { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
@@ -74,7 +80,7 @@
   body:not([data-tab=learn]) #learnBox { display:none; }
   body[data-tab=learn] #rampDock { display:none; }
   body[data-tab=learn] #iq { height:220px; }
-  body[data-tab=learn] #history { height:130px; }
+  body[data-tab=learn] #history { height:116px; }
   /* Step 1 shows only the safety note and the sources under the card, so the card may use the rest of the column. */
   @media (min-width:1181px) { body[data-tab=learn] .pinCol:not(:has(.pinUnder section .shown)) > .tcard { max-height:calc(100% - 110px); } }
   #lWhat { white-space:pre-line; }
@@ -84,16 +90,16 @@
   #lNext.ready { background:#1d6b4f; border-color:#2c9a73; }
   @media (max-width:1180px) {
     main { grid-template-columns:minmax(0,1fr); padding:10px 16px; }
-    .col, main > .pinCol, main .pinUnder { display:contents; }
-    .col > *, .pinUnder > * { order:4; min-width:0; }
+    .col, #readRow, main > .pinCol, main .pinUnder { display:contents !important; }
+    .col > *, #readRow > *, .pinUnder > * { order:4; min-width:0; }
     #lessonBox { order:1; } #controlBox { order:2; } #chainBox, #videoRow { order:3; }
     input:not([type=checkbox]):not([type=range]), select { font-size:16px; }
     button { min-height:40px; }
     .chain button { flex:1 1 30%; }
     /* Learn: the Learn card, the chain, the decoded video and IQ plot, the shown controls and readouts, the history plot, then the sent videos. */
     body[data-tab=learn] #videoRow, body[data-tab=learn] .stack { display:contents; }
-    body[data-tab=learn] .col > *, body[data-tab=learn] .pinUnder > *, body[data-tab=learn] #videoRow > *, body[data-tab=learn] .stack > * { order:5; }
-    body[data-tab=learn] #learnBox { order:1; } body[data-tab=learn] #chainBox { order:2; } body[data-tab=learn] #controlBox { order:5; }
+    body[data-tab=learn] .col > *, body[data-tab=learn] #readRow > *, body[data-tab=learn] .pinUnder > *, body[data-tab=learn] #videoRow > *, body[data-tab=learn] .stack > * { order:5; }
+    body[data-tab=learn] #learnBox { order:1; } body[data-tab=learn] #chainBox { order:2; } body[data-tab=learn] #controlBox { order:4; }
     body[data-tab=learn] #videoRow > section[data-row=decoded] { order:3; } body[data-tab=learn] #videoRow > section[data-row=iq] { order:4; }
     body[data-tab=learn] section[data-row=history] { order:6; }
     body[data-tab=learn] section[data-row=srcCarrier], body[data-tab=learn] section[data-row=srcOverlay] { order:7; }
@@ -119,6 +125,28 @@
       <div class="chainKey"><span data-row="key:ok"><i style="background:var(--accent)"></i>Working</span><span data-row="key:warn"><i style="background:var(--warn)"></i>Marginal or acquiring</span><span data-row="key:bad"><i style="background:var(--bad)"></i>Failed, with red arrows after the failed block</span><span data-row="key:taken"><i style="background:var(--taken)"></i>Following the overlay</span><span data-row="key:overlayUp">Pink line into the Satellite block: the overlay’s uplink</span></div>
       <p class="note" id="blockNote" data-row="blockNote" aria-live="polite"></p>
     </section>
+    <div id="readRow">
+    <section data-row="monBox">
+      <h2>Monitoring position: what it can know</h2>
+      <dl>
+        <dt data-row="esNeed">Needed to decode</dt><dd id="esNeed" data-row="esNeed">–</dd>
+        <dt data-row="monLevel">Total output vs normal</dt><dd id="monLevel" data-row="monLevel">–</dd>
+        <dt data-row="monMer">MER</dt><dd id="monMer" data-row="monMer">–</dd>
+        <dt data-row="monId">Service identity</dt><dd id="monId" data-row="monId">–</dd>
+        <dt data-row="monAuth">Content signature</dt><dd id="monAuth" data-row="monAuth">–</dd>
+      </dl>
+      <p class="note" id="monAlert" data-row="monAlert"></p>
+    </section>
+    <section data-row="truthBox">
+      <h2>Simulator truth: not visible on real equipment</h2>
+      <dl>
+        <dt data-row="trueSource">Signal being tracked</dt><dd id="trueSource" data-row="trueSource">–</dd>
+        <dt data-row="esCarrier">Es/(N+I) carrier</dt><dd id="esCarrier" data-row="esCarrier">–</dd>
+        <dt data-row="esOverlay">Es/(N+I) overlay</dt><dd id="esOverlay" data-row="esOverlay">–</dd>
+        <dt data-row="monCarrier">Real carrier vs normal</dt><dd id="monCarrier" data-row="monCarrier">–</dd>
+      </dl>
+    </section>
+    </div>
     <div class="row" id="videoRow">
       <div class="stack">
         <section data-row="srcCarrier"><h2>Carrier video (sent)</h2><canvas class="video" id="srcCarrier" width="320" height="180" role="img" aria-label="Test pattern sent on the carrier"></canvas></section>
@@ -164,26 +192,6 @@
       <label data-row="modcod">MODCOD<select id="modcod"></select></label>
       <label data-row="authOn"><input id="authOn" type="checkbox" />Content authentication</label>
       <div class="buttons"><button id="ramp" data-row="ramp">Ramp up</button><button id="rampDown" data-row="rampDown">Ramp down</button><button id="pause" data-row="pause">Pause</button><button id="restart" data-row="restart">Reset lab</button></div>
-    </section>
-    <section data-row="monBox">
-      <h2>Monitoring position: what it can know</h2>
-      <dl>
-        <dt data-row="esNeed">Needed to decode</dt><dd id="esNeed" data-row="esNeed">–</dd>
-        <dt data-row="monLevel">Total output vs normal</dt><dd id="monLevel" data-row="monLevel">–</dd>
-        <dt data-row="monMer">MER</dt><dd id="monMer" data-row="monMer">–</dd>
-        <dt data-row="monId">Service identity</dt><dd id="monId" data-row="monId">–</dd>
-        <dt data-row="monAuth">Content signature</dt><dd id="monAuth" data-row="monAuth">–</dd>
-      </dl>
-      <p class="note" id="monAlert" data-row="monAlert"></p>
-    </section>
-    <section data-row="truthBox">
-      <h2>Simulator truth: not visible on real equipment</h2>
-      <dl>
-        <dt data-row="trueSource">Signal being tracked</dt><dd id="trueSource" data-row="trueSource">–</dd>
-        <dt data-row="esCarrier">Es/(N+I) carrier</dt><dd id="esCarrier" data-row="esCarrier">–</dd>
-        <dt data-row="esOverlay">Es/(N+I) overlay</dt><dd id="esOverlay" data-row="esOverlay">–</dd>
-        <dt data-row="monCarrier">Real carrier vs normal</dt><dd id="monCarrier" data-row="monCarrier">–</dd>
-      </dl>
     </section>
     <p class="note" id="safetyNote" data-row="safetyNote">A simulator with a fictional satellite, random symbols and locally drawn pictures. It generates no real DVB-S2 signal and has no transmit path. Unauthorized transmission to a satellite is illegal.</p>
     <section class="sources" id="sourcesBox" data-row="sourcesBox">
