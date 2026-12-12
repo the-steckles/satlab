@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { STEPS } from '../src/lessons.js';
-import { GUIDE, GUIDE_DONE } from '../src/guide.js';
+import { GUIDE, GUIDE_DONE, guidePicks } from '../src/guide.js';
 import { POPUPS } from '../src/popups.js';
 import { ROW_NAMES } from '../src/rownames.js';
 import { namedRows } from '../../lib/learn.js';
@@ -81,8 +81,15 @@ test('the Learn card sits atop a pinned left column, and the lesson row is gone'
 
 test('the Pointing card holds the page note, the experiment picker, the parts and the Done when foot', () => {
   const card = html.match(/<div class="tcard" id="guideCard">([^]*?)<\/div>\s*<div class="pinUnder">/)?.[1] ?? '';
-  const order = ['This page opens on the highest satellite with a published beacon, seen from the station in the Ground station box.', 'id="guidePick"', 'id="guideParts"', 'id="guideFoot"'];
+  const order = ['This page opens on the highest satellite with a published beacon, seen from the station in the Ground station box.', 'id="guidePick"', 'id="guideParts"', 'id="guideFoot"', 'class="tcard-nav"', 'id="gRestart"', 'id="gBack"', 'id="gPos"', 'id="gNext"'];
   const at = order.map((s) => card.indexOf(s));
   assert.ok(at.every((x) => x >= 0) && at.every((x, i) => !i || x > at[i - 1]), `order ${at}`);
   assert.doesNotMatch(html, /id="guideBox"|id="pointingIntro/);
+});
+
+test('the picker offers All experiments done only once reached', () => {
+  for (let d = 0; d < GUIDE.length; d++) assert.deepEqual(guidePicks(d).map((o) => o.value), [0, 1, 2, 3, 4], String(d));
+  assert.deepEqual(guidePicks(GUIDE.length).map((o) => o.value), [0, 1, 2, 3, 4, 5]);
+  assert.equal(guidePicks(0)[0].text, 'Experiment 1 of 5: Find the beacon');
+  assert.equal(guidePicks(5)[5].text, 'All 5 experiments done');
 });

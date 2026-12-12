@@ -12,7 +12,7 @@ import { writeParts } from '../../lib/card.js';
 import { POPUPS } from './popups.js';
 import { ROW_NAMES } from './rownames.js';
 import { attachPlotPointer, autoRbwHz, boxView, freqAt } from '../../lib/analyzer.js';
-import { GUIDE, GUIDE_DONE, guideAfterReset, guideProgress, lobeCheck, trackingAdvice } from './guide.js';
+import { GUIDE, GUIDE_DONE, guideAfterReset, guidePicks, guideProgress, lobeCheck, trackingAdvice } from './guide.js';
 import { LEARN_BIAS, LEARN_MISPOINT, LEARN_NEW_MISPOINT, LEARN_SATS, LEARN_START, LEARN_STATION, offsetPoint, readPoint } from './scenario.js';
 import { STEPS, fullSetup, readingsView, record, shownRows } from './lessons.js';
 
@@ -618,16 +618,20 @@ function renderGuide(cnDb, levelDbm, expected) {
 // The experiment card: the picker, the parts and the Done when foot. Runs only when the experiment changes, never per frame.
 function showGuide() {
   const g = GUIDE[S.guideDone];
+  $('guidePick').replaceChildren(...guidePicks(S.guideDone).map((o) => new Option(o.text, o.value)));
   $('guidePick').value = S.guideDone;
-  $('guidePick').lastElementChild.hidden = !!g;
+  const last = Math.min(S.guideDone, GUIDE.length - 1);
+  $('gBack').disabled = S.guideDone === 0;
+  $('gNext').disabled = S.guideDone >= GUIDE.length - 1;
+  $('gPos').textContent = `${last + 1} of ${GUIDE.length}`;
   suite.allow(null); // a new experiment starts with no outline
   writeParts($('guideParts'), g ? [{ label: 'What’s happening', text: g.what }, { label: 'Do', text: g.do }] : [{ label: 'What’s happening', text: GUIDE_DONE }], suite.text);
   suite.text($('guideFoot'), g?.done ?? '');
 }
 
 // Choosing an experiment starts it from scratch, as finishing the one before does.
-function pickGuide() {
-  S.guideDone = +$('guidePick').value;
+function pickGuide(n = +$('guidePick').value) {
+  S.guideDone = Math.max(0, Math.min(GUIDE.length - 1, n));
   S.guideSeen.clear(); S.guideStill = null;
   S.guideShown = S.guideDone;
   showGuide();
@@ -1089,8 +1093,10 @@ function start() {
   wire();
   waterfall = createWaterfall($('waterfall'), BINS);
   for (const t of TABS) $(`tab-${t}`).addEventListener('click', () => show(t));
-  $('guidePick').replaceChildren(...GUIDE.map((g, i) => new Option(`Experiment ${i + 1} of ${GUIDE.length}: ${g.title}`, i)), new Option(`All ${GUIDE.length} experiments done`, GUIDE.length));
-  $('guidePick').addEventListener('change', pickGuide);
+  $('guidePick').addEventListener('change', () => pickGuide());
+  $('gRestart').addEventListener('click', () => pickGuide(Math.min(S.guideDone, GUIDE.length - 1)));
+  $('gBack').addEventListener('click', () => pickGuide(Math.min(S.guideDone, GUIDE.length) - 1));
+  $('gNext').addEventListener('click', () => pickGuide(S.guideDone + 1));
   suite.text($('pointingNote'), $('pointingNote').textContent);
   for (const p of POPUPS) suite.popup($(p.id), p.title, p.text);
   defaults = pointing = saveState(); // Pointing's first visit starts from the page defaults, not from Learn

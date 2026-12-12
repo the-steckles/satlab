@@ -37,6 +37,12 @@ export const GUIDE = [
   },
 ];
 
+// The Pointing picker's options. The all-done entry exists only once reached, so no phone picker can offer it early.
+export const guidePicks = (done) => [
+  ...GUIDE.map((g, i) => ({ text: `Experiment ${i + 1} of ${GUIDE.length}: ${g.title}`, value: i })),
+  ...(done >= GUIDE.length ? [{ text: `All ${GUIDE.length} experiments done`, value: GUIDE.length }] : []),
+];
+
 export const GUIDE_DONE = 'Done. The dish has found the beacon, peaked on the main lobe, and stayed peaked with Step-track and with Program track. Try another satellite, station or dish size, or move the dish off the peak and peak the dish again.';
 
 // seen and stillS count only from the moment the current experiment began (main.js resets both), so one action cannot finish several.
