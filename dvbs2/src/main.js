@@ -1,17 +1,19 @@
 import { drawConstellation } from '../../lib/constellation.js';
-import { LESSONS, rampCaption } from './lessons.js';
+import { LESSONS, RAMP_SHOW, rampCaption } from './lessons.js';
 import { createReceiver, DEFAULTS, iqSamples, isDecoding, levels, MODCODS, monitor, NORMAL_MER_DB, settle, STATES, stepReceiver, videoState } from './model.js';
 import { drawHistory, HISTORY_S } from './plots.js';
 import { alertLine, BLOCKS, blockHealth, blockNote, IQ_RESERVE, iqLabel, num, tracking } from './readouts.js';
 import { createDecoder, drawSource } from './video.js';
 import { mountSuite, writeLesson } from '../../lib/suite.js';
-import { mountLearn, rowEls } from '../../lib/learn.js';
+import { mountLearn } from '../../lib/learn.js';
+import { writeParts } from '../../lib/card.js';
 import { ROW_NAMES } from './rownames.js';
 import { startFromSearch, TABS } from './address.js';
 import { fullSetup, learnView, shownRows, STEPS } from './steps.js';
 
 const start = startFromSearch(location.search); // read before anything rewrites the address
-const suite = mountSuite('dvbs2', { jumps: [[['learnBox', 'lessonBox'], 'Lesson'], [['videoRow', 'decodedBox', 'srcCarrier'], 'Video'], ['controlBox', 'Controls']], action: { id: 'ramp', label: 'Ramp' } });
+const suite = mountSuite('dvbs2', { jumps: [[['learnBox', 'lessonBox'], 'Lesson'], [['videoRow', 'decodedBox', 'srcCarrier'], 'Video'], ['controlBox', 'Controls']], action: { id: 'ramp', label: 'Ramp' },
+  names: ROW_NAMES, nameFlags: '' }); // names as the screen writes them
 const $ = (id) => document.getElementById(id);
 const FRAME_MS = 80, RAMP_DB_PER_S = 1.5, RAMP_TOP_DB = 12, RAMP_BOTTOM_DB = -25;
 // Learn and the Simulator each keep their own parameters, receiver, history, time, pause and block, so nothing done in one reaches the other.
@@ -20,6 +22,8 @@ const S = {
   sim: { p: { ...DEFAULTS }, rx: createReceiver(), history: [], merBase: NORMAL_MER_DB, t: 0, paused: false, ramping: false, rampDir: 1, rampView: false, block: 'demod', lesson: 0, lastMer: null, shownState: '' },
 };
 const st = () => (S.tab === 'learn' ? S.learn : S.sim);
+// The rows the Simulator's card may point at.
+const simRows = () => (S.sim.rampView ? RAMP_SHOW : LESSONS[S.sim.lesson].show);
 const seen = new Set(); // what the learner did in this Learn step
 let shown = new Set(), learnStart = null;
 let fresh = true; // false from a Learn control change until the receiver steps at the new settings, so no check pairs new settings with the old receiver
@@ -89,17 +93,18 @@ function renderStatus() {
   $('monAlert').textContent = alertLine(p, rx, iq.merDb, L.merBase);
 }
 
-// The Simulator's guided box. Learn has its own panel.
+// The Simulator's guided card. Learn has its own.
 function renderLesson() {
-  const M = S.sim, lesson = LESSONS[M.lesson];
+  const M = S.sim, lesson = LESSONS[M.lesson], ctx = { p: M.p, l: levels(M.p), rx: M.rx };
   M.shownState = `${M.rx.state}/${M.rx.source}`;
-  $('lessonTitle').textContent = M.rampView ? 'Overlay ramp' : lesson.title;
-  suite.text($('lessonText'), M.rampView ? rampCaption(M.rx, M.p.authOn) : lesson.text({ p: M.p, l: levels(M.p), rx: M.rx }));
+  $('lessonTitle').replaceChildren(Object.assign(document.createElement('span'), { className: 'tcard-kind', textContent: 'Guided experiment ·' }), ` ${M.rampView ? 'Overlay ramp' : lesson.title}`);
+  suite.allow(simRows()); // a ramp caption describes the receiver, not the experiment
+  writeParts($('lessonText'), M.rampView ? [{ label: 'What’s happening', text: rampCaption(M.rx, M.p.authOn) }]
+    : [{ label: 'What’s happening', text: lesson.what(ctx) }, { label: 'Do', text: lesson.do(ctx) }, { label: 'What you’ll see', text: lesson.after?.(ctx), see: true }], suite.text);
   $('lessonPos').textContent = `${M.lesson + 1} of ${LESSONS.length}`;
   $('lessonBack').disabled = M.lesson === 0;
   $('lessonNext').disabled = M.lesson === LESSONS.length - 1;
   suite.related(M.rampView ? null : lesson.see, !M.rampView && M.lesson === LESSONS.length - 1);
-  suite.spotlight(M.rampView ? ['iq', 'decoded', 'rxState'] : lesson.show); // Ramp captions describe the receiver.
 }
 
 function syncControls() {
@@ -164,7 +169,7 @@ function applyLesson(index, write = true) {
   for (let i = 0; i <= index; i++) Object.assign(M.p, LESSONS[i].set);
   M.merBase = NORMAL_MER_DB; // experiment 1's set brings Link C/N back to 16 dB, so the normal MER comes back too
   M.rx = settle(M.p, LESSONS[index].peakDb);
-  if (S.tab === 'simulator') render();
+  if (S.tab === 'simulator') { suite.open(simRows()); render(); }
 }
 
 // In Learn every change renders, so the step's check runs. In the Simulator the loop redraws, so a change redraws itself only while paused.
@@ -198,8 +203,9 @@ function show(t) {
   S.tab = t;
   decoders[t === 'learn' ? 'learn' : 'sim'] = createDecoder($('decoded')); // both decoders share one canvas, so a freeze must not land on the other tab's picture
   document.body.dataset.tab = t;
-  for (const x of TABS) { $(`tab-${x}`).setAttribute('aria-pressed', String(x === t)); $(`tab-${x}`).classList.toggle('active', x === t); }
-  if (t === 'learn') { suite.spotlight(); suite.related(null, false); writeLesson(lesson.i); } else writeLesson(S.sim.lesson, { tab: 'simulator' });
+  for (const x of TABS) $(`tab-${x}`).setAttribute('aria-pressed', String(x === t));
+  suite.open(t === 'learn' ? null : simRows());
+  if (t === 'learn') { suite.related(null, false); writeLesson(lesson.i); } else writeLesson(S.sim.lesson, { tab: 'simulator' });
   render();
 }
 
@@ -213,6 +219,7 @@ function wire() {
     label.textContent = name;
     b.append(icon, label);
     b.dataset.zone = zone;
+    b.dataset.row = `block:${id}`;
     b.addEventListener('click', () => { st().block = id; if (S.tab === 'learn') render(); else renderChain(); });
     const arrow = document.createElement('span');
     arrow.className = 'arrow';
@@ -241,7 +248,8 @@ function wire() {
     Object.assign(S.sim, { history: [], p: { ...DEFAULTS } });
     applyLesson(0);
   });
-  // The guided box acts on the Simulator only.
+  // The guided card acts on the Simulator only.
+  $('lessonRestart').addEventListener('click', () => { if (S.tab !== 'learn') applyLesson(S.sim.lesson); });
   $('lessonBack').addEventListener('click', () => { if (S.tab !== 'learn') applyLesson(S.sim.lesson - 1); });
   $('lessonNext').addEventListener('click', () => { if (S.tab !== 'learn') applyLesson(S.sim.lesson + 1); });
   for (const t of TABS) $(`tab-${t}`).addEventListener('click', () => show(t));
@@ -281,7 +289,7 @@ function loop(now) {
 
 const lesson = mountLearn({
   steps: STEPS, text: suite.text,
-  names: ROW_NAMES, nameFlags: 'i', spot: (rows) => suite.spotlight(rowEls(rows)), // box what the step names
+  opening: () => suite.open(null), // a new step starts with no outline, and may point at any row it shows
   active: () => S.tab === 'learn',
   apply: (setup) => { S.learn = fullSetup(setup); fresh = true; decoders.learn = createDecoder($('decoded')); },
   snapshot: () => structuredClone(S.learn),

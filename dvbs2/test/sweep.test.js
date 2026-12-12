@@ -124,7 +124,7 @@ test('every Learn part reads clean in every state its shown controls reach', (t)
       assert.ok(part(s.what, v).length + part(s.do, v).length <= 700, s.id);
       if (part(s.after, v).length > longest[0].length) longest = [part(s.after, v), { p, rx, seen }];
     }
-    t.diagnostic(`${s.id} longest What happened ${longest[0].length}: ${JSON.stringify(longest[1])}`); // the controller measures this state
+    t.diagnostic(`${s.id} longest What you’ll see ${longest[0].length}: ${JSON.stringify(longest[1])}`); // the controller measures this state
   });
 });
 
@@ -155,8 +155,9 @@ test('every experiment reads clean with each control at each value, in every rec
   LESSONS.forEach((l, k) => {
     const base = lessonParams(k), from = lessonRx(k); let longest = ['', null];
     for (const p of [...grid(base, IDS, false), ...randomStates(base, IDS, 40, 100 + k)]) for (const rx of [...receivers(from, p), ...receivers(settle(p, 12), p)]) {
-      const text = l.text({ p, l: levels(p), rx });
-      cleanLearn(text, `experiment ${k + 1} ${JSON.stringify({ p, rx })}`); boxNamed(text, `experiment ${k + 1} ${JSON.stringify({ p, rx })}`);
+      const parts = ['what', 'do', 'after'].map((x) => l[x]?.({ p, l: levels(p), rx }) ?? ''), text = parts.filter(Boolean).join(' ');
+      for (const x of parts) cleanLearn(x, `experiment ${k + 1} ${JSON.stringify({ p, rx })}`);
+      assert.ok(parts[0].length + parts[1].length <= 700, `experiment ${k + 1}`); boxNamed(text, `experiment ${k + 1} ${JSON.stringify({ p, rx })}`);
       assert.doesNotMatch(text, /injected/, `experiment ${k + 1}: Learn says the overlay’s picture`); // clarity sim 2, Minor 7
       if (text.length > longest[0].length) longest = [text, { p, rx }];
     }

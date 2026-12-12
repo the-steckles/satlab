@@ -72,14 +72,14 @@ const GOLDEN = [
 
 const ROWS_ON_PAGE = ['overlayOn', 'ratioDb', 'cnDb', 'modcod', 'authOn', 'ramp', 'rampDown', 'pause', 'restart',
   'rxState', 'rxSource', 'mer', 'esNeed', 'monLevel', 'monMer', 'monId', 'monAuth', 'trueSource', 'esCarrier', 'esOverlay', 'monCarrier',
-  'key:ok', 'key:warn', 'key:bad', 'key:taken', 'key:overlayUp', 'chainBox', 'chainTx', 'chainRx', 'blockNote', 'monAlert', 'lessonBox',
+  'key:ok', 'key:warn', 'key:bad', 'key:taken', 'key:overlayUp', 'controlBox', 'monBox', 'truthBox', 'chainBox', 'chainTx', 'chainRx', 'blockNote', 'monAlert', 'lessonBox',
   'srcCarrier', 'srcOverlay', 'decoded', 'iq', 'history', 'safetyNote', 'sourcesBox'];
 test('every planned row is on the page', () => {
   for (const r of ROWS_ON_PAGE) assert.match(html, new RegExp(`data-row="${r}"`), r);
-  for (const id of ['colMain', 'colSide']) assert.match(html, new RegExp(`<div class="col" id="${id}">`), id);
+  assert.match(html, /<div class="col" id="colMain">/); assert.match(html, /<div class="pinCol" id="rightCol">/);
 });
-test('the chain labels carry the row names of the chains under them', () => {
-  for (const r of ['chainTx', 'chainRx']) assert.equal((html.match(new RegExp(`data-row="${r}"`, 'g')) ?? []).length, 2, r);
+test('each chain row is one target: the label and the blocks together', () => {
+  for (const r of ['chainTx', 'chainRx']) { assert.match(html, new RegExp(`<div data-row="${r}"><div class="chainLabel">[^<]+</div><div class="chain" id="${r}"></div></div>`), r); assert.equal(html.split(`data-row="${r}"`).length, 2, r); }
 });
 test('each readout pair carries one row name on both halves', () => {
   for (const id of ['rxState', 'rxSource', 'mer', 'esNeed', 'monLevel', 'monMer', 'monId', 'monAuth', 'trueSource', 'esCarrier', 'esOverlay', 'monCarrier']) {
@@ -142,7 +142,7 @@ test('a blocked picture keeps Demux + auth and the Video decoder red', () => {
   assert.deepEqual(['demux', 'display'].map((id) => blockHealth(id, 'rx', rx, p)), ['bad', 'bad']);
 });
 test('the header subtitle names capture (QA 1 fix 6)', () => {
-  assert.match(html, /<span>What a DVB-S2 receiver does when a second signal lands on the receiver’s channel and captures the receiver, how operators spot the overlay, and how operators defend the service<\/span><\/header>/);
+  assert.match(html, /<span>What a DVB-S2 receiver does when a second signal lands on the receiver’s channel and captures the receiver, how operators spot the overlay, and how operators defend the service<\/span>\s*<\/header>/);
 });
 test('the safety note stays word for word', () => {
   assert.match(html, /<p class="note" id="safetyNote" data-row="safetyNote">A simulator with a fictional satellite, random symbols and locally drawn pictures\. It generates no real DVB-S2 signal and has no transmit path\. Unauthorized transmission to a satellite is illegal\.<\/p>/);
@@ -171,14 +171,13 @@ test('the history plot draws on a sized canvas', () => {
 });
 test('no code overwrites the class of a row element', () => assert.deepEqual(main.match(/\w+\.className = /g), ['arrow.className = ']));
 test('Learn shows only its rows, keeps its panel to itself and hides the dock Ramp button', () => {
-  for (const rule of ['body[data-tab=learn] [data-row]:not(.shown) { display:none !important; }', 'body[data-tab=learn] section:not(.shown):not(:has(.shown)) { display:none !important; }',
-    'body:not([data-tab=learn]) #colLearn { display:none; }', 'body[data-tab=learn] #rampDock { display:none; }']) assert.ok(html.includes(rule), rule);
+  for (const rule of ['body[data-tab=learn] [data-row]:not(section, .chain *, .legend *, .shown) { display:none !important; }', 'body[data-tab=learn] section:not(.shown):not(:has(.shown)) { display:none !important; }',
+    'body:not([data-tab=learn]) #learnBox { display:none; }', 'body[data-tab=learn] #rampDock { display:none; }']) assert.ok(html.includes(rule), rule);
   assert.match(html, /<body data-tab="learn">/);
-  assert.match(html, /<button id="tab-learn" class="active" aria-pressed="true">Learn<\/button>/);
+  assert.match(html, /<button id="tab-learn" aria-pressed="true">Learn<\/button>/);
   assert.match(html, /<button id="tab-simulator" aria-pressed="false">Simulator<\/button>/);
-  assert.match(html, /<div class="col" id="colLearn">\s*<div id="learnBox">/);
-  for (const id of ['lTitle', 'lWhat', 'lDo', 'lAfterBox', 'lAfter', 'lFoot', 'lBtns', 'lRestart', 'lBack', 'lNext']) assert.match(html, new RegExp(`id="${id}"`), id);
-  assert.match(html, /<h2>Guided experiment<\/h2>/);
+  assert.match(html, /<div class="pinCol" id="rightCol">\s*<div class="tcard" id="learnBox"/);
+  for (const id of ['lTitle', 'lWhat', 'lDo', 'lAfterBox', 'lAfter', 'lFoot', 'lRestart', 'lBack', 'lNext']) assert.match(html, new RegExp(`id="${id}"`), id);
 });
 test('Learn renders its rows before the draws, and checks the step last', () => {
   const body = main.slice(main.indexOf('function render()'), main.indexOf('\n}', main.indexOf('function render()')));

@@ -9,7 +9,8 @@ import { run, stripNames, t1 } from '../pins.js';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const start = (k) => ({ p: lessonParams(k), rx: lessonRx(k) });
-const rendered = (k, x = start(k)) => LESSONS[k].text({ p: x.p, l: levels(x.p), rx: x.rx });
+// An experiment's parts in card order, as one text.
+const rendered = (k, x = start(k), parts = ['what', 'do', 'after']) => parts.map((part) => LESSONS[k][part]?.({ p: x.p, l: levels(x.p), rx: x.rx })).filter(Boolean).join(' ');
 const P = (x) => ({ ...DEFAULTS, ...x });
 const decodes = (rx, source) => ['locked', 'degraded'].includes(rx.state) && rx.source === source;
 // From a receiver at p, each level in turn held for dwell seconds of 80 ms frames: [level, receiver after the dwell].
@@ -38,13 +39,13 @@ test('the experiment count, order, sets and links stay', () => {
   assert.match(rendered(1), /A denser MODCOD packs the crosses closer, and a higher code rate leaves FEC less redundancy, so Needed to decode, in the Monitoring position box, rises\. At Link C\/N 16 dB, in the Simulation box, with no overlay,/);
   assert.match(rendered(1), /has 5\.8 dB of margin over the 10\.2 dB needed\./); assert.doesNotMatch(rendered(1), /32APSK 3\/4 /);
   // Clarity sim 4, Important 1: the whole path, clouds that merge into a band, in Learn step 4's words.
-  assert.match(rendered(2), /The overlay’s symbols do not line up with the carrier’s, so in the Received IQ box the dots round each cross spread out, then merge into one thick band, not a tone’s rings\. Try/); assert.doesNotMatch(rendered(2), /Ramp up|symbol clock|round cloud/);
+  assert.match(rendered(2), /The overlay’s symbols do not line up with the carrier’s, so in the Received IQ box the dots round each cross spread out, then merge into one thick band, not a tone’s rings\.$/); assert.doesNotMatch(rendered(2), /Ramp up|symbol clock|round cloud/);
   // Clarity sim 2, Minor 1: the carrier still decodes, Marginal included, because the overlay also reads Locked and Marginal higher up.
-  assert.match(rendered(2), /the carrier still decodes, Marginal included\?$/);
+  assert.match(rendered(2), /the carrier still decodes, Marginal included\? The overlay’s symbols/);
   // Clarity sim 4, Minor 1: experiment 4 starts from −8 dB and lowers the overlay.
   assert.match(rendered(3), /LDPC and BCH fix nearly every error above threshold, then fail within tenths of a dB\..*lower Overlay relative to carrier step by step from −8 dB\. At what level does the carrier first decode, Marginal included\?$/);
-  // Clarity sim 4, Minor 2: the replay comes after the Try's answer and names the slider.
-  assert.match(rendered(7), /Captured: the Decoded video box shows the overlay’s picture, and Service identity, in the Monitoring position box, reads UNEXPECTED\. DVB-S2 alone cannot prove the sender\. Afterwards, set Overlay relative to carrier, in the Simulation box, to \+12 dB and press Ramp up to replay all states\. Try/);
+  // Clarity sim 4, Minor 2: the replay comes after the Try and names the slider.
+  assert.match(rendered(7), /Captured: the Decoded video box shows the overlay’s picture, and Service identity, in the Monitoring position box, reads UNEXPECTED\. DVB-S2 alone cannot prove the sender\. Try this yourself: in the Simulation box, .* stop reading UNEXPECTED\? Afterwards, set Overlay relative to carrier to \+12 dB and press Ramp up to replay all states\.$/);
   assert.match(rendered(7, { p: P({ overlayOn: false, ratioDb: 10 }), rx: settle(P({ overlayOn: false })) }), /^Overlay signal present, in the Simulation box, is unticked\. /);
   assert.doesNotMatch(rendered(9), /alarms on MER/); assert.match(rendered(9), /unseen by real monitoring\. Service identity, in the Monitoring position box, reads UNEXPECTED\. Even SATLAB-1 \/ CH 1 would be evidence, not proof\..*at the first level without ⚠\?$/);
   assert.match(rendered(9, { p: P({ ratioDb: -15 }), rx: settle(P({ ratioDb: -15 })) }), /reads SATLAB-1 \/ CH 1, which is evidence, not proof\./);
@@ -76,11 +77,10 @@ test('the experiment count, order, sets and links stay', () => {
 test('every experiment opens at Link C/N 16 dB on 8PSK 2/3', () => {
   LESSONS.forEach((l, k) => assert.deepEqual([lessonParams(k).cnDb, lessonParams(k).modcod], [16, '8PSK 2/3'], `experiment ${k + 1}`));
 });
-test('each experiment spotlights the plan\'s elements, and every one is on the page', () => {
-  assert.deepEqual(LESSONS.map((l) => l.show), [['chainBox', 'controlBox', 'videoRow', 'esNeed', 'rxState'], ['iq', 'modcod', 'esNeed', 'rxState'], ['ratioDb', 'esCarrier', 'esNeed', 'iq'],
-    ['ratioDb', 'esCarrier', 'modcod', 'rxState'], ['rxState', 'esCarrier', 'mer', 'iq', 'ratioDb', 'trueSource'], ['monLevel', 'monMer', 'monCarrier', 'cnDb', 'overlayOn'], ['esCarrier', 'esOverlay', 'rxState', 'iq', 'cnDb'],
-    ['esOverlay', 'rxState', 'rxSource', 'monId', 'iq', 'decoded'], ['rxSource', 'trueSource', 'esCarrier', 'esOverlay', 'history'], ['monLevel', 'monCarrier', 'monMer', 'monId', 'monAlert'], ['authOn', 'monAuth', 'decoded', 'monId']]);
-  for (const id of new Set(LESSONS.flatMap((l) => l.show))) assert.match(html, new RegExp(`id="${id}"`), id);
+test('each experiment may point at what the plan has the learner watch', () => {
+  // card.test.js checks each list against the names in the text.
+  for (const [k, row] of [[0, 'chainBox'], [0, 'controlBox'], [1, 'iq'], [1, 'modcod'], [2, 'ratioDb'], [3, 'esCarrier'], [4, 'mer'], [4, 'trueSource'], [5, 'monLevel'], [5, 'monCarrier'], [6, 'esOverlay'], [7, 'monId'], [7, 'decoded'],
+    [8, 'history'], [8, 'trueSource'], [9, 'monLevel'], [10, 'authOn'], [10, 'monAuth']]) assert.ok(LESSONS[k].show.includes(row), `experiment ${k + 1} points at ${row}`);
 });
 test('applying experiments 1 to N with no learner input reaches the state each text describes', () => {
   assert.deepEqual([lessonRx(7).state, lessonRx(7).source], ['locked', 'overlay']); assert.deepEqual([lessonRx(8).state, lessonRx(8).source], ['fecFail', 'overlay']);
@@ -195,8 +195,8 @@ test('each experiment ends in at most one Try question, and every Try names the 
     /Overlay signal present ticked.*Overlay relative to carrier at 0 dB.*Link C\/N to 20 dB/, /Overlay signal present ticked.*Link C\/N 16 dB on 8PSK 2\/3.*from \+10 dB/,
     /Overlay signal present ticked.*Link C\/N 16 dB on 8PSK 2\/3.*from −2\.5 dB, waiting 3 s at each level\..*Signal being tracked.*change to Carrier\?/, /Overlay signal present ticked.*set Overlay relative to carrier to 0 dB, then lower that slider\./,/Overlay signal present and Content authentication ticked.*Link C\/N 16 dB on 8PSK 2\/3.*−15 dB/];
   LESSONS.forEach((l, k) => {
-    const t = rendered(k), q = t.slice(t.indexOf('Try this yourself: '));
-    assert.match(t, /Try this yourself: [^?]*\?$/, `experiment ${k + 1}`); assert.equal(t.split('?').length, 2, `experiment ${k + 1}`); assert.match(q, NAMED[k], `experiment ${k + 1}`);
+    const t = rendered(k), q = rendered(k, start(k), ['do']);
+    assert.match(q, k === 7 ? /^Try this yourself: [^?]*\? Afterwards, [^?]*$/ : /^Try this yourself: [^?]*\?$/, `experiment ${k + 1}`); assert.equal(t.split('?').length, 2, `experiment ${k + 1}`); assert.match(q, NAMED[k], `experiment ${k + 1}`);
   });
 });
 // A receiver held by history: the tracked signal sits between the hold and acquire levels, under what a receiver switched on now needs.
@@ -222,7 +222,7 @@ test('experiment 5 compares MER with Es/(N+I) carrier only while the receiver fo
   const t = rendered(4), { p, rx } = start(4);
   assert.match(t, /: the PLHEADER lock holds\. The MER row, in the same box, reads above Es\/\(N\+I\) carrier, as MER measures from the nearest cross, even a wrong one\./);
   // Ponytail-15, Nice 3: on the overlay only, the text says how to repeat the Try.
-  const back = 'press Back, then Next, in the Guided experiment box';
+  const back = ' To repeat the Try, press Back, then Next.';
   assert.ok(rendered(4, { p: P({ ratioDb: -6.5 }), rx: { state: 'fecFail', source: 'overlay', timer: 0 } }).includes(back)); assert.ok(!t.includes(back), t);
   assert.doesNotMatch(t, /robust|RF is present/);
   for (let k = 1; k <= 8; k++) assert.ok(Number(t1(iqSamples(p, rx, 1100, seeded(k)).merDb)) > Number(t1(levels(p).carrierEs)), `sample ${k}`);
@@ -299,5 +299,5 @@ test('the text experts see is the approved table', () => {
   assert.equal(alertLine(P({ ratioDb: -2, modcod: 'QPSK 1/2' }), { state: 'locked', source: 'carrier' }, null, 16), 'Warning: the total level in the channel is above the normal level.');
   assert.equal(alertLine(P({ cnDb: 7 }), { state: 'degraded', source: 'carrier' }, null, 16), 'Warning: the margin is under 1 dB.');
   assert.equal(alertLine(P({}), settle(P({})), null, 16), 'Normal: no alarm.');
-  assert.match(html, /<h2>Guided experiment<\/h2>/);
+  assert.match(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), /textContent: 'Guided experiment ·'/);
 });

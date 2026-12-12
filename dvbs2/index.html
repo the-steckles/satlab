@@ -11,14 +11,16 @@
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
   body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 system-ui, "Segoe UI", sans-serif; }
-  header { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; padding:10px 16px; border-bottom:1px solid var(--line); }
+  header { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:10px 16px; border-bottom:1px solid var(--line); }
   h1 { font-size:18px; margin:0; }
   header span { color:var(--muted); font-size:12px; }
+  /* The long subtitle wraps inside its own column, so the suite bar stays on the first row. */
+  header > span { flex:1 1 0; min-width:12em; line-height:1.25; }
   .home { font-size:13px; text-decoration:none; }
   a { color:var(--accent); }
-  nav[aria-label=Tabs] { display:flex; gap:6px; padding:8px 16px; overflow-x:auto; border-bottom:1px solid var(--line); }
-  nav[aria-label=Tabs] button { width:auto; flex:none; margin:0; }
-  nav[aria-label=Tabs] button.active { background:var(--accent); color:#06231d; border-color:var(--accent); font-weight:600; }
+  #tabs { display:flex; gap:4px; align-self:center; }
+  #tabs button { width:auto; margin:0; padding:3px 12px; }
+  #tabs button[aria-pressed=true] { background:var(--accent); color:#06231d; border-color:var(--accent); font-weight:600; }
   main { display:grid; grid-template-columns:minmax(0,1fr) 370px; gap:10px; padding:10px; align-items:start; }
   .col { display:flex; flex-direction:column; gap:10px; min-width:0; }
   section { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px; }
@@ -46,7 +48,7 @@
   .chain .arrow.broken { color:var(--bad); opacity:.8; }
   .chainKey { display:flex; flex-wrap:wrap; gap:2px 12px; margin-top:6px; font-size:11px; color:var(--muted); }
   .chainKey i { display:inline-block; width:12px; height:3px; margin-right:4px; vertical-align:2px; }
-  .chain button.active { outline:2px solid var(--text); outline-offset:-1px; }
+  .chain button.active:not(.refPreview, .refMarked) { outline:2px solid var(--text); outline-offset:-1px; }
   [data-health=ok] { border-bottom-color:var(--accent); }
   [data-health=warn] { border-bottom-color:var(--warn); }
   [data-health=bad] { border-bottom-color:var(--bad); }
@@ -61,70 +63,59 @@
   dl { display:grid; grid-template-columns:1fr auto; gap:3px 10px; margin:0; font:12px ui-monospace, Consolas, monospace; }
   dt { color:var(--muted); } dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
   #rxState { font-weight:600; padding-bottom:1px; border-bottom:2px solid transparent; }
-  #lessonTitle { font-size:15px; margin:0 0 4px; }
-  #lessonText { margin:0 0 8px; font-size:13px; min-height:150px; }
-  .lessonNav, .buttons { display:flex; align-items:center; gap:6px; }
-  .lessonNav button, .buttons button { width:auto; margin:0; }
-  .buttons { flex-wrap:wrap; }
+  .buttons { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+  .buttons button { width:auto; margin:0; }
   .buttons button { flex:1 1 30%; }
-  #lessonPos { flex:1; text-align:center; color:var(--muted); font-size:12px; }
   .note { font-size:12px; color:var(--muted); margin:6px 0 0; }
-  body[data-tab=learn] [data-row]:not(.shown) { display:none !important; }
+  .tcard > .note { margin:0 0 8px; }
+  /* Learn shows only what its steps have introduced. A box goes once nothing in the box is shown. The chain's blocks and the plot's legend come with the row around them. */
+  body[data-tab=learn] [data-row]:not(section, .chain *, .legend *, .shown) { display:none !important; }
   body[data-tab=learn] section:not(.shown):not(:has(.shown)) { display:none !important; }
-  body:not([data-tab=learn]) #colLearn { display:none; }
+  body:not([data-tab=learn]) #learnBox { display:none; }
   body[data-tab=learn] #rampDock { display:none; }
   body[data-tab=learn] #iq { height:220px; }
   body[data-tab=learn] #history { height:130px; }
-  #learnBox { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px; display:flex; flex-direction:column; gap:8px; font-size:13px; }
-  #lBody { display:flex; flex-direction:column; gap:4px; }
-  #lBody > p { margin:0; }
-  #lTitle { font-size:15px; }
-  #lAfterBox { color:var(--accent); }
+  /* Step 1 shows only the safety note and the sources under the card, so the card may use the rest of the column. */
+  @media (min-width:1181px) { body[data-tab=learn] .pinCol:not(:has(.pinUnder section .shown)) > .tcard { max-height:calc(100% - 110px); } }
   #lWhat { white-space:pre-line; }
-  #lFoot { min-height:19px; display:flex; align-items:center; gap:8px; color:var(--accent); }
-  #lFoot > button { width:auto; padding:0 8px; font-size:12px; }
-  #lBtns { display:flex; gap:6px; }
-  #lBtns button { margin:0; }
+  #lFoot { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  #lFoot:empty { display:none; }
+  #lFoot > button { width:auto; margin:0; padding:0 8px; font-size:12px; }
   #lNext.ready { background:#1d6b4f; border-color:#2c9a73; }
-  /* Learn at full width: the shown controls and readouts, then the chain and pictures, then the Learn panel. The Simulator keeps two columns. */
-  @media (min-width:1181px) {
-    body[data-tab=learn] main { grid-template-columns:270px minmax(0,1fr) 360px; }
-    body[data-tab=learn] #colSide { order:-1; }
-  }
   @media (max-width:1180px) {
     main { grid-template-columns:minmax(0,1fr); padding:10px 16px; }
-    .col { display:contents; }
-    .col > * { order:4; min-width:0; }
+    .col, main > .pinCol, main .pinUnder { display:contents; }
+    .col > *, .pinUnder > * { order:4; min-width:0; }
     #lessonBox { order:1; } #controlBox { order:2; } #chainBox, #videoRow { order:3; }
     input:not([type=checkbox]):not([type=range]), select { font-size:16px; }
     button { min-height:40px; }
     .chain button { flex:1 1 30%; }
-    /* Learn: the Learn panel, the chain, the decoded video and IQ plot, the shown controls and readouts, the history plot, then the sent videos. */
+    /* Learn: the Learn card, the chain, the decoded video and IQ plot, the shown controls and readouts, the history plot, then the sent videos. */
     body[data-tab=learn] #videoRow, body[data-tab=learn] .stack { display:contents; }
-    body[data-tab=learn] .col > *, body[data-tab=learn] #videoRow > *, body[data-tab=learn] .stack > * { order:5; }
+    body[data-tab=learn] .col > *, body[data-tab=learn] .pinUnder > *, body[data-tab=learn] #videoRow > *, body[data-tab=learn] .stack > * { order:5; }
     body[data-tab=learn] #learnBox { order:1; } body[data-tab=learn] #chainBox { order:2; } body[data-tab=learn] #controlBox { order:5; }
     body[data-tab=learn] #videoRow > section[data-row=decoded] { order:3; } body[data-tab=learn] #videoRow > section[data-row=iq] { order:4; }
     body[data-tab=learn] section[data-row=history] { order:6; }
     body[data-tab=learn] section[data-row=srcCarrier], body[data-tab=learn] section[data-row=srcOverlay] { order:7; }
     body[data-tab=learn] #safetyNote, body[data-tab=learn] #sourcesBox { order:8; }
   }
-  @media (max-width:720px) { .row { grid-template-columns:minmax(0,1fr); } nav[aria-label=Tabs] { flex-wrap:wrap; overflow-x:visible; } }
+  @media (max-width:720px) { .row { grid-template-columns:minmax(0,1fr); } }
 </style>
 </head>
 <body data-tab="learn">
-<header><a href="/" class="home">SatLab</a><h1>DVB-S2 Overlay Lab</h1><span>What a DVB-S2 receiver does when a second signal lands on the receiver’s channel and captures the receiver, how operators spot the overlay, and how operators defend the service</span></header>
-<nav aria-label="Tabs">
-  <button id="tab-learn" class="active" aria-pressed="true">Learn</button>
-  <button id="tab-simulator" aria-pressed="false">Simulator</button>
-</nav>
+<header><a href="/" class="home">SatLab</a><h1>DVB-S2 Overlay Lab</h1>
+  <div id="tabs" role="group" aria-label="Mode">
+    <button id="tab-learn" aria-pressed="true">Learn</button>
+    <button id="tab-simulator" aria-pressed="false">Simulator</button>
+  </div>
+  <span>What a DVB-S2 receiver does when a second signal lands on the receiver’s channel and captures the receiver, how operators spot the overlay, and how operators defend the service</span>
+</header>
 <main>
   <div class="col" id="colMain">
     <section id="chainBox" data-row="chainBox">
       <h2>Signal chain: choose a block</h2>
-      <div class="chainLabel" data-row="chainTx">Uplink and satellite</div>
-      <div class="chain" id="chainTx" data-row="chainTx"></div>
-      <div class="chainLabel" data-row="chainRx">Receive site</div>
-      <div class="chain" id="chainRx" data-row="chainRx"></div>
+      <div data-row="chainTx"><div class="chainLabel">Uplink and satellite</div><div class="chain" id="chainTx"></div></div>
+      <div data-row="chainRx"><div class="chainLabel">Receive site</div><div class="chain" id="chainRx"></div></div>
       <div class="chainKey"><span data-row="key:ok"><i style="background:var(--accent)"></i>Working</span><span data-row="key:warn"><i style="background:var(--warn)"></i>Marginal or acquiring</span><span data-row="key:bad"><i style="background:var(--bad)"></i>Failed, with red arrows after the failed block</span><span data-row="key:taken"><i style="background:var(--taken)"></i>Following the overlay</span><span data-row="key:overlayUp">Pink line into the Satellite block: the overlay’s uplink</span></div>
       <p class="note" id="blockNote" data-row="blockNote" aria-live="polite"></p>
     </section>
@@ -145,22 +136,27 @@
     <section data-row="history">
       <h2>Es/(N+I) over time</h2>
       <canvas id="history" role="img" aria-label="Carrier and overlay Es/(N+I) over time, with the decoding threshold"></canvas>
-      <p class="note"><span style="color:#0f9c7e">■</span> Carrier &nbsp; <span style="color:#d0559a">■</span> Overlay &nbsp; <span style="color:#8fa3b0">■</span> Measured MER &nbsp; Dashed: FEC threshold. Dotted: level the demodulator needs to acquire.</p>
+      <p class="note legend"><span data-row="legend:carrier"><span style="color:#0f9c7e">■</span> Carrier</span> &nbsp; <span data-row="legend:overlay"><span style="color:#d0559a">■</span> Overlay</span> &nbsp; <span data-row="legend:mer"><span style="color:#8fa3b0">■</span> Measured MER</span> &nbsp; <span data-row="legend:need">Dashed: FEC threshold.</span> <span data-row="legend:acquire">Dotted: level the demodulator needs to acquire.</span></p>
     </section>
   </div>
 
-  <div class="col" id="colSide">
-    <section id="lessonBox" data-row="lessonBox">
-      <h2>Guided experiment</h2>
-      <h3 id="lessonTitle"></h3>
-      <p id="lessonText" aria-live="polite"></p>
-      <div class="lessonNav">
-        <button id="lessonBack">Back</button>
-        <span id="lessonPos"></span>
-        <button id="lessonNext">Next</button>
-      </div>
-    </section>
-    <section id="controlBox">
+  <div class="pinCol" id="rightCol">
+    <div class="tcard" id="learnBox" aria-live="polite">
+      <h3 class="tcard-title" id="lTitle"></h3>
+      <div class="tcard-part"><div class="tcard-tag">What’s happening</div><p id="lWhat"></p></div>
+      <div class="tcard-part"><div class="tcard-tag">Do</div><p id="lDo"></p></div>
+      <div class="tcard-part see" id="lAfterBox" hidden>
+        <div class="tcard-tag">What you’ll see</div><p id="lAfter"></p></div>
+      <div class="tcard-foot" id="lFoot"></div>
+      <div class="tcard-nav"><button id="lRestart">Restart</button><button id="lBack">Back</button><button id="lNext">Next</button></div>
+    </div>
+    <div class="tcard" id="lessonBox" data-row="lessonBox">
+      <h3 class="tcard-title" id="lessonTitle"></h3>
+      <div id="lessonText" aria-live="polite"></div>
+      <div class="tcard-nav"><button id="lessonRestart">Restart</button><button id="lessonBack">Back</button><span id="lessonPos" class="tcard-kind"></span><button id="lessonNext">Next</button></div>
+    </div>
+    <div class="pinUnder">
+    <section id="controlBox" data-row="controlBox">
       <h2>Simulation</h2>
       <label data-row="overlayOn"><input id="overlayOn" type="checkbox" />Overlay signal present</label>
       <label data-row="ratioDb">Overlay relative to carrier <output id="ratioDbOut"></output><input id="ratioDb" type="range" min="-30" max="15" step="0.5" /></label>
@@ -169,7 +165,7 @@
       <label data-row="authOn"><input id="authOn" type="checkbox" />Content authentication</label>
       <div class="buttons"><button id="ramp" data-row="ramp">Ramp up</button><button id="rampDown" data-row="rampDown">Ramp down</button><button id="pause" data-row="pause">Pause</button><button id="restart" data-row="restart">Reset lab</button></div>
     </section>
-    <section>
+    <section data-row="monBox">
       <h2>Monitoring position: what it can know</h2>
       <dl>
         <dt data-row="esNeed">Needed to decode</dt><dd id="esNeed" data-row="esNeed">–</dd>
@@ -180,7 +176,7 @@
       </dl>
       <p class="note" id="monAlert" data-row="monAlert"></p>
     </section>
-    <section>
+    <section data-row="truthBox">
       <h2>Simulator truth: not visible on real equipment</h2>
       <dl>
         <dt data-row="trueSource">Signal being tracked</dt><dd id="trueSource" data-row="trueSource">–</dd>
@@ -220,16 +216,6 @@
         </dl>
       </details>
     </section>
-  </div>
-
-  <div class="col" id="colLearn">
-    <div id="learnBox">
-      <div id="lBody" aria-live="polite"><b id="lTitle"></b>
-        <p><b>What&rsquo;s happening:</b> <span id="lWhat"></span></p>
-        <p><b>Do:</b> <span id="lDo"></span></p>
-        <p id="lAfterBox" hidden><b>What happened:</b> <span id="lAfter"></span></p>
-        <div id="lFoot"></div></div>
-      <div id="lBtns"><button id="lRestart">Restart step</button><button id="lBack">Back</button><button id="lNext">Next</button></div>
     </div>
   </div>
 </main>

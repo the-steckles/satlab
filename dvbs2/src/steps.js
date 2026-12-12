@@ -47,7 +47,7 @@ export function fixed(own, text, done, { cn = false } = {}) {
     after: (v) => {
       if (cn && !cn16(v)) return cnLine(v);
       const t = typeof text === 'function' ? text(v) : text;
-      return other(v) || !done(v, v.seen) ? `${t} These readings are from the step’s setup with the Do done. Restart step and do the step again to see them.` : t;
+      return other(v) || !done(v, v.seen) ? `${t} These readings are from the step’s setup with the Do done. Press Restart and do the step again to see them.` : t;
     },
   };
 }
@@ -86,8 +86,8 @@ function overlayText(v) {
 
 // Steps 5 to 7: the receiver has let go of the carrier only once the overlay was stronger.
 const leftCarrier = (v) => v.rx.source !== 'carrier' || v.rx.state === 'lost';
-const TAKEN = 'The overlay is now stronger than the carrier, and the receiver has let go of the carrier, which step 8 explains. Press Restart step to bring back the setup’s overlay at −10 dB.';
-const LET_GO = 'The receiver let go of the carrier while the overlay was stronger, which step 8 explains. Press Restart step to bring back the setup’s overlay at −10 dB.';
+const TAKEN = 'The overlay is now stronger than the carrier, and the receiver has let go of the carrier, which step 8 explains. Press Restart to bring back the setup’s overlay at −10 dB.';
+const LET_GO = 'The receiver let go of the carrier while the overlay was stronger, which step 8 explains. Press Restart to bring back the setup’s overlay at −10 dB.';
 const takenLine = (v) => (v.l.overlayEs > v.l.carrierEs ? TAKEN : LET_GO);
 
 // The spec's range ends at +2.5 dB: a jump past it fails the carrier for one frame before the overlay takes the receiver.
@@ -109,7 +109,7 @@ function hardenDo(v) {
   return 'Choose a MODCOD, in the Simulation box, that decodes your channel with the overlay still at −3 dB.';
 }
 function hardenAfter(v) {
-  if (!hardenDone(v)) return `The Receiver row, in the Decoded video box, now reads ${STATE(v)}. This step’s readings are for QPSK 1/2 with ${OVERLAY} at −3 dB. Restart step and do the step again to see them.`;
+  if (!hardenDone(v)) return `The Receiver row, in the Decoded video box, now reads ${STATE(v)}. This step’s readings are for QPSK 1/2 with ${OVERLAY} at −3 dB. Press Restart and do the step again to see them.`;
   const then = v.rx.state === 'locked' ? '' : ', then Locked a moment later';
   return `The Receiver row, in the Decoded video box, reads ${STATE(v)}${then}. QPSK 1/2 decodes your channel with ${margin(v)} of margin. QPSK 1/2 carries one data bit per symbol where 8PSK 2/3 carried two, so your channel now carries half the data. QPSK 3/4 still fails, with −1.3 dB of margin. In the Received IQ box four crosses replace the eight. The dots still spread widely, but QPSK 1/2 needs an Es/(N+I) of only 1.0 dB, so the FEC decoder copes. Hardening helps only while your carrier is the stronger signal: once the overlay is stronger, no MODCOD decodes your carrier.`;
 }
@@ -119,7 +119,7 @@ const onOverlay = (v) => v.rx.source === 'overlay' && isTracking(v.rx);
 // Another MODCOD moves the levels at which the overlay decodes or takes the receiver, so steps 8 and 9 pin the setup's MODCOD.
 const SETUP_MODCOD = '8PSK 2/3';
 const modcodLine = (v) => `MODCOD now reads ${v.p.modcod}. Set MODCOD, in the Simulation box, back to ${SETUP_MODCOD}, the setup’s MODCOD.`;
-const leftLine = (v, what, r, again) => `The receiver no longer ${what}, and the Receiver row, in the Decoded video box, now reads ${STATE(v)}. ${r} ${OVERLAY} to ${again}, or press Restart step.`;
+const leftLine = (v, what, r, again) => `The receiver no longer ${what}, and the Receiver row, in the Decoded video box, now reads ${STATE(v)}. ${r} ${OVERLAY} to ${again}, or press Restart.`;
 
 // Step 8: the search is told as what the model always does, because a learner can reach the overlay by other paths.
 const LOST_DO = 'Raise Overlay relative to carrier, in the Simulation box, to +3 dB, and watch the Receiver and Tracking rows, in the Decoded video box, and the Signal being tracked row, in the Simulator truth box.';
@@ -158,7 +158,7 @@ function holdEvents(v) {
 }
 const HOLD_DO = 'Part 1: lower Overlay relative to carrier, in the Simulation box, to −2 dB, and compare the two Es/(N+I) rows. Read which signal the Signal being tracked row names. Part 2: then lower Overlay relative to carrier to −3 dB, and watch the Receiver row.';
 const PART_2 = 'Part 1 is done. Part 2: lower Overlay relative to carrier, in the Simulation box, to −3 dB, and watch the Receiver row, in the Decoded video box, and the Signal being tracked row, in the Simulator truth box.';
-const HOLD_RESTART = 'The receiver let go of the overlay before the hold and the release were both recorded, and the receiver cannot return to the overlay unless the overlay is raised again. Press Restart step, then lower the overlay to −2 dB first and to −3 dB after.';
+const HOLD_RESTART = 'The receiver let go of the overlay before the hold and the release were both recorded, and the receiver cannot return to the overlay unless the overlay is raised again. Press Restart, then lower the overlay to −2 dB first and to −3 dB after.';
 const FURTHER = 'The receiver still tracks the overlay. Keep lowering Overlay relative to carrier, in the Simulation box, to −2 dB, and compare the two Es/(N+I) rows.';
 function holdDo(v) {
   if (!cn16(v)) return cnLine(v);
@@ -184,9 +184,9 @@ const authFixed = fixed(['authOn'], 'The Content signature row, in the Monitorin
 function authDo(v) {
   if (!cn16(v)) return cnLine(v);
   if (v.p.modcod !== SETUP_MODCOD) return modcodLine(v);
-  if (v.m.authResult === 'verified') return `Content signature reads verified, because the overlay was lowered and the receiver decodes the carrier again. Raise ${OVERLAY} back to +10 dB, or press Restart step.`;
+  if (v.m.authResult === 'verified') return `Content signature reads verified, because the overlay was lowered and the receiver decodes the carrier again. Raise ${OVERLAY} back to +10 dB, or press Restart.`;
   // A ticked box shows nothing to block until the receiver decodes the overlay again.
-  if (v.rx.source !== 'overlay' || !isDecoding(v.rx)) return `The Receiver row, in the Decoded video box, reads ${STATE(v)}, and the receiver no longer decodes the overlay. Raise ${OVERLAY} back to +10 dB, or press Restart step.`;
+  if (v.rx.source !== 'overlay' || !isDecoding(v.rx)) return `The Receiver row, in the Decoded video box, reads ${STATE(v)}, and the receiver no longer decodes the overlay. Raise ${OVERLAY} back to +10 dB, or press Restart.`;
   if (v.p.authOn) return 'Content authentication is ticked. Watch the Decoded video box and the Content signature row, in the Monitoring position box.';
   return 'Tick Content authentication, in the Simulation box, and watch the Decoded video box and the Content signature row.';
 }
