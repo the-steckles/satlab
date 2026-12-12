@@ -1,4 +1,5 @@
-import { mountLearn, rowEls } from '../../lib/learn.js';
+import { mountLearn } from '../../lib/learn.js';
+import { writeParts } from '../../lib/card.js';
 import { ROW_NAMES } from './rownames.js';
 import { MODCODS } from '../../lib/modcods.js';
 import { mountSuite, writeLesson } from '../../lib/suite.js';
@@ -11,7 +12,8 @@ import { budgetRows, linkState, marginClass, resultValues, stateClass } from './
 import { fullSetup, LEARN_BASE, learnView, noteChange, shownRows, STEPS } from './steps.js';
 
 const start = startFromSearch(location.search); // read before anything rewrites the address
-const suite = mountSuite('linkbudget', { jumps: [[['learnBox', 'lessonBox'], 'Lesson'], ['ladderBox', 'Levels'], ['resultBox', 'Result'], ['controlsStart', 'Controls']] });
+const suite = mountSuite('linkbudget', { jumps: [[['learnBox', 'lessonBox'], 'Lesson'], ['ladderBox', 'Levels'], ['resultBox', 'Result'], ['controlsStart', 'Controls']],
+  names: ROW_NAMES, nameFlags: '' }); // names as the screen writes them
 const $ = (id) => document.getElementById(id);
 // Learn and the Calculator each keep their own parameters, so nothing done in one tab reaches the other.
 const S = { tab: 'learn', learn: { ...LEARN_BASE }, calc: { ...DEFAULTS }, lesson: 0 };
@@ -23,6 +25,7 @@ function buildControls() {
   GROUPS.forEach(([title, list], index) => {
     const section = document.createElement('section'), h = document.createElement('h2');
     if (index === 0) section.id = 'controlsStart';
+    section.dataset.row = `box:${title}`;
     h.textContent = title;
     section.append(h);
     for (const [id, name, min, max, step] of list) {
@@ -47,16 +50,20 @@ function buildControls() {
   });
 }
 
+function budgetTr({ key, name, strong }) {
+  const tr = document.createElement('tr'), a = document.createElement('td');
+  a.textContent = name;
+  if (strong) tr.className = 'strong';
+  tr.dataset.row = `row:${key}`;
+  tr.append(a, document.createElement('td'));
+  return tr;
+}
+
+// A row already in the table stays the same element, so an outline on the row holds while the learner moves a slider.
 function renderTable(b) {
-  $('table').replaceChildren(...budgetRows(b).map(({ key, name, value, strong }) => {
-    const tr = document.createElement('tr'), a = document.createElement('td'), v = document.createElement('td');
-    a.textContent = name;
-    v.textContent = value;
-    if (strong) tr.className = 'strong';
-    tr.dataset.row = `row:${key}`;
-    tr.append(a, v);
-    return tr;
-  }));
+  const old = new Map([...$('table').children].map((tr) => [tr.dataset.row, tr]));
+  const rows = budgetRows(b).map((r) => { const tr = old.get(`row:${r.key}`) ?? budgetTr(r); tr.lastChild.textContent = r.value; return tr; });
+  if (rows.length !== old.size || rows.some((tr, i) => tr !== $('table').children[i])) $('table').replaceChildren(...rows);
 }
 
 function renderResult(b) {
@@ -73,17 +80,16 @@ function syncControls(p) {
 
 function renderLesson(b) {
   const lesson = LESSONS[S.lesson];
-  $('lessonTitle').textContent = lesson.title;
-  suite.text($('lessonText'), lesson.text({ b }));
+  $('lessonTitle').replaceChildren(Object.assign(document.createElement('span'), { className: 'tcard-kind', textContent: 'Guided experiment ·' }), ` ${lesson.title}`);
+  writeParts($('lessonText'), [{ label: 'What’s happening', text: lesson.what({ b }) }, { label: 'Do', text: lesson.do?.({ b }) },
+    { label: 'What you’ll see', text: lesson.after?.({ b }), see: true }], suite.text);
   $('lessonPos').textContent = `${S.lesson + 1} of ${LESSONS.length}`;
   $('lessonBack').disabled = S.lesson === 0;
   $('lessonNext').disabled = S.lesson === LESSONS.length - 1;
   suite.related(lesson.see, S.lesson === LESSONS.length - 1);
 }
 
-// Table rows are named by key, and chart points ("stage:") are ringed in drawLadder instead.
-const spotTargets = (keys = []) => keys.filter((k) => !k.startsWith('stage:'))
-  .map((k) => (k.startsWith('row:') ? $('table').querySelector(`[data-row="${k}"]`) : k));
+// The points on the level diagram ("stage:") that drawLadder rings.
 const stages = (names) => names.filter((k) => k.startsWith('stage:')).map((k) => k.slice(6));
 
 // Learn shows the rows its steps have introduced.
@@ -98,7 +104,7 @@ function render() {
   syncControls(p);
   drawLadder($('ladder'), b, learn ? { stages: new Set(stages([...shown])), noise: shown.has('ladder:noise'), ring: stages(lesson.step.show) } : { ring: stages(show) });
   renderTable(b);
-  if (learn) markRows(); // renderTable built new rows
+  if (learn) markRows(); // renderTable may have built new rows
   drawBackoff($('backoff'), b, curve);
   $('backoffNote').textContent = backoffNote(b, curve);
   renderResult(b);
@@ -107,16 +113,14 @@ function render() {
     for (const e of lesson.step.events?.(v) ?? []) seen.add(e);
     lesson.render();
     lesson.check(seen);
-  } else {
-    renderLesson(b);
-    suite.spotlight(spotTargets(show));
-  }
+  } else renderLesson(b);
 }
 
 function applyLesson(index) {
   S.lesson = index;
   writeLesson(index, { tab: 'calculator' });
   S.calc = { ...DEFAULTS, ...LESSONS[index].set };
+  suite.open(LESSONS[index].show); // the rows this experiment's text may point at
   render();
 }
 
@@ -126,7 +130,7 @@ function show(t) {
   S.tab = t;
   document.body.dataset.tab = t;
   for (const x of TABS) $(`tab-${x}`).setAttribute('aria-pressed', String(x === t));
-  suite.spotlight();
+  suite.open(t === 'learn' ? null : LESSONS[S.lesson].show);
   suite.related(null, false);
   if (t === 'learn') writeLesson(lesson.i); else writeLesson(S.lesson, { tab: 'calculator' });
   render();
@@ -134,7 +138,7 @@ function show(t) {
 
 const lesson = mountLearn({
   steps: STEPS, text: suite.text,
-  names: ROW_NAMES, nameFlags: '', spot: (rows) => suite.spotlight(rowEls(rows)), // box what the step names
+  opening: () => suite.open(null), // a new step starts with no outline, and may point at any row it shows
   active: () => S.tab === 'learn',
   apply: (setup) => { S.learn = fullSetup(setup); },
   snapshot: () => structuredClone(S.learn),
@@ -148,6 +152,7 @@ buildControls();
 for (const t of TABS) $(`tab-${t}`).addEventListener('click', () => show(t));
 $('lessonBack').addEventListener('click', () => applyLesson(S.lesson - 1));
 $('lessonNext').addEventListener('click', () => applyLesson(S.lesson + 1));
+$('lessonRestart').addEventListener('click', () => applyLesson(S.lesson));
 $('reset').addEventListener('click', () => applyLesson(S.lesson));
 window.addEventListener('resize', render);
 S.lesson = start.tab === 'calculator' ? start.lesson : 0;

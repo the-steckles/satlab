@@ -21,7 +21,7 @@ function seenAlong(step, changes) {
   for (const change of changes) { p = { ...p, ...change }; for (const e of step.events?.(learnView(p, start)) ?? []) seen.add(e); }
   return seen;
 }
-// What's happening and Do at arrival, What happened once the learner made the change.
+// What's happening and Do at arrival, What you’ll see once the learner made the change.
 const textOf = (step, change) => [part(step.what, arrive(step)), part(step.do, arrive(step)), part(step.after, moved(step, change))].join(' ');
 
 const SETUPS = [{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { rxDishM: 0.6, rsMsps: 15 }, {}, {}, {}, {}, { otherCarriers: 1, txPowerW: 120 }, { otherCarriers: 1, downRainDb: 8 }];
@@ -391,11 +391,11 @@ test('step 11 does not pass on a MODCOD made best by another control', () => {
   assert.equal(go({ modcod: '8PSK 3/4' }), true);
   assert.equal(go({ rxDishM: 0.7 }, { modcod: '8PSK 3/4' }, { modcod: '16APSK 3/4' }), true);
 });
-// A fixed What happened quotes the setup's readings. Once a control outside the step's own list has moved, the text says so.
-const SETUP_NOTE = 'These readings are from the step’s setup with the Do done. Restart step and do the step again to see them.';
+// A fixed What you’ll see quotes the setup's readings. Once a control outside the step's own list has moved, the text says so.
+const SETUP_NOTE = 'These readings are from the step’s setup with the Do done. Press Restart and do the step again to see them.';
 const FIXED = ['arrive', 'eirp', 'path', 'transponder', 'downlink', 'noise', 'cn0', 'uplinknoise', 'esn0', 'quality'];
 const endsOf = (id) => (id === 'modcod' ? [Object.keys(MODCODS)[0], Object.keys(MODCODS).at(-1)] : CONTROLS.find((c) => c[0] === id).slice(2, 4));
-test('a fixed What happened says the readings are the setup\'s once another shown control has moved', () => {
+test('a fixed What you’ll see says the readings are the setup\'s once another shown control has moved', () => {
   assert.deepEqual(STEPS.filter((s) => s.own).map((s) => s.id), FIXED);
   for (const id of FIXED) {
     const s = by(id), start = fullSetup(s.setup), after = (v) => part(s.after, v);
@@ -419,7 +419,7 @@ test('a fixed What happened says the readings are the setup\'s once another show
   assert.notEqual(v.b.limitedBy, 'Uplink');
   assert.doesNotMatch(part(by('esn0').after, v), /Largest noise source/);
 });
-test('a fixed What happened notes the setup\'s readings once the step\'s own control leaves the pass', () => {
+test('a fixed What you’ll see notes the setup\'s readings once the step\'s own control leaves the pass', () => {
   for (const id of FIXED) {
     const s = by(id);
     for (const o of s.own) for (const end of endsOf(o)) {

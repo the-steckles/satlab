@@ -80,7 +80,7 @@ test('the table keeps today\'s rows and values, now with keys', () => {
   assert.deepEqual(rows(budget(DEFAULTS)), GOLDEN_ONE); assert.deepEqual(rows(budget({ ...DEFAULTS, otherCarriers: 0 })), GOLDEN_NONE);
   assert.deepEqual(budgetRows(budget(DEFAULTS)).map((r) => r.key), ROW_KEYS);
 });
-test('experiments spotlight table rows by key', () => {
+test('experiments name table rows by key', () => {
   for (const l of LESSONS) for (const k of l.show ?? []) if (k.startsWith('row:')) assert.ok(ROW_KEYS.includes(k.slice(4)), k);
 });
 test('the ladder scale does not move as stages appear', () => {
@@ -110,16 +110,16 @@ test('a control writes only the active tab\'s parameters', () => {
   assert.equal((main.match(/S\.calc = /g) ?? []).length, 2); // applyLesson and startup
 });
 test('Learn hides a section with nothing shown, and the Calculator hides the Learn panel', () => {
-  assert.match(html, /body\[data-tab=learn\] \[data-row\]:not\(\.shown\) \{ display:none !important; \}/);
+  assert.match(html, /body\[data-tab=learn\] \[data-row\]:not\(section\):not\(\.shown\) \{ display:none !important; \}/);
   assert.match(html, /body\[data-tab=learn\] section:not\(\.shown\):not\(:has\(\.shown\)\) \{ display:none !important; \}/);
-  assert.match(html, /body:not\(\[data-tab=learn\]\) #learnBox \{ display:none; \}/); assert.match(html, /<h2>Guided experiment<\/h2>/);
+  assert.match(html, /body:not\(\[data-tab=learn\]\) #learnBox \{ display:none; \}/); assert.match(main, /textContent: 'Guided experiment ·'/);
 });
 
 // The Learn title builds its kind span with document.createElement, which node lacks.
 globalThis.document ??= { createElement: (tag) => ({ tagName: tag }) };
 
 // The page's Learn path: mountLearn with main.js's hooks, and a slider that writes S.learn in place as main.js's input handler does.
-test('in the page, a fixed What happened notes a control moved before the step\'s own one', () => {
+test('in the page, a fixed What you’ll see notes a control moved before the step\'s own one', () => {
   assert.match(main, /begin: \(l\) => \{ seen\.clear\(\); shown = shownRows\(STEPS, STEPS\.indexOf\(l\)\); learnStart = learnView\(S\.learn\); render\(\); \}/);
   assert.match(main, /view: \(\) => learnView\(S\.learn, learnStart\)/);
   const els = {}, $ = (id) => (els[id] ??= { textContent: '', hidden: false, disabled: false, classList: { toggle() {} }, replaceChildren() {}, append() {}, addEventListener() {} });
@@ -135,10 +135,10 @@ test('in the page, a fixed What happened notes a control moved before the step\'
   lesson.open(STEPS.findIndex((s) => s.id === 'esn0'));
   slide('txPowerW', 400); slide('rxDishM', 2.4);
   assert.equal(lesson.done, true);
-  assert.match(els.lAfter.textContent, /These readings are from the step’s setup with the Do done\. Restart step and do the step again to see them\.$/);
+  assert.match(els.lAfter.textContent, /These readings are from the step’s setup with the Do done\. Press Restart and do the step again to see them\.$/);
   assert.doesNotMatch(els.lAfter.textContent, /Largest noise source/); // the panel reads Nonlinear distortion here
   lesson.restart(); slide('rxDishM', 2.4);
-  assert.doesNotMatch(els.lAfter.textContent, /Restart step/); assert.match(els.lAfter.textContent, /as Largest noise source in the Result panel says/);
+  assert.doesNotMatch(els.lAfter.textContent, /Press Restart/); assert.match(els.lAfter.textContent, /as Largest noise source in the Result panel says/);
 });
 
 // A canvas whose context logs every fillText with the alignment in force.

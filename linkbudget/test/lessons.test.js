@@ -9,7 +9,8 @@ import { backoffNote } from '../src/plots.js';
 import { STEPS } from '../src/steps.js';
 
 const setup = (k, change = {}) => ({ ...DEFAULTS, ...LESSONS[k].set, ...change });
-const rendered = (k, change = {}) => LESSONS[k].text({ b: budget(setup(k, change)) });
+// The card's parts as one text: What's happening, Do, then What you'll see.
+const rendered = (k, change = {}) => { const b = budget(setup(k, change)); return ['what', 'do', 'after'].map((p) => LESSONS[k][p]?.({ b })).filter(Boolean).join(' '); };
 
 test('every experiment repeats the noun, names boxes, and introduces nothing', () => {
   // Screen names are quoted as the screen shows them.
@@ -112,7 +113,7 @@ test('values the screen does not show are framed as the model’s, and the rest 
   assert.doesNotMatch(rendered(2), /km/);
   const b = budget(setup(10)); assert.ok(backoffNote(b, backoffCurve(b.p)).startsWith('Best Es/N0 is 17.7 dB at 6.0 dB input backoff.'));
   assert.match(rendered(10), /dot started at 6\.0 dB input backoff and Best Es\/N0 at 17\.7 dB\./);
-  assert.match(rendered(6), /Take 67\.0 dB, the symbol rate in dB-Hz, off each highlighted row in The budget box, at the page bottom\. That gives each source’s C\/N: uplink 22\.3 dB, downlink 21\.7 dB, intermodulation 24\.6 dB and nonlinear distortion 26\.6 dB\./);
+  assert.match(rendered(6), /Take 67\.0 dB, the symbol rate in dB-Hz, off Uplink C\/N0, Downlink C\/N0, Intermodulation C\/IM0 and Nonlinear distortion C\/D0 in The budget box\. That gives each source’s C\/N: uplink 22\.3 dB, downlink 21\.7 dB, intermodulation 24\.6 dB and nonlinear distortion 26\.6 dB\./);
   assert.match(rendered(6, { otherCarriers: 0 }), /C\/N: uplink [\d.]+ dB, downlink [\d.]+ dB and nonlinear distortion/); assert.match(rendered(6), /^This is Learn step 10’s sum plus intermodulation from 1 other carrier\./);
   assert.doesNotMatch(rendered(6), /spotlit|Uplink C\/N0 22/); assert.match(rendered(6), /are within 3 dB, so fixing only one buys little\.$/); assert.match(rendered(6, { txPowerW: 400 }), /Nonlinear distortion’s C\/N is over 3 dB below the rest, so reducing nonlinear distortion helps most\.$/);
   // At 291 W the two lowest read 8.7 and 11.7 dB, exactly 3.0 dB apart, so within 3 dB.

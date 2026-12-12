@@ -32,6 +32,13 @@ function grid(base, ids, pairs = true) {
   return out;
 }
 
+// Every part an experiment shows in one state, and the two together that the card holds to 700.
+const textsOf = (l, p) => { const b = budget(p); return ['what', 'do', 'after'].map((k) => l[k]?.({ b }) ?? ''); };
+function cleanParts(l, p, at) {
+  const parts = textsOf(l, p);
+  parts.forEach((t, i) => clean(t, `${at} part ${i + 1}`));
+  assert.ok(parts[0].length + parts[1].length <= 700, `${at}: What's happening plus Do`);
+}
 function clean(t, at) {
   assert.equal(typeof t, 'string', at);
   assert.deepEqual(learnerTextFaults(t), [], `${at}: ${t}`);
@@ -71,7 +78,7 @@ test('every Learn part reads clean in every state its shown controls reach', () 
 });
 
 test('every experiment reads clean with each control at each of its values', () => {
-  LESSONS.forEach((l, k) => { for (const p of grid({ ...DEFAULTS, ...l.set }, [...CONTROLS.map((c) => c[0]), 'modcod'], false)) clean(l.text({ b: budget(p) }), `experiment ${k + 1} ${JSON.stringify(p)}`); });
+  LESSONS.forEach((l, k) => { for (const p of grid({ ...DEFAULTS, ...l.set }, [...CONTROLS.map((c) => c[0]), 'modcod'], false)) cleanParts(l, p, `experiment ${k + 1} ${JSON.stringify(p)}`); });
 });
 
 // Any two controls at once, each at its ends or default (every MODCOD), on each experiment's own setup.
@@ -80,7 +87,7 @@ test('every experiment reads clean with any two controls at their ends or defaul
   const ids = [...CONTROLS.map((c) => c[0]), 'modcod'];
   LESSONS.forEach((l, k) => {
     const base = { ...DEFAULTS, ...l.set };
-    ids.forEach((a, i) => { for (const c of ids.slice(i + 1)) for (const va of ends(a)) for (const vc of ends(c)) clean(l.text({ b: budget({ ...base, [a]: va, [c]: vc }) }), `experiment ${k + 1} ${a}=${va} ${c}=${vc}`); });
+    ids.forEach((a, i) => { for (const c of ids.slice(i + 1)) for (const va of ends(a)) for (const vc of ends(c)) cleanParts(l, { ...base, [a]: va, [c]: vc }, `experiment ${k + 1} ${a}=${va} ${c}=${vc}`); });
   });
 });
 
@@ -101,7 +108,7 @@ test('every experiment reads clean in random states with any number of controls 
   assert.ok(ps.every((p) => moved(p) > 0), 'each state moves a control');
   assert.ok(ps.some((p) => moved(p) === 3) && ps.some((p) => moved(p) > 10), 'three controls at once, and most of them'); // the two-control sweep missed a 601 on three
   assert.deepEqual(randomStates(DEFAULTS, 40), ps, 'the same seed gives the same states');
-  LESSONS.forEach((l, k) => { for (const p of randomStates({ ...DEFAULTS, ...l.set }, 1500, k + 1)) clean(l.text({ b: budget(p) }), `experiment ${k + 1} ${JSON.stringify(p)}`); });
+  LESSONS.forEach((l, k) => { for (const p of randomStates({ ...DEFAULTS, ...l.set }, 1500, k + 1)) cleanParts(l, p, `experiment ${k + 1} ${JSON.stringify(p)}`); });
 });
 
 // The longest experiment 7 states a hill-climb over every control found, with many controls moved, which the grids above do not reach.
@@ -111,13 +118,13 @@ const LONGEST = [
   { txPowerW: 373, txDishM: 7.8, txPointDeg: 0.23, txElDeg: 15, upRainDb: 14.5, satGtDb: -4.5, sfdDbWm2: -89.5, satEirpDbw: 58, otherCarriers: 5, rxDishM: 1.5, rxTempK: 235, rxPointDeg: 0.87, rxElDeg: 27, downRainDb: 4, rsMsps: 30, modcod: 'QPSK 3/4' },
 ];
 test('every experiment reads clean in the longest states a search found', () => {
-  LESSONS.forEach((l, k) => { for (const p of LONGEST) clean(l.text({ b: budget({ ...DEFAULTS, ...l.set, ...p }) }), `experiment ${k + 1} ${JSON.stringify(p)}`); });
-  assert.ok(LESSONS[6].text({ b: budget({ ...DEFAULTS, ...LESSONS[6].set, ...LONGEST[2] }) }).length <= 595, 'experiment 7 keeps headroom under 600');
+  LESSONS.forEach((l, k) => { for (const p of LONGEST) cleanParts(l, { ...DEFAULTS, ...l.set, ...p }, `experiment ${k + 1} ${JSON.stringify(p)}`); });
+  assert.ok(textsOf(LESSONS[6], { ...DEFAULTS, ...LESSONS[6].set, ...LONGEST[2] }).every((t) => t.length <= 595), 'experiment 7 keeps headroom under 600');
 });
 
 // The longest experiment 2 and 4 states a search over the controls each text reads found.
 test('experiments 2 and 4 keep headroom in their longest states', () => {
-  const len = (k, p) => LESSONS[k].text({ b: budget({ ...DEFAULTS, ...LESSONS[k].set, ...p }) }).length;
+  const len = (k, p) => Math.max(...textsOf(LESSONS[k], { ...DEFAULTS, ...LESSONS[k].set, ...p }).map((t) => t.length));
   assert.ok(len(1, { txPowerW: 100, txDishM: 10, txLossDb: 0.2, txPointDeg: 0 }) <= 595, 'experiment 2 keeps headroom under 600');
   assert.ok(len(3, { rxDishM: 0.6, rxTempK: 110, downRainDb: 0, upRainDb: 0, satGtDb: -5, rxPointDeg: 0, rxElDeg: 5 }) <= 595, 'experiment 4 keeps headroom under 600');
 });

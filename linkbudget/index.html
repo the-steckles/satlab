@@ -14,7 +14,7 @@
   header { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:10px 16px; border-bottom:1px solid var(--line); }
   h1 { font-size:18px; margin:0; }
   header span { color:var(--muted); font-size:12px; }
-  /* The long subtitle wraps inside its own column, so the tabs and the suite bar stay on the first row. */
+  /* The long subtitle wraps inside its own column, so the suite bar stays on the first row. */
   header > span { flex:1 1 0; min-width:12em; line-height:1.25; }
   .home { font-size:13px; text-decoration:none; }
   a { color:var(--accent); }
@@ -43,37 +43,30 @@
   dt { color:var(--muted); } dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
   .good { color:var(--accent); } .warn { color:var(--warn); } .bad { color:var(--bad); font-weight:600; }
   #rState { font-size:16px; font-weight:600; margin:0 0 6px; }
-  #lessonTitle { font-size:15px; margin:0 0 4px; }
-  #lessonText { margin:0 0 8px; font-size:13px; min-height:150px; }
-  .lessonNav { display:flex; align-items:center; gap:6px; }
-  .lessonNav button { width:auto; margin:0; }
-  #lessonPos { flex:1; text-align:center; color:var(--muted); font-size:12px; }
   .note { font-size:12px; color:var(--muted); margin:6px 0 0; }
-  #tabs { display:flex; gap:4px; align-self:center; margin-left:auto; }
+  .tcard > .note { margin:0 0 8px; }
+  #tabs { display:flex; gap:4px; align-self:center; }
   #tabs button { width:auto; margin:0; padding:3px 12px; }
   #tabs button[aria-pressed=true] { background:var(--accent); color:#06231d; border-color:var(--accent); font-weight:600; }
-  /* Learn shows only what its steps have introduced. */
-  body[data-tab=learn] [data-row]:not(.shown) { display:none !important; }
+  /* Learn shows only what its steps have introduced. A box goes once nothing in the box is shown. */
+  body[data-tab=learn] [data-row]:not(section):not(.shown) { display:none !important; }
   body[data-tab=learn] section:not(.shown):not(:has(.shown)) { display:none !important; }
   body:not([data-tab=learn]) #learnBox { display:none; }
   body[data-tab=learn] #backoffBox { order:-1; }
   /* At 1280×800, a shorter ladder and tighter table rows keep every budget row a step names in view. */
   body[data-tab=learn] #ladder { height:260px; }
   body[data-tab=learn] td { padding:1px 4px; }
-  #learnBox { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px; display:flex; flex-direction:column; gap:8px; font-size:13px; }
-  #lBody { display:flex; flex-direction:column; gap:4px; }
-  #lBody > p { margin:0; }
-  #lTitle { font-size:15px; }
-  #lAfterBox { color:var(--accent); }
-  #lFoot { min-height:19px; display:flex; align-items:center; gap:8px; color:var(--accent); }
-  #lFoot > button { width:auto; padding:0 8px; font-size:12px; }
-  #lBtns { display:flex; gap:6px; }
-  #lBtns button { margin:0; }
+  /* Until step 10, Learn shows nothing under the card, so the card may use the whole column. */
+  body[data-tab=learn] .pinCol:not(:has(.pinUnder .shown)) > .tcard { max-height:100%; }
+  body[data-tab=learn] .pinUnder:not(:has(.shown)) { display:none; }
+  #lFoot { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  #lFoot:empty { display:none; }
+  #lFoot > button { width:auto; margin:0; padding:0 8px; font-size:12px; }
   #lNext.ready { background:#1d6b4f; border-color:#2c9a73; }
   @media (max-width:1180px) {
     main { grid-template-columns:minmax(0,1fr); padding:10px 16px; }
-    .col { display:contents; }
-    .col > * { order:4; min-width:0; }
+    .col, main > .pinCol, main .pinUnder { display:contents; }
+    .col > *, .pinUnder > * { order:4; min-width:0; }
     #lessonBox { order:1; } #resultBox { order:2; } #ladderBox { order:3; } #backoffBox { order:3; }
     body[data-tab=learn] #learnBox { order:1; } body[data-tab=learn] #backoffBox { order:2; } body[data-tab=learn] #ladderBox { order:3; }
     body[data-tab=learn] #resultBox { order:5; } body[data-tab=learn] #budgetBox { order:6; }
@@ -85,11 +78,12 @@
 </style>
 </head>
 <body data-tab="learn">
-<header><a href="/" class="home">SatLab</a><h1>Link Budget Lab</h1><span>How much of the carrier reaches the receiver above the receiver’s noise, and how to choose backoff and MODCOD</span>
+<header><a href="/" class="home">SatLab</a><h1>Link Budget Lab</h1>
   <div id="tabs" role="group" aria-label="Mode">
     <button id="tab-learn" aria-pressed="true">Learn</button>
     <button id="tab-calculator" aria-pressed="false">Calculator</button>
   </div>
+  <span>How much of the carrier reaches the receiver above the receiver’s noise, and how to choose backoff and MODCOD</span>
 </header>
 <main>
   <div class="col">
@@ -109,31 +103,28 @@
       <div class="legend"><span data-row="legend:bo-up"><i style="background:#5f7df0"></i>Uplink</span><span data-row="legend:bo-down"><i style="background:#c9780f"></i>Downlink</span><span data-row="legend:bo-im"><i style="background:#a77cf0"></i>Intermodulation</span><span data-row="legend:bo-dist"><i style="background:#8a8f2a"></i>Nonlinear distortion</span><span data-row="legend:bo-total"><i style="background:#dbe5ea"></i>Total Es/N0</span><span data-row="legend:bo-dashed">Dashed: this link</span></div>
       <p class="note" id="backoffNote" data-row="backoffNote"></p>
     </section>
-    <section id="budgetBox">
+    <section id="budgetBox" data-row="budgetBox">
       <h2>The budget</h2>
       <table><tbody id="table"></tbody></table>
     </section>
   </div>
-  <div class="col">
-    <div id="learnBox">
-      <div id="lBody" aria-live="polite"><b id="lTitle"></b>
-        <p><b>What&rsquo;s happening:</b> <span id="lWhat"></span></p>
-        <p><b>Do:</b> <span id="lDo"></span></p>
-        <p id="lAfterBox" hidden><b>What happened:</b> <span id="lAfter"></span></p>
-        <div id="lFoot"></div></div>
-      <div id="lBtns"><button id="lRestart">Restart step</button><button id="lBack">Back</button><button id="lNext">Next</button></div>
+  <div class="pinCol" id="rightCol">
+    <div class="tcard" id="learnBox" aria-live="polite">
+      <h3 class="tcard-title" id="lTitle"></h3>
+      <div class="tcard-part"><div class="tcard-tag">What’s happening</div><p id="lWhat"></p></div>
+      <div class="tcard-part"><div class="tcard-tag">Do</div><p id="lDo"></p></div>
+      <div class="tcard-part see" id="lAfterBox" hidden>
+        <div class="tcard-tag">What you’ll see</div><p id="lAfter"></p></div>
+      <div class="tcard-foot" id="lFoot"></div>
+      <div class="tcard-nav"><button id="lRestart">Restart</button><button id="lBack">Back</button><button id="lNext">Next</button></div>
     </div>
-    <section id="lessonBox" data-row="lessonBox">
-      <h2>Guided experiment</h2>
-      <h3 id="lessonTitle"></h3>
-      <p id="lessonText" aria-live="polite"></p>
-      <div class="lessonNav">
-        <button id="lessonBack">Back</button>
-        <span id="lessonPos"></span>
-        <button id="lessonNext">Next</button>
-      </div>
-    </section>
-    <section id="resultBox">
+    <div class="tcard" id="lessonBox" data-row="lessonBox">
+      <h3 class="tcard-title" id="lessonTitle"></h3>
+      <div id="lessonText" aria-live="polite"></div>
+      <div class="tcard-nav"><button id="lessonRestart">Restart</button><button id="lessonBack">Back</button><span id="lessonPos" class="tcard-kind"></span><button id="lessonNext">Next</button></div>
+    </div>
+    <div class="pinUnder">
+    <section id="resultBox" data-row="resultBox">
       <h2>Result</h2>
       <p id="rState" data-row="rState"></p>
       <dl>
@@ -151,6 +142,7 @@
         <dt data-row="rPoint">Pointing error for 1 dB loss</dt><dd id="rPoint" data-row="rPoint">–</dd>
       </dl>
     </section>
+    </div>
   </div>
 </main>
 <script type="module" src="./src/main.js"></script>
