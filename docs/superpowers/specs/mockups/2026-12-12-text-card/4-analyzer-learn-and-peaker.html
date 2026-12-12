@@ -1,0 +1,200 @@
+<style>
+  .fit { position:relative; overflow:hidden; border-radius:8px; border:1px solid #333; margin-bottom:8px; }
+  .pg { --bg:#0d1319; --panel:#141c24; --line:#26333e; --text:#dbe5ea; --muted:#8fa3b0; --accent:#4fe0c0;
+    width:1440px; height:900px; transform-origin:0 0; position:absolute; top:0; left:0;
+    background:var(--bg); color:var(--text); font:14px/1.4 system-ui,"Segoe UI",sans-serif; display:flex; flex-direction:column; }
+  .pg header { display:flex; align-items:baseline; gap:12px; padding:10px 16px; border-bottom:1px solid var(--line); }
+  .pg header b { font-size:18px; } .pg header .tabs { margin-left:auto; display:flex; gap:6px; }
+  .pg header .tabs span { padding:3px 10px; border:1px solid var(--line); border-radius:4px; font-size:13px; color:var(--muted); }
+  .pg header .tabs span.on { color:var(--bg); background:var(--accent); border-color:var(--accent); }
+  .pg .scroller { flex:1; overflow-y:auto; position:relative; }
+  .pg main { display:grid; gap:10px; padding:10px; align-items:start; }
+  .pg .col { display:flex; flex-direction:column; gap:10px; min-width:0; }
+  .pg section { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px;
+    outline:2px solid transparent; outline-offset:3px; transition:outline-color .35s, box-shadow .35s; }
+  .pg h2 { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 8px; }
+  .pg label { display:block; color:var(--muted); font-size:12px; margin-bottom:7px; }
+  .pg .in { display:block; margin-top:2px; padding:6px 7px; background:#0d1319; border:1px solid var(--line); border-radius:4px; color:var(--text); }
+  .pg dl { display:grid; grid-template-columns:auto auto; gap:3px 10px; margin:0; font-size:13px; }
+  .pg dt { color:var(--muted); } .pg dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
+  .pg .big { font:600 26px ui-monospace,Consolas,monospace; color:var(--accent); }
+  .pg .plot { border-radius:4px; background-color:#0b1117;
+    background-image:repeating-linear-gradient(90deg,#1b2630 0 1px,transparent 1px 10%),repeating-linear-gradient(0deg,#1b2630 0 1px,transparent 1px 20%); }
+  .pg .jog { display:grid; grid-template-columns:repeat(3,40px); gap:4px; justify-content:center; margin:8px 0; }
+  .pg .jog span { height:34px; border:1px solid var(--line); border-radius:4px; background:#1b2732; display:grid; place-items:center; color:var(--muted); }
+  .pg [data-id] { border-radius:4px; outline:2px solid transparent; outline-offset:2px; transition:outline-color .35s, box-shadow .35s; }
+  .pg .preview { outline-color:rgba(79,224,192,.35) !important; }
+  .pg .marked { outline-color:var(--accent) !important; animation:pulse 1.1s ease-out 1; }
+  @keyframes pulse { 0% { box-shadow:0 0 0 0 rgba(79,224,192,.55); } 100% { box-shadow:0 0 0 10px rgba(79,224,192,0); } }
+  /* the Learn card */
+  .pg .learn { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 14px; font-size:13.5px; line-height:1.5; }
+  .pg .learn h3 { margin:0 0 8px; font-size:15px; } .pg .learn .n { color:var(--muted); font-weight:400; font-size:13px; }
+  .pg .part { margin:0 0 9px; } .pg .part p { margin:0; }
+  .pg .tag { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin-bottom:2px; }
+  .pg .part.see { border-left:3px solid var(--accent); padding-left:10px; } .pg .part.see .tag { color:var(--accent); }
+  .pg .ref { background:rgba(79,224,192,.13); color:#e9fbf6; border-radius:3px; padding:0 3px; cursor:pointer; white-space:nowrap; transition:background .2s; }
+  .pg .ref:hover { background:rgba(79,224,192,.28); }
+  .pg .ref[data-dir="down"]::after { content:" ↓"; color:var(--accent); font-size:12px; }
+  .pg .ref[data-dir="up"]::after { content:" ↑"; color:var(--accent); font-size:12px; }
+  .pg .term { text-decoration:underline dotted; text-underline-offset:3px; }
+  .pg .btns { display:flex; gap:8px; } .pg .btns span { border:1px solid var(--line); border-radius:4px; padding:3px 10px; font-size:13px; color:var(--muted); }
+  .pg .btns span.go { color:var(--accent); border-color:var(--accent); }
+  .pg.a1 main { grid-template-columns:300px minmax(0,1fr) 370px; }
+  .pg.a2 main { grid-template-columns:300px minmax(0,1fr) 320px 370px; }
+  .pg.a2 .learnCol { position:sticky; top:10px; }
+  .pg.a3 main { grid-template-columns:300px minmax(0,1fr) 370px; }
+  .pg.a3 .pin { position:sticky; top:0; align-self:start; height:calc(900px - 47px - 20px); display:flex; flex-direction:column; gap:10px; }
+  .pg.a3 .pin .learn { flex:none; max-height:60%; overflow-y:auto; }
+  .pg.a3 .under { flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:10px; border-radius:6px; }
+  .pg .glow { position:absolute; height:30px; pointer-events:none; opacity:0; transition:opacity .2s; z-index:5; }
+  .pg .glow.down { background:linear-gradient(to top, rgba(79,224,192,.55), rgba(79,224,192,0)); }
+  .pg .glow.up { background:linear-gradient(to bottom, rgba(79,224,192,.55), rgba(79,224,192,0)); }
+  .pg .glow.on { animation:flash 1s ease-in-out infinite; }
+  @keyframes flash { 0%,100% { opacity:.35; } 50% { opacity:1; } }
+  .pg main.g { grid-template-columns:var(--cols); }
+  .pg .pin { position:sticky; top:0; align-self:start; height:calc(900px - 47px - 20px); display:flex; flex-direction:column; gap:10px; min-width:0; }
+  .pg .pin .learn { flex:none; max-height:60%; overflow-y:auto; }
+  .pg .under { flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:10px; border-radius:6px; }
+  .pg .strip .cols2 { display:grid; grid-template-columns:minmax(0,68ch) minmax(0,56ch); gap:28px; }
+  .pg .strip .learn h3 { display:flex; align-items:baseline; gap:10px; } .pg .strip .btns { margin-left:auto; }
+  .pg .chain { display:flex; gap:6px; flex-wrap:wrap; } .pg .chain span { border:1px solid var(--line); border-radius:4px; padding:6px 10px; font-size:12px; background:#1b2732; }
+  .pg .keys { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; } .pg .keys span { border:1px solid var(--line); background:#1b2732; border-radius:4px; padding:6px 0; text-align:center; font-size:12px; }
+  .pg .keys .grp { grid-column:1/-1; font-size:10px; color:var(--muted); background:none; border:0; text-align:left; padding:2px 0 0; text-transform:uppercase; letter-spacing:.06em; }
+  .pg .knob { width:84px; height:84px; border-radius:50%; margin:10px auto; background:radial-gradient(circle at 40% 35%,#3a4a58,#141c24); border:1px solid var(--line); }
+  .pg .soft { display:flex; flex-direction:column; gap:8px; } .pg .soft span { border:1px solid var(--line); background:#1b2732; border-radius:4px; padding:14px 6px; font-size:12px; }
+  .pg .scrfoot { display:flex; justify-content:space-between; font:12px ui-monospace,Consolas,monospace; color:var(--muted); margin-top:6px; }
+  .pg .rowbar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:13px; } .pg .rowbar span { border:1px solid var(--line); border-radius:4px; padding:4px 10px; background:#1b2732; }
+  .pg .rowbar span.hot { background:var(--accent); color:var(--bg); }
+  .pg .xlist { margin:0 0 10px; padding-left:18px; font-size:13px; color:var(--muted); } .pg .xlist li.on { color:var(--text); font-weight:600; }
+  .pg .foot { color:var(--accent); font-size:13px; margin:0 0 8px; }
+  .pg .about { font-size:13px; color:var(--muted); margin:0 0 8px; }
+  .pg .glow { position:absolute; height:30px; pointer-events:none; opacity:0; z-index:5; }
+  .pg .glow.down { background:linear-gradient(to top, rgba(79,224,192,.55), rgba(79,224,192,0)); }
+  .pg .glow.up { background:linear-gradient(to bottom, rgba(79,224,192,.55), rgba(79,224,192,0)); }
+  .pg .glow.on { animation:flash 1s ease-in-out infinite; }
+  @keyframes flash { 0%,100% { opacity:.35; } 50% { opacity:1; } }
+  .labs { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; }
+  .labs button { padding:5px 10px; border-radius:6px; border:1px solid #556; background:transparent; color:inherit; cursor:pointer; font:inherit; font-size:13px; }
+  .labs button.on { background:#4fe0c0; color:#0d1319; border-color:#4fe0c0; }
+  .labnote { font-size:14px; margin:4px 0 10px; opacity:.85; }
+</style>
+
+<h2>Analyzer Learn on top, and Peaker with the card on the left</h2>
+<p class="subtitle">Shown at 1440 × 900, scaled to fit. Hover and click the shaded words as before.</p>
+<div class="labs" id="labs"></div>
+<p class="labnote" id="labnote"></p>
+<div class="fit"><div class="pg" id="pg"></div></div>
+
+<script>
+(() => {
+  const sec = (t, body, id = '') => `<section${id ? ` data-id="${id}"` : ''}>${t ? `<h2>${t}</h2>` : ''}${body}</section>`;
+  const plot = (h, id = '') => `<div class="plot"${id ? ` data-id="${id}"` : ''} style="height:${h}px"></div>`;
+  const rows = (r) => `<dl>${r.map(([k, v, id]) => `<dt${id ? ` data-id="${id}"` : ''}>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
+  const field = (k, v, id) => `<label${id ? ` data-id="${id}"` : ''}>${k}<span class="in">${v}</span></label>`;
+  const ref = (t, id) => `[${t}|${id}]`;
+  const STEPNAV = '<div class="btns"><span>Restart step</span><span>Back</span><span class="go">Next</span></div>';
+  const keys = (k) => `<div class="keys">${k.map((x) => (x.g ? `<span class="grp">${x.g}</span>` : `<span${x.id ? ` data-id="${x.id}"` : ''}>${x.t ?? x}</span>`)).join('')}</div>`;
+  const panel = sec('', keys([{ g:'Frequency' }, 'FREQ', { t:'SPAN', id:'spanKey' }, 'AMPTD', { g:'Setup' }, 'BW', 'SWEEP', 'TRACE', 'DET', 'MEAS', 'SAVE', { g:'Marker' }, 'MKR', 'PEAK', 'MKR→'])
+    + '<div class="knob" data-id="knob"></div>' + keys(['', { t:'▼', id:'down' }, '▲', '7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.', '−', 'GHz', 'MHz', 'kHz', 'Esc', 'Enter', '']));
+
+  // Peaker's cards.
+  const pkLeftSettings = [sec('Satellite', field('Name or NORAD ID','Galaxy 16') + rows([['NORAD','31307'],['Orbit','GEO']])),
+    sec('Ground station', field('Latitude','39.74') + field('Longitude','−104.99') + field('Altitude (m)','1609')),
+    sec('Antenna and beacon', field('Dish diameter (m)','2.4','dish') + field('Band','Ku','band') + field('Beacon','11701.000 MHz V (Conus)','beacon'))];
+  const pkSpec = sec('Spectrum analyzer', plot(250)) + sec('', `<div class="rowbar">${field('Center (MHz)','11701.000')}${field('Span','1 MHz')}${field('RBW','Auto (10 kHz)')}${field('Average','4')}</div>`);
+  const pkRight = (pointing) => [
+    sec('Beacon level', '<div class="big" data-id="level">−61.4 dBm</div>' + rows([['C/N in 3 kHz','31.2 dB','cn'],['Expected on-axis','−61.4 dBm'],['Fixed dish would read','−61.4 dBm'],['Lobe check','main lobe']])),
+    sec('Pointing', rows([['Azimuth','201.86°','az'],['Elevation','38.11°','el'],['Predicted Az','201.84°','paz'],['Predicted El','38.12°','pel'],['True offset','hidden']])
+      + (pointing ? '<div class="jog" data-id="pad"><span></span><span>▲</span><span></span><span>◀</span><span>·</span><span>▶</span><span></span><span>▼</span><span></span></div><div class="rowbar"><span class="hot" data-id="hold">Hold to move</span><span>Step</span></div><div style="height:6px"></div>' + field('Jog speed (°/s)','0.2','jog') + '<div class="rowbar"><span>New mispoint</span><span data-id="gopred">Go to predicted</span><span>Reveal offset</span></div>' : '')),
+    sec('Auto control', plot(70)), sec('Daily satellite motion', plot(140)), sec('Antenna pattern', plot(150) + rows([['Peak gain','47.5 dBi','gain'],['3 dB beamwidth','0.69°','bw']]), 'pattern')];
+
+  const V = {
+    'an-learn': { page:'Spectrum Analyzer: Learn', name:'Spectrum Analyzer Lab', tabs:['Learn','Bench','Station','Watch'], on:0, strip:true,
+      note:'The text stays on top, as today, but only over the screen and softkeys, so the front panel keeps its full height on the right. There’s no fixed height: the strip is as tall as the step’s text. What’s happening runs down the left column (at most about 68 characters a line). Do and What you’ll see run down the right. The screen keeps today’s width and takes whatever height is left.',
+      title:'Step 3 of 23 · Zoom in',
+      parts:[['What’s happening', `The ${ref('Span label','span')}, at the bottom-right of the analyzer screen, shows the width of the frequency window: 100 MHz. At 100 MHz each of the ten columns of the plot is 10 MHz wide, so the tone is a thin spike. The ${ref('Res BW label','rbw')}, at the bottom-left under ${ref('Center','center')}, shows the resolution bandwidth: 1 MHz. The {resolution bandwidth} is the width of the filter the analyzer looks through. Res BW is on Auto, which you can tell because no # sign stands in front of Res BW.`],
+        ['Do', `Press the ${ref('SPAN key','spanKey')}. Then press the ${ref('Span softkey','spanSoft')}. Press ${ref('▼','down')}, the step key just below the ${ref('knob','knob')}, until the ${ref('Span label','span')} shows 1 MHz. Each press takes one big step: 50, 20, 10, 5, 2, 1 MHz. Turning the ${ref('knob','knob')} changes the span in finer steps.`],
+        ['What you’ll see', `The ${ref('Span label','span')} now shows 1 MHz. The ${ref('Res BW label','rbw')} followed the span from 1 MHz down to 10 kHz. The noise floor fell about 20 dB, because a narrower filter lets in less noise.`, 'see']] },
+
+    'pk-learn': { page:'Peaker: Learn', name:'Peaker', tabs:['Learn','Pointing'], on:0, cols:'360px minmax(0,1fr) 320px',
+      note:'The Learn card is pinned at the top of the left column, and the settings cards scroll under it. The right column stays exactly as it is today, so Beacon level and Pointing are both in view. The left column grows from 300 px to 360 px, which takes 60 px from the spectrum and waterfall (about 705 px wide at 1440).',
+      title:'Step 5 of 14 · Antenna gain in dBi', nav:STEPNAV,
+      parts:[['What’s happening', `This step points the dish exactly at Galaxy 16. The readouts then differ a little from ${ref('Predicted Az','paz')} and ${ref('Predicted El','pel')}, for a reason step 7 shows. {Antenna gain} says how much a dish strengthens a signal from straight ahead, in dB over an antenna that hears all directions equally ({dBi}). ${ref('Peak gain','gain')}, in the ${ref('Antenna pattern box','pattern')}, is the gain of this 2.4 m dish.`],
+        ['Do', `Note ${ref('Peak gain','gain')} and ${ref('Beacon level','level')}. Set ${ref('Dish diameter (m)','dish')} to 1.2 and read both again. Then set ${ref('Dish diameter (m)','dish')} back to 2.4.`],
+        ['What you’ll see', `Halving the dish cut ${ref('Peak gain','gain')} from 47.5 dBi to 41.6 dBi, about 6 dB, and ${ref('Beacon level','level')} fell by the same amount.`, 'see']],
+      cols2:[[pkSpec, sec('Waterfall', plot(200)), sec('Pointing history', plot(200))], pkRight(false)],
+      under:pkLeftSettings },
+
+    'pk-pointing': { page:'Peaker: Pointing', name:'Peaker', tabs:['Learn','Pointing'], on:1, cols:'360px minmax(0,1fr) 320px',
+      note:'This uses the same pinned left card as Learn. The card holds the experiment list and the current experiment, split into parts, with the same shaded words. The page’s opening note (“Pointing first opens on the highest satellite…”) becomes a short muted line at the top of the card. The settings scroll under the card, and the right column is unchanged. Today the left column scrolls on its own, with the note, the experiment text and the settings all mixed together.',
+      title:'Experiments · Find the beacon', nav:'<div class="btns"><span>Restart</span><span>Back</span><span class="go">Next</span></div>',
+      pre:'<p class="about">This page opens on the highest satellite with a published beacon, seen from the station in the Ground station box.</p><ol class="xlist"><li class="on">Find the beacon</li><li>Confirm the main lobe</li><li>Peak it</li><li>Keep it peaked: Step-track</li><li>Keep it peaked: Program track</li></ol>',
+      parts:[['What’s happening', `On the 2.4 m dish in the Ku band, ${ref('Jog speed','jog')} 0.2 °/s crosses the 0.69° beam in about 3 seconds. For another dish or band, set ${ref('Jog speed','jog')} to a third of ${ref('3 dB beamwidth','bw')} per second.`],
+        ['Do', `By hand, in ${ref('Hold to move','hold')}, hold ◀ or ▶ on the ${ref('arrow pad','pad')} until ${ref('Azimuth','az')} matches ${ref('Predicted Az','paz')}, then ▲ or ▼ until ${ref('Elevation','el')} matches ${ref('Predicted El','pel')}. Or press ${ref('Go to predicted','gopred')}, which lands on the peak, because this page’s mount has no pointing error.`]],
+      foot:`Done when ${ref('C/N in 3 kHz','cn')} reaches 6 dB, clearly above noise.`,
+      cols2:[[pkSpec, sec('Waterfall', plot(160)), sec('', '<div class="rowbar"><span>Pause</span><span>◀</span><span>▶</span></div><p style="font-size:13px;margin:8px 0 0"><b>Manual pointing</b>: Move the antenna and watch the beacon rise and fall.</p>'), sec('Pointing history', plot(200))], pkRight(true)],
+      under:pkLeftSettings },
+  };
+
+  const html = (t) => t.replace(/\[([^|\]]+)\|(\w+)\]/g, '<span class="ref" data-to="$2">$1</span>').replace(/\{([^}]+)\}/g, '<span class="term">$1</span>');
+  const part = ([tag, t, cls = '']) => `<div class="part ${cls}"><div class="tag">${tag}</div><p>${html(t)}</p></div>`;
+  const pg = document.getElementById('pg'), fit = pg.parentElement;
+  let s = 1;
+  const scale = () => { s = fit.clientWidth / 1440; pg.style.transform = `scale(${s})`; fit.style.height = `${900 * s}px`; };
+  addEventListener('resize', scale);
+
+  function show(key) {
+    const P = V[key];
+    document.querySelectorAll('#labs button').forEach((b) => b.classList.toggle('on', b.dataset.k === key));
+    document.getElementById('labnote').textContent = P.note;
+    const [n, t] = P.title.split(' · ');
+    const h3 = `<h3><span class="n">${n} ·</span> ${t}`;
+    const head = `<header><b>${P.name}</b><div class="tabs" style="margin-left:24px">${P.tabs.map((x, i) => `<span class="${i === P.on ? 'on' : ''}">${x}</span>`).join('')}</div></header>`;
+    let main;
+    if (P.strip) {
+      const card = `<div class="learn">${h3}${STEPNAV}</h3><div class="cols2"><div>${part(P.parts[0])}</div><div>${P.parts.slice(1).map(part).join('')}</div></div></div>`;
+      main = `<main class="g" style="--cols:minmax(0,1fr) 120px 300px">
+        <div class="strip" style="grid-column:1/3">${card}</div>
+        <div class="col" style="grid-column:3;grid-row:1/3">${panel}</div>
+        <div class="col">${sec('', `${plot(400)}<div class="scrfoot"><span><span data-id="center">Center 1.000 GHz</span><br><span data-id="rbw">Res BW 1 MHz</span></span><span><span data-id="span">Span 100 MHz</span><br>Sweep 1 ms</span></div>`)}</div>
+        <div class="col"><div class="soft">${['Center','Start','Stop','<b data-id="spanSoft">Span</b>','Full span','Zero span'].map((x) => `<span>${x}</span>`).join('')}</div></div></main>`;
+    } else {
+      const card = `<div class="learn">${h3}</h3>${P.pre ?? ''}${P.parts.map(part).join('')}${P.foot ? `<p class="foot">${html(P.foot)}</p>` : ''}${P.nav}</div>`;
+      const pin = `<div class="pin">${card}<div class="under">${P.under.join('')}</div></div>`;
+      main = `<main class="g" style="--cols:${P.cols}">${pin}${P.cols2.map((c) => `<div class="col">${c.join('')}</div>`).join('')}</main>`;
+    }
+    pg.innerHTML = `${head}<div class="scroller">${main}</div><div class="glow down"></div><div class="glow up"></div>`;
+    scale(); wire();
+  }
+
+  function wire() {
+    const page = pg.querySelector('.scroller'), under = pg.querySelector('.under') ?? page;
+    const gDown = pg.querySelector('.glow.down'), gUp = pg.querySelector('.glow.up');
+    const target = (r) => pg.querySelector(`[data-id="${r.dataset.to}"]`);
+    const where = (t) => { const a = (under.contains(t) ? under : page).getBoundingClientRect(), r = t.getBoundingClientRect();
+      return { a, dir: r.top >= a.bottom - 4 ? 'down' : r.bottom <= a.top + 4 ? 'up' : '' }; };
+    const local = (rect) => { const p = pg.getBoundingClientRect(); return { left:(rect.left - p.left) / s, top:(rect.top - p.top) / s, width:rect.width / s, bottom:(rect.bottom - p.top) / s }; };
+    const hideGlow = () => { for (const g of [gDown, gUp]) { g.classList.remove('on'); g.style.opacity = 0; } };
+    const showGlow = (t) => { const { a, dir } = where(t); hideGlow(); if (!dir) return;
+      const g = dir === 'down' ? gDown : gUp, l = local(a);
+      Object.assign(g.style, { left:`${l.left}px`, width:`${l.width}px`, top:`${dir === 'down' ? l.bottom - 30 : l.top}px`, opacity:'' });
+      g.classList.add('on'); };
+    let marked = null, hovered = null;
+    const clear = () => { marked?.classList.remove('marked'); marked = null; };
+    const dirs = () => { pg.querySelectorAll('.ref').forEach((r) => { const t = target(r); r.dataset.dir = t ? where(t).dir : ''; }); if (hovered && target(hovered)) showGlow(target(hovered)); };
+    pg.querySelectorAll('.ref').forEach((r) => {
+      if (!target(r)) { console.warn('no target', r.dataset.to); return; }
+      r.addEventListener('mouseenter', () => { hovered = r; target(r).classList.add('preview'); showGlow(target(r)); });
+      r.addEventListener('mouseleave', () => { hovered = null; target(r).classList.remove('preview'); hideGlow(); });
+      r.addEventListener('click', () => { const t = target(r); clear(); t.scrollIntoView({ behavior:'smooth', block:'nearest' }); void t.offsetWidth; t.classList.add('marked'); marked = t; });
+    });
+    pg.querySelectorAll('[data-id]').forEach((t) => t.addEventListener('pointerenter', () => { if (t === marked) clear(); }));
+    for (const sc of new Set([page, under])) sc.addEventListener('scroll', dirs, { passive:true });
+    requestAnimationFrame(dirs);
+  }
+
+  document.getElementById('labs').innerHTML = Object.entries(V).map(([k, p]) => `<button data-k="${k}">${p.page}</button>`).join('');
+  document.querySelectorAll('#labs button').forEach((b) => b.addEventListener('click', () => show(b.dataset.k)));
+  show('an-learn');
+})();
+</script>
