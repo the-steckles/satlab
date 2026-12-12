@@ -39,6 +39,7 @@
   td { padding:3px 4px; border-bottom:1px solid #1c2730; color:var(--muted); }
   td:last-child { text-align:right; color:var(--text); white-space:nowrap; font-variant-numeric:tabular-nums; }
   tr.strong td { color:var(--text); font-weight:600; }
+  tr.refPreview, tr.refMarked { outline-offset:-1px; } /* clear of the text in the rows above and below */
   dl { display:grid; grid-template-columns:1fr auto; gap:3px 10px; margin:0; font:12px ui-monospace, Consolas, monospace; }
   dt { color:var(--muted); } dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
   .good { color:var(--accent); } .warn { color:var(--warn); } .bad { color:var(--bad); font-weight:600; }
