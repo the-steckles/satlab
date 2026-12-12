@@ -5,7 +5,7 @@ import { drawConstellation } from '../../lib/constellation.js';
 import { CHOICES, KIND_NAMES, SLIDERS } from '../src/controls.js';
 import { CASES, evaluate, liveState } from '../src/model.js';
 import { drawTrace } from '../src/plots.js';
-import { marginText, num, sandboxText, sign, siteCell, SITE_ROWS } from '../src/readouts.js';
+import { marginText, num, sandboxParts, sign, siteCell, SITE_ROWS } from '../src/readouts.js';
 import { TABS } from '../src/address.js';
 import { lessonParams } from '../src/lessons.js';
 import { fullSetup, shownRows, STEPS } from '../src/steps.js';
@@ -220,8 +220,8 @@ const ROWS_ON_PAGE = ['carrierBox', 'txBox', 'interfererBox', 'conditionsBox', '
   'rainDb', 'mispointDb', 'pol', 'iqSite', 'neighborWrap', 'sweep', 'sandboxReset', 'rateNote', 'cwNote', 'pause', 'waterfall', 'iqNote', 'tpNote', 'answers', 'evidence', 'safetyNote'];
 test('every planned row is on the page', () => {
   for (const r of ROWS_ON_PAGE) assert.match(html, new RegExp(`data-row="${r}"`), r);
-  assert.equal((html.match(/data-row="waterfall"/g) ?? []).length, 2); // the canvas and its label
-  for (const id of ['colLeft', 'colCentre', 'colRight']) assert.match(html, new RegExp(`<div class="col" id="${id}">`), id);
+  assert.equal((html.match(/data-row="waterfall"/g) ?? []).length, 1); // one box around the canvas and its label
+  for (const id of ['colLeft', 'colCentre']) assert.match(html, new RegExp(`<div class="col" id="${id}">`), id);
 });
 test('site rows and test-point buttons carry their row names', () => {
   assert.match(main, /\.dataset\.row = .*site:/); assert.match(main, /\.dataset\.row = .*view:/);
@@ -241,7 +241,7 @@ test('a margin keeps the sign of the margin, and every other row keeps the zero 
   assert.equal(num(-0.03), '0.0 dB'); assert.equal(sign(-0.03, 'dB'), '0.0 dB');
   const r = evaluate({ iboDb: 0 }); // margin −0.026
   assert.equal(siteCell(SITE_ROWS.find((x) => x.key === 'margin'), r, 'A', 0, false), '−0.0 dB');
-  assert.match(siteCell(SITE_ROWS.find((x) => x.key === 'other'), r, 'A', 0, false), /, −0\.0 dB$/); assert.match(sandboxText(r), /−0\.0 dB/);
+  assert.match(siteCell(SITE_ROWS.find((x) => x.key === 'other'), r, 'A', 0, false), /, −0\.0 dB$/); assert.match(sandboxParts(r).what, /−0\.0 dB/);
   assert.equal(siteCell(SITE_ROWS.find((x) => x.key === 'other'), evaluate({ neighborOn: false }), 'A', 0, false), 'Off');
 });
 // Experiment 15's answer: with Enters on at Downlink, the leak is at Site A's receive feed only.
@@ -249,7 +249,7 @@ test('the On opposite pol row reads no leak at Site B in experiment 15 with Down
   const p = lessonParams(14), r = evaluate({ ...p, interferer: { ...p.interferer, path: 'downlink' } }), opp = SITE_ROWS.find((x) => x.key === 'opp');
   assert.deepEqual(['A', 'B'].map((s) => siteCell(opp, r, s, 0, false)), ['+15.0 dB', 'no leak']);
 });
-// At 1280×900 the right column is 370 px wide, leaving 348 px inside the Site comparison box. A 12 px monospace glyph is at most 7.2 px wide, and each cell pads 8 px.
+// At 1280×900 the right column is 370 px wide, leaving 331 px inside the Site comparison box beside the scrollbar of the area under the card. A 12 px monospace glyph is at most 7.2 px wide, and each cell pads 8 px.
 // Cells that cannot wrap held the table at about 413 px, so the page scrolled sideways and clipped Site B ("Locke").
 // Learn shows only a few rows, which fit on one line, so the wrap stays out of Learn and Learn rows keep their height.
 // The desktop right column is a fixed 370 px from 1181 px up, so the 1280 check covers every width above 1180.
@@ -273,8 +273,8 @@ test('the wrap rules stay out of Learn\'s plain rows, whatever the CSS spacing',
 test('at 1280×900 and at 721 px the Site comparison table fits in every experiment, ticket and Learn step', () => {
   const desktop = html.slice(html.indexOf('<style>') + 7, html.indexOf('@media (max-width'));
   const single = html.slice(html.indexOf('@media (max-width:1180px)'), html.indexOf('</style>'));
-  for (const [css, inside, layout] of [[desktop, +html.match(/grid-template-columns:280px minmax\(0,1fr\) (\d+)px/)[1] - 22, '1280'],
-    [desktop + single, 721 - 2 * +single.match(/main \{[^}]*padding:\d+px (\d+)px/)[1] - 22 - 17, '721']]) { // 17 px is a scrollbar
+  for (const [css, inside, layout] of [[desktop, +html.match(/grid-template-columns:280px minmax\(0,1fr\) (\d+)px/)[1] - 22 - 17, '1280'],
+    [desktop + single, 721 - 2 * +single.match(/main \{[^}]*padding:\d+px (\d+)px/)[1] - 22 - 17, '721']]) { // 17 px is a scrollbar: the page's, or the one of the area under the card
     const sels = wrapSelectors(css).filter(cellSelector);
     assert.deepEqual(sels.filter(reachesLearnCell), [], 'Learn rows stay one line');
     const toolWraps = sels.some((s) => s.includes(':not([data-tab=learn])') && s.includes('#siteBox') && s.endsWith('td'));
@@ -351,7 +351,7 @@ test('Learn hides rows and empty sections, and each panel shows only in its own 
   assert.match(html, /body:not\(\[data-tab=learn\]\) #learnBox \{ display:none; \}/);
   assert.match(html, /<body data-tab="learn">/);
   for (const t of TABS) assert.match(html, new RegExp(`id="tab-${t}"`));
-  for (const id of ['lTitle', 'lWhat', 'lDo', 'lAfterBox', 'lAfter', 'lFoot', 'lBtns', 'lRestart', 'lBack', 'lNext']) assert.match(html, new RegExp(`id="${id}"`), id);
+  for (const id of ['lTitle', 'lWhat', 'lDo', 'lAfterBox', 'lAfter', 'lFoot', 'lRestart', 'lBack', 'lNext']) assert.match(html, new RegExp(`id="${id}"`), id);
   assert.doesNotMatch(html + main, /modeLearn|modeDiagnose|modeSandbox/);
 });
 

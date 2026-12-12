@@ -1,19 +1,58 @@
-// The words that name each row (its data-row key), shared by Learn, which boxes the rows a step names, and the hide-list test.
-import { SITE_ROWS } from './readouts.js';
-
-// A Site comparison row is named by its name or its short form, in any case, so "the noise floor rose" names the Noise floor row.
-// C/N names both C/N rows. The receiver's state words name the Receiver row too.
-export const SHORT = { receiver: 'lock state|locked|marginal|reacquiring|lost', es: 'energy per symbol', carrier: 'carrier level', floor: 'noise floor', inCarrier: 'N+I', cnUp: 'C/N', cnDown: 'C/N',
-  cim: 'intermodulation', ci: 'carrier-to-interference', margin: 'margin', beacon: 'beacon', opp: 'opposite pol' };
-const esc = (n) => n.replace(/[/+]/g, '\\$&');
-
+// The words that name each row (its data-row key), matched as the screen writes them, so the text card points at what it
+// talks about. A word used for the idea, such as a margin or an Es/N0 in general, stays plain: a lookaround,
+// (?= after) or (?<=before), keeps each name to the sentences that mean the row, the control or the box.
 export const ROW_NAMES = {
-  ...Object.fromEntries(SITE_ROWS.map((r) => [`site:${r.key}`, [r.name, SHORT[r.key]].filter(Boolean).map(esc).join('|')])),
-  carrierBox: 'Your carrier', carrierMHz: 'Position in transponder', modcod: 'MODCOD', iboDb: 'Tube input backoff', txBox: 'Transmit site',
-  rsMHz: 'Symbol rate', trimDb: 'Carrier power', neighborOn: 'Second carrier', alc: 'Transponder ALC|ALC', interfererBox: 'Simulated interference',
-  iKind: 'Type list', iPath: 'Enters on', iSource: 'Where it comes from', icDb: 'Level relative to nominal carrier', offsetMHz: 'Center slider',
-  narrowMHz: 'Occupied width', bwMHz: 'Occupied width', wideMHz: 'Occupied width', conditionsBox: 'Site A conditions', rainDb: 'Rain fade',
-  mispointDb: 'Antenna mispointing loss', iqBox: 'IQ constellation|IQ plot', specBox: 'Spectrum at Site A receiver|spectrum analyzer|analyzer',
-  pol: 'Polarization', pause: 'Pause', 'view:input': 'Satellite input', 'view:output': 'Transponder output', 'view:A': 'Site A receiver',
-  'view:B': 'Site B receiver', waterfall: 'Waterfall', powerBox: 'Where the transponder’s power goes|power bar', siteBox: 'Site comparison',
+  'site:receiver': 'Receiver row',
+  'site:es': '(?<!falling )Es/N0(?! the MODCOD| meets)',
+  'site:margin': 'Margin row|Margin',
+  'site:beacon': 'Beacon level',
+  'site:opp': 'On opposite pol row|On opposite pol',
+  'site:carrier': 'Carrier change row|Carrier change',
+  'site:floor': 'Noise floor beside carrier row|Noise floor beside carrier',
+  'site:inCarrier': 'In-carrier N\\+I',
+  'site:cnUp': 'C/N uplink row|C/N uplink',
+  'site:cnDown': 'C/N downlink',
+  'site:cim': 'C/IM row|C/IM',
+  'site:ci': 'C/I row|(?<=shows only )C/I',
+  'site:other': 'Other carrier row',
+  carrierBox: 'Your carrier box|Your carrier(?=, Simulated interference)',
+  carrierMHz: 'Position in transponder',
+  modcod: 'MODCOD list|(?<=(?:pick|choose|with) a more robust )MODCOD', // the list, not a MODCOD in general
+  iboDb: 'Tube input backoff slider|Tube input backoff',
+  txBox: 'Transmit site box|transmit site(?=, the second carrier)',
+  trimDb: 'Carrier power slider|Carrier power',
+  neighborOn: 'Second carrier|second carrier(?= and the interference)',
+  neighborTrimDb: 'Power(?=, under Second carrier)',
+  neighborModcod: 'MODCOD(?= under Second carrier)',
+  alc: 'Transponder ALC',
+  interfererBox: 'Simulated interference box|Simulated interference(?= and Site A conditions boxes)|(?<=the second carrier and the )interference',
+  iOn: 'Enabled',
+  iKind: 'Type list|Type',
+  iPath: 'Enters on list|Enters on',
+  icDb: 'Level relative to nominal carrier|Level slider|Level',
+  offsetMHz: 'Center slider|Center',
+  narrowMHz: 'Occupied width slider|Occupied width',
+  bwMHz: 'Occupied width',
+  wideMHz: 'Occupied width slider|Occupied width',
+  spanMHz: 'Sweep span',
+  sweepS: 'Sweep period',
+  conditionsBox: 'Site A conditions box(?:es)?',
+  rainDb: 'Rain fade',
+  mispointDb: 'Antenna mispointing loss',
+  specBox: 'Spectrum box|spectrum(?! over time)|analyzer',
+  views: 'test points?',
+  'view:input': 'Satellite input',
+  'view:output': 'Transponder output',
+  'view:A': 'Site A receiver',
+  'view:B': 'Site B receiver',
+  pol: 'Polarization list|Polarization',
+  pause: 'Pause button|Pause|Resume', // one button, named for what a press does
+  waterfall: 'waterfall',
+  iqBox: 'IQ constellation box|IQ plot',
+  iqSite: 'Site(?=, in the IQ constellation box)',
+  siteBox: 'Site comparison box|(?<!under the )Site comparison table|site table',
+  tpNote: 'note under the Site comparison table',
+  powerBox: 'Where the transponder’s power goes box|power bar',
+  signatureBox: 'Field guide',
+  answers: 'Your answer box',
 };

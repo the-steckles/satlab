@@ -7,7 +7,9 @@ import { I, mergeState } from '../src/steps.js';
 import { stripNames, t1 } from '../pins.js';
 
 const at = (k, change = {}) => mergeState({ p: setOf(k) }, { p: change }).p;
-const rendered = (k, change = {}) => LESSONS[k].text({ r: evaluate(at(k, change)) });
+// An experiment's parts in card order, as one text.
+const textOf = (k, ctx) => ['what', 'do', 'after'].map((p) => LESSONS[k][p]?.(ctx)).filter(Boolean).join(' ');
+const rendered = (k, change = {}) => textOf(k, { r: evaluate(at(k, change)) });
 
 test('lessonParams is the setup over today\'s defaults, and copies', () => {
   assert.deepEqual(setOf(0), DEFAULTS);
@@ -29,10 +31,9 @@ test('the experiment count, order and links stay', () => {
     'Reading the IQ plot: a tone', 'Reading the IQ plot: a modulated signal', 'Uplink or downlink?', 'Why a transponder shares power', 'Power robbing', 'Physics or protection?', 'When ALC helps',
     'Rain is not interference', 'Uplink feed or receive feed?', 'Adjacent satellite or local?', 'Responding: move or harden', 'Responding: report it']);
 });
-test('the experiments ring what they talk about, on the plan\'s test points', () => {
-  for (const [k, id] of [[3, 'neighborModcod'], [4, 'wideMHz'], [6, 'iqSite'], [7, 'narrowMHz'], [8, 'views'], [9, 'powerBox'], [9, 'neighborTrimDb'], [10, 'trimDb'], [13, 'beaconRow'], [13, 'mispointDb'],
-    [14, 'pol'], [14, 'iPath'], [15, 'rainDb'], [16, 'carrierMHz'], [16, 'modcod'], [16, 'trimDb']]) assert.ok(LESSONS[k].show.includes(id), `experiment ${k + 1} rings ${id}`);
-  assert.deepEqual(LESSONS[0].show, ['siteBox']); assert.deepEqual(LESSONS[3].show, ['neighborModcod', 'siteBox']); // only the controls the text uses
+test('the experiments may point at what they talk about, on the plan\'s test points', () => {
+  for (const [k, id] of [[3, 'neighborModcod'], [4, 'wideMHz'], [6, 'iqSite'], [7, 'narrowMHz'], [8, 'views'], [9, 'powerBox'], [9, 'neighborTrimDb'], [10, 'trimDb'], [13, 'site:beacon'], [13, 'mispointDb'],
+    [14, 'pol'], [14, 'iPath'], [15, 'rainDb'], [16, 'carrierMHz'], [16, 'modcod'], [16, 'trimDb']]) assert.ok(LESSONS[k].show.includes(id), `experiment ${k + 1} points at ${id}`);
   assert.deepEqual(LESSONS.map((l) => l.view), ['A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'output', 'output', 'output', 'output', 'A', 'A', 'A', 'A', 'input']);
   assert.deepEqual(LESSONS.map((l, k) => (l.tx ? k + 1 : 0)).filter(Boolean), [4, 10, 11, 12, 13, 17]); // the controls they name sit in the Transmit site box
 });
@@ -201,7 +202,7 @@ test('experiment 17\'s live line holds with the interference off', () => {
 test('experiment 17\'s live line holds with the interference on but off your carrier', () => {
   const r = evaluate(at(16, { trimDb: -10, ...I({ offsetMHz: 0 }) }));
   assert.deepEqual([r.sites.A.state, r.sites.A.iDb, r.sites.A.neighborState], ['Demod locked, FEC failing', Infinity, 'Locked']);
-  const t = LESSONS[16].text({ r });
+  const t = textOf(16, { r });
   assert.match(t, / The Receiver row reads Demod locked, FEC failing, though the interference misses your carrier\. Read the Margin row, then pick a more robust MODCOD\. /);
   assert.doesNotMatch(t, /off the interference/); assert.ok(t.length <= 600, t.length);
 });
@@ -213,7 +214,7 @@ test('experiment 17\'s live line names the interference, whatever the Type', () 
 });
 // A sweep crosses your carrier only now and then, so the live line reads the whole sweep, not one instant, and offers a move only when a slot holds Locked.
 test('experiment 17\'s live line offers a move off a sweep only when one gets clear', () => {
-  const line = (change, tS) => LESSONS[16].text({ r: evaluate(at(16, change), tS) });
+  const line = (change, tS) => textOf(16, { r: evaluate(at(16, change), tS) });
   const drops = / The Receiver row does not hold Locked through the sweep\. /;
   // The sweep spans −23 to +7 MHz, so Position at +15 MHz never meets the sweep. Crossing at 2 s, clear at 0 s.
   for (const tS of [0, 2]) {
@@ -246,7 +247,7 @@ test('experiment 6 describes the swept tone at the start, and quotes the start s
 // The page has no capture control, so experiment 18 sends the learner to readings the page shows.
 test('experiment 18 names only readings the page shows', () => {
   assert.match(rendered(17), /^At a real station, note the time, frequency, bandwidth and affected sites, then contact the satellite operator\. /);
-  assert.doesNotMatch(rendered(17), /[Ss]ave|capture/); assert.deepEqual(LESSONS[17].show, ['specBox', 'siteBox']);
+  assert.doesNotMatch(rendered(17), /[Ss]ave|capture/); assert.deepEqual(LESSONS[17].show, ['specBox', 'view:input', 'bwMHz', 'interfererBox']);
 });
 test('experiments 11 to 14 frame each quoted reading as the start, in the present tense', () => {
   assert.match(rendered(10), /At the start a strong uplink tone sits between the carriers and overlaps neither, yet takes 94% of the output, as the bar in the Where the transponder’s power goes box shows\./);

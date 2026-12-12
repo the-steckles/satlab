@@ -1,4 +1,4 @@
-// The site table and the Sandbox sentence as pure text, so tests can read them without a page.
+// The site table and the Sandbox text as pure text, so tests can read them without a page.
 import { liveState } from './model.js';
 
 // Under 0.05 shows 0.0, so a reading never flickers between −0.0 and 0.0.
@@ -30,4 +30,8 @@ export const SITE_ROWS = [
 // masked is Diagnose before an answer: the other carrier shows its state without its margin.
 export const siteCell = (row, r, site, t, masked) => (masked && row.key === 'other' ? otherState(null, site, r, t) : row.value(r.sites[site], site, r, t));
 
-export const sandboxText = (r) => `Set up the transmit site, the second carrier and the interference, then watch the spectrum, IQ plot and site table respond. Your carrier needs ${num(r.need)} and has ${num(r.sites.A.esn0)} at Site A, so its margin is ${marginText(r.sites.A.margin)}.`;
+// The what changes with every sweep frame, so the rows to point at are all named in the do.
+export const sandboxParts = (r) => ({
+  what: `Your carrier needs ${num(r.need)} and has ${num(r.sites.A.esn0)} at Site A, so its margin is ${marginText(r.sites.A.margin)}.`,
+  do: 'Set up the transmit site, the second carrier and the interference, then watch the spectrum, IQ plot and site table respond.',
+});

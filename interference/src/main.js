@@ -1,17 +1,20 @@
 import { drawConstellation } from '../../lib/constellation.js';
-import { mountLearn, rowEls } from '../../lib/learn.js';
+import { mountLearn } from '../../lib/learn.js';
+import { writeParts } from '../../lib/card.js';
 import { ROW_NAMES } from './rownames.js';
 import { startFromSearch, TABS } from './address.js';
 import { lessonParams, LESSONS } from './lessons.js';
 import { ANSWERS, BEACON_MHZ, CASES, DEFAULTS, EVIDENCE, evaluate, iqSamples, liveState, lockShare, MODCODS, spectrum, ticketSet, usableShare, VIEWS } from './model.js';
-import { num, sandboxText, sign, siteCell, SITE_ROWS } from './readouts.js';
+import { num, sandboxParts, sign, siteCell, SITE_ROWS } from './readouts.js';
 import { throughputMbps } from '../../lib/modcods.js';
 import { createWaterfall, drawTrace } from './plots.js';
 import { mountSuite, writeLesson } from '../../lib/suite.js';
 import { fullSetup, learnView, shownRows, STEPS } from './steps.js';
+import { TICKET_SHOW, ticketParts } from './ticket.js';
 
 const start = startFromSearch(location.search); // read before anything rewrites the address
-const suite = mountSuite('interference', { jumps: [[['learnBox', 'lessonBox'], 'Lesson'], ['siteBox', 'Sites'], ['specBox', 'Spectrum'], ['iqBox', 'IQ'], [['carrierBox', 'interfererBox', 'conditionsBox'], 'Controls']] });
+const suite = mountSuite('interference', { jumps: [[['learnBox', 'lessonBox'], 'Lesson'], ['siteBox', 'Sites'], ['specBox', 'Spectrum'], ['iqBox', 'IQ'], [['carrierBox', 'interfererBox', 'conditionsBox'], 'Controls']],
+  names: ROW_NAMES, nameFlags: '' }); // names as the screen writes them
 const $ = (id) => document.getElementById(id);
 const BINS = 512, TOP_DB = 40, BOTTOM_DB = -40, FRAME_MS = 90;
 const fresh = () => ({ ...DEFAULTS, interferer: { ...DEFAULTS.interferer } });
@@ -27,7 +30,6 @@ function buildSites() {
     const tr = document.createElement('tr'), th = document.createElement('td');
     th.textContent = row.name;
     tr.dataset.row = `site:${row.key}`;
-    if (row.key === 'beacon') tr.id = 'beaconRow'; // Lessons highlight it.
     tr.append(th, document.createElement('td'), document.createElement('td'));
     return tr;
   }));
@@ -84,6 +86,7 @@ function syncControls() {
   $('conditionsBox').hidden = diagnosing;
   $('powerBox').hidden = diagnosing;
   $('signatureBox').hidden = diagnosing; // It would hand over the ticket answers.
+  $('answerBox').hidden = !diagnosing;
   // Power experiments need the carrier levels and ALC, so they show the transmit controls too. In Learn the step's rows decide.
   $('txBox').hidden = !(S.tab === 'learn' || S.tab === 'sandbox' || (S.tab === 'experiments' && LESSONS[S.lesson].tx));
   $('sandboxReset').hidden = S.tab !== 'sandbox';
@@ -131,42 +134,36 @@ function renderIq(r) {
   $('iqNote').textContent = S.tab === 'diagnose' && !S.answered ? `Site ${at}: ${state}. White crosses are the ideal symbol positions.` : `Site ${at}: MER ${num(iq.merDb)}, Es/N0 ${num(site.esn0)}, ${state}. White crosses are the ideal symbol positions.${readsHigh}`;
 }
 
+// The Sandbox renders with every sweep frame, so a title that has not changed stays.
+function setTitle(kind, name) {
+  if ($('lessonTitle').textContent === `${kind} · ${name}`) return;
+  $('lessonTitle').replaceChildren(Object.assign(document.createElement('span'), { className: 'tcard-kind', textContent: `${kind} ·` }), ` ${name}`);
+}
+const writeCard = ({ what, do: todo, after }) => writeParts($('lessonText'), [{ label: 'What’s happening', text: what }, { label: 'Do', text: todo }, { label: 'What you’ll see', text: after, see: true }], suite.text);
+
 function renderLesson(r) {
   $('lessonText').setAttribute('aria-live', S.tab === 'sandbox' ? 'off' : 'polite'); // Sandbox text changes with every sweep frame.
-  suite.spotlight(S.tab === 'experiments' ? LESSONS[S.lesson].show : []); // Diagnose must not point at the answer.
+  $('lessonNav').hidden = S.tab === 'sandbox'; // The Sandbox is one page. Reset sandbox starts it again.
   if (S.tab === 'sandbox') {
-    $('lessonHead').textContent = 'Sandbox';
-    $('lessonTitle').textContent = 'Build your own scenario';
-    suite.text($('lessonText'), sandboxText(r));
-    $('lessonPos').textContent = '';
-    $('lessonBack').hidden = true;
-    $('lessonNext').hidden = true;
-    $('answers').hidden = true;
-    $('evidence').hidden = true;
+    setTitle('Sandbox', 'Build your own scenario');
+    writeCard(sandboxParts(r));
     suite.related(null, false);
     return;
   }
-  $('lessonBack').hidden = false;
-  $('lessonNext').hidden = false;
   if (S.tab === 'experiments') {
     const l = LESSONS[S.lesson];
-    $('lessonHead').textContent = 'Guided experiment';
-    $('lessonTitle').textContent = l.title;
-    suite.text($('lessonText'), l.text({ r }));
+    setTitle('Guided experiment', l.title);
+    writeCard({ what: l.what({ r }), do: l.do?.({ r }), after: l.after?.({ r }) });
     $('lessonPos').textContent = `${S.lesson + 1} of ${LESSONS.length}`;
     $('lessonBack').disabled = S.lesson === 0;
     $('lessonNext').disabled = S.lesson === LESSONS.length - 1;
-    $('answers').hidden = true;
-    $('evidence').hidden = true;
     suite.related(l.see, S.lesson === LESSONS.length - 1);
     return;
   }
   suite.related(null, false);
   const c = CASES[S.caseOrder[S.caseIndex]];
-  $('lessonHead').textContent = 'Diagnose';
-  $('lessonTitle').textContent = `Trouble ticket ${S.caseIndex + 1}`;
-  const right = S.answered && S.answered.cause === c.answer && S.answered.evidence === c.evidence;
-  suite.text($('lessonText'), S.answered ? `${right ? 'Correct, with the right evidence.' : `Not quite. This was ${ANSWERS[c.answer]}, shown by: ${EVIDENCE[c.evidence].toLowerCase()}.`} ${c.why}` : S.picked ? `You chose ${ANSWERS[S.picked]}. What did you see that shows it?` : 'A customer reports a problem. The table shows who is affected. Use the spectrum, waterfall and IQ plot at each test point to work out what it is, choose the most likely cause, then choose your evidence.');
+  setTitle('Diagnose', `Trouble ticket ${S.caseIndex + 1}`);
+  writeCard(ticketParts(c, S.picked, S.answered));
   const scored = [...S.scores.values()];
   const score = `${scored.filter(Boolean).length} of ${CASES.length}`;
   $('lessonPos').textContent = scored.length === CASES.length ? `Set complete: ${score}` : `${S.caseIndex + 1} of ${CASES.length}, score ${scored.filter(Boolean).length}/${scored.length}`;
@@ -237,6 +234,7 @@ function applyLesson(i) {
   S.lesson = i;
   writeLesson(i, { tab: 'experiments' });
   S.tool.iqSite = 'A'; // Experiment 7 asks the learner to switch to Site B.
+  suite.open(LESSONS[i].show); // the rows this experiment's text may point at
   toolState(lessonParams(i), LESSONS[i].view);
 }
 
@@ -247,28 +245,28 @@ function applyCase(i) {
   S.picked = S.answered?.cause ?? null;
   const c = CASES[S.caseOrder[i]];
   if (!S.ticketSets.has(i)) S.ticketSets.set(i, ticketSet(c));
+  suite.open(TICKET_SHOW); // the same rows for every ticket, so nothing shaded points at the answer
   toolState(S.ticketSets.get(i), 'A');
 }
 
-const applySandbox = () => toolState({ interferer: { on: true } }, 'A');
+// The same ticket, opened again. The score keeps the first answer, because the learner has read the reason.
+function restartCase() {
+  S.answers.delete(S.caseIndex);
+  applyCase(S.caseIndex);
+}
+
+const applySandbox = () => { suite.open(null); toolState({ interferer: { on: true } }, 'A'); };
 
 const writeTab = (t) => history.replaceState(null, '', `?tab=${t}`);
-
-// In Learn the IQ plot sits under the controls and the power box under the spectrum. The tool tabs keep today's places.
-function placeBoxes(tab) {
-  if (tab === 'learn') { $('conditionsBox').after($('iqBox')); $('specBox').after($('powerBox')); } else { $('signatureBox').after($('iqBox')); $('siteBox').after($('powerBox')); }
-}
 
 // Learn comes back as the learner left it. Each tool tab resets on entry.
 function show(t) {
   if (t === S.tab) return;
   S.tab = t;
   document.body.dataset.tab = t;
-  for (const x of TABS) { $(`tab-${x}`).setAttribute('aria-pressed', String(x === t)); $(`tab-${x}`).classList.toggle('active', x === t); }
-  placeBoxes(t);
-  suite.spotlight();
+  for (const x of TABS) $(`tab-${x}`).setAttribute('aria-pressed', String(x === t));
   suite.related(null, false);
-  if (t === 'learn') { writeLesson(lesson.i); waterfall.clear(); render(); return; }
+  if (t === 'learn') { suite.open(null); writeLesson(lesson.i); waterfall.clear(); render(); return; }
   if (t === 'experiments') { applyLesson(S.lesson); return; }
   writeTab(t);
   if (t === 'sandbox') { applySandbox(); return; }
@@ -327,6 +325,7 @@ function wire() {
   $('pause').addEventListener('click', () => { st().paused = !st().paused; render(); });
   $('sandboxReset').addEventListener('click', applySandbox);
   for (const t of TABS) $(`tab-${t}`).addEventListener('click', () => show(t));
+  $('lessonRestart').addEventListener('click', () => (S.tab === 'experiments' ? applyLesson(S.lesson) : restartCase()));
   $('lessonBack').addEventListener('click', () => (S.tab === 'experiments' ? applyLesson(S.lesson - 1) : applyCase(S.caseIndex - 1)));
   $('lessonNext').addEventListener('click', () => (S.tab === 'experiments' ? applyLesson(S.lesson + 1) : applyCase(S.caseIndex + 1)));
   const canvas = $('spectrum');
@@ -354,7 +353,7 @@ function loop(now) {
 
 const lesson = mountLearn({
   steps: STEPS, text: suite.text,
-  names: ROW_NAMES, nameFlags: 'i', spot: (rows) => suite.spotlight(rowEls(rows)), // box what the step names
+  opening: () => suite.open(null), // a new step starts with no outline, and may point at any row it shows
   active: () => S.tab === 'learn',
   apply: (setup) => { S.learn = fullSetup(setup); },
   snapshot: () => structuredClone(S.learn),
@@ -369,7 +368,6 @@ waterfall = createWaterfall($('waterfall'), BINS);
 wire();
 S.lesson = start.tab === 'experiments' ? start.lesson : 0;
 document.body.dataset.tab = 'learn';
-placeBoxes('learn');
 lesson.open(start.tab === 'learn' ? start.lesson : 0);
 if (start.tab !== 'learn') show(start.tab);
 requestAnimationFrame(loop);

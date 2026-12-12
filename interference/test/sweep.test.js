@@ -5,7 +5,7 @@ import { learnerTextFaults } from '../../lib/learner-text.js';
 import { CHOICES, SLIDERS, val, withVal } from '../src/controls.js';
 import { ANSWERS, CASES, DEFAULTS, evaluate, EVIDENCE } from '../src/model.js';
 import { LESSONS, lessonParams } from '../src/lessons.js';
-import { marginText, sandboxText, siteCell, SITE_ROWS } from '../src/readouts.js';
+import { marginText, sandboxParts, siteCell, SITE_ROWS } from '../src/readouts.js';
 import { part } from '../../lib/learn.js';
 import { fullSetup, learnView, shownRows, STEPS } from '../src/steps.js';
 
@@ -65,6 +65,12 @@ function cleanLearn(t, at) {
   clean(t, at);
   assert.doesNotMatch(t, /\b(it|its)\b|on the (left|right)/i, `${at}: ${t}`);
 }
+// Each part of an experiment, and What's happening plus Do within 700 characters.
+function cleanParts(l, ctx, at) {
+  const parts = ['what', 'do', 'after'].map((k) => l[k]?.(ctx) ?? '');
+  for (const t of parts) cleanLearn(t, at);
+  assert.ok(parts[0].length + parts[1].length <= 700, at);
+}
 
 test('the sweep helpers cover what they promise', () => {
   assert.deepEqual(values('iboDb'), [-12, 15, 6, -3, -2.5, 0, 3]);
@@ -93,8 +99,8 @@ test('the sweep helpers cover what they promise', () => {
 test('the Sandbox text and the site table read clean in every state the Sandbox reaches', () => {
   const ids = [...Object.keys(SLIDERS), ...Object.keys(CHOICES)];
   for (const p of [...grid(SANDBOX, ids, false), ...randomStates(SANDBOX, ids, 400, 1)]) {
-    const r = evaluate(p), at = JSON.stringify(p), t = sandboxText(r);
-    clean(t, at, false);
+    const r = evaluate(p), at = JSON.stringify(p), t = sandboxParts(r).what;
+    for (const x of Object.values(sandboxParts(r))) clean(x, at, false);
     assert.ok(t.endsWith(`so its margin is ${marginText(r.sites.A.margin)}.`), `${at}: ${t}`);
     for (const row of SITE_ROWS) for (const site of ['A', 'B']) assert.doesNotMatch(siteCell(row, r, site, 0, false), /NaN|undefined/, at);
   }
@@ -105,12 +111,12 @@ test('every experiment reads clean with each control at each of its values, and 
   const ids = [...Object.keys(SLIDERS), ...Object.keys(CHOICES)];
   LESSONS.forEach((l, k) => {
     const base = lessonParams(k), swept = base.interferer.kind === 'swept';
-    for (const p of [...grid(base, ids, false), ...randomStates(base, ids, swept ? 30 : 150, 100 + k)]) cleanLearn(l.text({ r: evaluate(p) }), `experiment ${k + 1} ${JSON.stringify(p)}`);
+    for (const p of [...grid(base, ids, false), ...randomStates(base, ids, swept ? 30 : 150, 100 + k)]) cleanParts(l, { r: evaluate(p) }, `experiment ${k + 1} ${JSON.stringify(p)}`);
   });
 });
 // Experiment 17's live line reaches its longest only when two of the controls it reads change together.
 test('experiment 17 reads clean with every pair of the controls its live line reads', () => {
-  for (const p of grid(lessonParams(16), ['trimDb', 'alc', 'carrierMHz', 'modcod', 'iOn', 'iKind', 'neighborOn', 'icDb'])) cleanLearn(LESSONS[16].text({ r: evaluate(p) }), `experiment 17 ${JSON.stringify(p)}`);
+  for (const p of grid(lessonParams(16), ['trimDb', 'alc', 'carrierMHz', 'modcod', 'iOn', 'iKind', 'neighborOn', 'icDb'])) cleanParts(LESSONS[16], { r: evaluate(p) }, `experiment 17 ${JSON.stringify(p)}`);
 });
 test('the Diagnose texts read clean', () => {
   for (const c of CASES) clean(c.why, c.id);

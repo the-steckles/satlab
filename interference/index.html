@@ -11,13 +11,16 @@
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
   body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 system-ui, "Segoe UI", sans-serif; }
-  header { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; padding:10px 16px; border-bottom:1px solid var(--line); }
+  header { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:10px 16px; border-bottom:1px solid var(--line); }
   h1 { font-size:18px; margin:0; }
   header span { color:var(--muted); font-size:12px; }
+  /* The long subtitle wraps inside its own column, so the suite bar stays on the first row. */
+  header > span { flex:1 1 0; min-width:12em; line-height:1.25; }
   .home { font-size:13px; text-decoration:none; }
   a { color:var(--accent); }
-  nav { display:flex; gap:6px; padding:8px 16px; overflow-x:auto; border-bottom:1px solid var(--line); }
-  nav button { width:auto; flex:none; margin:0; }
+  #tabs { display:flex; flex-wrap:wrap; gap:4px; align-self:center; }
+  #tabs button { width:auto; margin:0; padding:3px 12px; }
+  #tabs button[aria-pressed=true] { background:var(--accent); color:#06231d; border-color:var(--accent); font-weight:600; }
   main { display:grid; grid-template-columns:280px minmax(0,1fr) 370px; gap:10px; padding:10px; align-items:start; }
   .col { display:flex; flex-direction:column; gap:10px; min-width:0; }
   section { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px; }
@@ -56,43 +59,33 @@
   #powerBar i { display:block; min-width:0; }
   .legend { display:flex; flex-wrap:wrap; gap:3px 12px; margin-top:6px; font-size:11px; color:var(--muted); }
   .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
-  #lessonTitle { font-size:15px; margin:0 0 4px; }
-  #lessonText { margin:0 0 8px; font-size:13px; min-height:130px; }
-  .lessonNav { display:flex; align-items:center; gap:6px; }
-  .lessonNav button { width:auto; margin:0; }
-  #lessonPos { flex:1; text-align:center; color:var(--muted); font-size:12px; }
-  #answers, #evidence { display:grid; gap:5px; margin-bottom:8px; }
+  #answers, #evidence { display:grid; gap:5px; }
   #answers button, #evidence button { margin:0; text-align:left; }
   #answers button.right { background:#123c33; border-color:var(--accent); opacity:1; }
   #answers button.right::after { content:" ✓ cause"; color:var(--accent); }
   #answers button.wrong { background:#3a1f1d; border-color:var(--bad); opacity:1; }
   #answers button.wrong::after { content:" ✕ your answer"; color:var(--bad); }
   .note { font-size:12px; color:var(--muted); margin:6px 0 0; }
+  .tcard > .note { margin:0 0 8px; }
   #signatureBox summary { cursor:pointer; color:var(--muted); font-size:12px; }
   .signatures { margin:8px 0 0; padding-left:16px; font-size:12px; color:var(--muted); }
   .signatures li { margin-bottom:4px; }
   .signatures b { color:var(--text); font-weight:600; }
   body[data-tab=learn] [data-row]:not(.shown) { display:none !important; }
   body[data-tab=learn] section:not(.shown):not(:has(.shown)) { display:none !important; }
-  body[data-tab=learn] #waterfall { height:100px; } /* keeps the power bar and legend above the fold at 1280x800 (step 14), though the power box ends just below */
   body:not([data-tab=learn]) #learnBox { display:none; }
-  #learnBox { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px; display:flex; flex-direction:column; gap:8px; font-size:13px; }
-  #lBody { display:flex; flex-direction:column; gap:4px; }
-  #lBody > p { margin:0; }
-  #lTitle { font-size:15px; }
-  #lAfterBox { color:var(--accent); }
+  body[data-tab=learn] #siteBox { order:-1; } /* most Learn steps read Site comparison, so in Learn it comes first under the card */
   #lWhat { white-space:pre-line; }
-  #lFoot { min-height:19px; display:flex; align-items:center; gap:8px; color:var(--accent); }
-  #lFoot > button { width:auto; padding:0 8px; font-size:12px; }
-  #lBtns { display:flex; gap:6px; }
-  #lBtns button { margin:0; }
+  #lFoot { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  #lFoot:empty { display:none; }
+  #lFoot > button { width:auto; margin:0; padding:0 8px; font-size:12px; }
   #lNext.ready { background:#1d6b4f; border-color:#2c9a73; }
-  @media (max-width:720px) { nav { flex-wrap:wrap; overflow-x:visible; } #siteBox th, #siteBox td { white-space:normal; padding:3px 2px; } }
+  @media (max-width:720px) { #siteBox th, #siteBox td { white-space:normal; padding:3px 2px; } }
   @media (max-width:1180px) {
     main { grid-template-columns:minmax(0,1fr); padding:10px 16px; }
-    .col { display:contents; }
-    .col > * { order:4; min-width:0; }
-    #lessonBox { order:1; } #siteBox { order:2; } #specBox { order:3; } #iqBox { order:3; } #powerBox { order:3; }
+    .col, main > .pinCol, main .pinUnder { display:contents; }
+    .col > *, .pinUnder > * { order:4; min-width:0; }
+    #lessonBox { order:1; } #answerBox { order:1; } #siteBox { order:2; } #specBox { order:3; } #iqBox { order:3; } #powerBox { order:3; }
     body[data-tab=learn] #learnBox { order:1; } body[data-tab=learn] #specBox { order:2; } body[data-tab=learn] #siteBox { order:3; }
     body[data-tab=learn] #iqBox { order:5; } body[data-tab=learn] #powerBox { order:6; } body[data-tab=learn] #sourcesBox { order:7; }
     #spectrum { height:300px; }
@@ -103,13 +96,15 @@
 </style>
 </head>
 <body data-tab="learn">
-<header><a href="/" class="home">SatLab</a><h1>Interference Lab</h1><span>What interference does to a satellite link, how to tell the causes apart, and how operators respond</span></header>
-<nav aria-label="Tabs">
-  <button id="tab-learn" class="active" aria-pressed="true">Learn</button>
-  <button id="tab-experiments" aria-pressed="false">Experiments</button>
-  <button id="tab-diagnose" aria-pressed="false">Diagnose</button>
-  <button id="tab-sandbox" aria-pressed="false">Sandbox</button>
-</nav>
+<header><a href="/" class="home">SatLab</a><h1>Interference Lab</h1>
+  <div id="tabs" role="group" aria-label="Mode">
+    <button id="tab-learn" aria-pressed="true">Learn</button>
+    <button id="tab-experiments" aria-pressed="false">Experiments</button>
+    <button id="tab-diagnose" aria-pressed="false">Diagnose</button>
+    <button id="tab-sandbox" aria-pressed="false">Sandbox</button>
+  </div>
+  <span>What interference does to a satellite link, how to tell the causes apart, and how operators respond</span>
+</header>
 <main>
   <div class="col" id="colLeft">
     <section id="carrierBox" data-row="carrierBox">
@@ -127,8 +122,8 @@
       <div id="neighborWrap" data-row="neighborWrap">
         <label>Position <output id="neighborMHzOut"></output><input id="neighborMHz" type="range" min="-15" max="15" step="0.5" /></label>
         <label>Symbol rate <output id="neighborRsMHzOut"></output><input id="neighborRsMHz" type="range" min="1" max="30" step="0.5" /></label>
-        <label>Power <output id="neighborTrimDbOut"></output><input id="neighborTrimDb" type="range" min="-10" max="10" step="0.5" /></label>
-        <label>MODCOD<select id="neighborModcod"></select></label>
+        <label data-row="neighborTrimDb">Power <output id="neighborTrimDbOut"></output><input id="neighborTrimDb" type="range" min="-10" max="10" step="0.5" /></label>
+        <label data-row="neighborModcod">MODCOD<select id="neighborModcod"></select></label>
       </div>
       <label data-row="alc"><input id="alc" type="checkbox" />Transponder ALC</label>
       <button id="sandboxReset" data-row="sandboxReset">Reset sandbox</button>
@@ -146,9 +141,9 @@
       <label data-row="bwMHz" id="bwWrap">Occupied width <output id="bwMHzOut"></output><input id="bwMHz" type="range" min="1" max="36" step="0.5" /></label>
       <label data-row="wideMHz" id="wideWrap">Occupied width <output id="wideMHzOut"></output><input id="wideMHz" type="range" min="10" max="60" step="1" /></label>
       <div id="sweepWrap" data-row="sweep">
-        <label>Sweep span <output id="spanMHzOut"></output><input id="spanMHz" type="range" min="1" max="36" step="0.5" /></label>
+        <label data-row="spanMHz">Sweep span <output id="spanMHzOut"></output><input id="spanMHz" type="range" min="1" max="36" step="0.5" /></label>
         <label>Instantaneous width <output id="sweepWidthMHzOut"></output><input id="sweepWidthMHz" type="range" min="0" max="6" step="0.1" /></label>
-        <label>Sweep period <output id="sweepSOut"></output><input id="sweepS" type="range" min="0.5" max="30" step="0.5" /></label>
+        <label data-row="sweepS">Sweep period <output id="sweepSOut"></output><input id="sweepS" type="range" min="0.5" max="30" step="0.5" /></label>
         <label>Sweep shape<select id="sweepShape"><option value="triangle">Triangle (up and back)</option><option value="saw">Sawtooth (up, then reset)</option></select></label>
       </div>
     </section>
@@ -167,33 +162,35 @@
         <label data-row="pol">Polarization <select id="pol"><option value="co">Yours</option><option value="x">Opposite</option></select></label>
         <button id="pause" data-row="pause">Pause</button>
       </div>
-      <div id="views" role="group" aria-label="Test point" style="margin-bottom:8px"></div>
+      <div id="views" data-row="views" role="group" aria-label="Test point" style="margin-bottom:8px"></div>
       <canvas id="spectrum" role="img" aria-label="Spectrum of the transponder at the chosen test point"></canvas>
-      <div class="waterLabel" data-row="waterfall">Waterfall, newest at top</div>
-      <canvas id="waterfall" data-row="waterfall" role="img" aria-label="Waterfall of the transponder over time"></canvas>
+      <div data-row="waterfall">
+      <div class="waterLabel">Waterfall, newest at top</div>
+      <canvas id="waterfall" role="img" aria-label="Waterfall of the transponder over time"></canvas>
+      </div>
     </section>
   </div>
 
-  <div class="col" id="colRight">
-    <div id="learnBox">
-      <div id="lBody" aria-live="polite"><b id="lTitle"></b>
-        <p><b>What&rsquo;s happening:</b> <span id="lWhat"></span></p>
-        <p><b>Do:</b> <span id="lDo"></span></p>
-        <p id="lAfterBox" hidden><b>What happened:</b> <span id="lAfter"></span></p>
-        <div id="lFoot"></div></div>
-      <div id="lBtns"><button id="lRestart">Restart step</button><button id="lBack">Back</button><button id="lNext">Next</button></div>
+  <div class="pinCol" id="rightCol">
+    <div class="tcard" id="learnBox" aria-live="polite">
+      <h3 class="tcard-title" id="lTitle"></h3>
+      <div class="tcard-part"><div class="tcard-tag">What’s happening</div><p id="lWhat"></p></div>
+      <div class="tcard-part"><div class="tcard-tag">Do</div><p id="lDo"></p></div>
+      <div class="tcard-part see" id="lAfterBox" hidden>
+        <div class="tcard-tag">What you’ll see</div><p id="lAfter"></p></div>
+      <div class="tcard-foot" id="lFoot"></div>
+      <div class="tcard-nav"><button id="lRestart">Restart</button><button id="lBack">Back</button><button id="lNext">Next</button></div>
     </div>
-    <section id="lessonBox" data-row="lessonBox">
-      <h2 id="lessonHead">Guided experiment</h2>
-      <h3 id="lessonTitle"></h3>
-      <p id="lessonText" aria-live="polite"></p>
-      <div id="answers" data-row="answers" role="group" aria-label="Possible causes" hidden></div>
+    <div class="tcard" id="lessonBox" data-row="lessonBox">
+      <h3 class="tcard-title" id="lessonTitle"></h3>
+      <div id="lessonText" aria-live="polite"></div>
+      <div class="tcard-nav" id="lessonNav"><button id="lessonRestart">Restart</button><button id="lessonBack">Back</button><span id="lessonPos" class="tcard-kind"></span><button id="lessonNext">Next</button></div>
+    </div>
+    <div class="pinUnder">
+    <section id="answerBox" data-row="answers">
+      <h2>Your answer</h2>
+      <div id="answers" role="group" aria-label="Possible causes"></div>
       <div id="evidence" data-row="evidence" role="group" aria-label="Evidence for your answer" hidden></div>
-      <div class="lessonNav">
-        <button id="lessonBack">Back</button>
-        <span id="lessonPos"></span>
-        <button id="lessonNext">Next</button>
-      </div>
     </section>
     <section id="signatureBox" data-row="signatureBox">
       <details>
@@ -265,6 +262,7 @@
         </dl>
       </details>
     </section>
+    </div>
   </div>
 </main>
 <script type="module" src="./src/main.js"></script>

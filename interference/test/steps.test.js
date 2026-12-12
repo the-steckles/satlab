@@ -9,7 +9,6 @@ import { BEACON_MHZ, DEFAULTS, DOWN_CENTER_MHZ, evaluate, lockShare, spectrum, T
 import { stripNames, t1 } from '../pins.js';
 import { marginText, SITE_ROWS } from '../src/readouts.js';
 import { ALWAYS, fixed, fullSetup, I, learnView, mergeState, NEVER_IN_LEARN, shownRows, STEPS } from '../src/steps.js';
-import { SHORT } from '../src/rownames.js';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const by = (id) => STEPS.find((s) => s.id === id);
@@ -131,7 +130,7 @@ test('fixed notes a moved control, a Do undone, and a Type the step did not choo
   const f = fixed(['icDb'], 'Done.', (v) => v.p.interferer.icDb === 0, { kinds: ['cw'], back: 'cw', why: 'to see the tone' });
   const start = learnView(fullSetup({ p: { interferer: { on: true } } }));
   const at = (p) => f.after(learnView(fullSetup({ p: { ...p, interferer: { on: true, ...p.interferer } } }), start));
-  const note = 'Done. These readings are from the step’s setup with the Do done. Restart step and do the step again to see them.';
+  const note = 'Done. These readings are from the step’s setup with the Do done. Press Restart and do the step again to see them.';
   assert.equal(at({ interferer: { icDb: 0 } }), 'Done.');
   assert.equal(at({ interferer: { icDb: 1 } }), note); // the Do left the pass
   assert.equal(at({ rainDb: 3, interferer: { icDb: 0 } }), note); // a control outside the step's own moved
@@ -306,7 +305,7 @@ test('steps 2 to 9 show the rows and carry the tags from the plan table', () => 
   for (const [id, show, introduces, uses, hide = undefined] of TABLE) assert.deepEqual([by(id).show, by(id).introduces, by(id).uses, by(id).hide], [show, introduces, uses, hide], id);
 });
 test('the fixed What happened notes a moved control outside the step\'s own', () => {
-  const note = /Restart step and do the step again to see them\.$/;
+  const note = /Press Restart and do the step again to see them\.$/;
   assert.doesNotMatch(part(by('adds').after, moved(by('adds'), PASS.adds)), note);
   assert.match(part(by('adds').after, moved(by('adds'), { p: I({ icDb: -15, offsetMHz: -7 }) })), note);
   assert.match(part(by('swept').after, moved(by('swept'), { p: I({ icDb: -1 }) })), note); // step 9 owns no control
@@ -328,7 +327,7 @@ test('step 2 locates the Level slider by the slider\'s box, never by a column', 
   assert.match(part(by('adds').what, arrive(by('adds'))), /The new slider, Level relative to nominal carrier, is in the Simulated interference box\./);
 });
 test('step 5\'s Do says when the tone lands on the other carrier but the other carrier still reads Locked', () => {
-  const s = by('frequency'), line = 'The tone lands on the other carrier, but the Other carrier row still reads Locked. Raise Level relative to nominal carrier, in the Simulated interference box, to −7 dB, or press Restart step.';
+  const s = by('frequency'), line = 'The tone lands on the other carrier, but the Other carrier row still reads Locked. Raise Level relative to nominal carrier, in the Simulated interference box, to −7 dB, or press Restart.';
   const low = moved(s, { p: I({ offsetMHz: 8, icDb: -15 }) }), ok = moved(s, { p: I({ offsetMHz: 8, icDb: -7 }) });
   assert.ok(part(s.do, low).endsWith(` ${line}`)); assert.equal(s.done(low, new Set()), false);
   assert.ok(!part(s.do, ok).includes('still reads')); assert.equal(s.done(ok, new Set()), true);
@@ -342,7 +341,7 @@ test('the step after step 9 opens unpaused and does not pass', () => {
   assert.equal(L.paused, false); assert.equal(L.t, 0); assert.equal(next.done(arrive(next), new Set()), false);
 });
 test('step 9 says when the Receiver row cannot leave Locked, and how to get the swept tone back', () => {
-  const s = by('swept'), stuck = 'never leaves Locked. Press Restart step';
+  const s = by('swept'), stuck = 'never leaves Locked. Press Restart to bring';
   for (const x of [{ p: I({ icDb: -30 }) }, { p: I({ icDb: -30 }), paused: true }, { p: I({ kind: 'cw', offsetMHz: 0 }) }]) assert.ok(part(s.do, moved(s, x)).includes(stuck), JSON.stringify(x));
   for (const x of [{}, { paused: true, t: 0 }, { p: I({ icDb: -10 }) }]) assert.ok(!part(s.do, moved(s, x)).includes(stuck), JSON.stringify(x));
   assert.ok(!part(s.do, moved(s, { p: I({ icDb: -30 }), paused: true })).includes('Site A read Locked at the moment you paused')); // the retry line would ask the impossible
@@ -514,7 +513,7 @@ const WORDING = {
     'leaking through only 15 dB of isolation, how far a feed holds out the opposite polarization. Good feeds give 30 dB or more.',
     'Both sites fail, so the block is on the satellite, as step 10 showed, but the source is still unknown.'],
   robbing: ['the tone 37%, labelled Interference, and each carrier 31%.', 'a tone at a Level of 0 dB between',
-    'The Receiver row reads Demod locked, FEC failing at both sites. The Other carrier row reads the same, with a margin of −4.2 dB.', 'with the analyzer on Transponder output.', 'in the new Where the transponder’s power goes box under the spectrum,',
+    'The Receiver row reads Demod locked, FEC failing at both sites. The Other carrier row reads the same, with a margin of −4.2 dB.', 'with the analyzer on Transponder output.', 'in the new Where the transponder’s power goes box, splits',
     'The new note under the Site comparison table reads 1.0 dB below saturation, and 1.6 dB of output taken from each carrier.',
     'Part 1: raise Level relative to nominal carrier, in the Simulated interference box, to +10 dB. Part 2: press Satellite input, in the Spectrum box. Either order works.',
     'The tone has 10 times each carrier’s power,', 'so the tone takes 94% of the output. At Satellite input', 'so the loss is inside the tube. Power robbing shows as a strong line between carriers, with every carrier down.'],
@@ -560,6 +559,8 @@ test('steps 10 to 19 show the rows and carry the tags from the plan table', () =
 // A row is named when its name or short form stands alone, in any case, so C/IM does not name C/I but "the noise floor rose" names the Noise floor row.
 // C/N names both C/N rows, so a step that hid only one of them would fail on the other. "beacon" also matches the spectrum's Beacon line.
 // The receiver's state words name the Receiver row too.
+const SHORT = { receiver: 'lock state|locked|marginal|reacquiring|lost', es: 'energy per symbol', carrier: 'carrier level', floor: 'noise floor', inCarrier: 'N+I', cnUp: 'C/N', cnDown: 'C/N',
+  cim: 'intermodulation', ci: 'carrier-to-interference', margin: 'margin', beacon: 'beacon', opp: 'opposite pol' };
 const ROW_NAME = Object.fromEntries(SITE_ROWS.map((r) => [`site:${r.key}`, r.name])), esc = (n) => n.replace(/[/+]/g, '\\$&');
 const names = (t, r) => [ROW_NAME[r], SHORT[r.slice(5)]].filter(Boolean).some((n) => new RegExp(`\\b(?:${esc(n)})(?![\\w/])`, 'i').test(t));
 // Changes that reach each What happened branch beyond PASS, so the hide check reads every text a step can show.

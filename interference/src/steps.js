@@ -15,8 +15,8 @@ export const I = (x) => ({ interferer: { on: true, path: 'uplink', ...x } });
 // Within half of every Learn slider's 0.5 step.
 export const near = (a, b) => Math.abs(a - b) < 0.25;
 
-export const ALWAYS = ['sourcesBox', 'safetyNote'];
-export const NEVER_IN_LEARN = ['lessonBox', 'answers', 'evidence', 'sandboxReset', 'iOn', 'iSource', 'neighborOn', 'neighborWrap', 'rsMHz', 'bwMHz', 'sweep', 'iqSite', 'signatureBox'];
+export const ALWAYS = ['sourcesBox', 'safetyNote', 'views'];
+export const NEVER_IN_LEARN = ['lessonBox', 'answers', 'evidence', 'sandboxReset', 'iOn', 'iSource', 'neighborOn', 'neighborWrap', 'neighborTrimDb', 'neighborModcod', 'rsMHz', 'bwMHz', 'sweep', 'spanMHz', 'sweepS', 'iqSite', 'signatureBox'];
 
 export function shownRows(steps, i) {
   const shown = new Set([...ALWAYS, ...steps.slice(0, i + 1).flatMap((s) => s.show)]);
@@ -46,7 +46,7 @@ export function fixed(own, text, done, guard = null) {
       const kind = v.p.interferer.kind;
       if (guard && v.p.interferer.on && !guard.kinds.includes(kind)) return `Type now reads ${KIND_NAMES[kind]}. Set Type back to ${KIND_NAMES[guard.back]} ${guard.why}.`;
       const t = typeof text === 'function' ? text(v) : text;
-      return other(v) || !done(v, v.seen) ? `${t} These readings are from the step’s setup with the Do done. Restart step and do the step again to see them.` : t;
+      return other(v) || !done(v, v.seen) ? `${t} These readings are from the step’s setup with the Do done. Press Restart and do the step again to see them.` : t;
     },
   };
 }
@@ -62,7 +62,7 @@ function cliffAfter(v) {
 }
 
 // Step 9 cannot pass when nothing ever takes Site A out of Locked, such as a low Level or a tone moved off your carrier.
-const STUCK = 'At these settings the Receiver row for Site A never leaves Locked. Press Restart step to bring back the setup’s swept tone.';
+const STUCK = 'At these settings the Receiver row for Site A never leaves Locked. Press Restart to bring back the setup’s swept tone.';
 const neverLeavesLocked = (p) => Array.from({ length: 96 }, (_, k) => evaluate(p, (k / 96) * p.interferer.sweepS)).every((r) => r.sites.A.state === 'Locked');
 function sweptDo(v) {
   const extra = neverLeavesLocked(v.p) ? STUCK : v.paused && v.liveA === 'Locked' ? RETRY : '';
@@ -74,7 +74,7 @@ const onOther = (v) => Math.abs(v.p.interferer.offsetMHz - v.p.neighborMHz) <= 2
 // A learner who lowered the Level first lands the tone on the other carrier without failing the other carrier, so the Do says how to go on.
 function frequencyDo(v) {
   const base = 'Drag Center, in the Simulated interference box, onto the other carrier, at +8 MHz.';
-  return onOther(v) && v.A.neighborMargin >= 0 ? `${base} The tone lands on the other carrier, but the Other carrier row still reads ${v.A.neighborState}. Raise ${LEVEL} to −7 dB, or press Restart step.` : base;
+  return onOther(v) && v.A.neighborMargin >= 0 ? `${base} The tone lands on the other carrier, but the Other carrier row still reads ${v.A.neighborState}. Raise ${LEVEL} to −7 dB, or press Restart.` : base;
 }
 
 // Where the tone lands: on your carrier, on the other carrier, or on neither.
@@ -189,7 +189,7 @@ export const STEPS = [
   {
     id: 'rings',
     title: 'The IQ plot: a tone makes rings',
-    what: 'The new IQ plot, under the Simulated interference box, shows the symbols Site A receives. Each dot is one received symbol, and each white cross is a position the modulation may send. The white crosses together are the constellation. QPSK has four positions, so the pattern is easy to read, and the setup chose QPSK 3/4, which needs 4.0 dB. The tone is back on your carrier, but weak: Es/N0 reads 15.0 dB and the Margin row 11.0 dB.',
+    what: 'The new IQ plot, in the IQ constellation box, shows the symbols Site A receives. Each dot is one received symbol, and each white cross is a position the modulation may send. The white crosses together are the constellation. QPSK has four positions, so the pattern is easy to read, and the setup chose QPSK 3/4, which needs 4.0 dB. The tone is back on your carrier, but weak: Es/N0 reads 15.0 dB and the Margin row 11.0 dB.',
     do: `Raise ${LEVEL} to −9 dB, and watch the dots on the IQ plot.`,
     ...fixed(['icDb'], 'Each cluster of dots became a ring. A tone adds a fixed-size arrow to every symbol, and the arrow keeps the same length but points a different way on every symbol, so each cluster spreads into a circle. Es/N0 reads 8.2 dB and the Margin row 4.2 dB, still Locked. The MER under the IQ plot reads about the same as Es/N0. On the IQ plot, rings point to a tone.',
       (v) => near(v.p.interferer.icDb, -9)),
@@ -301,7 +301,7 @@ export const STEPS = [
   {
     id: 'robbing',
     title: 'Power robbing',
-    what: 'The setup puts a tone at a Level of 0 dB between the two carriers, with the analyzer on Transponder output. The power bar, in the new Where the transponder’s power goes box under the spectrum, splits the tube’s output: the tone 37%, labelled Interference, and each carrier 31%. The new note under the Site comparison table reads 1.0 dB below saturation, and 1.6 dB of output taken from each carrier.',
+    what: 'The setup puts a tone at a Level of 0 dB between the two carriers, with the analyzer on Transponder output. The power bar, in the new Where the transponder’s power goes box, splits the tube’s output: the tone 37%, labelled Interference, and each carrier 31%. The new note under the Site comparison table reads 1.0 dB below saturation, and 1.6 dB of output taken from each carrier.',
     do: `Part 1: raise ${LEVEL} to +10 dB. Part 2: press Satellite input, in the Spectrum box. Either order works.`,
     // The quoted readings hold at any test point once the Level reads +10 dB.
     ...fixed(['icDb'], 'The Receiver row reads Demod locked, FEC failing at both sites. The Other carrier row reads the same, with a margin of −4.2 dB. The tone has 10 times each carrier’s power, and near saturation the tube’s output barely grows, so the tone takes 94% of the output. At Satellite input your carrier tops out at about 0 dB, so the loss is inside the tube. Power robbing shows as a strong line between carriers, with every carrier down.',
