@@ -624,7 +624,7 @@ function showGuide() {
   $('gBack').disabled = S.guideDone === 0;
   $('gNext').disabled = S.guideDone >= GUIDE.length - 1;
   $('gPos').textContent = `${last + 1} of ${GUIDE.length}`;
-  suite.allow(null); // a new experiment starts with no outline
+  suite.open(null); // a new experiment starts with no outline
   writeParts($('guideParts'), g ? [{ label: 'What’s happening', text: g.what }, { label: 'Do', text: g.do }] : [{ label: 'What’s happening', text: GUIDE_DONE }], suite.text);
   suite.text($('guideFoot'), g?.done ?? '');
 }
@@ -1073,7 +1073,7 @@ function learnView() {
 
 const lesson = mountLearn({
   steps: STEPS, text: suite.text,
-  opening: () => suite.allow(null), // a new step starts with no outline
+  opening: () => suite.open(null), // a new step starts with no outline
   active: () => tab === 'learn',
   apply: applySetup,
   snapshot: () => learnSetup,
