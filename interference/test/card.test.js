@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { LESSONS, lessonParams } from '../src/lessons.js';
 import { ANSWERS, CASES, evaluate, EVIDENCE } from '../src/model.js';
-import { sandboxParts, SITE_ROWS } from '../src/readouts.js';
+import { boxPlaces, sandboxParts, SITE_ROWS } from '../src/readouts.js';
 import { ROW_NAMES } from '../src/rownames.js';
 import { fullSetup, I, learnView, mergeState, shownRows, STEPS } from '../src/steps.js';
 import { TICKET_SHOW, ticketParts } from '../src/ticket.js';
@@ -91,6 +91,10 @@ test('a name used for the idea, or for something else, stays plain', () => {
   for (const [row, t] of all) assert.match(t, /^[A-Z]|^(spectrum|analyzer|waterfall|power bar|test points?|note under the Site comparison table)$/, `${row}: ${t}`);
   for (const change of CHANGES) assert.deepEqual(rowOf(experiment(17, 'do', change), 'Your carrier'), [], '“Your carrier now reads Locked” is the carrier, not the box');
   for (const t of ['MODCODs', 'ALC', 'Beacon', 'C/N', 'noise floor', 'margin', 'Locked', 'Lost']) assert.deepEqual(rowOf(all, t), [], t);
+  // Learn 8's own slider is the narrowband one, so the Wideband slider the sentence means is a reference only once that slider shows.
+  const wide = 'Wideband has a separate Occupied width slider';
+  for (const row of ['narrowMHz', 'bwMHz']) assert.deepEqual(refs(wide, [row]), [], row);
+  assert.deepEqual(refs(wide, ['wideMHz']), [['wideMHz', 'Occupied width slider']]);
   assert.ok(!learn('adds', 'what').some(([r, t]) => r === 'site:ci' && t === 'C/I'), '“C/I is the carrier power divided by” explains the term');
   assert.ok(!learn('swept', 'after').some(([, t]) => t === 'Es/N0'), '“the Es/N0 the MODCOD needs” is not the reading');
   assert.ok(!learn('tone', 'what').some(([, t]) => t === 'spectrum over time'));
@@ -147,13 +151,33 @@ test('Learn, Experiments, Diagnose and the Sandbox share one pinned right column
   const col = html.match(/<div class="pinCol" id="rightCol">([^]*?)<\/main>/)?.[1] ?? '';
   const order = ['class="tcard" id="learnBox"', 'id="lTitle"', 'id="lWhat"', 'id="lDo"', 'id="lAfterBox" hidden', 'id="lFoot"', 'id="lRestart">Restart<', 'id="lBack"', 'id="lNext"',
     'class="tcard" id="lessonBox" data-row="lessonBox"', 'id="lessonTitle"', 'id="lessonText"', 'class="tcard-nav" id="lessonNav"><button id="lessonRestart">Restart<', 'id="lessonBack"', 'id="lessonPos"', 'id="lessonNext"',
-    'class="pinUnder"', 'id="answerBox"', 'id="signatureBox"', 'id="iqBox"', 'id="siteBox"', 'id="powerBox"', 'id="sourcesBox"'];
+    'class="pinUnder"', 'id="answerBox"', 'id="siteBox"', 'id="iqBox"', 'id="powerBox"', 'id="signatureBox"', 'id="sourcesBox"'];
   const at = order.map((s) => col.indexOf(s));
   assert.ok(at.every((x, i) => x >= 0 && (!i || x > at[i - 1])), `order ${at}`);
-  assert.doesNotMatch(main, /placeBoxes/);
+});
+
+test('what a step, an experiment or a ticket reads together sits together', () => {
+  assert.deepEqual(boxPlaces('learn'), { left: ['iqBox'], under: ['siteBox', 'powerBox'] });
+  assert.deepEqual(boxPlaces('diagnose'), { left: ['siteBox', 'iqBox'], under: ['powerBox'] });
+  assert.deepEqual(boxPlaces('sandbox'), { left: [], under: ['siteBox', 'iqBox', 'powerBox'] });
+  LESSONS.forEach((l, k) => {
+    const { left, under } = boxPlaces('experiments', l.first), at = `experiment ${k + 1}`;
+    assert.deepEqual([...left, ...under].sort(), ['iqBox', 'powerBox', 'siteBox'], at);
+    assert.equal(under[0], { 7: 'iqBox', 8: 'iqBox', 10: 'powerBox', 11: 'powerBox', 12: 'powerBox' }[k + 1] ?? 'siteBox', at);
+    if (l.first) assert.ok(l.show.includes(l.first), at);
+  });
+  assert.match(main, /placeBoxes\('experiments', LESSONS\[i\]\.first\)/);
+  assert.match(body('show'), /placeBoxes\(t\)/);
 });
 
 test('the tabs follow the lab name', () => assert.match(html, /<h1>Interference Lab<\/h1>\s*<div id="tabs"/));
+
+test('a sweep does not move the boxes under the table: the rows and the note keep room for their longest text, on every ticket alike', () => {
+  assert.match(html, /body\.steady #siteBox table \{ table-layout:fixed; \}[^\n]*body\.steady #iqNote \{ min-height:7em; \}/);
+  for (const tab of ['.steady', '[data-tab=diagnose]']) for (const row of ['receiver', 'other']) assert.ok(html.includes(`body${tab} #siteBox [data-row="site:${row}"] td { height:`), `${tab} ${row}`);
+  // Diagnose always reserves the room: a taller row only on the swept ticket would give the answer away.
+  assert.match(body('render'), /classList\.toggle\('steady', S\.tab === 'diagnose' \|\| \(L\.p\.interferer\.on && L\.p\.interferer\.kind === 'swept'\)\)/);
+});
 
 test('a step, an experiment, a ticket or a tab opens its references once, and no render function does', () => {
   assert.doesNotMatch(main, /spotlight/);

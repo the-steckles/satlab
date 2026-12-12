@@ -5,7 +5,7 @@ import { ROW_NAMES } from './rownames.js';
 import { startFromSearch, TABS } from './address.js';
 import { lessonParams, LESSONS } from './lessons.js';
 import { ANSWERS, BEACON_MHZ, CASES, DEFAULTS, EVIDENCE, evaluate, iqSamples, liveState, lockShare, MODCODS, spectrum, ticketSet, usableShare, VIEWS } from './model.js';
-import { num, sandboxParts, sign, siteCell, SITE_ROWS } from './readouts.js';
+import { boxPlaces, num, sandboxParts, sign, siteCell, SITE_ROWS } from './readouts.js';
 import { throughputMbps } from '../../lib/modcods.js';
 import { createWaterfall, drawTrace } from './plots.js';
 import { mountSuite, writeLesson } from '../../lib/suite.js';
@@ -209,6 +209,8 @@ function markRows() {
 
 function render() {
   const L = st(), r = evaluate(L.p, L.t), learn = S.tab === 'learn';
+  // Every ticket keeps the room a sweep needs, so the room does not point at the swept one.
+  document.body.classList.toggle('steady', S.tab === 'diagnose' || (L.p.interferer.on && L.p.interferer.kind === 'swept'));
   if (learn) markRows(); // before the draws, so a canvas Learn just showed has a size
   syncControls();
   renderSites(r);
@@ -230,8 +232,15 @@ const toolState = (set, view) => {
   render();
 };
 
+function placeBoxes(tab, first) {
+  const { left, under } = boxPlaces(tab, first);
+  $('safetyNote').before(...left.map($)); // the note ends the left column
+  $('answerBox').after(...under.map($));
+}
+
 function applyLesson(i) {
   S.lesson = i;
+  placeBoxes('experiments', LESSONS[i].first);
   writeLesson(i, { tab: 'experiments' });
   S.tool.iqSite = 'A'; // Experiment 7 asks the learner to switch to Site B.
   suite.open(LESSONS[i].show); // the rows this experiment's text may point at
@@ -240,7 +249,7 @@ function applyLesson(i) {
 
 function applyCase(i) {
   S.caseIndex = i;
-  // Going back shows the same ticket and answer, so the score always matches what is on screen.
+  // Going back shows the same ticket and its latest answer. The score counts the first answer, so after a Restart the two can differ.
   S.answered = S.answers.get(i) ?? null;
   S.picked = S.answered?.cause ?? null;
   const c = CASES[S.caseOrder[i]];
@@ -264,6 +273,7 @@ function show(t) {
   if (t === S.tab) return;
   S.tab = t;
   document.body.dataset.tab = t;
+  placeBoxes(t);
   for (const x of TABS) $(`tab-${x}`).setAttribute('aria-pressed', String(x === t));
   suite.related(null, false);
   if (t === 'learn') { suite.open(null); writeLesson(lesson.i); waterfall.clear(); render(); return; }
@@ -368,6 +378,7 @@ waterfall = createWaterfall($('waterfall'), BINS);
 wire();
 S.lesson = start.tab === 'experiments' ? start.lesson : 0;
 document.body.dataset.tab = 'learn';
+placeBoxes('learn');
 lesson.open(start.tab === 'learn' ? start.lesson : 0);
 if (start.tab !== 'learn') show(start.tab);
 requestAnimationFrame(loop);

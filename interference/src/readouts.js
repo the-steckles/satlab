@@ -1,6 +1,13 @@
 // The site table and the Sandbox text as pure text, so tests can read them without a page.
 import { liveState } from './model.js';
 
+// Which boxes sit in the left column under the controls, and the order under the card. What a learner reads together must show together:
+// Learn's IQ plot beside Site comparison, and a ticket's Site comparison and IQ plot beside the spectrum and the answers.
+export function boxPlaces(tab, first = 'siteBox') {
+  const left = { learn: ['iqBox'], diagnose: ['siteBox', 'iqBox'] }[tab] ?? [];
+  return { left, under: [...new Set([first, 'siteBox', 'iqBox', 'powerBox'])].filter((id) => !left.includes(id)) };
+}
+
 // Under 0.05 shows 0.0, so a reading never flickers between −0.0 and 0.0.
 export const sign = (v, unit) => (Math.abs(v) < 0.05 ? `0.0 ${unit}` : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)} ${unit}`);
 export const num = (v, unit = 'dB') => (Number.isFinite(v) ? `${(Math.abs(v) < 0.05 ? 0 : v).toFixed(1).replace('-', '−')} ${unit}` : '–');

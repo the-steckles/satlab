@@ -86,14 +86,14 @@ export const LESSONS = [
     introduces: [], uses: ['swept-interference', 'reacquisition', 'waterfall', 'lock-state'],
   },
   {
-    title: 'Reading the IQ plot: a tone', show: ['siteBox', 'site:es', 'site:margin', 'iqBox', 'iqSite'], set: { modcod: 'QPSK 3/4', ...I({ kind: 'cw', icDb: -9, offsetMHz: -8 }) }, view: 'A',
+    title: 'Reading the IQ plot: a tone', first: 'iqBox', show: ['siteBox', 'site:es', 'site:margin', 'iqBox', 'iqSite'], set: { modcod: 'QPSK 3/4', ...I({ kind: 'cw', icDb: -9, offsetMHz: -8 }) }, view: 'A',
     what: () => { const s = start(6), A = s.sites.A;
       return `This is Learn step 6 again. At the start a tone sits on your ${s.params.modcod} carrier at −9 dB, and in the Site comparison box Es/N0 reads ${num(A.esn0)} and the Margin row ${marginText(A.margin)}. A tone adds a fixed-size arrow that points a different way on every symbol, so each cluster on the IQ plot becomes a ring. The MER under the IQ plot reads about the same as Es/N0.`; },
     do: () => `${TRY}set Site, in the IQ constellation box, to B. Are the rings there too?`,
     introduces: [], uses: ['iq', 'constellation', 'cw', 'mer', 'es-n0', 'interference-path'],
   },
   {
-    title: 'Reading the IQ plot: a modulated signal', show: ['siteBox', 'site:es', 'site:margin', 'iqBox', 'narrowMHz', 'interfererBox', 'specBox'], set: { modcod: 'QPSK 3/4', ...I({ kind: 'narrow', narrowMHz: 3, icDb: -12, offsetMHz: -8 }) }, view: 'A',
+    title: 'Reading the IQ plot: a modulated signal', first: 'iqBox', show: ['siteBox', 'site:es', 'site:margin', 'iqBox', 'narrowMHz', 'interfererBox', 'specBox'], set: { modcod: 'QPSK 3/4', ...I({ kind: 'narrow', narrowMHz: 3, icDb: -12, offsetMHz: -8 }) }, view: 'A',
     what: () => { const s = start(7), A = s.sites.A;
       return `This is Learn step 7 again. At the start a modulated signal 3 MHz wide sits on your ${s.params.modcod} carrier at −12 dB. In the Site comparison box, Es/N0 reads ${num(A.esn0)} and the Margin row ${marginText(A.margin)}. Any modulated signal behaves like extra noise, because the modulation gives the added arrow a new length and direction on every symbol, so each cluster on the IQ plot becomes a round cloud instead of a ring.`; },
     do: () => `${TRY}lower Occupied width, in the Simulated interference box, to 0.1 MHz, where the signal looks almost like a tone in the Spectrum box. Do the clouds turn into rings?`,
@@ -107,14 +107,14 @@ export const LESSONS = [
     introduces: [], uses: ['interference-path', 'lock-state', 'cw', 'link-margin'],
   },
   {
-    title: 'Why a transponder shares power', show: ['powerBox', 'neighborOn', 'neighborTrimDb', 'txBox'], tx: true, set: {}, view: 'output',
+    title: 'Why a transponder shares power', first: 'powerBox', show: ['powerBox', 'neighborOn', 'neighborTrimDb', 'txBox'], tx: true, set: {}, view: 'output',
     what: () => { const sh = start(9).shares;
       return `A transponder has one output tube, shared by every signal in the transponder’s band. The tube has a fixed maximum output, so near that maximum all signals draw from one fixed budget. The bar in the Where the transponder’s power goes box shows the split. At the start your carrier has ${pct(sh.carrier)}, the other carrier ${pct(sh.neighbor)} and uplink noise ${pct(sh.noise)}. The tube cannot tell signal from noise, so uplink noise uses power too. The controls under Second carrier set the other station’s carrier.`; },
     do: () => `${TRY}raise Power, under Second carrier in the Transmit site box, to +3 dB. What share does your carrier keep?`,
     introduces: [], uses: ['shared-transponder', 'twta', 'transponder', 'saturation'],
   },
   {
-    title: 'Power robbing', show: ['powerBox', 'site:carrier', 'siteBox', 'site:margin', 'trimDb', 'txBox'], tx: true, set: I({ kind: 'cw', icDb: 10, offsetMHz: 0 }), view: 'output',
+    title: 'Power robbing', first: 'powerBox', show: ['powerBox', 'site:carrier', 'siteBox', 'site:margin', 'trimDb', 'txBox'], tx: true, set: I({ kind: 'cw', icDb: 10, offsetMHz: 0 }), view: 'output',
     see: { href: '/mixers/?scene=satTx&lesson=3', text: 'Review compression in the TWTA: Mixer Lab' },
     what: () => { const s = start(10), A = s.sites.A;
       return `This is the robbing tone of Learn step 14. At the start a strong uplink tone sits between the carriers and overlaps neither, yet takes ${pct(s.shares.interference)} of the output, as the bar in the Where the transponder’s power goes box shows. Near saturation the tube’s output barely grows, so a strong tone’s share comes out of the carriers’ share. At the start the Carrier change row, in the Site comparison box, reads ${num(A.carrierDeltaDb)} at both sites, and the Margin row ${marginText(A.margin)}.`; },
@@ -122,7 +122,7 @@ export const LESSONS = [
     introduces: [], uses: ['power-robbing', 'saturation', 'twta', 'compression', 'intermodulation', 'interference-path'],
   },
   {
-    title: 'Physics or protection?', show: ['alc', 'txBox', 'powerBox', 'site:carrier', 'site:cim', 'icDb', 'interfererBox'], tx: true, set: { alc: true, ...I({ kind: 'cw', icDb: 5, offsetMHz: 0 }) }, view: 'output',
+    title: 'Physics or protection?', first: 'powerBox', show: ['alc', 'txBox', 'powerBox', 'site:carrier', 'site:cim', 'icDb', 'interfererBox'], tx: true, set: { alc: true, ...I({ kind: 'cw', icDb: 5, offsetMHz: 0 }) }, view: 'output',
     what: () => { const s = start(11), fixed = start(11, { alc: false });
       return `This is Learn step 16. ALC protects the tube from overdrive by turning the drive down. Without ALC, robbing is pure physics: the tube runs out of power. At the start Transponder ALC, in the Transmit site box, applies ${num(s.tp.alcDb)}, as the Where the transponder’s power goes box notes. Carrier change reads ${num(s.sites.A.carrierDeltaDb)}, as the tone also takes a share. Backing off saturation lifts C/IM to ${num(s.sites.A.cim)}, from ${fixed.sites.A.cim.toFixed(1)} dB with ALC off, and the margin to ${marginText(s.sites.A.margin)}, from ${marginText(fixed.sites.A.margin)}.`; },
     do: () => `${TRY}raise ${LEVEL}, to +20 dB. What does ALC apply now, and why no more?`,

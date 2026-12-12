@@ -31,8 +31,8 @@ export const ROW_NAMES = {
   iPath: 'Enters on list|Enters on',
   icDb: 'Level relative to nominal carrier|Level slider|Level',
   offsetMHz: 'Center slider|Center',
-  narrowMHz: 'Occupied width slider|Occupied width',
-  bwMHz: 'Occupied width',
+  narrowMHz: '(?<!separate )(?:Occupied width slider|Occupied width)', // “a separate Occupied width slider” is Wideband’s
+  bwMHz: '(?<!separate )Occupied width',
   wideMHz: 'Occupied width slider|Occupied width',
   spanMHz: 'Sweep span',
   sweepS: 'Sweep period',

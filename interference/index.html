@@ -51,6 +51,11 @@
   th:first-child, td:first-child { text-align:left; color:var(--muted); }
   body:not([data-tab=learn]) #siteBox th, body:not([data-tab=learn]) #siteBox td { white-space:normal; } /* every row shows outside Learn, too wide for one line at 1280 */
   #siteBox [data-row="site:other"] td { white-space:normal; } /* the last row, so in Learn its wrap moves no other row */
+  /* Room for the longest lock state and IQ note, so a sweep that changes them moves nothing below. */
+  body.steady #siteBox table { table-layout:fixed; } body.steady #siteBox th:first-child { width:35%; } body.steady #iqNote { min-height:7em; }
+  body.steady #siteBox [data-row="site:receiver"] td { height:35px; } body.steady #siteBox [data-row="site:other"] td { height:49px; }
+  body[data-tab=diagnose] #siteBox [data-row="site:receiver"] td { height:49px; } body[data-tab=diagnose] #siteBox [data-row="site:other"] td { height:63px; }
+  tr.refPreview, tr.refMarked { outline-offset:-1px; } /* clear of the text in the rows above and below */
   .Locked { color:var(--accent); } .Marginal { color:var(--warn); } .Lost, .Demod { color:var(--bad); font-weight:600; } td.Demod { white-space:normal; } .Reacquiring { color:var(--warn); }
   #iq { height:280px; }
   .plotHead label { display:flex; align-items:center; gap:5px; margin:0; }
@@ -74,7 +79,6 @@
   body[data-tab=learn] [data-row]:not(.shown) { display:none !important; }
   body[data-tab=learn] section:not(.shown):not(:has(.shown)) { display:none !important; }
   body:not([data-tab=learn]) #learnBox { display:none; }
-  body[data-tab=learn] #siteBox { order:-1; } /* most Learn steps read Site comparison, so in Learn it comes first under the card */
   #lWhat { white-space:pre-line; }
   #lFoot { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
   #lFoot:empty { display:none; }
@@ -85,7 +89,7 @@
     main { grid-template-columns:minmax(0,1fr); padding:10px 16px; }
     .col, main > .pinCol, main .pinUnder { display:contents; }
     .col > *, .pinUnder > * { order:4; min-width:0; }
-    #lessonBox { order:1; } #answerBox { order:1; } #siteBox { order:2; } #specBox { order:3; } #iqBox { order:3; } #powerBox { order:3; }
+    #lessonBox { order:1; } #answerBox { order:1; } #siteBox { order:2; } #specBox { order:3; } #iqBox { order:3; } #powerBox { order:3; } body[data-tab=diagnose] #specBox { order:2; } /* ahead of the IQ plot, which Diagnose puts in the left column */
     body[data-tab=learn] #learnBox { order:1; } body[data-tab=learn] #specBox { order:2; } body[data-tab=learn] #siteBox { order:3; }
     body[data-tab=learn] #iqBox { order:5; } body[data-tab=learn] #powerBox { order:6; } body[data-tab=learn] #sourcesBox { order:7; }
     #spectrum { height:300px; }
@@ -192,6 +196,25 @@
       <div id="answers" role="group" aria-label="Possible causes"></div>
       <div id="evidence" data-row="evidence" role="group" aria-label="Evidence for your answer" hidden></div>
     </section>
+    <section id="siteBox" data-row="siteBox">
+      <h2>Site comparison</h2>
+      <table>
+        <thead><tr><th></th><th>Site A</th><th>Site B</th></tr></thead>
+        <tbody id="sites"></tbody>
+      </table>
+      <p class="note" id="tpNote" data-row="tpNote"></p>
+    </section>
+    <section id="iqBox" data-row="iqBox">
+      <div class="plotHead"><h2>IQ constellation</h2><label data-row="iqSite">Site <select id="iqSite"><option value="A">A</option><option value="B">B</option></select></label></div>
+      <canvas id="iq" role="img" aria-label="Received IQ constellation for your carrier"></canvas>
+      <p class="note" id="iqNote" data-row="iqNote"></p>
+    </section>
+    <section id="powerBox" data-row="powerBox">
+      <h2>Where the transponder’s power goes</h2>
+      <div id="powerBar" role="img"></div>
+      <div class="legend" id="powerLegend"></div>
+      <p class="note" id="powerNote"></p>
+    </section>
     <section id="signatureBox" data-row="signatureBox">
       <details>
         <summary>Field guide: what each problem looks like</summary>
@@ -208,25 +231,6 @@
           <li><b>Power robbing:</b> every site and carrier fall, with a strong new signal clear of both carriers.</li>
         </ul>
       </details>
-    </section>
-    <section id="iqBox" data-row="iqBox">
-      <div class="plotHead"><h2>IQ constellation</h2><label data-row="iqSite">Site <select id="iqSite"><option value="A">A</option><option value="B">B</option></select></label></div>
-      <canvas id="iq" role="img" aria-label="Received IQ constellation for your carrier"></canvas>
-      <p class="note" id="iqNote" data-row="iqNote"></p>
-    </section>
-    <section id="siteBox" data-row="siteBox">
-      <h2>Site comparison</h2>
-      <table>
-        <thead><tr><th></th><th>Site A</th><th>Site B</th></tr></thead>
-        <tbody id="sites"></tbody>
-      </table>
-      <p class="note" id="tpNote" data-row="tpNote"></p>
-    </section>
-    <section id="powerBox" data-row="powerBox">
-      <h2>Where the transponder’s power goes</h2>
-      <div id="powerBar" role="img"></div>
-      <div class="legend" id="powerLegend"></div>
-      <p class="note" id="powerNote"></p>
     </section>
     <section class="sources" id="sourcesBox" data-row="sourcesBox">
       <details>
