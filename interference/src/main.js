@@ -1,5 +1,6 @@
 import { drawConstellation } from '../../lib/constellation.js';
-import { mountLearn } from '../../lib/learn.js';
+import { mountLearn, rowEls } from '../../lib/learn.js';
+import { ROW_NAMES } from './rownames.js';
 import { startFromSearch, TABS } from './address.js';
 import { lessonParams, LESSONS } from './lessons.js';
 import { ANSWERS, BEACON_MHZ, CASES, DEFAULTS, EVIDENCE, evaluate, iqSamples, liveState, lockShare, MODCODS, spectrum, ticketSet, usableShare, VIEWS } from './model.js';
@@ -353,6 +354,7 @@ function loop(now) {
 
 const lesson = mountLearn({
   steps: STEPS, text: suite.text,
+  names: ROW_NAMES, nameFlags: 'i', spot: (rows) => suite.spotlight(rowEls(rows)), // box what the step names
   active: () => S.tab === 'learn',
   apply: (setup) => { S.learn = fullSetup(setup); },
   snapshot: () => structuredClone(S.learn),

@@ -1,4 +1,5 @@
-import { mountLearn } from '../../lib/learn.js';
+import { mountLearn, rowEls } from '../../lib/learn.js';
+import { ROW_NAMES } from './rownames.js';
 import { MODCODS } from '../../lib/modcods.js';
 import { mountSuite, writeLesson } from '../../lib/suite.js';
 import { startFromSearch, TABS } from './address.js';
@@ -133,6 +134,7 @@ function show(t) {
 
 const lesson = mountLearn({
   steps: STEPS, text: suite.text,
+  names: ROW_NAMES, nameFlags: '', spot: (rows) => suite.spotlight(rowEls(rows)), // box what the step names
   active: () => S.tab === 'learn',
   apply: (setup) => { S.learn = fullSetup(setup); },
   snapshot: () => structuredClone(S.learn),

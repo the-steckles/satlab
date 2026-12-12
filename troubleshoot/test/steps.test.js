@@ -9,6 +9,7 @@ import { MARGINAL_DB } from '../../lib/receiver.js';
 import { advance, ALL_FILLED, reportProblems, ANALYZER_BOTTOM_DBM, ANALYZER_TOP_DBM, analyzerLevels, analyzerSpan, bestModcod, buildReport, captureRangeMHz, CHECK_IDS, CHECK_NAMES, CHECKS, lBandMHz, LEARN_REPORT, LEARN_SIGNALS, LEARN_START, MIN_LEVEL_DBM, modemState, REPORT_FIELDS, SITE_FLOOR_DBM, UNPOWERED_DROP_DB } from '../src/model.js';
 import { ALWAYS, eventsOf, fixed, fullSetup, IDS, learnView, MODEM_ROWS, NEVER_IN_LEARN, shownRows, STEPS, valueOf } from '../src/steps.js';
 import { REPORTS, stripNames, t1 } from '../pins.js';
+import { ROW_NAMES as NAMES_OF } from '../src/rownames.js';
 
 const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
 const html = read('../index.html');
@@ -332,13 +333,6 @@ test('the Restart note shows on a moved outside control and on a Do undone, neve
   assert.match(after('symbolrate', [...PASS.symbolrate, { cfg: { freqMHz: 1501 } }]), note);
   for (const id of ['power', 'frequency', 'symbolrate']) for (const c of [PASS[id], ...BRANCHES[id]]) assert.doesNotMatch(part(by(id).do, moved(by(id), c)), /do the step again to see them/, id);
 });
-const NAMES_OF = { modemState: 'No signal|Searching|Demod locked|FEC failing|Locked|state at the top', diagnosis: 'Your diagnosis', lnbPower: 'LNB power on', freqMHz: 'Receive frequency',
-  rsMsps: 'Symbol rate, in the Modem box', requestNote: 'Request to the transmit side', requestModcod: 'Ask for MODCOD', sendRequest: 'Send request',
-  siteBox: 'Site record', sRf: 'Carrier RF', sLo: 'LNB LO', siteNote: 'Site record', specNote: 'DC block|Teaching view', legendSignal: 'Received signal', legendSearch: 'Where the modem is searching',
-  checkBox: 'Work the checks in this order|checklist|next check', mCenter: 'Carrier center', mWidth: '−3 dB width', mLevel: 'Total carrier power', mEs: 'Es/N0', mModcod: 'Detected MODCOD', mNeed: 'Ideal threshold',
-  modemBox: 'Modem box', specBox: 'analyzer|noise floor|shaded band|dashed line', measureBox: 'What you can measure',
-  requestBox: 'Request to the transmit side', modemNote: 'simplified modem|fictional sites',
-  ...Object.fromEntries(REPORT_FIELDS.map(([id, label]) => [`f-${id}`, label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')])) }; // each field row by its label
 const PAST = { report: ['siteBox', 'sRf', 'siteNote'] }; // step 6's Do quotes the Carrier RF the Site record box gave at step 3 (Correction 8)
 // (?<!\w), not \b, so a name that starts with a sign, as −3 dB width does, matches after a space.
 const names = (t, r) => new RegExp(`(?<!\\w)(?:${NAMES_OF[r]})(?![\\w/])`, 'i').test(t);

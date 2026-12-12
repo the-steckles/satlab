@@ -7,7 +7,8 @@ import { TRANSPONDER_EIRP_DBW, atmosphericLossDb, beaconEirpDbw, computeTrace, d
 import { dailyMotion, isGeostationary, isInclinedGeo, look, makeSatrec, nextPass, orbitName } from './orbit.js';
 import { controlTicks, createAutoPeak, createStepTrack, dwellTicks } from './track.js';
 import { mountSuite, writeLesson } from '../../lib/suite.js';
-import { lessonFromSearch, mountLearn, tabFromSearch } from '../../lib/learn.js';
+import { lessonFromSearch, mountLearn, namedRows, rowEls, tabFromSearch } from '../../lib/learn.js';
+import { ROW_NAMES } from './rownames.js';
 import { attachPlotPointer, autoRbwHz, boxView, freqAt } from '../../lib/analyzer.js';
 import { GUIDE, GUIDE_DONE, guideAfterReset, guideProgress, lobeCheck, trackingAdvice } from './guide.js';
 import { LEARN_BIAS, LEARN_MISPOINT, LEARN_NEW_MISPOINT, LEARN_SATS, LEARN_START, LEARN_STATION, offsetPoint, readPoint } from './scenario.js';
@@ -612,7 +613,11 @@ function renderGuide(cnDb, levelDbm, expected) {
     return li;
   }));
   suite.text($('guideText'), GUIDE[S.guideDone]?.text ?? GUIDE_DONE);
+  spotGuide();
 }
+
+// Box the rows the current experiment names, as Learn boxes what a step names.
+const spotGuide = () => suite.spotlight(rowEls(namedRows(GUIDE[S.guideDone]?.text ?? '', ROW_NAMES, '')));
 
 function render() {
   const d = S.frameData;
@@ -998,7 +1003,7 @@ function show(t) {
   document.body.dataset.tab = t;
   for (const x of TABS) $(`tab-${x}`).setAttribute('aria-pressed', String(x === t));
   // Each tab has its own address, and the lesson rides along so a refresh returns to the same Learn step. lesson.open writes Learn's.
-  if (t === 'pointing') { enterPointing(); writeLesson(lesson.i, { tab: t }); } else lesson.open(lesson.i);
+  if (t === 'pointing') { enterPointing(); spotGuide(); writeLesson(lesson.i, { tab: t }); } else lesson.open(lesson.i);
 }
 
 // ---- Learn --------------------------------------------------------------------
@@ -1050,6 +1055,7 @@ function learnView() {
 
 const lesson = mountLearn({
   steps: STEPS, text: suite.text,
+  names: ROW_NAMES, nameFlags: '', spot: (rows) => suite.spotlight(rowEls(rows)), // box what the step names
   active: () => tab === 'learn',
   apply: applySetup,
   snapshot: () => learnSetup,

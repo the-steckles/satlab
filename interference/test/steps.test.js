@@ -9,6 +9,7 @@ import { BEACON_MHZ, DEFAULTS, DOWN_CENTER_MHZ, evaluate, lockShare, spectrum, T
 import { stripNames, t1 } from '../pins.js';
 import { marginText, SITE_ROWS } from '../src/readouts.js';
 import { ALWAYS, fixed, fullSetup, I, learnView, mergeState, NEVER_IN_LEARN, shownRows, STEPS } from '../src/steps.js';
+import { SHORT } from '../src/rownames.js';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const by = (id) => STEPS.find((s) => s.id === id);
@@ -559,8 +560,6 @@ test('steps 10 to 19 show the rows and carry the tags from the plan table', () =
 // A row is named when its name or short form stands alone, in any case, so C/IM does not name C/I but "the noise floor rose" names the Noise floor row.
 // C/N names both C/N rows, so a step that hid only one of them would fail on the other. "beacon" also matches the spectrum's Beacon line.
 // The receiver's state words name the Receiver row too.
-const SHORT = { receiver: 'lock state|locked|marginal|reacquiring|lost', es: 'energy per symbol', carrier: 'carrier level', floor: 'noise floor', inCarrier: 'N+I', cnUp: 'C/N', cnDown: 'C/N',
-  cim: 'intermodulation', ci: 'carrier-to-interference', margin: 'margin', beacon: 'beacon', opp: 'opposite pol' };
 const ROW_NAME = Object.fromEntries(SITE_ROWS.map((r) => [`site:${r.key}`, r.name])), esc = (n) => n.replace(/[/+]/g, '\\$&');
 const names = (t, r) => [ROW_NAME[r], SHORT[r.slice(5)]].filter(Boolean).some((n) => new RegExp(`\\b(?:${esc(n)})(?![\\w/])`, 'i').test(t));
 // Changes that reach each What happened branch beyond PASS, so the hide check reads every text a step can show.

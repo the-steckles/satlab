@@ -3,7 +3,8 @@ import { fmt, plus } from './site/format.js';
 import { amplifierBackoff, filterEdges, filterLossAtDb, filterSettings, fixProduct, loForProduct, noiseFloorDbm, noiseProfile, PRODUCTS, runScene, SCENES, summarize, sweep, wantedMHz } from './model.js';
 import { drawFilter, drawPlan, drawSlope, drawSpectrum, KINDS, M } from './plots.js';
 import { mountSuite, writeLesson } from '../../lib/suite.js';
-import { mountLearn } from '../../lib/learn.js';
+import { mountLearn, rowEls } from '../../lib/learn.js';
+import { ROW_NAMES } from './rownames.js';
 import { mountSite } from './site/ui.js';
 import { startFromSearch, TABS } from './address.js';
 import { crossCenterHz, fullSetup, learnView, shownRows, STEPS } from './steps.js';
@@ -388,6 +389,7 @@ function applySetup(setup) {
 
 const lesson = mountLearn({
   steps: STEPS, text: suite.text,
+  names: ROW_NAMES, nameFlags: '', spot: (rows) => suite.spotlight(rowEls(rows)), // box what the step names
   active: () => tab === 'learn',
   apply: applySetup,
   snapshot: () => learnSetup,

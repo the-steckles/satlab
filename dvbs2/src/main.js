@@ -5,7 +5,8 @@ import { drawHistory, HISTORY_S } from './plots.js';
 import { alertLine, BLOCKS, blockHealth, blockNote, IQ_RESERVE, iqLabel, num, tracking } from './readouts.js';
 import { createDecoder, drawSource } from './video.js';
 import { mountSuite, writeLesson } from '../../lib/suite.js';
-import { mountLearn } from '../../lib/learn.js';
+import { mountLearn, rowEls } from '../../lib/learn.js';
+import { ROW_NAMES } from './rownames.js';
 import { startFromSearch, TABS } from './address.js';
 import { fullSetup, learnView, shownRows, STEPS } from './steps.js';
 
@@ -280,6 +281,7 @@ function loop(now) {
 
 const lesson = mountLearn({
   steps: STEPS, text: suite.text,
+  names: ROW_NAMES, nameFlags: 'i', spot: (rows) => suite.spotlight(rowEls(rows)), // box what the step names
   active: () => S.tab === 'learn',
   apply: (setup) => { S.learn = fullSetup(setup); fresh = true; decoders.learn = createDecoder($('decoded')); },
   snapshot: () => structuredClone(S.learn),
