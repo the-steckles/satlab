@@ -96,12 +96,22 @@ test('until the modem locks, the card stays the same whatever the learner sets o
   }
   assert.doesNotMatch(body('renderTicket'), /S\.hint[^,)]*\?|failing/); // the hint stays in the checklist, never in the card
 });
-test('a verdict’s references stay in the list too', () => {
-  for (const t of TICKETS) for (const cleared of [{}, { [firstFault(t)]: '' }, { [firstFault(t)]: 'inversion' }, Object.fromEntries(faultsOf(t).map((f) => [f, f]))]) {
-    const cfg = Object.assign({ ...t.start }, ...CHECK_IDS.map((c) => fixFor(c, t.signal))), { text } = ticketVerdict(t, cfg, cleared);
-    for (const [row] of refs(text, TICKET_SHOW)) assert.ok(TICKET_SHOW.includes(row));
-    assert.doesNotMatch(text, /Restart this ticket/);
+test('a verdict points at the places it sends the learner to, and the request only once the slower MODCOD has locked', () => {
+  const run = (t, changes) => { const st = changes.reduce((s, x) => advance(s, t.signal, x).st, { cfg: t.start, diagnosis: '', diagnosisFrozen: false, failing: firstFault(t), cleared: {} }); return ticketVerdict(t, st.cfg, st.cleared); };
+  const fix = (t, diagnosis, change = {}) => run(t, [{ diagnosis }, { cfg: { ...fixFor(firstFault(t), t.signal), ...change } }]), rows = (v) => refs(v.text, [...TICKET_SHOW, ...(v.show ?? [])]);
+  for (const t of TICKETS.slice(0, 6)) {
+    assert.deepEqual(rows(fix(t, '')), [['diagnosis', 'Your diagnosis'], ['diagnosis', 'Your diagnosis']], t.title);
+    assert.deepEqual(rows(fix(t, 'inversion' === firstFault(t) ? 'power' : 'inversion')), [['diagnosis', 'Your diagnosis'], ['checkBox', 'Work the checks in this order box']], t.title);
+    assert.equal(fix(t, firstFault(t)).show, undefined, t.title); // solved
   }
+  const storm = TICKETS[5], slow = fix(storm, 'quality', { modcod: 'QPSK 1/2' });
+  assert.deepEqual(rows(slow), [['requestBox', 'Request to the transmit side box'], ['modemBox', 'Modem box'], ['sendRequest', 'Send request']]);
+  assert.equal(run(storm, [{ diagnosis: 'quality' }]).show, undefined, 'nothing before the lock');
+  assert.match(body('renderTicket'), /suite\.allow\(\[\.\.\.TICKET_SHOW, \.\.\.\(verdict\.show \?\? \[\]\)\]\);[^]*writeParts\(/);
+});
+test('only the wide layout shortens Learn’s analyzer', () => {
+  const rule = 'body[data-tab=learn] #spectrum { height:240px; }', wide = html.slice(html.indexOf('@media (min-width:1181px)'), html.indexOf('@media (max-width:1180px)'));
+  assert.equal(html.split(rule).length, 2); assert.ok(wide.includes(rule));
 });
 
 test('a name points at the one thing the sentence means', () => {
@@ -140,6 +150,16 @@ test('the search band and the tuned frequency are targets over the plot, where t
   globalThis.window = { devicePixelRatio: 1 };
   plots.drawAnalyzer({ clientWidth: 662, clientHeight: 240, getContext: () => ctx }, sig, cfg);
   assert.ok(log.some(([k, left, top, w, h]) => k === 'fillRect' && left === m.left && top === m.top && Math.abs(w - (m.right - m.left)) < 1e-9 && h === m.height), 'the drawn band is the target');
+});
+
+test('the targets over the plot are placed in percent, so they stay on the drawing when a scrollbar narrows the plot', () => {
+  assert.match(body('renderModemView'), /left: `\$\{[^}]*\}%`, width: `\$\{[^}]*\}%`/);
+});
+test('the card may grow until the box under it has the room it needs, and a row’s outline clears the rows beside it', () => {
+  const wide = html.slice(html.indexOf('@media (min-width:1181px)'), html.indexOf('@media (max-width:1180px)'));
+  assert.ok(wide.includes('#rightCol:not(.full) > .tcard { max-height:calc(100% - 170px); }'));
+  assert.ok(wide.includes('body[data-tab=learn] #rightCol:has(#fieldsBox.shown) > .tcard { max-height:calc(100% - 236px); }')); // step 6: the fields stay in view
+  assert.ok(html.includes(':is(dt, dd):is(.refPreview, .refMarked) { outline-offset:0; }'));
 });
 
 test('Learn, Tickets and the report share one pinned right column', () => {

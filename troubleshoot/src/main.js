@@ -54,9 +54,9 @@ function renderModemView(sig, cfg, diagnosis, frozen, hint) {
   $('hint').textContent = hint ? 'Hide hint' : 'Show which check fails';
   const plot = $('spectrum');
   drawAnalyzer(plot, sig, cfg);
-  // The targets over the plot, wide enough to outline when the band is a thin strip.
-  const m = searchMarks(plot.clientWidth, plot.clientHeight, sig, cfg), width = Math.max(6, m.right - m.left);
-  for (const [id, center, w] of [['bandMark', (m.left + m.right) / 2, width], ['lineMark', m.tuned, 4]]) Object.assign($(id).style, { left: `${center - w / 2}px`, width: `${w}px`, top: `${m.top}px`, height: `${m.height}px` });
+  // The targets over the plot, wide enough to outline when the band is a thin strip. In percent, because a page scrollbar narrows the plot without a redraw.
+  const pct = (x) => (100 * x) / plot.clientWidth, m = searchMarks(plot.clientWidth, plot.clientHeight, sig, cfg), width = Math.max(6, m.right - m.left);
+  for (const [id, center, w] of [['bandMark', (m.left + m.right) / 2, width], ['lineMark', m.tuned, 4]]) Object.assign($(id).style, { left: `${pct(center - w / 2)}%`, width: `${pct(w)}%`, top: `${m.top}px`, height: `${m.height}px` });
   return r;
 }
 
@@ -65,6 +65,7 @@ function renderTicket() {
   if (verdict.solved) S.solved.add(S.ticket);
   $('lessonTitle').replaceChildren(Object.assign(document.createElement('span'), { className: 'tcard-kind', textContent: `Ticket ${S.ticket + 1} ·` }), ` ${t.title}`);
   const { what, do: todo, after } = ticketParts(t, verdict);
+  suite.allow([...TICKET_SHOW, ...(verdict.show ?? [])]);
   writeParts($('lessonText'), [{ label: 'What’s happening', text: what }, { label: 'Do', text: todo }, { label: 'What you’ll see', text: after, see: true }], suite.text);
   suite.related(null, false);
   $('lessonPos').textContent = `${S.ticket + 1} of ${TICKETS.length}, ${S.solved.size} solved`;

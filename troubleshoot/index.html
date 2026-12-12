@@ -39,6 +39,7 @@
   .plotWrap { position:relative; }
   .plotMark { position:absolute; }
   dl { display:grid; grid-template-columns:1fr auto; gap:3px 10px; margin:0; font:12px ui-monospace, Consolas, monospace; }
+  :is(dt, dd):is(.refPreview, .refMarked) { outline-offset:0; } /* clear of the rows above and below */
   dt { color:var(--muted); } dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
   .good { color:var(--accent); } .warn { color:var(--warn); } .bad { color:var(--bad); }
   #modemState { font-size:17px; font-weight:600; margin:0 0 8px; }
@@ -62,7 +63,6 @@
   body[data-tab=learn] section:not(.shown):not(:has(.shown)) { display:none !important; }
   body[data-tab=learn] .view:not(:has(.shown)) { display:none !important; }
   body:not([data-tab=learn]) #learnBox { display:none; }
-  body[data-tab=learn] #spectrum { height:240px; }
   /* Each tab's boxes in the right column. In the report tab the form and the list have left the area under the card. */
   body[data-tab=tickets] :is(#fieldsBox, #escalationBox), body[data-tab=report] :is(#lessonBox, #under) { display:none; }
   #lWhat { white-space:pre-line; }
@@ -71,7 +71,13 @@
   #lFoot > button { width:auto; margin:0; padding:0 8px; font-size:12px; }
   #lNext.ready { background:#1d6b4f; border-color:#2c9a73; }
   /* The Still in work line, 30px tall, sits between the header and the column, so the column is shorter by as much and its end stays in the window. */
-  @media (min-width:1181px) { main > .pinCol { height:calc(100vh - var(--headH, 50px) - 50px); } }
+  @media (min-width:1181px) {
+    main > .pinCol { height:calc(100vh - var(--headH, 50px) - 50px); }
+    body[data-tab=learn] #spectrum { height:240px; }
+    /* The checklist is read an item at a time, so the card takes the room its text needs and the Do is never cut off. Learn's step 6 keeps three report fields in view. */
+    #rightCol:not(.full) > .tcard { max-height:calc(100% - 170px); }
+    body[data-tab=learn] #rightCol:has(#fieldsBox.shown) > .tcard { max-height:calc(100% - 236px); }
+  }
   @media (max-width:1180px) {
     main { grid-template-columns:minmax(0,1fr); padding:10px 16px; }
     .view, .col, main > .pinCol, main .pinUnder { display:contents; }
