@@ -47,3 +47,4 @@ Ruling: under the pinned card, a whole box is outlined inside its edge, and a cl
 Ruling: Bench 11 always shows its three parts with two tones on. While the plot measures, What you’ll see holds “The Output against input box marks both compression points once the plot has measured.”, so the finished plot no longer scrolls the card past its title — cost if wrong: one sentence’s place.
 Ruling: the C-band Site’s stage panel has one row per stage, so “Downconverter panel” stays plain until the learner opens the Downconverter — cost if wrong: one line in site/ui.js.
 Ruling: the Analyzer’s “No Expected column” (Station cases 4 and 5) stays plain, because the phrase says the column is missing — cost if wrong: one pattern.
+Task 6: complete (commits 501aa45..32cea54, tests: npm test → 1174/1174, clarity: pending)
