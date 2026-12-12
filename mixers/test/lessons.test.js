@@ -124,7 +124,7 @@ test('the rewrite keeps every title, set, span and see, and adds only the show i
   for (const [scene, k, id] of [...['product', 'holdOutput', 'filtersOn', 'specBox'].map((id) => ['bench', 1, id]), ...['twoTone', 'spacingMHz', 'specBox', 'mIm3'].map((id) => ['bench', 7, id]),
     ...['chainBox', 'loMHz', 'mCarrier', 'mNf', 'productsBox'].map((id) => ['groundDown', 0, id]), ['bench', 3, 'mWorst'], ['bench', 5, 'productsBox'], ['groundUp', 1, 'productsBox'], ['groundUp', 2, 'mGainActual'], ['groundUp', 2, 'mGain'], ['satRx', 1, 'productsBox'], ['satRx', 3, 'unevenTones'], ['bench', 4, 'productsBox'], ['bench', 6, 'mGain'], ['bench', 6, 'mGainActual'], ['satRx', 2, 'chain:input'],
     ['groundDown', 1, 'imageDbm'], ['groundDown', 1, 'productsBox'], ['groundDown', 2, 'chain:lna'], ['groundDown', 3, 'viewNear'], ['satTx', 1, 'chain:twta']]) assert.ok(LESSONS[scene][k].show.includes(id), `${scene} ${k + 1} shows ${id}`);
-  assert.equal(lessonParams('satRx', 3).unevenTones, true); assert.ok(!LESSONS.satRx[2].show.includes('chain:imageFilter'));
+  assert.equal(lessonParams('satRx', 3).unevenTones, true);
   assert.deepEqual(lessonParams('satTx', 2), { ...SCENES.satTx.defaults, filters: {}, rfDbm: -35 });
   assert.equal(Object.values(LESSONS).flat().filter((l) => l.see).length, 2);
 });

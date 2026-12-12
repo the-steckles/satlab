@@ -29,7 +29,7 @@ test('seven steps, each with a title, a site, three parts and rows that exist on
     for (const k of PARTS) assert.equal(typeof l[k], 'function', `step ${i + 1} ${k}`);
     assert.ok(l.show.length > 0, `step ${i + 1} shows something`);
     assert.ok(['feed', 'pre', 'lna', 'cable', 'dc'].includes(l.stage), `step ${i + 1} names the stage panel to open`);
-    for (const row of l.show) assert.ok(html.includes(`data-row="${row}"`) || ui.includes(`'${row}'`) || /^(site|tab|field):/.test(row), `step ${i + 1}: ${row}`); // the site writes those keys by stage, tab and field
+    for (const row of l.show) assert.ok(html.includes(`data-row="${row}"`) || ui.includes(`'${row}'`) || /^(site|panel|tab|field):/.test(row), `step ${i + 1}: ${row}`); // the site writes those keys by stage, tab and field
   });
 });
 

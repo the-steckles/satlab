@@ -51,6 +51,15 @@ test('what the learner is told to turn back on sits in the Do', () => {
   assert.equal(partsAt('groundUp', 1, { filtersOn: true }).do, 'Turn Filters in circuit off, in the Options box, to see what the HPA would amplify.');
 });
 
+test('Bench 11 keeps its three parts while the plot measures, so the finished plot does not count as a new part', () => {
+  const l = LESSONS.bench[10], params = lessonParams('bench', 10), r = runScene('bench', params), out = r.nodes.at(-1);
+  const ctx = { r, s: summarize(out), node: out, slope: null };
+  for (const p of PARTS) assert.ok(l[p](ctx), p);
+  assert.equal(l.what(ctx), partsAt('bench', 10).what);
+  assert.equal(l.do(ctx), partsAt('bench', 10).do);
+  assert.equal(l.after(ctx), 'The Output against input box marks both compression points once the plot has measured.');
+});
+
 test('every part keeps the text rules, the length caps and no scroll hint', () => {
   for (const { at, parts } of [...EXPERIMENTS, ...SITE, ...STEPS.map((s) => ({ at: s.id, parts: s }))]) for (const p of PARTS) {
     const t = parts[p];
@@ -63,8 +72,6 @@ test('every part keeps the text rules, the length caps and no scroll hint', () =
   for (const { at, parts } of EXPERIMENTS) assert.ok(parts.what.length + (parts.do ?? '').length <= 700, `${at}: What's happening plus Do`);
 });
 
-// The Image filter chip stays out of Satellite receive 3: the Do picks Image filter in the Filter response box, not the chip.
-const LEFT_OUT = { 'satRx 3': ['chain:imageFilter'] };
 test('each show list holds row names, and every row the text names, so no control the text uses stays plain', () => {
   for (const { at, scene, k, l, parts } of [...EXPERIMENTS, ...SITE]) {
     for (const row of l.show) assert.ok(ROW_NAMES[row], `${at}: ${row}`);
@@ -73,8 +80,8 @@ test('each show list holds row names, and every row the text names, so no contro
     const text = [parts, ...(scene ? FLIPS.map((key) => partsAt(scene, k, { [key]: !lessonParams(scene, k)[key] })) : [])].map(joined).join(' ');
     // Only rows this page holds: the chips of the scene, and the site's own rows on the site.
     const chips = scene ? ['input', ...SCENES[scene].stages.map((x) => x.id)] : [];
-    const here = (row) => (scene ? (row.startsWith('chain:') ? chips.includes(row.slice(6)) : html.slice(0, html.indexOf('id="siteBox"')).includes(`data-row="${row}"`) || row.startsWith('legend:')) : /^(site|col:|prod:|field:|tab:)/.test(row));
-    const named = [...new Set(refs(text, Object.keys(ROW_NAMES).filter(here)).map((p) => p.row))].filter((row) => !LEFT_OUT[at]?.includes(row));
+    const here = (row) => (scene ? (row.startsWith('chain:') ? chips.includes(row.slice(6)) : html.slice(0, html.indexOf('id="siteBox"')).includes(`data-row="${row}"`) || row.startsWith('legend:')) : /^(site|panel:|col:|prod:|field:|tab:)/.test(row));
+    const named = [...new Set(refs(text, Object.keys(ROW_NAMES).filter(here)).map((p) => p.row))];
     assert.deepEqual(named.filter((row) => !l.show.includes(row)), [], at);
   }
 });
@@ -96,6 +103,13 @@ test('two names for two controls point at two rows', () => {
   for (const row of ['filterBox', 'filterCenter', 'filterBw', 'filterPoles', 'filterLoss']) assert.ok(b3.includes(row), row);
   const s3 = rowsIn(partsAt('satRx', 2).do, LESSONS.satRx[2].show);
   assert.deepEqual(s3.filter(([, t]) => t === 'Image filter'), [['filterPick', 'Image filter']]);
+  assert.equal(rowsIn(partsAt('satRx', 2).what, LESSONS.satRx[2].show).filter(([r]) => r === 'chain:imageFilter').length, 2, 'elsewhere Image filter is the chip');
+  // "a line at the LO frequency" is a place on the plot, not the field.
+  assert.ok(!learn('leakage', 'what').some(([r]) => r === 'loMHz') && learn('sumdiff', 'do').some(([r]) => r === 'loMHz'));
+  // One panel shows whichever stage is open, so each panel name has the row of its own stage.
+  assert.match(ui, /box\.dataset\.row = `panel:\$\{S\.stage\}`/);
+  assert.ok(refs(SITE[1].parts.do, SITE[1].l.show).some((p) => p.row === 'panel:dc' && p.text === 'Downconverter panel'));
+  assert.ok(refs(SITE[2].parts.what, SITE[2].l.show).some((p) => p.row === 'panel:pre' && p.text === 'Pre-filter panel'));
   assert.ok(s3.some(([r]) => r === 'filterEnabled') && s3.some(([r]) => r === 'chain:imux') && s3.some(([r]) => r === 'chain:inFilter'));
 });
 

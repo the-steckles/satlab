@@ -106,6 +106,15 @@ test('both Enters in the watch step are the Enter key, and no other text says En
   assert.equal(allTexts.flatMap(([, t]) => t.match(/\bEnter\b/g) ?? []).length, 2);
 });
 
+test('“No Expected column” says the column is missing, so only the Expected column the learner fills in is shaded', () => {
+  for (const id of [4, 5]) {
+    const c = CASES.find((x) => x.id === id), log = (t) => splitText(t, { names: ROW_NAMES, flags: '' }).filter((p) => p.row === 'st:log').map((p) => p.text);
+    assert.match(c.what, /^No Expected column/);
+    assert.deepEqual(log(c.what), [], `case ${id}`);
+    assert.ok(log(c.do).includes('Expected column'), `case ${id}`);
+  }
+});
+
 test('no Station reference singles out a part: only controls and panels are shaded', () => {
   const CONTROLS = new Set(['st:diagram', 'st:bar', 'st:how', 'st:log', 'st:plot', 'st:logbtn', 'st:meter', 'st:mark', 'st:check', 'st:dc', 'st:hpa']);
   for (const [where, t] of allTexts.filter(([w]) => /^(case|how-to)/.test(w))) {

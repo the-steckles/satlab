@@ -173,6 +173,7 @@ export function mountSite({ suite, onLessonChange }) {
 
   function renderStage(r) {
     const { site } = S, box = $('siteStage'), def = STAGES[S.stage];
+    box.dataset.row = `panel:${S.stage}`; // so a text that names one stage's panel never points at another stage's
     const parts = [el('h3', def.name)];
     const grid = el('div', undefined, 'siteFields');
     const stage = r.stages.find((x) => x.id === S.stage);
@@ -579,6 +580,7 @@ export function mountSite({ suite, onLessonChange }) {
     renderProducts(r);
     renderRejection(m);
     renderLesson();
+    suite.refresh(); // the chain, tabs and tables are new elements, so the arrows are worked out again
     if (keep) document.querySelector(`#siteBox [data-k="${CSS.escape(keep)}"]`)?.focus();
   }
 

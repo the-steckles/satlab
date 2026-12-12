@@ -82,7 +82,7 @@ export const SITE_LESSONS = [
     introduces: ['spectral-regrowth'],
     uses: ['spur', 'noise-figure', 'lna', 'p1db', 'gain', 'compression', 'cn', 'c-n-i', 'intermodulation', 'link-margin', 'lock-state'],
     stage: 'lna',
-    show: ['siteChainBox', 'siteStage', 'siteCarrierBox', 'siteProductBox', 'siteSpecBox', 'siteInterfererBox', 'site:lna', 'field:crestDb', 'siteCard', 'site:dc', 'col:c', 'col:n', 'col:cn', 'siteNode', 'siteLegend', 'col:i'],
+    show: ['siteChainBox', 'panel:dc', 'siteCarrierBox', 'siteProductBox', 'siteSpecBox', 'siteInterfererBox', 'site:lna', 'field:crestDb', 'siteCard', 'site:dc', 'col:c', 'col:n', 'col:cn', 'siteNode', 'siteLegend', 'col:i'],
     set: nextDoor,
     what: ({ site, results }) => {
       const g = site.interferers.find((i) => i.type === '5g'), [L, D] = results.runs.clear.stages;
@@ -113,7 +113,7 @@ export const SITE_LESSONS = [
     introduces: ['tsys'],
     uses: ['filter', 'insertion-loss', 'noise-floor', 'lna', 'p1db', 'link-margin'],
     stage: 'pre',
-    show: ['sitePreFilter', 'siteChainBox', 'siteStage', 'siteCarrierBox', 'siteSpecBox', 'siteNode', 'site:feed', 'col:cn'],
+    show: ['sitePreFilter', 'siteChainBox', 'panel:pre', 'siteCarrierBox', 'siteSpecBox', 'siteNode', 'site:feed', 'col:cn'],
     set: filtered,
     what: ({ site, results }) => {
       const L = results.runs.clear.stages[0], before = siteResults(nextDoor(decodeSite(''))), c1 = row(results, 'c1');

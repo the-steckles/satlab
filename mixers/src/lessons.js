@@ -113,10 +113,12 @@ export const LESSONS = {
     {
       title: 'Two tones compress sooner', show: ['twoTone', 'mP1', 'mP1Two', 'slopeBox', 'measuredBox', 'signalBox'], set: { twoTone: true, rfDbm: -5 }, span: 'near',
       introduces: [], uses: ['compression', 'p1db', 'two-tone-test'],
-      what: ({ r, slope }) => join(`The two tones drift in and out of step. When the tones are in step, the tones’ voltages add, so the peak power is ${(20 * Math.log10(2)).toFixed(0)} dB above one tone, while the average power is ${(10 * Math.log10(2)).toFixed(0)} dB above one tone. Those peaks reach the mixer’s limit sooner than one steady tone does.`,
-        !r.params.twoTone ? ONE_TONE : !slope ? 'The Output against input box marks both compression points once the plot has measured.' : slope.p1dB && slope.p1dBTwoTone ? '' : 'This setup has no compression to measure.'),
-      do: ({ r, slope }) => !r.params.twoTone ? TONES_ON : slope?.p1dB && slope?.p1dBTwoTone ? 'Find the P1dB and 2-tone dots in the Output against input box.' : '',
-      after: ({ r, slope }) => r.params.twoTone && slope?.p1dB && slope?.p1dBTwoTone ? `In the Measured at this point box, Input P1dB, one tone, reads ${db(slope.p1dB.pin)} dBm, and Input P1dB, two tones, reads ${db(slope.p1dBTwoTone.pin)} dBm per tone, ${(slope.p1dB.pin - slope.p1dBTwoTone.pin).toFixed(1)} dB lower.${slope.p1dB.pin - slope.p1dBTwoTone.pin > 10 * Math.log10(2) ? ` Both tones together make ${db(slope.p1dBTwoTone.pin + 10 * Math.log10(2))} dBm, still below the one-tone P1dB. So in a two-tone test the peaks, not the average power, cause the compression.` : ''}` : '',
+      what: ({ r }) => join(`The two tones drift in and out of step. When the tones are in step, the tones’ voltages add, so the peak power is ${(20 * Math.log10(2)).toFixed(0)} dB above one tone, while the average power is ${(10 * Math.log10(2)).toFixed(0)} dB above one tone. Those peaks reach the mixer’s limit sooner than one steady tone does.`,
+        !r.params.twoTone && ONE_TONE),
+      do: ({ r }) => !r.params.twoTone ? TONES_ON : 'Find the P1dB and 2-tone dots in the Output against input box.',
+      // Never empty with two tones, so the card keeps its parts while the plot measures.
+      after: ({ r, slope }) => !r.params.twoTone ? '' : !slope ? 'The Output against input box marks both compression points once the plot has measured.'
+        : !slope.p1dB || !slope.p1dBTwoTone ? 'This setup has no compression to measure.' : `In the Measured at this point box, Input P1dB, one tone, reads ${db(slope.p1dB.pin)} dBm, and Input P1dB, two tones, reads ${db(slope.p1dBTwoTone.pin)} dBm per tone, ${(slope.p1dB.pin - slope.p1dBTwoTone.pin).toFixed(1)} dB lower.${slope.p1dB.pin - slope.p1dBTwoTone.pin > 10 * Math.log10(2) ? ` Both tones together make ${db(slope.p1dBTwoTone.pin + 10 * Math.log10(2))} dBm, still below the one-tone P1dB. So in a two-tone test the peaks, not the average power, cause the compression.` : ''}`,
     },
     {
       title: 'High-side LO flips the spectrum', show: ['loMHz', 'product', 'unevenTones', 'chain:input', 'chain:ifFilter', 'mSense', 'signalBox', 'measuredBox', 'chainBox', 'loSection', 'twoTone'], set: { twoTone: true, unevenTones: true, loMHz: 2300, product: 'loMinusRf', rfDbm: -20, filtersOn: true }, span: 'near',
@@ -169,7 +171,7 @@ export const LESSONS = {
       do: ({ r }) => (r.params.filtersOn && r.params.imageOn ? 'Turn Filters in circuit off, in the Options box, to see the image land on the carrier.' : ''),
     },
     {
-      title: 'Filters restored', show: ['filtersOn', 'chain:input', 'chain:inFilter', 'mNf', 'filterBox', 'filterPick', 'filterEnabled', 'productsBox', 'chainBox', 'mWorst', 'chain:imux', 'measuredBox', 'optionsBox', 'imageOn'], set: { filtersOn: true, imageOn: true, imageDbm: -80 }, span: 'near',
+      title: 'Filters restored', show: ['filtersOn', 'chain:input', 'chain:inFilter', 'mNf', 'filterBox', 'filterPick', 'filterEnabled', 'productsBox', 'chainBox', 'mWorst', 'chain:imux', 'measuredBox', 'optionsBox', 'imageOn', 'chain:imageFilter'], set: { filtersOn: true, imageOn: true, imageDbm: -80 }, span: 'near',
       introduces: [], uses: ['image-filter', 'noise-figure', 'lna', 'image', 'filter'],
       // The question's starting Noise figure comes from the setup at the Channel filter chip, so the question keeps it once the learner unticks the Image filter.
       what: ({ r, s }) => !r.params.filtersOn ? 'Filters in circuit is off.'

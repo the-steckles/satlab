@@ -61,7 +61,7 @@ export const ROW_NAMES = {
   'st:diagram': 'station diagram',
   'st:bar': 'bar under the station diagram',
   'st:how': 'How to work a case',
-  'st:log': 'reading log|(?:Read|Expected) column',
+  'st:log': 'reading log|Read column|(?<!No )Expected column',
   'st:plot': 'level plot',
   'st:logbtn': 'Log reading button|Log reading',
   'st:dc': 'DC block',
