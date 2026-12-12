@@ -115,6 +115,9 @@ test('Learn hides a section with nothing shown, and the Calculator hides the Lea
   assert.match(html, /body:not\(\[data-tab=learn\]\) #learnBox \{ display:none; \}/); assert.match(html, /<h2>Guided experiment<\/h2>/);
 });
 
+// The Learn title builds its kind span with document.createElement, which node lacks.
+globalThis.document ??= { createElement: (tag) => ({ tagName: tag }) };
+
 // The page's Learn path: mountLearn with main.js's hooks, and a slider that writes S.learn in place as main.js's input handler does.
 test('in the page, a fixed What happened notes a control moved before the step\'s own one', () => {
   assert.match(main, /begin: \(l\) => \{ seen\.clear\(\); shown = shownRows\(STEPS, STEPS\.indexOf\(l\)\); learnStart = learnView\(S\.learn\); render\(\); \}/);
