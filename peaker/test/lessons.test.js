@@ -25,7 +25,7 @@ test('rows add up step by step', () => {
 // Every row in the plan's table.
 const PLANNED = ['spectrum', 'center', 'span', 'rbw', 'avg', 'rate', 'motion', 'azel', 'predicted', 'jog', 'goPredicted', 'level', 'cn',
   'dish', 'band', 'beacon', 'gain', 'beamwidth', 'beam', 'expected', 'offset', 'reveal', 'lobe', 'sideLobe', 'status', 'pattern',
-  'mispoint', 'autoPeak', 'scanPattern', 'trackSettings', 'stages', 'fixed', 'advice', 'program', 'stepTrack', 'nextCycle', 'history', 'cycleNote'];
+  'mispoint', 'autoPeak', 'scanPattern', 'trackSettings', 'howItWorks', 'stages', 'fixed', 'advice', 'program', 'stepTrack', 'nextCycle', 'history', 'cycleNote'];
 
 test('every row a step shows exists on the page, and no step shows a never-row', () => {
   const rows = new Set([...PLANNED, ...NEVER_IN_LEARN, ...shownRows(STEPS, STEPS.length - 1)]);
@@ -194,7 +194,7 @@ test('steps 8 to 14 open on the pinned setups', () => {
 
 test('steps 8 to 14 show the rows from the plan table', () => {
   assert.deepEqual(STEPS.slice(7).map((s) => s.show), [[], ['lobe', 'sideLobe', 'status', 'pattern'], [],
-    ['mispoint', 'autoPeak', 'scanPattern', 'trackSettings', 'stages'], ['fixed', 'advice'], ['program'], ['stepTrack', 'nextCycle', 'history', 'cycleNote']]);
+    ['mispoint', 'autoPeak', 'scanPattern', 'trackSettings', 'howItWorks', 'stages'], ['fixed', 'advice'], ['program'], ['stepTrack', 'nextCycle', 'history', 'cycleNote']]);
 });
 
 test('steps 8 to 14 carry their concept tags', () => {
@@ -474,7 +474,7 @@ test('Learn beacons carry only the fields Learn reads', async () => {
 
 test('How it works no longer uses the id learn', () => {
   assert.doesNotMatch(html, /id="learn"|#learn\b/);
-  assert.match(html, /<details id="howItWorks" open>\s*<summary>How it works<\/summary>/);
+  assert.match(html, /<details id="howItWorks" open>\s*<summary data-row="howItWorks">How it works<\/summary>/);
   assert.match(html, /<select id="guidePick"/);
 });
 

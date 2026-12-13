@@ -155,7 +155,7 @@ export const STEPS = [
     after: 'The status line reads Peaked, and Beacon level is within 1 dB of Expected on-axis. The search kept its strongest point, so Auto-peak lands on the main lobe, not on a side lobe.',
     setup: { sat: 'g16', point: 'exact' }, // Real time, so the stages can be watched: Learn has no review to replay a run
     done: (v, seen) => seen.has('mispoint') && seen.has('peaked') && v.levelDbm >= v.expectedDbm - 1,
-    show: ['mispoint', 'autoPeak', 'scanPattern', 'trackSettings', 'stages'],
+    show: ['mispoint', 'autoPeak', 'scanPattern', 'trackSettings', 'howItWorks', 'stages'],
     introduces: ['auto-peak'],
     uses: ['peaking', 'main-lobe', 'side-lobe', 'beamwidth'],
   },

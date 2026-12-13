@@ -104,3 +104,9 @@ test('the words Daily satellite motion are written again when the box appears or
   const body = main.match(/\nfunction renderMotion\(d\) \{([^]*?)\n\}/)[1];
   assert.match(body, /if \(\$\('motionBox'\)\.hidden === S\.isGeo\) \{ \$\('motionBox'\)\.hidden = !S\.isGeo; suite\.refresh\(\); \}/); // once per change, not per frame
 });
+
+test('“How it works” points at the panel’s heading, which shows while the panel is collapsed and before a run fills the stage labels', () => {
+  assert.equal(new RegExp(`^(${ROW_NAMES.howItWorks})$`).test('How it works'), true);
+  assert.doesNotMatch(ROW_NAMES.stages, /How it works/);
+  assert.match(html, /<summary data-row="howItWorks">How it works<\/summary>/);
+});
