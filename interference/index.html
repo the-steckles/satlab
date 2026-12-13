@@ -55,13 +55,14 @@
   body.steady #siteBox table { table-layout:fixed; } body.steady #siteBox th:first-child { width:35%; } body.steady #iqNote { min-height:7em; }
   body.steady #siteBox [data-row="site:receiver"] td { height:35px; } body.steady #siteBox [data-row="site:other"] td { height:49px; }
   body[data-tab=diagnose] #siteBox [data-row="site:receiver"] td { height:49px; } body[data-tab=diagnose] #siteBox [data-row="site:other"] td { height:63px; }
-  tr.refPreview, tr.refMarked { outline-offset:-1px; } /* clear of the text in the rows above and below */
   .Locked { color:var(--accent); } .Marginal { color:var(--warn); } .Lost, .Demod { color:var(--bad); font-weight:600; } td.Demod { white-space:normal; } .Reacquiring { color:var(--warn); }
   #iq { height:280px; }
   .plotHead label { display:flex; align-items:center; gap:5px; margin:0; }
   .plotHead select { width:auto; margin:0; padding:3px 5px; }
   #powerBar { display:flex; gap:2px; height:22px; border-radius:3px; overflow:hidden; background:#0a0f14; }
   #powerBar i { display:block; min-width:0; }
+  .plotWrap { position:relative; }
+  .plotMark { position:absolute; top:12px; width:48px; height:22px; margin-left:-24px; pointer-events:none; } /* over a label drawn on the spectrum */
   .legend { display:flex; flex-wrap:wrap; gap:3px 12px; margin-top:6px; font-size:11px; color:var(--muted); }
   .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
   #answers, #evidence { display:grid; gap:5px; }
@@ -167,7 +168,12 @@
         <button id="pause" data-row="pause">Pause</button>
       </div>
       <div id="views" data-row="views" role="group" aria-label="Test point" style="margin-bottom:8px"></div>
-      <canvas id="spectrum" role="img" aria-label="Spectrum of the transponder at the chosen test point"></canvas>
+      <div class="plotWrap" id="specPlot">
+        <canvas id="spectrum" role="img" aria-label="Spectrum of the transponder at the chosen test point"></canvas>
+        <div class="plotMark" data-row="label:Yours" aria-hidden="true"></div>
+        <div class="plotMark" data-row="label:Other" aria-hidden="true"></div>
+        <div class="plotMark" data-row="label:Beacon" aria-hidden="true"></div>
+      </div>
       <div data-row="waterfall">
       <div class="waterLabel">Waterfall, newest at top</div>
       <canvas id="waterfall" role="img" aria-label="Waterfall of the transponder over time"></canvas>

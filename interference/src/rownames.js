@@ -39,6 +39,10 @@ export const ROW_NAMES = {
   conditionsBox: 'Site A conditions box(?:es)?',
   rainDb: 'Rain fade',
   mispointDb: 'Antenna mispointing loss',
+  'label:Yours': '(?<!back to )Yours', // “Switch back to Yours” is the Polarization choice
+  'label:Other': 'Other(?= is another station)|(?<=Yours and )Other',
+  'label:Beacon': 'Beacon(?= is the satellite)',
+  'legend:interference': '(?<=labelled )Interference',
   specBox: 'Spectrum box|spectrum(?! over time)|analyzer',
   views: 'test points?',
   'view:input': 'Satellite input',

@@ -90,7 +90,7 @@ test('a name used for the idea, or for something else, stays plain', () => {
   // Every shaded word is a name as the screen writes it, or one of these words for a box.
   for (const [row, t] of all) assert.match(t, /^[A-Z]|^(spectrum|analyzer|waterfall|power bar|test points?|note under the Site comparison table)$/, `${row}: ${t}`);
   for (const change of CHANGES) assert.deepEqual(rowOf(experiment(17, 'do', change), 'Your carrier'), [], '“Your carrier now reads Locked” is the carrier, not the box');
-  for (const t of ['MODCODs', 'ALC', 'Beacon', 'C/N', 'noise floor', 'margin', 'Locked', 'Lost']) assert.deepEqual(rowOf(all, t), [], t);
+  for (const t of ['MODCODs', 'ALC', 'C/N', 'noise floor', 'margin', 'Locked', 'Lost']) assert.deepEqual(rowOf(all, t), [], t);
   // Learn 8's own slider is the narrowband one, so the Wideband slider the sentence means is a reference only once that slider shows.
   const wide = 'Wideband has a separate Occupied width slider';
   for (const row of ['narrowMHz', 'bwMHz']) assert.deepEqual(refs(wide, [row]), [], row);
@@ -98,6 +98,21 @@ test('a name used for the idea, or for something else, stays plain', () => {
   assert.ok(!learn('adds', 'what').some(([r, t]) => r === 'site:ci' && t === 'C/I'), '“C/I is the carrier power divided by” explains the term');
   assert.ok(!learn('swept', 'after').some(([, t]) => t === 'Es/N0'), '“the Es/N0 the MODCOD needs” is not the reading');
   assert.ok(!learn('tone', 'what').some(([, t]) => t === 'spectrum over time'));
+});
+
+test('the labels on the spectrum and the Interference legend entry are references where a step names them', () => {
+  const labels = (list) => list.filter(([r]) => /^(label|legend):/.test(r));
+  const YOURS = ['label:Yours', 'Yours'], OTHER = ['label:Other', 'Other'];
+  assert.deepEqual(labels(learn('sites', 'what')), [YOURS, OTHER, ['label:Beacon', 'Beacon']]);
+  assert.deepEqual(labels(learn('tone', 'what')), [YOURS, OTHER]);
+  assert.deepEqual(labels(learn('pol', 'after')), [], '“Switch back to Yours” is the Polarization choice');
+  const robbing = STEPS.find((s) => s.show.includes('powerBox')).id;
+  assert.deepEqual(labels(learn(robbing, 'what')), [['legend:interference', 'Interference']]);
+  // Nothing else that says Yours, Other, Beacon or Interference points at them.
+  const all = [...STEPS.flatMap((s) => PARTS.flatMap((p) => labels(learn(s.id, p)))), ...LESSONS.flatMap((_, k) => PARTS.flatMap((p) => labels(experiment(k + 1, p))))];
+  assert.equal(all.length, 6);
+  // A click on the legend entry leaves an outline, so the entry stays the same element while the shares change.
+  assert.doesNotMatch(body('renderPower'), /powerLegend'\)\.replaceChildren/);
 });
 
 test('every Learn step’s Do names something on the screen', () => STEPS.forEach((s) => assert.ok(learn(s.id, 'do').length, s.id)));
@@ -116,7 +131,7 @@ test('before the answer, a ticket’s text and links are the same for every tick
 test('a ticket’s references never leave its allow-list, and the list holds no row or control that gives a cause away', () => {
   // Every Site comparison row, every control of a cause, and the boxes Diagnose hides.
   const telling = [...SITE_ROWS.map((r) => `site:${r.key}`), 'iboDb', 'rainDb', 'mispointDb', 'conditionsBox', 'interfererBox', 'iOn', 'iKind', 'iPath', 'icDb', 'offsetMHz', 'narrowMHz', 'bwMHz', 'wideMHz', 'spanMHz', 'sweepS',
-    'pol', 'view:input', 'view:output', 'view:A', 'view:B', 'powerBox', 'tpNote', 'signatureBox', 'alc', 'trimDb'];
+    'label:Yours', 'label:Other', 'label:Beacon', 'legend:interference', 'pol', 'view:input', 'view:output', 'view:A', 'view:B', 'powerBox', 'tpNote', 'signatureBox', 'alc', 'trimDb'];
   assert.deepEqual(TICKET_SHOW.filter((row) => telling.includes(row)), []);
   for (const row of TICKET_SHOW) assert.ok(ROW_NAMES[row], row);
   let outside = 0;

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { drawConstellation } from '../../lib/constellation.js';
 import { CHOICES, KIND_NAMES, SLIDERS } from '../src/controls.js';
 import { CASES, evaluate, liveState } from '../src/model.js';
-import { drawTrace } from '../src/plots.js';
+import { drawTrace, traceLabels } from '../src/plots.js';
 import { marginText, num, sandboxParts, sign, siteCell, SITE_ROWS } from '../src/readouts.js';
 import { TABS } from '../src/address.js';
 import { lessonParams } from '../src/lessons.js';
@@ -360,4 +360,17 @@ test('a long spectrum title wraps inside the heading, so Polarization and Pause 
 });
 test('on a phone in Learn, Sources and further reading comes after the IQ and power boxes', () => {
   assert.match(html, /body\[data-tab=learn\] #iqBox \{ order:5; \} body\[data-tab=learn\] #powerBox \{ order:6; \} body\[data-tab=learn\] #sourcesBox \{ order:7; \}/);
+});
+
+test('the target over each label on the spectrum sits where the label is drawn', () => {
+  const drawn = [], ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === 'fillText' ? (s, x, y) => drawn.push({ s, x, y }) : () => {}) });
+  for (const w of [300, 640]) for (const beaconMHz of [null, 22.5]) {
+    drawn.length = 0;
+    const view = { lowMHz: -26, highMHz: 26, beaconMHz, carriers: [{ mhz: -8, width: 10, name: 'Yours', main: true }, { mhz: 8, width: 10, name: 'Other' }] };
+    drawTrace({ clientWidth: w, clientHeight: 280, getContext: () => ctx }, { ...view, db: new Float64Array(8), centerMHz: 12500, topDb: 40, bottomDb: -40, hoverX: null });
+    const labels = traceLabels(w, view);
+    assert.deepEqual(labels.map((l) => l.name), beaconMHz === null ? ['Yours', 'Other'] : ['Yours', 'Other', 'Beacon']);
+    for (const { name, x } of labels) assert.deepEqual(drawn.filter((d) => d.s === name).map((d) => [d.x, d.y]), [[x, 27]], name); // .plotMark in index.html covers y 12 to 34
+  }
+  for (const name of ['Yours', 'Other', 'Beacon']) assert.match(html, new RegExp(`<div class="plotMark" data-row="label:${name}" aria-hidden="true"`));
 });

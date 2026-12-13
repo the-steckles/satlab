@@ -7,7 +7,7 @@ import { lessonParams, LESSONS } from './lessons.js';
 import { ANSWERS, BEACON_MHZ, CASES, DEFAULTS, EVIDENCE, evaluate, iqSamples, liveState, lockShare, MODCODS, spectrum, ticketSet, usableShare, VIEWS } from './model.js';
 import { boxPlaces, num, sandboxParts, sign, siteCell, SITE_ROWS } from './readouts.js';
 import { throughputMbps } from '../../lib/modcods.js';
-import { createWaterfall, drawTrace } from './plots.js';
+import { createWaterfall, drawTrace, traceLabels } from './plots.js';
 import { mountSuite, writeLesson } from '../../lib/suite.js';
 import { fullSetup, learnView, shownRows, STEPS } from './steps.js';
 import { TICKET_SHOW, ticketParts } from './ticket.js';
@@ -105,6 +105,17 @@ function syncControls() {
 
 const SHARES = [['carrier', 'Your carrier', '#0f9c7e'], ['neighbor', 'Other carrier', '#5f7df0'], ['interference', 'Interference', '#d0559a'], ['noise', 'Uplink noise', '#6b7c88']];
 
+// Built once, so an outline on an entry holds while the shares change.
+function buildLegend() {
+  $('powerLegend').append(...SHARES.map(([id, , color]) => {
+    const span = document.createElement('span'), dot = document.createElement('i');
+    dot.style.background = color;
+    if (id === 'interference') span.dataset.row = 'legend:interference';
+    span.append(dot, '');
+    return span;
+  }));
+}
+
 function renderPower(r) {
   $('powerBar').replaceChildren(...SHARES.filter(([id]) => r.shares[id] > 0.002).map(([id, name, color]) => {
     const bar = document.createElement('i');
@@ -113,12 +124,7 @@ function renderPower(r) {
     return bar;
   }));
   $('powerBar').setAttribute('aria-label', SHARES.map(([id, name]) => `${name} ${Math.round(r.shares[id] * 100)}%`).join(', '));
-  $('powerLegend').replaceChildren(...SHARES.map(([id, name, color]) => {
-    const span = document.createElement('span'), dot = document.createElement('i');
-    dot.style.background = color;
-    span.append(dot, `${name} ${Math.round(r.shares[id] * 100)}%`);
-    return span;
-  }));
+  SHARES.forEach(([id, name], i) => { $('powerLegend').children[i].lastChild.textContent = `${name} ${Math.round(r.shares[id] * 100)}%`; });
   $('powerNote').textContent = r.params.alc
     ? `ALC is on and applying ${sign(r.tp.alcDb, 'dB')} (range ±15 dB). It holds the tube’s drive constant, so a stronger input turns every signal down together.`
     : 'Fixed gain: the tube has a physical output limit. As it nears that limit, a stronger signal leaves less output for the others.';
@@ -198,7 +204,14 @@ function paint() {
   const L = st(), p = L.p;
   const carriers = [{ mhz: p.carrierMHz, width: p.rsMHz * 1.2, name: 'Yours', main: true }];
   if (p.neighborOn) carriers.push({ mhz: p.neighborMHz, width: p.neighborRsMHz * 1.2, name: 'Other', main: false });
-  drawTrace($('spectrum'), { db: S.db, lowMHz: S.meta.lowMHz, highMHz: S.meta.highMHz, centerMHz: S.meta.centerMHz, topDb: TOP_DB, bottomDb: BOTTOM_DB, carriers, beaconMHz: L.view === 'input' ? null : BEACON_MHZ, hoverX: S.hoverX });
+  const view = { lowMHz: S.meta.lowMHz, highMHz: S.meta.highMHz, carriers, beaconMHz: L.view === 'input' ? null : BEACON_MHZ };
+  drawTrace($('spectrum'), { ...view, db: S.db, centerMHz: S.meta.centerMHz, topDb: TOP_DB, bottomDb: BOTTOM_DB, hoverX: S.hoverX });
+  const w = $('spectrum').clientWidth, labels = traceLabels(w, view);
+  for (const mark of $('specPlot').querySelectorAll('.plotMark')) {
+    const label = labels.find((l) => `label:${l.name}` === mark.dataset.row);
+    mark.hidden = !label;
+    if (label && w) mark.style.left = `${(label.x / w) * 100}%`;
+  }
   $('specTitle').textContent = `Spectrum at ${VIEWS[L.view].name}${L.pol === 'x' ? ', opposite polarization' : ''}`;
 }
 
@@ -374,6 +387,7 @@ const lesson = mountLearn({
 });
 
 buildSites();
+buildLegend();
 waterfall = createWaterfall($('waterfall'), BINS);
 wire();
 S.lesson = start.tab === 'experiments' ? start.lesson : 0;

@@ -3,6 +3,12 @@ import { COLORS as C, prepare, ticks, verticalLabel } from '../../lib/plot.js';
 export const M = { l: 56, r: 12, t: 12, b: 40 };
 const WANTED = '#0f9c7e', OTHER = '#5f7df0';
 
+// Each carrier's label and the beacon's, centred at x, so the page can lay a target over a label for the text to point at.
+export function traceLabels(w, { lowMHz, highMHz, carriers, beaconMHz = null }) {
+  const pw = w - M.l - M.r, X = (mhz) => M.l + ((mhz - lowMHz) / (highMHz - lowMHz)) * pw;
+  return [...carriers.map((c) => ({ name: c.name, x: X(c.mhz) })), ...(beaconMHz === null ? [] : [{ name: 'Beacon', x: Math.min(X(beaconMHz), M.l + pw - 22) }])];
+}
+
 export function drawTrace(canvas, { db, lowMHz, highMHz, centerMHz, topDb, bottomDb, carriers, beaconMHz = null, hoverX }) {
   const { ctx, w, h } = prepare(canvas);
   if (!w || !h) return; // A hidden canvas has no size.
@@ -49,12 +55,10 @@ export function drawTrace(canvas, { db, lowMHz, highMHz, centerMHz, topDb, botto
   for (const c of carriers) {
     ctx.fillStyle = c.main ? WANTED : OTHER;
     ctx.fillRect(X(c.mhz - c.width / 2), M.t, X(c.mhz + c.width / 2) - X(c.mhz - c.width / 2), 2);
-    ctx.fillStyle = C.text;
-    ctx.fillText(c.name, X(c.mhz), M.t + 15);
   }
-  if (beaconMHz !== null) {
-    ctx.fillStyle = C.axis;
-    ctx.fillText('Beacon', Math.min(X(beaconMHz), M.l + pw - 22), M.t + 15);
+  for (const { name, x } of traceLabels(w, { lowMHz, highMHz, carriers, beaconMHz })) {
+    ctx.fillStyle = name === 'Beacon' ? C.axis : C.text;
+    ctx.fillText(name, x, M.t + 15);
   }
   ctx.restore();
 

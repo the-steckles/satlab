@@ -106,14 +106,14 @@ test('shownRows adds each step to the ones before, keeps the always rows, and dr
 });
 test('every row a step shows exists, and no step shows a never-row', () => {
   for (const s of STEPS) for (const r of [...s.show, ...(s.hide ?? [])]) {
-    assert.ok(html.includes(`data-row="${r}"`) || /^(site|view):/.test(r), `${s.id}: ${r}`); assert.ok(!NEVER_IN_LEARN.includes(r), `${s.id} shows ${r}`);
+    assert.ok(html.includes(`data-row="${r}"`) || /^(site|view|legend):/.test(r), `${s.id}: ${r}`); assert.ok(!NEVER_IN_LEARN.includes(r), `${s.id} shows ${r}`);
   }
 });
 // The section that holds each row, read from index.html by hand.
 const BOX = {
   carrierMHz: 'carrierBox', modcod: 'carrierBox', rateNote: 'carrierBox', iboDb: 'carrierBox', trimDb: 'txBox', alc: 'txBox',
   iKind: 'interfererBox', iPath: 'interfererBox', icDb: 'interfererBox', offsetMHz: 'interfererBox', cwNote: 'interfererBox', narrowMHz: 'interfererBox', wideMHz: 'interfererBox',
-  rainDb: 'conditionsBox', mispointDb: 'conditionsBox', 'site:*': 'siteBox', tpNote: 'siteBox', 'view:*': 'specBox', pol: 'specBox', pause: 'specBox', waterfall: 'specBox', iqNote: 'iqBox',
+  rainDb: 'conditionsBox', mispointDb: 'conditionsBox', 'site:*': 'siteBox', tpNote: 'siteBox', 'legend:*': 'powerBox', 'label:*': 'specBox', 'view:*': 'specBox', pol: 'specBox', pause: 'specBox', waterfall: 'specBox', iqNote: 'iqBox',
 };
 test('every shown row sits in a shown section, and no shown control section is empty', () => {
   STEPS.forEach((s, i) => {
@@ -546,7 +546,7 @@ test('steps 10 to 19 show the rows and carry the tags from the plan table', () =
     ['beacon', ['conditionsBox', 'rainDb', 'mispointDb', 'site:beacon', 'site:carrier'], [], ['rain-fade', 'pointing-loss', 'beacon', 'noise-floor', 'tsys'], HIDE.beacon],
     ['neighbour', [], ['adjacent-satellite-interference'], ['beamwidth', 'main-lobe', 'pointing-loss', 'peaking', 'beacon', 'geostationary-orbit'], HIDE.neighbour],
     ['pol', ['pol', 'site:opp'], ['polarization', 'cross-polarization'], ['interference-path'], HIDE.pol],
-    ['robbing', ['powerBox', 'tpNote'], ['power-robbing'], ['shared-transponder', 'saturation', 'twta', 'interference-path'], HIDE.robbing],
+    ['robbing', ['powerBox', 'legend:interference', 'tpNote'], ['power-robbing'], ['shared-transponder', 'saturation', 'twta', 'interference-path'], HIDE.robbing],
     ['alc', ['txBox', 'trimDb', 'alc'], ['alc'], ['twta', 'rain-fade', 'shared-transponder'], HIDE.alc],
     ['alcrob', [], [], ['power-robbing', 'alc', 'intermodulation', 'saturation'], HIDE.alcrob],
     ['overdrive', ['carrierBox', 'iboDb'], [], ['backoff', 'saturation', 'spectral-regrowth', 'intermodulation'], HIDE.overdrive],
