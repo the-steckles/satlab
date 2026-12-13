@@ -53,6 +53,7 @@
   #siteBox [data-row="site:other"] td { white-space:normal; } /* the last row, so in Learn its wrap moves no other row */
   /* Room for the longest lock state and IQ note, so a sweep that changes them moves nothing below. */
   body.steady #siteBox table { table-layout:fixed; } body.steady #siteBox th:first-child { width:35%; } body.steady #iqNote { min-height:7em; }
+  body.steady #siteBox th, body.steady #siteBox td { white-space:normal; } /* the fixed columns are narrower than the longest label and state */
   body.steady #siteBox [data-row="site:receiver"] td { height:35px; } body.steady #siteBox [data-row="site:other"] td { height:49px; }
   body[data-tab=diagnose] #siteBox [data-row="site:receiver"] td { height:49px; } body[data-tab=diagnose] #siteBox [data-row="site:other"] td { height:63px; }
   .Locked { color:var(--accent); } .Marginal { color:var(--warn); } .Lost, .Demod { color:var(--bad); font-weight:600; } td.Demod { white-space:normal; } .Reacquiring { color:var(--warn); }

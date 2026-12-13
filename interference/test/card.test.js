@@ -190,6 +190,8 @@ test('the tabs follow the lab name', () => assert.match(html, /<h1>Interference 
 test('a sweep does not move the boxes under the table: the rows and the note keep room for their longest text, on every ticket alike', () => {
   assert.match(html, /body\.steady #siteBox table \{ table-layout:fixed; \}[^\n]*body\.steady #iqNote \{ min-height:7em; \}/);
   for (const tab of ['.steady', '[data-tab=diagnose]']) for (const row of ['receiver', 'other']) assert.ok(html.includes(`body${tab} #siteBox [data-row="site:${row}"] td { height:`), `${tab} ${row}`);
+  // The fixed columns are narrower than “Noise floor beside carrier” and “Demod locked, FEC failing”, so both wrap in Learn too.
+  assert.match(html, /body\.steady #siteBox th, body\.steady #siteBox td \{ white-space:normal; \}/);
   // Diagnose always reserves the room: a taller row only on the swept ticket would give the answer away.
   assert.match(body('render'), /classList\.toggle\('steady', S\.tab === 'diagnose' \|\| \(L\.p\.interferer\.on && L\.p\.interferer\.kind === 'swept'\)\)/);
 });
