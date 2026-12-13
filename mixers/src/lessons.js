@@ -115,7 +115,7 @@ export const LESSONS = {
       introduces: [], uses: ['compression', 'p1db', 'two-tone-test'],
       what: ({ r }) => join(`The two tones drift in and out of step. When the tones are in step, the tones’ voltages add, so the peak power is ${(20 * Math.log10(2)).toFixed(0)} dB above one tone, while the average power is ${(10 * Math.log10(2)).toFixed(0)} dB above one tone. Those peaks reach the mixer’s limit sooner than one steady tone does.`,
         !r.params.twoTone && ONE_TONE),
-      do: ({ r }) => !r.params.twoTone ? TONES_ON : 'Find the P1dB and 2-tone dots in the Output against input box.',
+      do: ({ r, slope }) => !r.params.twoTone ? TONES_ON : slope && !slope.p1dB && !slope.p1dBTwoTone ? '' : 'Find the P1dB and 2-tone dots in the Output against input box.',
       // Never empty with two tones, so the card keeps its parts while the plot measures.
       after: ({ r, slope }) => !r.params.twoTone ? '' : !slope ? 'The Output against input box marks both compression points once the plot has measured.'
         : !slope.p1dB || !slope.p1dBTwoTone ? 'This setup has no compression to measure.' : `In the Measured at this point box, Input P1dB, one tone, reads ${db(slope.p1dB.pin)} dBm, and Input P1dB, two tones, reads ${db(slope.p1dBTwoTone.pin)} dBm per tone, ${(slope.p1dB.pin - slope.p1dBTwoTone.pin).toFixed(1)} dB lower.${slope.p1dB.pin - slope.p1dBTwoTone.pin > 10 * Math.log10(2) ? ` Both tones together make ${db(slope.p1dBTwoTone.pin + 10 * Math.log10(2))} dBm, still below the one-tone P1dB. So in a two-tone test the peaks, not the average power, cause the compression.` : ''}`,
@@ -131,13 +131,13 @@ export const LESSONS = {
   ],
   groundUp: [
     {
-      title: 'Up to Ku-band', show: ['chainBox', 'mCarrier', 'mGain', 'chain:mixer', 'measuredBox', 'chain:input'], set: {}, span: 'near',
+      title: 'Up to Ku-band', show: ['chainBox', 'mCarrier', 'mGain', 'chain:mixer', 'chain:hpa', 'measuredBox', 'chain:input'], set: {}, span: 'near',
       introduces: [], uses: ['buc', 'hpa', 'gain'],
       what: ({ r, s, node }) => `The BUC mixer moves the modem’s ${mhz(r.params.rfMHz)} carrier up to ${mhz(r.wantedMHz)}, and the HPA raises each tone to ${db(s.carrier?.dbm)} dBm. Small-signal gain, in the Measured at this point box, reads ${db(node.gainDb)} dB for the whole chain, from the Modem IF test point to the HPA.`,
       do: () => `Click any chip in the Signal chain box to probe the signal at that test point.`,
     },
     {
-      title: 'Why the Tx filter is there', show: ['filtersOn', 'chain:rfFilter', 'specBox', 'mWorst', 'productsBox', 'chain:mixer', 'measuredBox', 'optionsBox'], set: { filtersOn: false }, span: 'all',
+      title: 'Why the Tx filter is there', show: ['filtersOn', 'chain:rfFilter', 'chain:hpa', 'specBox', 'mWorst', 'productsBox', 'chain:mixer', 'measuredBox', 'optionsBox'], set: { filtersOn: false }, span: 'all',
       introduces: [], uses: ['filter', 'lo-leakage', 'spur', 'dbc', 'hpa', 'buc'],
       what: ({ r, s }) => r.params.filtersOn ? 'Filters in circuit is on, so the Tx band filter stops the LO leakage before the HPA.'
         : `With Filters in circuit off, the Tx band filter no longer sits between the BUC mixer and the HPA. The HPA then amplifies the LO leakage at ${mhz(r.params.loMHz)}, in the LO row of the Products at this point box, here ${db(s.lo?.dbm)} dBm, and the other ${otherNear(r, Math.abs(r.params.loMHz - r.params.rfMHz))}, near ${mhz(Math.abs(r.params.loMHz - r.params.rfMHz))}. Worst unwanted, in the Measured at this point box, reads ${s.worst?.label ?? 'none'} at ${db(s.worstDbc)} dBc. That spur would radiate outside the uplink band from the dish and waste HPA power.`,
@@ -160,7 +160,7 @@ export const LESSONS = {
   ],
   satRx: [
     {
-      title: 'A very weak arrival', show: ['rfDbm', 'loMHz', 'mCarrier', 'mNf', 'measuredBox'], set: {}, span: 'near',
+      title: 'A very weak arrival', show: ['rfDbm', 'loMHz', 'chain:lna', 'mCarrier', 'mNf', 'measuredBox'], set: {}, span: 'near',
       introduces: ['transponder'], uses: ['lna', 'noise-figure', 'frequency-conversion', 'lo'],
       what: ({ r, node, s }) => `A transponder is the satellite’s chain that receives one uplink channel, converts the channel and sends the channel down. The uplink arrives at ${db(r.params.rfDbm)} dBm per tone. The LNA amplifies the uplink, then a ${mhz(r.params.loMHz)} LO moves the carrier from ${mhz(r.params.rfMHz)} to ${mhz(r.wantedMHz)}. That frequency conversion is the transponder’s core job. The carrier leaves at ${db(s.carrier?.dbm)} dBm. Noise figure, in the Measured at this point box, reads ${node.nfDb.toFixed(1)} dB, set almost entirely by the first stages, up to the LNA.`,
     },
@@ -171,7 +171,7 @@ export const LESSONS = {
       do: ({ r }) => (r.params.filtersOn && r.params.imageOn ? 'Turn Filters in circuit off, in the Options box, to see the image land on the carrier.' : ''),
     },
     {
-      title: 'Filters restored', show: ['filtersOn', 'chain:input', 'chain:inFilter', 'mNf', 'filterBox', 'filterPick', 'filterEnabled', 'productsBox', 'chainBox', 'mWorst', 'chain:imux', 'measuredBox', 'optionsBox', 'imageOn', 'chain:imageFilter'], set: { filtersOn: true, imageOn: true, imageDbm: -80 }, span: 'near',
+      title: 'Filters restored', show: ['filtersOn', 'chain:input', 'chain:inFilter', 'chain:lna', 'mNf', 'filterBox', 'filterPick', 'filterEnabled', 'productsBox', 'chainBox', 'mWorst', 'chain:imux', 'measuredBox', 'optionsBox', 'imageOn', 'chain:imageFilter'], set: { filtersOn: true, imageOn: true, imageDbm: -80 }, span: 'near',
       introduces: [], uses: ['image-filter', 'noise-figure', 'lna', 'image', 'filter'],
       // The question's starting Noise figure comes from the setup at the Channel filter chip, so the question keeps it once the learner unticks the Image filter.
       what: ({ r, s }) => !r.params.filtersOn ? 'Filters in circuit is off.'
@@ -226,7 +226,7 @@ export const LESSONS = {
   ],
   groundDown: [
     {
-      title: 'Inside an LNB', show: ['chainBox', 'loMHz', 'mCarrier', 'mNf', 'productsBox', 'measuredBox', 'loSection'], set: {}, span: 'all',
+      title: 'Inside an LNB', show: ['chainBox', 'chain:lna', 'loMHz', 'mCarrier', 'mNf', 'productsBox', 'measuredBox', 'loSection'], set: {}, span: 'all',
       introduces: [], uses: ['lnb', 'noise-figure', 'lna', 'lo', 'l-band'],
       what: ({ r, node, s }) => `Learn step 14 on a Ku-band LNB. A ${mhz(r.params.loMHz)} LO turns a ${db(r.params.rfDbm)} dBm carrier at ${mhz(r.params.rfMHz)} into ${db(s.carrier?.dbm)} dBm at ${mhz(r.wantedMHz)}. Noise figure, in the Measured at this point box, reads ${node.nfDb.toFixed(1)} dB, the LNA’s own figure, because the LNA’s gain hides the later stages.`,
       do: () => `Try this yourself: a universal LNB switches between a 9750 MHz and a 10600 MHz LO. Set each one in LO frequency, in the Mixer box. Read the new output in the F1 − LO row of the Products at this point box. Which LO puts this carrier inside L-band, 950 to 2150 MHz?`,

@@ -58,6 +58,9 @@ test('Bench 11 keeps its three parts while the plot measures, so the finished pl
   assert.equal(l.what(ctx), partsAt('bench', 10).what);
   assert.equal(l.do(ctx), partsAt('bench', 10).do);
   assert.equal(l.after(ctx), 'The Output against input box marks both compression points once the plot has measured.');
+  // At the RF in test point no stage compresses, so the finished plot has no dots for the Do to name.
+  const atInput = { ...ctx, slope: sweep('bench', params, 0, 21) };
+  assert.deepEqual([atInput.slope.p1dB, atInput.slope.p1dBTwoTone, l.do(atInput), l.after(atInput)], [null, null, '', 'This setup has no compression to measure.']);
 });
 
 test('every part keeps the text rules, the length caps and no scroll hint', () => {
@@ -113,6 +116,17 @@ test('two names for two controls point at two rows', () => {
   assert.ok(s3.some(([r]) => r === 'filterEnabled') && s3.some(([r]) => r === 'chain:imux') && s3.some(([r]) => r === 'chain:inFilter'));
 });
 
+test('LNA and HPA are references where they name the chip, and glossary links where they mean the kind of amplifier', () => {
+  const rowsIn = (text, rows) => refs(text, rows).filter((p) => /^chain:(lna|hpa)$/.test(p.row)).map((p) => p.text);
+  const at = (scene, k) => rowsIn(joined(partsAt(scene, k)), LESSONS[scene][k].show), step = (id) => { const i = STEPS.findIndex((s) => s.id === id); return rowsIn(joined(STEPS[i]), shownRows(STEPS, i)); };
+  assert.deepEqual([step('lnb'), step('buc')], [['LNA', 'LNA', 'LNA', 'LNA'], ['HPA chip', 'HPA', 'HPA']]);
+  for (const [scene, k, words] of [['groundUp', 0, ['HPA', 'HPA']], ['groundUp', 1, ['HPA', 'HPA']], ['groundUp', 2, ['HPA', 'HPA']], ['satRx', 0, ['LNA', 'LNA']], ['satRx', 2, ['LNA', 'LNA']], ['groundDown', 0, ['LNA', 'LNA']], ['groundDown', 2, ['LNA', 'LNA chip']]])
+    assert.deepEqual(at(scene, k), words, `${scene} ${k + 1}`);
+  // "TWTA, is the satellite’s HPA" and "waste HPA power" name no chip.
+  const terms = (text, rows) => splitText(text, { names: ROW_NAMES, flags: '', allow: new Set(rows) }).filter((p) => p.term).map((p) => p.term);
+  assert.ok(terms(partsAt('satTx', 0).what, LESSONS.satTx[0].show).includes('HPA') && terms(partsAt('groundUp', 1).what, LESSONS.groundUp[1].show).includes('HPA'));
+});
+
 test('every Carriers and Products column a site step names has its own header row', () => {
   const s1 = refs(SITE[0].parts.do, SITE[0].l.show).map((p) => p.row);
   assert.deepEqual(s1, ['siteCarrierBox', 'col:cn', 'col:need', 'col:margin', 'col:state', 'col:i']);
@@ -141,7 +155,7 @@ test('the C-band site card keeps its place and gets the parts and the one naviga
   assert.ok(at.every((x, i) => x >= 0 && (!i || x > at[i - 1])), `order ${at}`);
 });
 
-test('the tabs follow the lab name', () => assert.match(html, /<h1>Mixer Lab<\/h1>\s*(<span>[^<]*<\/span>\s*)?<div id="tabs"/));
+test('the tabs follow the lab name', () => assert.match(html, /<h1>Mixer Lab<\/h1>\s*<div id="tabs"/));
 
 test('a step opens its references once, and no render function does', () => {
   const body = (src, name) => src.match(new RegExp(`\\n( *)function ${name}\\([^)]*\\) \\{([^]*?)\\n\\1\\}`))[2];

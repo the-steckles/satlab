@@ -25,9 +25,9 @@ export const ROW_NAMES = {
   'chain:mixer': 'Mixer chip|BUC mixer chip|BUC mixer|LNB mixer',
   'chain:ifFilter': 'Output filter chip|Output filter',
   'chain:rfFilter': 'Tx band filter',
-  'chain:hpa': 'HPA chip',
+  'chain:hpa': 'HPA chip|(?<=[Tt]he )HPA', // “the HPA” is the chain’s own, “a satellite’s HPA” is not
   'chain:inFilter': 'Rx band filter',
-  'chain:lna': 'LNA chip',
+  'chain:lna': 'LNA chip|(?<=[Tt]he )LNA',
   'chain:imageFilter': 'Image filter chip|(?<!pick )Image filter',
   'chain:ifAmp': 'IF amp chip|IF amp',
   'chain:imux': 'Channel filter',
