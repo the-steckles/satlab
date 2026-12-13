@@ -169,3 +169,10 @@ test('a step opens its references once, and no render function does', () => {
   // Notes inside the tables and cards explain terms. Only the text card points at the screen.
   for (const call of ui.match(/suite\.text\([^;]*;/g)) assert.match(call, /, false\);$/, call);
 });
+
+test('while the plot measures again, the card keeps the last finished measurement, so a Do that does not apply never flashes back', () => {
+  const body = (src, name) => src.match(new RegExp(`\\n( *)function ${name}\\([^)]*\\) \\{([^]*?)\\n\\1\\}`))[2];
+  assert.match(body(main, 'renderLesson'), /slope: S\.slope \?\? S\.measured/);
+  assert.match(body(main, 'scheduleSlope'), /S\.slope = S\.measured = sweep\(/);
+  for (const name of ['applyLesson', 'show']) assert.match(body(main, name), /S\.measured = null;/, `${name}: another experiment or tab starts in the waiting state`);
+});

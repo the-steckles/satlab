@@ -15,7 +15,7 @@ const start = startFromSearch(location.search); // read before anything rewrites
 // Each jump names Learn's, the tone scene's and the C-band site's section, and goes to whichever is showing.
 const suite = mountSuite('mixers', { jumps: [[['learnBox', 'lessonBox', 'siteLessonBox'], 'Lesson'], [['chainBox', 'siteChainBox'], 'Chain'], [['specBox', 'siteSpecBox'], 'Spectrum'], [['signalBox', 'siteCarrierBox'], 'Controls']],
   names: ROW_NAMES, nameFlags: '' }); // names as the screen writes them
-const S = { sceneId: 'bench', params: {}, saved: {}, filterId: null, nodeIndex: 1, span: 'all', view: null, refDbm: 0, rangeDb: 100, drag: null, rbw: 100000, lesson: 0, result: null, hoverX: null, slope: null, slopeKey: '', slopeTimer: 0, slopeMarks: { p1dB: true, p1dBTwoTone: true } };
+const S = { sceneId: 'bench', params: {}, saved: {}, filterId: null, nodeIndex: 1, span: 'all', view: null, refDbm: 0, rangeDb: 100, drag: null, rbw: 100000, lesson: 0, result: null, hoverX: null, slope: null, measured: null, slopeKey: '', slopeTimer: 0, slopeMarks: { p1dB: true, p1dBTwoTone: true } };
 let tab = null, scenesSaved = null, siteLesson = start.tab === 'site' ? start.lesson : 0, learnSetup = null, learnStart = null;
 const seen = new Set(); // what the learner did in this Learn step
 let shown = new Set(); // the rows this Learn step shows
@@ -247,7 +247,7 @@ function renderLesson(node, s) {
   $('lessonTitle').replaceChildren(kind, ` ${lesson.title}`);
   // Lessons describe the chain's output, so clicking another test point cannot make them false.
   const output = S.result.nodes.at(-1);
-  const live = { r: S.result, s: summarize(output), node: output, slope: S.slope };
+  const live = { r: S.result, s: summarize(output), node: output, slope: S.slope ?? S.measured }; // the last finished sweep while a new one runs, so no part flashes in and out
   writeParts($('lessonText'), [{ label: 'What’s happening', text: lesson.what(live) }, { label: 'Do', text: lesson.do?.(live) },
     { label: 'What you’ll see', text: lesson.after?.(live), see: true }], suite.text);
   const expected = lessonParams(S.sceneId, S.lesson);
@@ -271,7 +271,7 @@ function scheduleSlope() {
   paintSlope();
   clearTimeout(S.slopeTimer);
   S.slopeTimer = setTimeout(() => {
-    S.slope = sweep(S.sceneId, S.params, S.nodeIndex, 21);
+    S.slope = S.measured = sweep(S.sceneId, S.params, S.nodeIndex, 21);
     render();
   }, 180);
 }
@@ -312,6 +312,7 @@ function applyLesson(index) {
   S.view = null;
   S.nodeIndex = scene.stages.length;
   S.hoverX = null;
+  S.measured = null;
   suite.open(lesson.show); // the rows this experiment's text may point at
   render();
 }
@@ -359,6 +360,7 @@ function show(t, at) {
   if (t === tab) return;
   if (tab === 'scenes') leaveScenes();
   if (tab === 'site') site.leave();
+  S.measured = null;
   clearTimeout(S.slopeTimer); S.slopeKey = ''; // a sweep left pending would render the tone page under the new tab
   tab = t;
   document.body.dataset.tab = t;
