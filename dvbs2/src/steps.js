@@ -212,8 +212,8 @@ function restoreAfter(v) {
   return `Service identity read waiting for FEC through Searching, Frame sync and Carrier lock, then SATLAB-1 / CH 1, and ${sig}. The Receiver row takes about 2 s from Searching to Locked, the reacquisition time in the Interference Lab. The identity is evidence, not proof. A Carrier ID (CID) names a cooperating transmitter, and a hostile signal will not carry a CID that names the sender. Report the time, frequency, identity and levels to the satellite operator, who can geolocate the uplink. Unauthorized transmission to a satellite is illegal.`;
 }
 
-// Steps 5 to 12 hide the transmit row, both sent videos, the block note and the pink-uplink key line, which their texts never name,
-// so the Es/(N+I) over time box and the readouts under that box show at 1280 by 800 beside the pinned card and slider.
+// Steps 5 to 12 hide the transmit row, both sent videos, the block note and the pink-uplink key line, which their texts never name, so the Es/(N+I) over time
+// box and the readouts under that box sit higher beside the pinned card and slider. At 1280 by 800 the alert line still needs a short scroll in steps 6, 9 and 12, and Content signature in step 11.
 const PLOT_UP = ['chainTx', 'srcCarrier', 'srcOverlay', 'blockNote', 'key:overlayUp'];
 
 export const STEPS = [
