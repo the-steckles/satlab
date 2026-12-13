@@ -91,9 +91,9 @@ At 1440 × 900, the widths are those in the mockups.
 | Mixer | Learn, Scenes | Top of the **right** column (370 px), pinned. Learn leaves its full-width strip. | Measured at this point and Output against input scroll under it. |
 | Mixer | C-Band Site | Its current place, with its layout unchanged. | Only the card's styling, parts, references and navigation change. |
 | Link Budget | Learn, Calculator | Top of the right column, pinned. | Result scrolls under it. |
-| Interference | Learn, Experiments, Sandbox | Top of the right column, pinned. | The Field guide, IQ constellation, Site comparison and power box scroll under it. |
-| Interference | Diagnose | Top of the right column, pinned. The ticket text only. | "Your answer", IQ constellation and Site comparison scroll under it. |
-| DVB-S2 | Learn, Simulator | Top of the right column, pinned. This replaces Learn's own fourth column. | Simulation, Monitoring position and Simulator truth scroll under it. |
+| Interference | Learn, Experiments, Sandbox | Top of the right column, pinned. | Site comparison, the power box and, outside Learn, the IQ constellation and Field guide scroll under it (changed, see below). |
+| Interference | Diagnose | Top of the right column, pinned. The ticket text only. | "Your answer" and the power box scroll under it (changed, see below). |
+| DVB-S2 | Learn, Simulator | Top of the right column, pinned. This replaces Learn's own fourth column. | Simulation scrolls under it (changed, see below). |
 | Troubleshooter | Learn, Tickets | Top of the right column, pinned. | The ticket's checklist, report details and so on scroll under it. |
 | Troubleshooter | Interference report | Top of the right column, pinned. "What to do, in order" styled as a card list. | Nothing. The form and report keep two equal columns. |
 
@@ -103,6 +103,16 @@ At 1440 × 900, the widths are those in the mockups.
 - **The area under the card:** it scrolls on its own. The page's other columns scroll with the page as now.
 - **Narrow screens:** at the existing narrow breakpoint of 1180 px, nothing is pinned. The card goes first, at full width, with the same 68ch cap, and the instruments stack under it.
 - **Phones:** this matches how phones work today.
+
+**Changed during the build:**
+- **Interference:** in Learn and Diagnose the IQ constellation sits in the left column, and on Diagnose so does Site comparison. Reason: the area under the card is too short to show both readouts together.
+- **Interference, Experiments and Sandbox:** Site comparison comes first under the card, not the Field guide. Five experiments put the box their Do watches first. Reason: the learner reads that box while working.
+- **DVB-S2:** Monitoring position and Simulator truth sit in the left column in both tabs. Reason: they did not fit under the card beside the readings each step compares.
+- **Troubleshooter:** the card may grow until 170 px stay under it (236 px in Learn 6), and is never held under 60% of the column. Reason: at 60%, the Do of Learn 3, 4 and 5 ended below the card's edge.
+- **Troubleshooter:** the pinned column is 30 px shorter. Reason: the "Still in work" line takes that height.
+- **Analyzer Station:** the card may use the whole column, and the HPA answer box and the Check result sit under it. Reason: the card holds only text.
+- **Analyzer Learn:** the top strip scrolls inside itself when the screen would fall below 300 px. Reason: the screen must stay readable on a short window.
+- **Mixer and Peaker:** the subtitle follows the tabs. Reason: the tabs come directly after the lab name in every lab.
 
 ## On-screen references
 
@@ -121,6 +131,8 @@ At 1440 × 900, the widths are those in the mockups.
 - When the target is outside the area it scrolls in, a small teal ↓ or ↑ follows the word. That area is the page, the area under the card, or a sideways-scrolling table.
 - A table's right-hand columns get →.
 - The arrow updates on scroll and on resize.
+- **Changed during the build:** ↓ and ↑ show while less than half of the target shows, and → shows when a column loses more than a quarter of its width. Reason: a target cut off at the edge is still hard to read.
+- **Changed during the build:** a target that is fixed to the window, such as Peaker's phone dock, never gets an arrow or a glow. Reason: nothing can scroll it.
 
 **Hover or keyboard focus:**
 - **Preview:** a faint outline at 35% accent appears on the target, with no scrolling.
@@ -139,7 +151,8 @@ At 1440 × 900, the widths are those in the mockups.
 **Targets inside canvases:** these are named regions, not DOM elements, so each gets an invisible positioned overlay element:
 - the Analyzer's screen labels, using `SPOT_IDS` in `analyzer/src/screen.js` and the rectangles it already computes for today's spots;
 - plot legend entries;
-- the Troubleshooter's dashed line and shaded band.
+- the Troubleshooter's dashed line and shaded band;
+- **Changed during the build:** the points of Link Budget's level diagram, and the Yours, Other and Beacon labels on Interference's spectrum. Reason: the text names them. The level diagram no longer rings the points a step names, because no outline appears until the learner asks for one.
 
 **Accessibility:**
 - References are real buttons, reachable with Tab, with an accessible name such as "Show Peak gain".
@@ -158,6 +171,7 @@ At 1440 × 900, the widths are those in the mockups.
   - **Look and behaviour:** the same as glossary terms, so they get a dotted underline and the same dialog.
   - **Result:** the readings and the arrow pad sit closer together.
   - **"How it works":** the collapsible section in the middle column stays.
+  - **Changed during the build:** Auto control and Daily satellite motion keep their live notes, and Daily satellite motion keeps its plot key. Reason: Learn's steps name the live notes, and a key belongs beside its plot.
 
 ## Tabs
 
