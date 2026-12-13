@@ -8,6 +8,7 @@ import { ANSWERS, BEACON_MHZ, CASES, DEFAULTS, EVIDENCE, evaluate, iqSamples, li
 import { boxPlaces, num, sandboxParts, sign, siteCell, SITE_ROWS } from './readouts.js';
 import { throughputMbps } from '../../lib/modcods.js';
 import { createWaterfall, drawTrace, traceLabels } from './plots.js';
+import { passPointer } from '../../lib/refs.js';
 import { mountSuite, writeLesson } from '../../lib/suite.js';
 import { fullSetup, learnView, shownRows, STEPS } from './steps.js';
 import { TICKET_SHOW, ticketParts } from './ticket.js';
@@ -353,6 +354,7 @@ function wire() {
   $('lessonNext').addEventListener('click', () => (S.tab === 'experiments' ? applyLesson(S.lesson + 1) : applyCase(S.caseIndex + 1)));
   const canvas = $('spectrum');
   for (const type of ['pointerdown', 'pointermove']) canvas.addEventListener(type, (e) => { S.hoverX = e.clientX - canvas.getBoundingClientRect().left; paint(); });
+  passPointer(canvas, $('specPlot'));
   canvas.addEventListener('pointerleave', () => { S.hoverX = null; paint(); });
   window.addEventListener('resize', () => { paint(); renderIq(evaluate(st().p, st().t)); });
 }

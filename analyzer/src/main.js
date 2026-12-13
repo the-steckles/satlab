@@ -1,4 +1,5 @@
 import { mountSuite, writeLesson } from '../../lib/suite.js';
+import { passPointer } from '../../lib/refs.js';
 import { attachPlotPointer, freqAt, boxView } from '../../lib/analyzer.js';
 import { DEFAULTS, couple, displayDbm, POINTS, FREQ_MIN_HZ, FREQ_MAX_HZ, MIN_SPAN_HZ, FFT_SEG_HZ, DISPLAY_CAP_S } from './settings.js';
 import { saveState, recallState, unfreeze } from './traces.js';
@@ -136,12 +137,7 @@ attachPlotPointer($('screen'), { left: PLOT.left, right: PLOT.right }, {
   drag: (a, b) => { state.box = b == null ? null : { fromFrac: a, toFrac: b }; },
 });
 
-// The label overlays let the pointer through to the canvas, so a pointer that reaches the outlined one is passed on to it:
-// that is how visiting a target clears its outline (lib/refs.js). The margin catches the 4 px center line.
-for (const type of ['pointermove', 'pointerdown']) $('screen').addEventListener(type, (e) => {
-  const el = $('spots').querySelector('.refMarked'), r = el?.getBoundingClientRect(), { clientX: x, clientY: y } = e;
-  if (r && x >= r.left - 4 && x <= r.right + 4 && y >= r.top && y <= r.bottom) el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, clientX: x, clientY: y }));
-});
+passPointer($('screen'), $('spots'));
 
 // First point of FFT segment k (segment k holds the points whose frequency falls in its 10 MHz).
 const segEdge = (k, s, c) => (k >= c.segments ? POINTS : Math.ceil((k * FFT_SEG_HZ * (POINTS - 1)) / s.spanHz - 1e-9));

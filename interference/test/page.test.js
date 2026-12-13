@@ -372,5 +372,6 @@ test('the target over each label on the spectrum sits where the label is drawn',
     assert.deepEqual(labels.map((l) => l.name), beaconMHz === null ? ['Yours', 'Other'] : ['Yours', 'Other', 'Beacon']);
     for (const { name, x } of labels) assert.deepEqual(drawn.filter((d) => d.s === name).map((d) => [d.x, d.y]), [[x, 27]], name); // .plotMark in index.html covers y 12 to 34
   }
+  assert.match(main, /passPointer\(canvas, \$\('specPlot'\)\)/); // the labels let the canvas hover through
   for (const name of ['Yours', 'Other', 'Beacon']) assert.match(html, new RegExp(`<div class="plotMark" data-row="label:${name}" aria-hidden="true"`));
 });

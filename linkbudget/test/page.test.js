@@ -240,6 +240,7 @@ test('the level diagram rings no point by itself, and each point has a target ov
     assert.ok(values.every((v, i) => Math.abs(v.x - spots[i].x) < 1e-6 && v.y - 8 > spots[i].y - 22 && v.y < spots[i].y + 22), 'the 44 px target holds the value'); // .plotMark in index.html
   }
   assert.match(html, /<div class="plotWrap"><canvas id="ladder"[^>]*><\/canvas><div id="ladderMarks" aria-hidden="true"><\/div><\/div>/);
+  assert.doesNotMatch(html.match(/\.plotMark \{[^}]*\}/)[0], /pointer-events/, 'visiting a point clears its outline');
   assert.match(main, /mark\.dataset\.row = `stage:\$\{name\}`/);
   assert.doesNotMatch(html, /align-items:baseline/); assert.equal(html.match(/\n {2}header \{/g).length, 1); // one header rule
 });
