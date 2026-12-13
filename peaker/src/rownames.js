@@ -1,5 +1,5 @@
 // The words that name each row (its data-row key) in Learn and the Pointing guide, matched as the screen writes them,
-// so the text boxes what it talks about. A row the text never names by these words is never boxed.
+// so the text card points at what it talks about. A row the text never names by these words is never a reference.
 export const ROW_NAMES = {
   spectrum: 'Spectrum analyzer|spectrum analyzer|analyzer|noise floor',
   waterfall: 'Waterfall',

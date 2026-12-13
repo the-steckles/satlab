@@ -586,8 +586,9 @@ function updateControlStatus(l) {
 
 // Rebuilt only when the geometry changes, because it propagates a full day of orbit.
 function renderMotion(d) {
-  if (!S.isGeo) { $('motionBox').hidden = true; return; }
-  $('motionBox').hidden = false;
+  // refresh: the words that name this box are references only while the box shows.
+  if ($('motionBox').hidden === S.isGeo) { $('motionBox').hidden = !S.isGeo; suite.refresh(); }
+  if (!S.isGeo) return;
   const key = [S.omm.NORAD_CAT_ID, S.omm.EPOCH, S.station.lat, S.station.lon, S.station.altM, S.diameterM, S.beacon.freqMHz].join('|');
   if (S.motionKey !== key) {
     S.motionKey = key;

@@ -93,3 +93,14 @@ test('the picker offers All experiments done only once reached', () => {
   assert.equal(guidePicks(0)[0].text, 'Experiment 1 of 5: Find the beacon');
   assert.equal(guidePicks(5)[5].text, 'All 5 experiments done');
 });
+
+test('the Jog speed field and the Step list keep their names beside the pop-up button in their label', () => {
+  // A label without for names its first control, which is the pop-up button.
+  for (const id of ['jogSpeed', 'step']) assert.match(html, new RegExp(`<label [^>]*for="${id}"[^>]*><span id="\\w+Label">[^<]+</span><(input|select) id="${id}"`), id);
+});
+
+test('the words Daily satellite motion are written again when the box appears or goes', () => {
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  const body = main.match(/\nfunction renderMotion\(d\) \{([^]*?)\n\}/)[1];
+  assert.match(body, /if \(\$\('motionBox'\)\.hidden === S\.isGeo\) \{ \$\('motionBox'\)\.hidden = !S\.isGeo; suite\.refresh\(\); \}/); // once per change, not per frame
+});
