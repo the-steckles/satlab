@@ -6,7 +6,7 @@ import { ANSWERS, CASES, evaluate, EVIDENCE } from '../src/model.js';
 import { boxPlaces, sandboxParts, SITE_ROWS } from '../src/readouts.js';
 import { ROW_NAMES } from '../src/rownames.js';
 import { fullSetup, I, learnView, mergeState, shownRows, STEPS } from '../src/steps.js';
-import { TICKET_SHOW, ticketParts } from '../src/ticket.js';
+import { TICKET_SHOW, ticketParts, ticketShow } from '../src/ticket.js';
 import { part } from '../../lib/learn.js';
 import { splitText } from '../../lib/refs.js';
 import { learnerTextFaults } from '../../lib/learner-text.js';
@@ -141,9 +141,25 @@ test('a ticket’s references never leave its allow-list, and the list holds no 
     if (refs(text, Object.keys(ROW_NAMES)).some(([row]) => telling.includes(row))) outside++;
   }
   assert.ok(outside, 'without the list, a cause such as Rain fade would be shaded');
-  // main.js uses the list and the pure text, and opens once per ticket.
+  // main.js uses the lists and the pure text, and opens once per ticket.
+  assert.match(body('renderLesson'), /suite\.allow\(ticketShow\(parts\)\);\s*writeCard\(parts\);/);
   assert.equal(body('applyCase').match(/suite\.open\(TICKET_SHOW\)/g)?.length, 1);
   assert.match(main, /ticketParts\(c, S\.picked, S\.answered\)/);
+});
+
+test('an answer shades the rows its text names, and no ticket shades a row more before the answer, whatever the learner picks', () => {
+  const after = (id, cause = null) => { const c = CASES.find((x) => x.id === id), parts = ticketParts(c, null, { cause: cause ?? c.answer, evidence: cause ? 'line' : c.evidence }); return refs(parts.after, ticketShow(parts)); };
+  const FLOOR = ['site:floor', 'noise floor'], BEACON = ['site:beacon', 'beacon'];
+  assert.deepEqual(after('xpolI'), [['site:opp', 'opposite-polarization row']]);
+  assert.deepEqual(after('rain'), [FLOOR, BEACON]);
+  assert.deepEqual(after('rain', 'asi').filter(([r]) => r !== 'rainDb'), [BEACON, ['site:floor', 'noise floor beside the carrier'], FLOOR, BEACON]);
+  assert.deepEqual(after('mispoint'), [FLOOR]);
+  assert.deepEqual(after('asiI'), [BEACON]);
+  assert.match(main, /\$\('conditionsBox'\)\.hidden = diagnosing;/); // Rain fade, the slider, is off the page on Diagnose, so a wrong answer that names rain points at nothing
+  for (const c of CASES) for (const picked of [null, ...CAUSES]) assert.deepEqual(ticketShow(ticketParts(c, picked, null)), TICKET_SHOW, `${c.id}, picked ${picked}`);
+  // Restart forgets the answer and Next has none, so both start from the same list.
+  assert.match(body('restartCase'), /S\.answers\.delete\(S\.caseIndex\);\s*applyCase\(S\.caseIndex\);/);
+  assert.match(body('applyCase'), /S\.answered = S\.answers\.get\(i\) \?\? null;/);
 });
 
 test('an answered ticket says the verdict and the reason, and shows no Do', () => {

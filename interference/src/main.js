@@ -11,7 +11,7 @@ import { createWaterfall, drawTrace, traceLabels } from './plots.js';
 import { passPointer } from '../../lib/refs.js';
 import { mountSuite, writeLesson } from '../../lib/suite.js';
 import { fullSetup, learnView, shownRows, STEPS } from './steps.js';
-import { TICKET_SHOW, ticketParts } from './ticket.js';
+import { TICKET_SHOW, ticketParts, ticketShow } from './ticket.js';
 
 const start = startFromSearch(location.search); // read before anything rewrites the address
 const suite = mountSuite('interference', { jumps: [[['learnBox', 'lessonBox'], 'Lesson'], ['siteBox', 'Sites'], ['specBox', 'Spectrum'], ['iqBox', 'IQ'], [['carrierBox', 'interfererBox', 'conditionsBox'], 'Controls']],
@@ -170,7 +170,9 @@ function renderLesson(r) {
   suite.related(null, false);
   const c = CASES[S.caseOrder[S.caseIndex]];
   setTitle('Diagnose', `Trouble ticket ${S.caseIndex + 1}`);
-  writeCard(ticketParts(c, S.picked, S.answered));
+  const parts = ticketParts(c, S.picked, S.answered);
+  suite.allow(ticketShow(parts));
+  writeCard(parts);
   const scored = [...S.scores.values()];
   const score = `${scored.filter(Boolean).length} of ${CASES.length}`;
   $('lessonPos').textContent = scored.length === CASES.length ? `Set complete: ${score}` : `${S.caseIndex + 1} of ${CASES.length}, score ${scored.filter(Boolean).length}/${scored.length}`;

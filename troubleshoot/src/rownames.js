@@ -1,7 +1,8 @@
 // The words that name each row (its data-row key), matched as the screen writes them, so the text card points at what it talks about.
 // A modem state, a check or an idea, such as Searching, Frequency or a MODCOD in general, stays plain: a lookaround,
 // (?= after) or (?<=before), keeps each name to the sentences that mean the row, the control or the box.
-import { REPORT_FIELDS } from './model.js';
+import { namedRows } from '../../lib/learn.js';
+import { REPORT_FIELDS, TICKET_SHOW } from './model.js';
 
 export const ROW_NAMES = {
   modemBox: 'Modem box',
@@ -35,3 +36,6 @@ export const ROW_NAMES = {
   ...Object.fromEntries(REPORT_FIELDS.map(([id, label]) => [`f-${id}`, label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')])), // each field row by its label
   'f-captureSettings': '[Cc]apture span and RBW',
 };
+
+// Where a ticket's text may point: TICKET_SHOW, the places a verdict sends the learner to, and, once solved, every row the verdict names.
+export const ticketShow = (verdict) => [...TICKET_SHOW, ...(verdict.solved ? namedRows(verdict.text, ROW_NAMES, '') : verdict.show ?? [])];

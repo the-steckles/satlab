@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as model from '../src/model.js';
 import * as plots from '../src/plots.js';
-import { ROW_NAMES } from '../src/rownames.js';
+import { ROW_NAMES, ticketShow } from '../src/rownames.js';
 import { fullSetup, learnView, shownRows, STEPS } from '../src/steps.js';
 import { part } from '../../lib/learn.js';
 import { splitText } from '../../lib/refs.js';
@@ -98,7 +98,7 @@ test('until the modem locks, the card stays the same whatever the learner sets o
 });
 test('a verdict points at the places it sends the learner to, and the request only once the slower MODCOD has locked', () => {
   const run = (t, changes) => { const st = changes.reduce((s, x) => advance(s, t.signal, x).st, { cfg: t.start, diagnosis: '', diagnosisFrozen: false, failing: firstFault(t), cleared: {} }); return ticketVerdict(t, st.cfg, st.cleared); };
-  const fix = (t, diagnosis, change = {}) => run(t, [{ diagnosis }, { cfg: { ...fixFor(firstFault(t), t.signal), ...change } }]), rows = (v) => refs(v.text, [...TICKET_SHOW, ...(v.show ?? [])]);
+  const fix = (t, diagnosis, change = {}) => run(t, [{ diagnosis }, { cfg: { ...fixFor(firstFault(t), t.signal), ...change } }]), rows = (v) => refs(v.text, ticketShow(v));
   for (const t of TICKETS.slice(0, 6)) {
     assert.deepEqual(rows(fix(t, '')), [['diagnosis', 'Your diagnosis'], ['diagnosis', 'Your diagnosis']], t.title);
     assert.deepEqual(rows(fix(t, 'inversion' === firstFault(t) ? 'power' : 'inversion')), [['diagnosis', 'Your diagnosis'], ['checkBox', 'Work the checks in this order box']], t.title);
@@ -107,7 +107,21 @@ test('a verdict points at the places it sends the learner to, and the request on
   const storm = TICKETS[5], slow = fix(storm, 'quality', { modcod: 'QPSK 1/2' });
   assert.deepEqual(rows(slow), [['requestBox', 'Request to the transmit side box'], ['modemBox', 'Modem box'], ['sendRequest', 'Send request']]);
   assert.equal(run(storm, [{ diagnosis: 'quality' }]).show, undefined, 'nothing before the lock');
-  assert.match(body('renderTicket'), /suite\.allow\(\[\.\.\.TICKET_SHOW, \.\.\.\(verdict\.show \?\? \[\]\)\]\);[^]*writeParts\(/);
+  assert.match(body('renderTicket'), /suite\.allow\(ticketShow\(verdict\)\);[^]*writeParts\(/);
+});
+test('a solved ticket shades every row its text names, and no ticket shades a row more before that, whatever the learner picks', () => {
+  const play = (t, diagnose) => faultsOf(t).reduce((s, f) => advance(advance(s, t.signal, { diagnosis: diagnose(f) }).st, t.signal, { cfg: fixFor(f, t.signal) }).st, { cfg: t.start, diagnosis: '', diagnosisFrozen: false, failing: firstFault(t), cleared: {} });
+  const solved = TICKETS.map((t) => { const s = play(t, (f) => f), v = ticketVerdict(t, s.cfg, s.cleared); assert.ok(v.solved, t.title); assert.deepEqual(refs(v.text, ticketShow(v)), refs(v.text, ROWS), t.title); return refs(v.text, ticketShow(v)).map(([, text]) => text); });
+  assert.deepEqual([2, 3, 5, 6].map((k) => [...new Set(solved[k])]), [['Site record box', 'Carrier center', 'What you can measure box', 'Receive frequency', 'Modem box'], ['−3 dB width', 'What you can measure box', 'analyzer'], ['Es/N0', 'Total carrier power'], ['shaded band', 'Modem box', 'checks in order']]);
+  // At the start, as after a Restart or Next, and after every pick and every single fix: the same list for every ticket until the ticket is solved.
+  for (const t of TICKETS) {
+    const start = { cfg: t.start, diagnosis: '', diagnosisFrozen: false, failing: firstFault(t), cleared: {} };
+    for (const diagnosis of ['', ...CHECK_IDS]) for (const cfg of [{}, ...CHECK_IDS.map((c) => fixFor(c, t.signal))]) {
+      const { st } = advance(advance(start, t.signal, { diagnosis }).st, t.signal, { cfg }), v = ticketVerdict(t, st.cfg, st.cleared);
+      if (!v.solved) assert.deepEqual(ticketShow(v), TICKET_SHOW, t.title);
+    }
+  }
+  assert.match(body('applyTicket'), /S\.cfg = \{ \.\.\.TICKETS\[i\]\.start \};[^]*S\.cleared = \{\};/); // Restart, Back and Next all come here
 });
 test('only the wide layout shortens Learn’s analyzer', () => {
   const rule = 'body[data-tab=learn] #spectrum { height:240px; }', wide = html.slice(html.indexOf('@media (min-width:1181px)'), html.indexOf('@media (max-width:1180px)'));

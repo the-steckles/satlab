@@ -5,10 +5,10 @@ export const ROW_NAMES = {
   'site:receiver': 'Receiver row',
   'site:es': '(?<!falling )Es/N0(?! the MODCOD| meets)',
   'site:margin': 'Margin row|Margin',
-  'site:beacon': 'Beacon level',
-  'site:opp': 'On opposite pol row|On opposite pol',
+  'site:beacon': 'Beacon level|(?<=shown by: |one site, |its )beacon(?= down| normal| is also)|beacon(?= at Site A)', // the lower-case words are Diagnose’s explanations
+  'site:opp': 'On opposite pol row|On opposite pol|opposite-polarization row',
   'site:carrier': 'Carrier change row|Carrier change',
-  'site:floor': 'Noise floor beside carrier row|Noise floor beside carrier',
+  'site:floor': 'Noise floor beside carrier row|Noise floor beside carrier|noise floor beside the carrier|(?<=its )noise floor(?= rose| stayed)',
   'site:inCarrier': 'In-carrier N\\+I',
   'site:cnUp': 'C/N uplink row|C/N uplink',
   'site:cnDown': 'C/N downlink',

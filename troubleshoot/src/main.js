@@ -1,6 +1,6 @@
 import { mountLearn } from '../../lib/learn.js';
 import { writeParts } from '../../lib/card.js';
-import { ROW_NAMES } from './rownames.js';
+import { ROW_NAMES, ticketShow } from './rownames.js';
 import { MODCODS } from '../../lib/modcods.js';
 import { mountSuite, writeLesson } from '../../lib/suite.js';
 import { startFromSearch, TABS } from './address.js';
@@ -65,7 +65,7 @@ function renderTicket() {
   if (verdict.solved) S.solved.add(S.ticket);
   $('lessonTitle').replaceChildren(Object.assign(document.createElement('span'), { className: 'tcard-kind', textContent: `Ticket ${S.ticket + 1} ·` }), ` ${t.title}`);
   const { what, do: todo, after } = ticketParts(t, verdict);
-  suite.allow([...TICKET_SHOW, ...(verdict.show ?? [])]);
+  suite.allow(ticketShow(verdict));
   writeParts($('lessonText'), [{ label: 'What’s happening', text: what }, { label: 'Do', text: todo }, { label: 'What you’ll see', text: after, see: true }], suite.text);
   suite.related(null, false);
   $('lessonPos').textContent = `${S.ticket + 1} of ${TICKETS.length}, ${S.solved.size} solved`;
