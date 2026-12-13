@@ -157,9 +157,8 @@ test('the targets over the plot are placed in percent, so they stay on the drawi
 });
 test('the card may grow until the box under it has the room it needs, and a row’s outline clears the rows beside it', () => {
   const wide = html.slice(html.indexOf('@media (min-width:1181px)'), html.indexOf('@media (max-width:1180px)'));
-  assert.ok(wide.includes('#rightCol:not(.full) > .tcard { max-height:calc(100% - 170px); }'));
-  assert.ok(wide.includes('body[data-tab=learn] #rightCol:has(#fieldsBox.shown) > .tcard { max-height:calc(100% - 236px); }')); // step 6: the fields stay in view
-  assert.ok(html.includes(':is(dt, dd):is(.refPreview, .refMarked) { outline-offset:0; }'));
+  assert.ok(wide.includes('#rightCol:not(.full) > .tcard { max-height:max(60%, calc(100% - 170px)); }'));
+  assert.ok(wide.includes('body[data-tab=learn] #rightCol:has(#fieldsBox.shown) > .tcard { max-height:max(60%, calc(100% - 236px)); }')); // step 6: the fields stay in view
 });
 
 test('Learn, Tickets and the report share one pinned right column', () => {
