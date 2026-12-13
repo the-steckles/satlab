@@ -58,7 +58,7 @@ test('every part keeps the text rules, the length caps and no hint that a click 
 test('each show list holds row names, and every row the text names, so no control the text uses stays plain', () => {
   LESSONS.forEach((l, k) => {
     const at = `experiment ${k + 1}`;
-    for (const row of l.show) assert.ok(ROW_NAMES[row] || row.startsWith('stage:'), `${at}: ${row}`); // stage: rings a point on the plot
+    for (const row of l.show) assert.ok(ROW_NAMES[row], `${at}: ${row}`);
     assert.ok(refs(joined(partsAt(k)), l.show).length, `${at} has references`);
     const named = new Set(CHANGES.flatMap((change) => refs(joined(partsAt(k, change)), Object.keys(ROW_NAMES)).map(([row]) => row)));
     assert.deepEqual([...named].filter((row) => !l.show.includes(row)), [], at);
@@ -75,13 +75,29 @@ test('a name on two controls points at the one the sentence means', () => {
   assert.deepEqual(rowOf(experiment(10, 'do'), 'Pointing error'), ['txPointDeg']);
   assert.deepEqual(rowOf(learn('path', 'do'), 'Elevation'), ['txElDeg']);
   assert.deepEqual(experiment(3, 'what').filter(([, t]) => t === 'Elevation'), [['txElDeg', 'Elevation'], ['rxElDeg', 'Elevation']]);
-  assert.deepEqual(rowOf(experiment(3, 'do'), 'Elevation'), []); // both Elevation sliders
+  assert.deepEqual(experiment(3, 'do').filter(([, t]) => t === 'Elevation'), [['txElDeg', 'Elevation'], ['rxElDeg', 'Elevation']]);
   assert.deepEqual(rowOf(experiment(3, 'what'), 'Atmosphere and rain'), ['row:upAtm']);
   assert.deepEqual(rowOf(experiment(6, 'what'), 'Atmosphere and rain'), ['row:downAtm']);
   assert.deepEqual(rowOf(experiment(2, 'what'), 'Waveguide loss'), ['row:txLoss']);
   assert.deepEqual(rowOf(experiment(2, 'do'), 'Waveguide loss'), ['txLossDb']);
   assert.deepEqual(rowOf(learn('uplinknoise', 'do'), 'Satellite G/T'), ['satGtDb']);
   assert.ok(learn('uplinknoise', 'what').some(([r, t]) => r === 'row:satGt' && t === 'row of the same name'));
+});
+
+test('each point of the level diagram that a text names is a reference to that point', () => {
+  const points = (list) => list.filter(([r]) => r.startsWith('stage:'));
+  const HPA = ['stage:HPA', 'HPA point'], SAT = ['stage:At satellite', 'At satellite point'], DISH = ['stage:At dish', 'At dish point'], ANT = ['stage:After antenna', 'After antenna point'];
+  for (const [id, p, want] of [['arrive', 'what', [HPA]], ['arrive', 'do', [HPA]], ['arrive', 'after', [HPA]], ['path', 'what', [SAT]], ['downlink', 'what', [DISH, DISH, ANT, ANT]], ['downlink', 'do', [ANT]], ['downlink', 'after', [ANT]], ['noise', 'what', [ANT]]])
+    assert.deepEqual(points(learn(id, p)), want, `${id}.${p}`);
+  assert.deepEqual(points(experiment(1, 'what')), [['stage:Uplink EIRP', 'Uplink EIRP']]);
+  assert.deepEqual(points(experiment(6, 'what')), [DISH, ANT, ANT]);
+});
+
+test('a slider or a row keeps its reference where the text names it in lower case', () => {
+  assert.deepEqual(rowOf(learn('close', 'do'), 'symbol rate'), ['rsMsps']);
+  assert.deepEqual(rowOf(learn('close', 'after'), 'symbol rate'), [], 'a lower symbol rate in general');
+  assert.deepEqual(rowOf(experiment(5, 'what'), 'each other carrier'), ['row:eirpOther']);
+  assert.deepEqual(rowOf(experiment(5, 'what', { otherCarriers: 0 }), 'each other carrier'), []);
 });
 
 test('the plot lines and the note under the plot point at their own legend entry and note', () => {
@@ -103,7 +119,6 @@ test('a name used for the idea, or for something else, stays plain', () => {
   assert.deepEqual(learn('modcod', 'what').filter(([, t]) => t === 'Es/N0').length, 2);
   assert.deepEqual(rowOf(learn('modcod', 'after', { modcod: '8PSK 3/4' }), 'Es/N0'), []);
   assert.deepEqual(rowOf(learn('close', 'do'), 'MODCOD'), ['modcod']);
-  assert.deepEqual(rowOf(experiment(1, 'what'), 'Uplink EIRP'), []); // a stage on the level diagram
   assert.deepEqual(rowOf(experiment(8, 'what'), 'C/N0'), ['rCn0']);
   assert.deepEqual(rowOf(experiment(4, 'do'), 'C/N0'), []); // the two C/N0 rows
 });

@@ -34,10 +34,6 @@ test('no step passes on arrival', () => { for (const s of STEPS) assert.equal(s.
 test('shownRows adds each step to the ones before and drops the step\'s own hide list', () => {
   const steps = [{ show: ['a', 'b'] }, { show: ['c'], hide: ['a'] }, { show: ['d'] }];
   assert.deepEqual([...shownRows(steps, 1)], ['b', 'c']); assert.deepEqual([...shownRows(steps, 2)], ['a', 'b', 'c', 'd']);
-  // The Ringed legend shows only on a step that rings a point.
-  const ringed = [{ show: ['legend:ringed', 'stage:HPA'] }, { show: ['x'] }, { show: ['stage:At dish'] }];
-  assert.deepEqual([0, 1, 2].map((i) => shownRows(ringed, i).has('legend:ringed')), [true, false, true]);
-  assert.deepEqual(STEPS.filter((s, i) => shownRows(STEPS, i).has('legend:ringed')).map((s) => s.id), ['arrive', 'eirp', 'path', 'transponder', 'downlink']);
 });
 test('every row a step shows exists, and no step shows a never-row', () => {
   const exists = (r) => VIRTUAL.test(r) || CONTROLS.some((c) => c[0] === r) || r === 'modcod' || (r.startsWith('row:') && ROW_KEYS.includes(r.slice(4))) || html.includes(`data-row="${r}"`);
@@ -45,7 +41,7 @@ test('every row a step shows exists, and no step shows a never-row', () => {
   for (const s of STEPS) for (const r of [...s.show, ...(s.hide ?? [])]) { assert.ok(exists(r), `${s.id}: ${r}`); assert.ok(!NEVER_IN_LEARN.includes(r), `${s.id} shows ${r}`); }
 });
 test('every shown row sits in a shown section', () => {
-  const box = (r) => (/^(stage|ladder):|^legend:(carrier|noise|ringed)$/.test(r) ? 'ladderBox' : /^legend:bo-|^backoffNote$/.test(r) ? 'backoffBox' : null);
+  const box = (r) => (/^(stage|ladder):|^legend:(carrier|noise)$/.test(r) ? 'ladderBox' : /^legend:bo-|^backoffNote$/.test(r) ? 'backoffBox' : null);
   STEPS.forEach((s, i) => { const shown = shownRows(STEPS, i); for (const r of shown) if (box(r)) assert.ok(shown.has(box(r)), `${s.id}: ${r} needs ${box(r)}`); });
 });
 test('step 1 passes at 10 W, not one slider step either side', () => {

@@ -3,8 +3,6 @@ import { COLORS as C, prepare, ticks, verticalLabel } from '../../lib/plot.js';
 import { BACKOFF_MAX_DB, BACKOFF_MIN_DB } from './model.js';
 import { num } from './readouts.js';
 
-const ACCENT = '#4fe0c0';
-
 export const LADDER_STAGES = ['HPA', 'Uplink EIRP', 'At satellite', 'Downlink EIRP', 'At dish', 'After antenna'];
 
 export const ladderPoints = (b) => [
@@ -19,12 +17,19 @@ export function ladderScale(b) {
   return { hi: Math.ceil(Math.max(...values) / 20 + 0.2) * 20, lo: Math.floor(Math.min(...values) / 20 - 1.2) * 20 };
 }
 
-export function drawLadder(canvas, b, { stages = null, noise = true, ring = [] } = {}) {
+function ladderAxes(w, h, b) {
+  const { hi, lo } = ladderScale(b), m = { l: 52, r: 16, t: 22, b: 40 }, pw = w - m.l - m.r, ph = h - m.t - m.b;
+  return { hi, lo, m, pw, ph, X: (i) => m.l + ((i + 0.5) / LADDER_STAGES.length) * pw, Y: (v) => m.t + ((hi - v) / (hi - lo)) * ph };
+}
+
+// Where each stage's dot sits, so the page can lay a target over the dot for the text to point at.
+export const ladderSpots = (w, h, b) => { const { X, Y } = ladderAxes(w, h, b); return ladderPoints(b).map(([, v], i) => ({ x: X(i), y: Y(v) })); };
+
+export function drawLadder(canvas, b, { stages = null, noise = true } = {}) {
   const { ctx, w, h } = prepare(canvas);
   if (!w || !h) return;
-  const points = ladderPoints(b), { hi, lo } = ladderScale(b), drawn = (s) => !stages || stages.has(s[0]);
-  const m = { l: 52, r: 16, t: 22, b: 40 }, pw = w - m.l - m.r, ph = h - m.t - m.b;
-  const X = (i) => m.l + ((i + 0.5) / points.length) * pw, Y = (v) => m.t + ((hi - v) / (hi - lo)) * ph;
+  const points = ladderPoints(b), drawn = (s) => !stages || stages.has(s[0]);
+  const { hi, lo, m, pw, ph, X, Y } = ladderAxes(w, h, b);
   ctx.strokeStyle = C.grid;
   ctx.fillStyle = C.axis;
   ctx.textAlign = 'right';
@@ -54,23 +59,21 @@ export function drawLadder(canvas, b, { stages = null, noise = true, ring = [] }
   const values = [], marks = noise ? [{ l: nx + 9, r: nx + 11, t: Math.min(Y(b.rxCarrierDbw), Y(b.noiseInRsDbw)), b: Math.max(Y(b.rxCarrierDbw), Y(b.noiseInRsDbw)) }] : [];
   points.forEach((s, i) => {
     if (!drawn(s)) return;
-    const named = ring.includes(s[0]);
-    if (named) { ctx.strokeStyle = ACCENT; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X(i), Y(s[1]), 10, 0, Math.PI * 2); ctx.stroke(); }
     ctx.fillStyle = '#0f9c7e';
     ctx.strokeStyle = C.bg;
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(X(i), Y(s[1]), 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    const r = named ? 10 : 5; marks.push({ l: X(i) - r, r: X(i) + r, t: Y(s[1]) - r, b: Y(s[1]) + r }); // the dot, and the ring round a named one
+    marks.push({ l: X(i) - 5, r: X(i) + 5, t: Y(s[1]) - 5, b: Y(s[1]) + 5 });
     ctx.lineWidth = 1;
-    ctx.fillStyle = named ? ACCENT : C.text;
+    ctx.fillStyle = C.text;
     ctx.textAlign = 'center';
     // Valley labels go under the point, clear of the two lines meeting there, unless that reaches the stage names.
-    const under = Y(s[1]) + 17 + (named ? 5 : 0);
+    const under = Y(s[1]) + 17;
     const valley = i > 0 && i < points.length - 1 && s[1] < points[i - 1][1] && s[1] < points[i + 1][1] && under <= h - m.b;
-    const value = s[1].toFixed(1).replace('-', '−'), y = valley ? under : Y(s[1]) - 9 - (named ? 5 : 0);
+    const value = s[1].toFixed(1).replace('-', '−'), y = valley ? under : Y(s[1]) - 9;
     ctx.fillText(value, X(i), y);
     values.push(box(value, X(i) - (value.length * CHAR_PX) / 2, y));
-    ctx.fillStyle = named ? ACCENT : C.axis;
+    ctx.fillStyle = C.axis;
     const words = narrow ? s[0].split(' ') : [s[0]];
     words.forEach((word, row) => ctx.fillText(word, X(i), h - 25 + row * 13));
   });

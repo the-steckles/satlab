@@ -5,9 +5,9 @@ import { MODCODS } from '../../lib/modcods.js';
 import { mountSuite, writeLesson } from '../../lib/suite.js';
 import { startFromSearch, TABS } from './address.js';
 import { CONTROLS, GROUPS } from './controls.js';
-import { hidesRinged, LESSONS } from './lessons.js';
+import { LESSONS } from './lessons.js';
 import { backoffCurve, budget, DEFAULTS } from './model.js';
-import { backoffNote, drawBackoff, drawLadder } from './plots.js';
+import { backoffNote, drawBackoff, drawLadder, LADDER_STAGES, ladderSpots } from './plots.js';
 import { budgetRows, linkState, marginClass, resultValues, stateClass } from './readouts.js';
 import { fullSetup, LEARN_BASE, learnView, noteChange, shownRows, STEPS } from './steps.js';
 
@@ -89,8 +89,20 @@ function renderLesson(b) {
   suite.related(lesson.see, S.lesson === LESSONS.length - 1);
 }
 
-// The points on the level diagram ("stage:") that drawLadder rings.
-const stages = (names) => names.filter((k) => k.startsWith('stage:')).map((k) => k.slice(6));
+// One target over each point of the level diagram, for the words that name the point.
+function buildMarks() {
+  for (const name of LADDER_STAGES) {
+    const mark = document.createElement('div');
+    mark.classList.add('plotMark');
+    mark.dataset.row = `stage:${name}`;
+    $('ladderMarks').append(mark);
+  }
+}
+
+function placeMarks(b) {
+  const { clientWidth: w, clientHeight: h } = $('ladder');
+  if (w) ladderSpots(w, h, b).forEach(({ x, y }, i) => { $('ladderMarks').children[i].style.cssText = `left:${(x / w) * 100}%;top:${y}px`; });
+}
 
 // Learn shows the rows its steps have introduced.
 function markRows() {
@@ -98,11 +110,11 @@ function markRows() {
 }
 
 function render() {
-  const p = params(), b = budget(p), curve = backoffCurve(p), learn = S.tab === 'learn', show = LESSONS[S.lesson].show ?? [];
+  const p = params(), b = budget(p), curve = backoffCurve(p), learn = S.tab === 'learn';
   if (learn) markRows(); // before the draws, so a canvas Learn just showed has a size
-  $('legendRinged').hidden = !learn && hidesRinged(show); // Learn's own step rule covers the Learn tab
   syncControls(p);
-  drawLadder($('ladder'), b, learn ? { stages: new Set(stages([...shown])), noise: shown.has('ladder:noise'), ring: stages(lesson.step.show) } : { ring: stages(show) });
+  drawLadder($('ladder'), b, learn ? { stages: new Set(LADDER_STAGES.filter((s) => shown.has(`stage:${s}`))), noise: shown.has('ladder:noise') } : {});
+  placeMarks(b);
   renderTable(b);
   if (learn) markRows(); // renderTable may have built new rows
   drawBackoff($('backoff'), b, curve);
@@ -149,6 +161,7 @@ const lesson = mountLearn({
 });
 
 buildControls();
+buildMarks();
 for (const t of TABS) $(`tab-${t}`).addEventListener('click', () => show(t));
 $('lessonBack').addEventListener('click', () => applyLesson(S.lesson - 1));
 $('lessonNext').addEventListener('click', () => applyLesson(S.lesson + 1));

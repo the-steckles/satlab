@@ -1,5 +1,5 @@
 // The Calculator's guided experiments. Each sets the link, then explains the live budget in parts: what, and do and after where the text has an instruction and an outcome.
-// show lists the rows the text may point at (ROW_NAMES keys), and the stage: points ringed on the level diagram.
+// show lists the rows the text may point at (ROW_NAMES keys).
 // A Try question quotes the setup’s values as where the learner started, so its numbers hold once the learner acts.
 import { backoffCurve, bestModcod, budget, DEFAULTS, pointingToleranceDeg, rainMarginDb } from './model.js';
 import { num } from './readouts.js';
@@ -60,17 +60,14 @@ function fastest(b) {
   return { pick, on, pb, rain };
 }
 
-// The Calculator hides the Ringed legend on an experiment that rings no point in the Level through the link box.
-export const hidesRinged = (show) => !show.some((k) => k.startsWith('stage:'));
-
 export const LESSONS = [
   {
-    title: 'What a link budget is', show: ['ladderBox', 'budgetBox', 'backoffBox', 'rEs', 'rNeed', 'rMargin', 'modcod', 'resultBox', 'box:Carrier'], set: {},
+    title: 'What a link budget is', show: ['ladderBox', 'stage:Uplink EIRP', 'budgetBox', 'backoffBox', 'rEs', 'rNeed', 'rMargin', 'modcod', 'resultBox', 'box:Carrier'], set: {},
     what: ({ b }) => `A link budget adds every gain and loss from the HPA to the receiver, in dB. ${['No', 'One', 'Two', 'Three', 'Four', 'Five'][b.p.otherCarriers]} other carrier${b.p.otherCarriers > 1 ? 's share' : ' shares'} the transponder. The Level through the link box draws the carrier at each stage, such as Uplink EIRP. The budget box lists each gain and loss. The Choosing a backoff box finds the best input backoff. In the Result panel, Es/N0 reads ${n(b.esN0Db)} dB and Needed reads ${n(b.needDb)} dB, the Es/N0 needed by ${b.p.modcod}, the Carrier box’s MODCOD. Margin, the link margin, reads ${n(b.marginDb)} dB, Es/N0 less Needed before rounding. ${b.p.otherCarriers ? 'Learn had no other carrier, so the numbers differ. Other labs use simpler models of SatLab-1.' : 'Other labs use simpler models of SatLab-1, so their numbers differ.'}`,
     introduces: [], uses: ['link-budget', 'eirp', 'es-n0', 'modcod', 'link-margin', 'hpa'],
   },
   {
-    title: 'Uplink EIRP', show: ['txPowerW', 'txLossDb', 'txDishM', 'stage:HPA', 'stage:Uplink EIRP', 'row:txPower', 'row:txLoss', 'row:txGain', 'row:eirpUp', 'txPointDeg', 'budgetBox', 'box:Transmit site'], set: {},
+    title: 'Uplink EIRP', show: ['txPowerW', 'txLossDb', 'txDishM', 'row:txPower', 'row:txLoss', 'row:txGain', 'row:eirpUp', 'txPointDeg', 'budgetBox', 'box:Transmit site'], set: {},
     what: ({ b }) => { const s = atSetup({}), big = atSetup({ txDishM: 2 * s.p.txDishM });
       return `This is Learn step 2 again, on the Calculator’s numbers. In The budget box, ${b.p.txPowerW} W at the HPA is ${n(b.txPowerDbw)} dBW of Transmit power, Waveguide loss reads ${n(-b.p.txLossDb)} dB, the ${n(b.p.txDishM)} m dish adds ${n(b.txGainDbi)} dBi of Transmit antenna gain, and Uplink EIRP reads ${n(b.eirpUpDbw)} dBW. The ${n(big.p.txDishM)} m dish gives ${n(big.txGainDbi)} dBi against the ${n(s.p.txDishM)} m dish’s ${n(s.txGainDbi)} dBi, ${diff(big.txGainDbi, s.txGainDbi)} dB more, a little short of the 6 dB that twice the diameter gives in theory.`; },
     do: () => { const s = atSetup({}), big = atSetup({ txDishM: 2 * s.p.txDishM });
@@ -78,10 +75,10 @@ export const LESSONS = [
     introduces: [], uses: ['eirp', 'antenna-gain', 'hpa', 'dbw'],
   },
   {
-    title: 'Free-space path loss', show: ['txElDeg', 'rxElDeg', 'stage:At satellite', 'row:upPath', 'row:upAtm', 'row:downPath', 'budgetBox', 'box:Transmit site'], set: {},
+    title: 'Free-space path loss', show: ['txElDeg', 'rxElDeg', 'row:upPath', 'row:upAtm', 'row:downPath', 'budgetBox', 'box:Transmit site', 'box:Receive site'], set: {},
     what: ({ b }) => `As in Learn step 3, Uplink path loss in The budget box reads ${n(-b.upPathDb)} dB at ${b.p.txElDeg}°, the Elevation in the Transmit site box, and Atmosphere and rain ${n(-(b.upAtmDb + b.p.upRainDb))} dB. Free-space path loss counts only the spreading, so atmospheric loss is in the next row, Atmosphere and rain. Downlink path loss reads ${n(-b.downPathDb)} dB at ${b.p.rxElDeg}° of Receive site Elevation.`,
     do: () => { const s = atSetup({});
-      return `Try this yourself: at ${s.p.txElDeg}° on both Elevation sliders, the paths are the same length, yet Uplink path loss shows ${diff(s.upPathDb, s.downPathDb)} dB more loss. Set both Elevation sliders to 90°. Will the gap stay about the same? Uplink runs at ${s.p.upMHz / 1000} GHz and downlink at ${s.p.downMHz / 1000} GHz.`; },
+      return `Try this yourself: with both sites at ${s.p.txElDeg}° elevation, the paths are the same length, yet Uplink path loss shows ${diff(s.upPathDb, s.downPathDb)} dB more loss. Set Elevation in the Transmit site box and Elevation in the Receive site box to 90°. Will the gap stay about the same? Uplink runs at ${s.p.upMHz / 1000} GHz and downlink at ${s.p.downMHz / 1000} GHz.`; },
     introduces: [], uses: ['free-space-path-loss', 'atmospheric-loss'],
   },
   {
@@ -92,7 +89,7 @@ export const LESSONS = [
     introduces: [], uses: ['g-t', 'tsys', 'antenna-gain', 'cn0'],
   },
   {
-    title: 'Through the transponder', show: ['sfdDbWm2', 'satEirpDbw', 'otherCarriers', 'txPowerW', 'stage:Downlink EIRP', 'row:ibo', 'row:obo', 'row:eirpDown', 'row:eirpOther', 'budgetBox', 'box:Satellite', 'reset', 'box:Carrier'], set: {},
+    title: 'Through the transponder', show: ['sfdDbWm2', 'satEirpDbw', 'otherCarriers', 'txPowerW', 'row:ibo', 'row:obo', 'row:eirpDown', 'row:eirpOther', 'budgetBox', 'box:Satellite', 'reset', 'box:Carrier'], set: {},
     what: ({ b }) => { const k = b.p.otherCarriers;
       const share = k ? `This shared transponder carries ${others(k)}, as in Learn step 15.` : 'With Other carriers at 0, this carrier drives the tube alone on the transponder.';
       return `As in Learn step 4, the tube saturates when the arriving power per m² reaches Saturated flux density (SFD), ${n(b.p.sfdDbWm2)} dBW/m² in the Satellite box, and gives Saturated EIRP, ${n(b.p.satEirpDbw)} dBW. ${share} In The budget box, Input backoff reads ${n(b.iboDb)} dB and Output backoff ${n(b.oboDb)} dB${b.overdriven ? ', past saturation' : ''}. Downlink EIRP reads ${n(b.eirpDownDbw)} dBW for this carrier${k ? ` and ${n(b.neighborEirpDbw)} dBW for each other carrier` : ''}.`; },
@@ -101,7 +98,7 @@ export const LESSONS = [
     introduces: [], uses: ['sfd', 'transponder', 'backoff', 'shared-transponder', 'eirp'],
   },
   {
-    title: 'The downlink', show: ['stage:Downlink EIRP', 'stage:At dish', 'stage:After antenna', 'row:downPath', 'row:downAtm', 'row:eirpDown', 'budgetBox', 'ladderBox', 'legend:noise'], set: {},
+    title: 'The downlink', show: ['stage:At dish', 'stage:After antenna', 'row:downPath', 'row:downAtm', 'row:eirpDown', 'budgetBox', 'ladderBox', 'legend:noise'], set: {},
     what: ({ b }) => `As in Learn step 5 and Learn step 6, the satellite’s ${n(b.eirpDownDbw)} dBW of Downlink EIRP meets free-space path loss. Downlink path loss in The budget box reads ${n(-b.downPathDb)} dB, and Atmosphere and rain ${n(-(b.downAtmDb + b.p.downRainDb))} dB. In the Level through the link box, the ${n(b.rxGainDbi)} dBi rise from the At dish point to the After antenna point is the ${n(b.p.rxDishM)} m dish’s antenna gain, and the After antenna point reads ${n(b.rxCarrierDbw)} dBW, about ${n(+b.rxCarrierDbw.toFixed(1) + 30)} dBm. Thermal noise, the pink dashed line named Noise at the receiver in the legend, reads ${n(b.noiseInRsDbw)} dBW, about ${n(+b.noiseInRsDbw.toFixed(1) + 30)} dBm, from Tsys ${Math.round(b.tsysK)} K in ${n(b.p.rsMsps)} MHz, the symbol rate. That leaves a downlink C/N of ${n(b.cn0DownDbHz - 10 * Math.log10(b.p.rsMsps * 1e6))} dB.`,
     introduces: [], uses: ['free-space-path-loss', 'thermal-noise', 'eirp', 'antenna-gain', 'tsys', 'cn'],
   },
@@ -118,7 +115,7 @@ export const LESSONS = [
     introduces: [], uses: ['cn0', 'cn', 'es-n0', 'eb-n0', 'mer', 'channel-power', 'roll-off'],
   },
   {
-    title: 'Rain', show: ['downRainDb', 'upRainDb', 'stage:At dish', 'rMargin', 'rRain', 'row:rxGt', 'row:cn0Up', 'row:eirpDown', 'resultBox', 'budgetBox', 'box:Receive site', 'box:Transmit site'], set: { downRainDb: 4 },
+    title: 'Rain', show: ['downRainDb', 'upRainDb', 'rMargin', 'rRain', 'row:rxGt', 'row:cn0Up', 'row:eirpDown', 'resultBox', 'budgetBox', 'box:Receive site', 'box:Transmit site'], set: { downRainDb: 4 },
     what: ({ b }) => { const p = b.p;
       const down = p.downRainDb > 0 ? `${n(p.downRainDb)} dB of Downlink rain, in the Receive site box, raises Tsys from ${p.rxTempK} K to ${Math.round(b.tsysK)} K. Receive G/T in The budget box falls from ${n(budget({ ...p, downRainDb: 0 }).gtDbK)} to ${n(b.gtDbK)} dB/K.` : `with Downlink rain, in the Receive site box, at 0.0 dB, Tsys stays at ${p.rxTempK} K and Receive G/T at ${n(b.gtDbK)} dB/K.`;
       // At or near saturation, a weaker arrival barely changes the output: tested against 1 dB more uplink rain.

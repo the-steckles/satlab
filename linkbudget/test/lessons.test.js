@@ -66,7 +66,7 @@ test('each Try ends in one question that the Calculator answers, frozen at the s
   assert.deepEqual([72, 73, 74, 75].map((w) => budget(setup(1, { txPowerW: w })).eirpUpDbw.toFixed(1)), ['70.6', '70.7', '70.7', '70.8']);
   // Experiment 3: at the setup both paths are the same length. With both at 90° the gap stays, 1.1 dB, so frequency causes the gap.
   const same = budget(setup(2)); assert.equal(same.upRangeKm, same.downRangeKm);
-  const q3 = /at 35° on both Elevation sliders, the paths are the same length, yet Uplink path loss shows 1\.2 dB more loss\. Set both Elevation sliders to 90°\. Will the gap stay about the same\? Uplink runs at 14\.25 GHz and downlink at 12\.5 GHz\.$/;
+  const q3 = /with both sites at 35° elevation, the paths are the same length, yet Uplink path loss shows 1\.2 dB more loss\. Set Elevation in the Transmit site box and Elevation in the Receive site box to 90°\. Will the gap stay about the same\? Uplink runs at 14\.25 GHz and downlink at 12\.5 GHz\.$/;
   const top = { txElDeg: 90, rxElDeg: 90 }; assert.match(rendered(2), q3); assert.match(rendered(2, top), q3);
   const t90 = budget(setup(2, top)); assert.deepEqual([t90.upPathDb, t90.downPathDb].map((v) => v.toFixed(1)), ['206.6', '205.5']);
   assert.match(rendered(2, top), /Uplink path loss in The budget box reads −206\.6 dB at 90°[^]*Downlink path loss reads −205\.5 dB at 90°/);
@@ -178,7 +178,7 @@ const PINS = [
       `The 7.6 m dish gives ${t(big.txGainDbi)} dBi against the 3.8 m dish’s ${t(b.txGainDbi)} dBi, ${dt(big.txGainDbi, b.txGainDbi)} dB more`, '6 dB', `at 3.8 m, Waveguide loss at ${t(b.p.txLossDb)} dB and Pointing error at ${t(b.p.txPointDeg, 2)}°`, `7.6 m dish’s ${t(big.eirpUpDbw)} dBW`]; },
   (b) => { assert.equal(b.p.upMHz, 14250); assert.equal(b.p.downMHz, 12500);
     assert.equal(b.p.txElDeg, b.p.rxElDeg);
-    return ['Learn step 3', `reads −${t(b.upPathDb)} dB at ${b.p.txElDeg}°`, `Atmosphere and rain −${t(b.upAtmDb)} dB`, `reads −${t(b.downPathDb)} dB at ${b.p.rxElDeg}°`, `at ${b.p.txElDeg}° on both`, `shows ${dt(b.upPathDb, b.downPathDb)} dB more loss`, '90°', '14.25 GHz', '12.5 GHz']; },
+    return ['Learn step 3', `reads −${t(b.upPathDb)} dB at ${b.p.txElDeg}°`, `Atmosphere and rain −${t(b.upAtmDb)} dB`, `reads −${t(b.downPathDb)} dB at ${b.p.rxElDeg}°`, `both sites at ${b.p.txElDeg}° elevation`, `shows ${dt(b.upPathDb, b.downPathDb)} dB more loss`, '90°', '14.25 GHz', '12.5 GHz']; },
   (b) => { assert.equal(Math.round(b.tsysK), b.p.rxTempK); // clear sky, so Tsys is the System temperature
     return ['Learn step 7', `reads ${t(b.gtDbK)} dB/K`, `the ${t(b.p.rxDishM)} m dish in the Receive site box has`, `${t(b.rxGainDbi)} dBi`, `Tsys of ${Math.round(b.tsysK)} K`, `Satellite G/T, ${t(b.p.satGtDb)} dB/K in the Satellite box`, 'Learn step 9',
       `Uplink C/N0 then reads ${t(b.cn0UpDbHz)} dB-Hz, ${dt(b.cn0UpDbHz, b.cn0DownDbHz)} dB above Downlink C/N0’s ${t(b.cn0DownDbHz)}.`]; },

@@ -21,13 +21,11 @@ export function noteChange(seen, id) {
 export function shownRows(steps, i) {
   const shown = new Set(steps.slice(0, i + 1).flatMap((s) => s.show));
   for (const r of steps[i].hide ?? []) shown.delete(r);
-  // The Ringed legend explains rings, so a step that rings no point leaves it out.
-  if (!steps[i].show.some((r) => r.startsWith('stage:'))) shown.delete('legend:ringed');
   return shown;
 }
 
 export const NEVER_IN_LEARN = ['reset', 'lessonBox', 'txPointDeg', 'upRainDb', 'rxElDeg', 'sfdDbWm2', 'satEirpDbw', 'rBest'];
-// Names that are not on the page: stage:<LADDER_STAGES name> draws or rings a ladder point, ladder:noise draws the noise line.
+// Names that index.html does not hold: stage:<LADDER_STAGES name> draws a ladder point and shows its target, ladder:noise draws the noise line.
 export const VIRTUAL = /^(stage|ladder):/;
 
 // What a step's texts and done() see. The slower readouts are computed only when a text reads them.
@@ -56,11 +54,11 @@ export const STEPS = [
   {
     id: 'arrive',
     title: 'Will the carrier arrive?',
-    what: 'In the Mixer Lab, each carrier’s margin came ready-made in a table. Before a station is built, how does an engineer know the carrier will arrive far enough above the receiver’s noise? A link budget adds every gain and loss from the transmitter to the receiver, in dB. The budget starts at the HPA, the amplifier that drives the transmit dish. This HPA gives 20 W, or 13.0 dBW in decibels compared with one watt. The Level through the link box shows that level as the ringed HPA point.',
-    do: 'In the Transmit site box, set Power at the HPA to 10 W, half the power, and watch the ringed HPA point in the Level through the link box. Drag close, then use the arrow keys, which move 1 W per press.',
+    what: 'In the Mixer Lab, each carrier’s margin came ready-made in a table. Before a station is built, how does an engineer know the carrier will arrive far enough above the receiver’s noise? A link budget adds every gain and loss from the transmitter to the receiver, in dB. The budget starts at the HPA, the amplifier that drives the transmit dish. This HPA gives 20 W, or 13.0 dBW in decibels compared with one watt. The Level through the link box shows that level as the HPA point.',
+    do: 'In the Transmit site box, set Power at the HPA to 10 W, half the power, and watch the HPA point in the Level through the link box. Drag close, then use the arrow keys, which move 1 W per press.',
     ...fixed(['txPowerW'], 'The HPA point dropped by 3 dB. Half the power is always 3 dB less, so 10 W is 10.0 dBW. In dB, each gain or loss along the link is a number to add or subtract, which is why a link budget is written in dB. For reference, 0 dBW is 1 W, or 30 dBm.', (v) => near(v.p, 'txPowerW', 10)),
     setup: {},
-    show: ['txPowerW', 'ladderBox', 'stage:HPA', 'legend:carrier', 'legend:ringed'],
+    show: ['txPowerW', 'ladderBox', 'stage:HPA', 'legend:carrier'],
     introduces: ['link-budget', 'dbw'],
     uses: ['power-db', 'hpa', 'gain'],
   },

@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 import { mountLearn, part } from '../../lib/learn.js';
 import { backoffCurve, budget, DEFAULTS } from '../src/model.js';
 import { budgetRows, linkState, ROW_KEYS } from '../src/readouts.js';
-import { drawBackoff, drawLadder } from '../src/plots.js';
-import { hidesRinged, LESSONS } from '../src/lessons.js';
+import { drawBackoff, drawLadder, ladderSpots } from '../src/plots.js';
+import { LESSONS } from '../src/lessons.js';
 import { fullSetup, learnView, shownRows, STEPS } from '../src/steps.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -66,7 +66,7 @@ const GOLDEN_NONE = [
 ];
 
 const STATIC = ['ladderBox', 'backoffBox', 'backoffNote', 'lessonBox', 'reset', 'rState', 'rEs', 'rNeed', 'rMargin', 'rCn0', 'rCn', 'rEb', 'rMer', 'rRate', 'rLimit', 'rBest', 'rRain', 'rPoint',
-  'legend:carrier', 'legend:noise', 'legend:ringed', 'legend:bo-up', 'legend:bo-down', 'legend:bo-im', 'legend:bo-dist', 'legend:bo-total', 'legend:bo-dashed'];
+  'legend:carrier', 'legend:noise', 'legend:bo-up', 'legend:bo-down', 'legend:bo-im', 'legend:bo-dist', 'legend:bo-total', 'legend:bo-dashed'];
 test('the header subtitle names the question the lab answers', () => { assert.match(html, /<span>How much of the carrier reaches the receiver above the receiver’s noise, and how to choose backoff and MODCOD<\/span>/); });
 test('every planned row is on the page', () => { for (const r of STATIC) assert.match(html, new RegExp(`data-row="${r}"`), r); });
 test('each Result row names both halves', () => {
@@ -182,9 +182,9 @@ test('on a phone, Learn puts the level diagram after the controls once the backo
 test('the level diagram keeps each value clear of the stage names', () => {
   for (const p of [{ ...DEFAULTS, downRainDb: 8 }, { ...DEFAULTS, otherCarriers: 1, downRainDb: 8 }, { ...DEFAULTS, downRainDb: 15, rxDishM: 0.6 }, DEFAULTS]) {
     // 260 px is Learn's shorter ladder.
-    for (const [ring, h] of [[[], 320], [['At dish'], 320], [[], 260], [['At dish'], 260]]) {
+    for (const h of [320, 260]) {
       const { canvas, log } = texts(560, h);
-      drawLadder(canvas, budget(p), { ring });
+      drawLadder(canvas, budget(p));
       // Values are the numeric labels drawn at the points, stage names sit from h - 25 down.
       for (const l of log.filter((x) => /^−?\d+\.\d$/.test(x.s))) assert.ok(l.y <= h - 40 && l.y >= 10, `${JSON.stringify(p)} ${h} px: ${l.s} at ${l.y}`);
     }
@@ -198,9 +198,9 @@ test('the level diagram prints the noise level beside the pink dashed line, clea
   const overlap = (a, c) => a.l < c.r && c.l < a.r && a.t < c.b && c.t < a.b;
   const states = [DEFAULTS, fullSetup({}), fullSetup({ rxTempK: 220 }), fullSetup({ rsMsps: 10 }), fullSetup({ rxTempK: 50 }), fullSetup({ rxTempK: 300, rsMsps: 30 }), fullSetup({ rsMsps: 1 }),
     fullSetup({ downRainDb: 8 }), fullSetup({ downRainDb: 15, rxDishM: 0.6 }), { ...DEFAULTS, downRainDb: 15, rxDishM: 0.6 }, fullSetup({ downRainDb: 15, rxDishM: 0.6, rsMsps: 30 }), fullSetup({ rxDishM: 2.4 }), fullSetup({ satGtDb: -3 }), fullSetup({ otherCarriers: 1, txPowerW: 120 })];
-  for (const p of states) for (const w of [568, 553, 336, 306, 900]) for (const [ring, h] of [[[], 260], [['At dish', 'After antenna'], 260], [[], 320]]) {
+  for (const p of states) for (const w of [568, 553, 336, 306, 900]) for (const h of [260, 320]) {
     const { canvas, log, shapes } = texts(w, h), b = budget(p), at = `${JSON.stringify(p)} ${w}×${h}`;
-    drawLadder(canvas, b, { ring });
+    drawLadder(canvas, b);
     const value = b.noiseInRsDbw.toFixed(1).replace('-', '−'), label = log.filter((l) => l.s.endsWith(`${value} dBW`));
     assert.equal(label.length, 1, at);
     // Value only where the stage names wrap, and the bandwidth too where there is room.
@@ -229,9 +229,17 @@ test('every Result row a step names is shown, label and value together', () => {
   assert.deepEqual(main.match(/\.className = /g), ['.className = ']); // the new table row's 'strong' only
   assert.match(main, /tr\.className = 'strong'/);
 });
-test('the Ringed legend fits both tabs, and the Calculator hides it on an experiment that rings no point', () => {
-  assert.match(html, /<span id="legendRinged" data-row="legend:ringed">Ringed: points the text talks about<\/span>/);
+test('the level diagram rings no point by itself, and each point has a target over its dot and value', () => {
+  for (const s of [html, main, ...LESSONS.flatMap((l) => l.show), ...STEPS.flatMap((s) => [s.what, s.do])]) if (typeof s === 'string') assert.doesNotMatch(s, /ringed/i);
+  for (const p of [DEFAULTS, { ...DEFAULTS, downRainDb: 15, rxDishM: 0.6 }]) for (const [w, h] of [[568, 260], [306, 320]]) {
+    const { canvas, log, shapes } = texts(w, h), b = budget(p), spots = ladderSpots(w, h, b);
+    drawLadder(canvas, b);
+    assert.equal(spots.length, 6);
+    const dots = shapes.filter((s) => Math.round(s.r - s.l) === 10), values = log.filter((x) => /^−?\d+\.\d$/.test(x.s));
+    assert.deepEqual(dots.map((s) => [(s.l + s.r) / 2, (s.t + s.b) / 2].map((v) => +v.toFixed(6))), spots.map(({ x, y }) => [x, y].map((v) => +v.toFixed(6))));
+    assert.ok(values.every((v, i) => Math.abs(v.x - spots[i].x) < 1e-6 && v.y - 8 > spots[i].y - 22 && v.y < spots[i].y + 22), 'the 44 px target holds the value'); // .plotMark in index.html
+  }
+  assert.match(html, /<div class="plotWrap"><canvas id="ladder"[^>]*><\/canvas><div id="ladderMarks" aria-hidden="true"><\/div><\/div>/);
+  assert.match(main, /mark\.dataset\.row = `stage:\$\{name\}`/);
   assert.doesNotMatch(html, /align-items:baseline/); assert.equal(html.match(/\n {2}header \{/g).length, 1); // one header rule
-  assert.deepEqual(LESSONS.map((l, k) => (hidesRinged(l.show) ? k + 1 : 0)).filter(Boolean), [1, 4, 7, 8, 10, 11, 12]);
-  assert.match(main, /\$\('legendRinged'\)\.hidden = !learn && hidesRinged\(show\)/); // the page wires the rule to the legend
 });
