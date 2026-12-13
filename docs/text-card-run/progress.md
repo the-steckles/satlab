@@ -99,3 +99,4 @@ Ruling (coordinator): “pink line” in DVB-S2 Learn 4 points at its entry in t
 Task 9: complete (commits 11f4f2e, f68fd1f, 24e05e5, tests: npm test → 1232/1232, clarity: pending)
 Ruling: the Troubleshooter’s card may grow until 170 px stay for the box under the card (236 px in Learn 6, for three report fields), not 60% of the column. At 60%, the Do of Learn 3, 4 and 5 ended 42 to 84 px below the card’s edge when the step opened, at 1280 × 800 and 1366 × 768, and solved ticket 3 scrolled its title away. Every reading a step uses sits in the left columns, so only the checklist scrolls — cost if wrong: two CSS lines.
 Ruling: once Troubleshooter ticket 6 has locked on a MODCOD slower than needed, the verdict may also point at Request to the transmit side and Send request, the two places the text names. No other ticket state does — cost if wrong: one list in ticketVerdict.
+Task 10: complete (commits 90c1c15, 0d1753f, tests: npm test → 1235/1235, clarity: pending)
